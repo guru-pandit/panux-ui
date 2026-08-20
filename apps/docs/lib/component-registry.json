@@ -1,0 +1,86 @@
+[
+  {
+    "slug": "aspect-ratio",
+    "name": "Aspect Ratio",
+    "category": "Layout",
+    "description": "Constrains a single child to a fixed width-to-height ratio — images, video, embeds."
+  },
+  {
+    "slug": "bleed",
+    "name": "Bleed",
+    "category": "Layout",
+    "description": "Pulls content past a padded parent's edge via negative margin."
+  },
+  {
+    "slug": "box",
+    "name": "Box",
+    "category": "Layout",
+    "description": "The minimal polymorphic primitive every layout component builds on."
+  },
+  {
+    "slug": "center",
+    "name": "Center",
+    "category": "Layout",
+    "description": "Centers its children both horizontally and vertically via flex."
+  },
+  {
+    "slug": "container",
+    "name": "Container",
+    "category": "Layout",
+    "description": "A centered, max-width content wrapper — the standard page/section shell."
+  },
+  {
+    "slug": "flex",
+    "name": "Flex",
+    "category": "Layout",
+    "description": "The general-purpose flexbox container — direction, align, justify, gap, all token-driven."
+  },
+  {
+    "slug": "float",
+    "name": "Float",
+    "category": "Layout",
+    "description": "Absolutely-positions a child at a corner of its parent — e.g. a status dot on an avatar."
+  },
+  {
+    "slug": "grid",
+    "name": "Grid",
+    "category": "Layout",
+    "description": "A CSS grid container — the general escape hatch for template areas, explicit rows, and child spans."
+  },
+  {
+    "slug": "group",
+    "name": "Group",
+    "category": "Layout",
+    "description": "A horizontal cluster of related controls — buttons, tags, filter chips."
+  },
+  {
+    "slug": "simple-grid",
+    "name": "SimpleGrid",
+    "category": "Layout",
+    "description": "The common \"N equal-width columns\" grid, with an optional responsive auto-fit mode."
+  },
+  {
+    "slug": "stack",
+    "name": "Stack",
+    "category": "Layout",
+    "description": "A flex container for laying out children with consistent, token-driven spacing."
+  },
+  {
+    "slug": "wrap",
+    "name": "Wrap",
+    "category": "Layout",
+    "description": "A flex container that always wraps — the standard layout for tag/chip lists."
+  },
+  {
+    "slug": "heading",
+    "name": "Heading",
+    "category": "Typography",
+    "description": "Section titles — semantic level (h1–h6) decoupled from visual size."
+  },
+  {
+    "slug": "text",
+    "name": "Text",
+    "category": "Typography",
+    "description": "Inline/block text with token-driven size, weight, and color variants."
+  }
+]

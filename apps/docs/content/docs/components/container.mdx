@@ -1,6 +1,9 @@
 ---
 title: Container
 description: A centered, max-width content wrapper — the standard page/section shell.
+status: stable
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Container/Container.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Container/Container.css.ts
 ---
 
 ```tsx
@@ -9,22 +12,149 @@ import { Container } from '@panux-ui/react';
 
 ## Usage
 
+<ContainerUsageExample />
+
+## Examples
+
+### Sizes
+
 Use the `size` prop to change the max-width breakpoint.
 
-<ContainerUsageExample />
+<ContainerSizesExample />
+
+### Gutters
+
+`Container` applies `space.4` as inline (left/right) padding by default — the standard page gutter. Wrap content in [`Bleed`](/docs/components/bleed) to cancel that gutter and run content full-width; `Bleed`'s `inline` variant defaults to `md`, which matches `Container`'s own gutter exactly, so `<Bleed>` alone with no props cancels it.
+
+<ContainerGuttersExample />
+
+### As Another Element
+
+Use `as` to render a different element, or `asChild` to render `Container`'s styling and behavior onto a single child element instead of its own node.
+
+<ContainerAsChildExample />
+
+### Ref
+
+`Container` forwards its ref to the underlying DOM node — `HTMLDivElement` by default, or whatever element `as`/`asChild` renders.
+
+```tsx
+const ref = useRef<HTMLDivElement>(null);
+<Container ref={ref}>Page content</Container>;
+```
 
 ## Customization
 
-- **Adding a new `size`**: add a step to `Container.css.ts`'s `containerRecipe`'s `variants.size` block with its own `maxWidth`.
-- **Changing the default `size`**: set `defaultVariants.size` in the recipe (currently `lg`) — don't default it in `Container.tsx`'s props instead, or the recipe and the component drift out of sync.
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add container` command today.
+
+```bash
+npx panux add container
+```
+
+### Adding a new variant
+
+`Container` currently has one variant axis (`size`). Adding a second — e.g. a `gutter` variant to control the inline padding independently of `size` — means adding a new key to `variants` in the ejected recipe:
+
+```ts
+// Container.css.ts
+export const containerRecipe = recipe({
+  base: {
+    marginLeft: 'auto',
+    marginRight: 'auto',
+    width: '100%',
+    boxSizing: 'border-box',
+  },
+  variants: {
+    size: {
+      sm: { maxWidth: '640px' },
+      md: { maxWidth: '768px' },
+      lg: { maxWidth: '1024px' },
+      xl: { maxWidth: '1280px' },
+      full: { maxWidth: 'none' },
+    },
+    // New axis — independent of size.
+    gutter: {
+      none: { paddingLeft: 0, paddingRight: 0 },
+      sm: { paddingLeft: staticVars.space['2'], paddingRight: staticVars.space['2'] },
+      md: { paddingLeft: staticVars.space['4'], paddingRight: staticVars.space['4'] },
+      lg: { paddingLeft: staticVars.space['6'], paddingRight: staticVars.space['6'] },
+    },
+  },
+  defaultVariants: {
+    size: 'lg',
+    gutter: 'md',
+  },
+});
+```
+
+```tsx
+<Container size="lg" gutter="lg">
+  Wider gutter, same max-width.
+</Container>
+```
+
+### Adding a new size
+
+Add a step to `variants.size` with its own `maxWidth`:
+
+```ts
+// Container.css.ts
+variants: {
+  size: {
+    // ...existing steps
+    '2xl': { maxWidth: '1536px' },
+  },
+},
+```
+
+```tsx
+<Container size="2xl">Wider page shell.</Container>
+```
+
+### Changing the default size
+
+Set `defaultVariants.size` in the recipe — never a prop default in `Container.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// Container.css.ts
+defaultVariants: {
+  size: 'xl', // was 'lg'
+},
+```
+
+### Changing the default variant
+
+`Container` has one variant axis today; once a second axis exists (e.g. the `gutter` example above), change its default the same way — via `defaultVariants`, not a component prop default:
+
+```ts
+// Container.css.ts
+defaultVariants: {
+  size: 'lg',
+  gutter: 'sm', // was 'md'
+},
+```
 
 ## Props
 
 <PropsTable component="Container" />
 
-## Data attributes
+## Data Attributes
 
-`Container` sets none of its own — it's a non-interactive layout primitive.
+| Attribute | Values | Present when |
+|---|---|---|
+| — | — | `Container` emits none — it's a non-interactive layout primitive with no internal state to expose. |
+
+## CSS Variables
+
+`Container` emits no `--panux-container-*` component-tier tokens yet — component-tier tokens are tracked as a follow-up once a real customization need surfaces one (not built speculatively). It reads these tokens directly today:
+
+| Token | Used for |
+|---|---|
+| `--panux-space-4` | Inline (left/right) gutter padding |
+
+## Keyboard Interactions
+
+N/A — `Container` is a non-interactive layout primitive; it renders no focusable or actionable element of its own.
 
 ## Accessibility
 
@@ -34,17 +164,15 @@ Use the `size` prop to change the max-width breakpoint.
 
 The standard page shell — a `Container` wrapping page content, itself often inside a full-width `Box`/header:
 
-```tsx
-<Box as="main" style={{ width: '100%' }}>
-  <Container size="lg">
-    <Heading level={1}>Page title</Heading>
-    <Text>Page content.</Text>
-  </Container>
-</Box>
-```
+<ContainerCompositionExample />
 
 ## Styling
 
-`size` maps to a `max-width` breakpoint. These are currently literal pixel values, not tokens — `packages/tokens` doesn't have a breakpoint scale yet (see `Container.css.ts`); promoting them to real tokens is tracked for whenever a second component needs the same values.
+- **`className`** — every component spreads `className` after its own resolved recipe class, so yours wins on any property it also sets:
 
-[Source](https://github.com/panux-ui/panux-ui/tree/main/packages/react/src/Container) · [Storybook](https://storybook.panux-ui.design/?path=/story/panuxui-layout-container--default)
+<ContainerStylingExample />
+
+- **Extending the recipe** — for a change you want to reuse across every instance (a new size, a different default), you'll eject the recipe with `npx panux add container` and edit it directly — see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables** — not yet applicable: `Container` doesn't emit its own component-tier CSS variables (see [CSS Variables](#css-variables) above), so there's no per-instance token to override yet. Read `space`/theme tokens directly, or use a `className` override instead.
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

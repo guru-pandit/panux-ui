@@ -1,0 +1,70 @@
+---
+title: Get Started
+description: Install Panux UI, wrap your app in ThemeProvider, and render your first component.
+---
+
+Panux UI ships as a set of scoped npm packages — `@panux-ui/react` is the one most consumers install.
+
+## Installation
+
+```bash
+npm install @panux-ui/react @panux-ui/tokens
+```
+
+`@panux-ui/tokens` is a peer of `@panux-ui/react` (the theme contract and CSS variable set every component reads) — install both together. `react`/`react-dom` `^19.0.0` are peer dependencies.
+
+## Add `ThemeProvider`
+
+Every `@panux-ui/react` component reads its colors, spacing, and typography from CSS variables scoped under a `.panux-ui-theme` root element. `ThemeProvider` renders that root and owns the current `theme` mode (`light` / `dark` / `contrast`):
+
+```tsx
+// app/layout.tsx (Next.js App Router)
+import { ThemeProvider } from '@panux-ui/react';
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <ThemeProvider defaultTheme="light">{children}</ThemeProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+`ThemeProvider` also renders a small inline `ThemeScript` internally, so the correct theme (from `localStorage` or `prefers-color-scheme`) is applied before first paint — no flash of the wrong theme on reload. See the [Theming](/docs/theming) tab for `data-theme`, controlled theme state, and runtime token overrides.
+
+## Render your first component
+
+```tsx
+import { Container, Heading, Stack, Text } from '@panux-ui/react';
+
+export default function Page() {
+  return (
+    <Container size="md">
+      <Stack gap="md">
+        <Heading level={1} size="xl">
+          Welcome
+        </Heading>
+        <Text color="muted">The container for your interface.</Text>
+      </Stack>
+    </Container>
+  );
+}
+```
+
+Browse every available component on the [Components](/docs/components) tab, or jump straight to a category in the sidebar (Layout, Typography, …).
+
+## Frameworks
+
+Panux UI is framework-agnostic React 19 — no framework-specific wiring is required beyond mounting `ThemeProvider` once near your app root.
+
+- **Next.js (App Router)** — mount `ThemeProvider` in `app/layout.tsx` as shown above. Every component is a Server Component by default (see `.claude/context/react-patterns.md`); only components that actually need interactivity (`ThemeProvider` itself, anything with state) carry `"use client"`.
+- **Next.js (Pages Router)** — mount `ThemeProvider` in `pages/_app.tsx`, wrapping `<Component {...pageProps} />`.
+- **Vite** — mount `ThemeProvider` once at the root of your app (typically in `main.tsx`, wrapping `<App />`).
+
+## CLI
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). `npx panux add <component>` doesn't work today.
+
+`@panux-ui/cli` will scaffold a consumer project and eject a component's recipe for local customization (`npx panux add <component>` — see the [Styling](/docs/styling) tab). The CLI package is part of the monorepo; its commands will be documented alongside the customization workflow they support rather than repeated here.

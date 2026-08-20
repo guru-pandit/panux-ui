@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Wrap } from './Wrap';
+import { expectClassPrefix } from '../test-utils';
 
 describe('Wrap', () => {
   it('renders a div by default', () => {
@@ -12,8 +13,8 @@ describe('Wrap', () => {
   it('applies the default variants', () => {
     render(<Wrap data-testid="w">content</Wrap>);
     const el = screen.getByTestId('w');
-    expect(el).toHaveClass('panux-gap-sm');
-    expect(el).toHaveClass('panux-align-start');
+    expectClassPrefix(el, 'panux-gap-sm');
+    expectClassPrefix(el, 'panux-align-start');
   });
 
   it('applies explicit variants', () => {
@@ -23,8 +24,8 @@ describe('Wrap', () => {
       </Wrap>,
     );
     const el = screen.getByTestId('w');
-    expect(el).toHaveClass('panux-gap-lg');
-    expect(el).toHaveClass('panux-align-center');
+    expectClassPrefix(el, 'panux-gap-lg');
+    expectClassPrefix(el, 'panux-align-center');
   });
 
   it('renders as a different element via `as`', () => {

@@ -1,0 +1,235 @@
+'use client';
+
+import {
+  AspectRatio,
+  Bleed,
+  Box,
+  Center,
+  Container,
+  Flex,
+  Float,
+  Grid,
+  Group,
+  Heading,
+  SimpleGrid,
+  Stack,
+  Text,
+  Wrap,
+} from '@panux-ui/react';
+import { colorVars } from '@panux-ui/tokens';
+import type { CSSProperties } from 'react';
+
+/**
+ * Miniature live renders of the real `@panux-ui/react` exports for the
+ * `/docs/components` index card grid — never a screenshot/icon/placeholder,
+ * per .claude/context/docs-page-pattern.md §2. Kept in its own file, separate
+ * from ComponentDemos.tsx (already large and growing with full interactive
+ * examples): these are small, non-interactive, purely decorative previews.
+ *
+ * Each thumbnail wrapper is `pointer-events: none` + the outer card (in
+ * ComponentsIndex.tsx) marks this whole preview `aria-hidden` so the card's
+ * single link is the only focusable/announced target, per docs-page-pattern.md.
+ */
+
+const swatchStyle: CSSProperties = {
+  background: 'var(--panux-accent-bg)',
+  border: '1px dashed var(--panux-accent-border)',
+  borderRadius: 'var(--panux-radius-sm)',
+};
+
+const solidSwatchStyle: CSSProperties = {
+  background: 'var(--panux-accent-solid)',
+  borderRadius: 'var(--panux-radius-sm)',
+};
+
+const wrapperStyle: CSSProperties = {
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  pointerEvents: 'none',
+};
+
+function AspectRatioThumbnail() {
+  return (
+    <div style={{ ...wrapperStyle, padding: 16 }}>
+      <div style={{ width: '100%' }}>
+        <AspectRatio ratio={16 / 9}>
+          <div style={{ ...swatchStyle, width: '100%', height: '100%' }} />
+        </AspectRatio>
+      </div>
+    </div>
+  );
+}
+
+function BleedThumbnail() {
+  return (
+    <div style={{ ...wrapperStyle, padding: 16 }}>
+      <Box style={{ width: '100%', padding: 10, background: 'var(--panux-bg-subtle)' }}>
+        <Bleed style={{ ...solidSwatchStyle, height: 20 }} />
+      </Box>
+    </div>
+  );
+}
+
+function BoxThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <div style={{ ...swatchStyle, width: 56, height: 40 }} />
+    </div>
+  );
+}
+
+function CenterThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <Center style={{ width: 72, height: 48, background: 'var(--panux-bg-subtle)', borderRadius: 'var(--panux-radius-sm)' }}>
+        <div style={{ ...solidSwatchStyle, width: 16, height: 16 }} />
+      </Center>
+    </div>
+  );
+}
+
+function ContainerThumbnail() {
+  return (
+    <div style={{ ...wrapperStyle, padding: 12 }}>
+      <Container size="sm" style={{ ...swatchStyle, height: 40, padding: 0 }} />
+    </div>
+  );
+}
+
+function FlexThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <Flex gap="sm">
+        <div style={{ ...solidSwatchStyle, width: 16, height: 32 }} />
+        <div style={{ ...solidSwatchStyle, width: 16, height: 32, opacity: 0.6 }} />
+        <div style={{ ...solidSwatchStyle, width: 16, height: 32, opacity: 0.3 }} />
+      </Flex>
+    </div>
+  );
+}
+
+function FloatThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <div style={{ position: 'relative', width: 40, height: 40, borderRadius: '50%', ...swatchStyle }}>
+        <Float placement="top-end">
+          <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--panux-accent-solid)' }} />
+        </Float>
+      </div>
+    </div>
+  );
+}
+
+function GridThumbnail() {
+  return (
+    <div style={{ ...wrapperStyle, padding: 20 }}>
+      <Grid columns={3} gap="sm" style={{ width: '100%' }}>
+        {[0, 1, 2, 3, 4, 5].map((n) => (
+          <div key={n} style={{ ...swatchStyle, height: 12 }} />
+        ))}
+      </Grid>
+    </div>
+  );
+}
+
+function GroupThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <Group gap="sm">
+        <div style={{ ...solidSwatchStyle, width: 28, height: 16 }} />
+        <div style={{ ...solidSwatchStyle, width: 28, height: 16, opacity: 0.6 }} />
+      </Group>
+    </div>
+  );
+}
+
+function SimpleGridThumbnail() {
+  return (
+    <div style={{ ...wrapperStyle, padding: 20 }}>
+      <SimpleGrid columns={2} gap="sm" style={{ width: '100%' }}>
+        {[0, 1, 2, 3].map((n) => (
+          <div key={n} style={{ ...swatchStyle, height: 14 }} />
+        ))}
+      </SimpleGrid>
+    </div>
+  );
+}
+
+function StackThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <Stack gap="sm" style={{ width: 48 }}>
+        <div style={{ ...solidSwatchStyle, height: 8 }} />
+        <div style={{ ...solidSwatchStyle, height: 8, opacity: 0.6 }} />
+        <div style={{ ...solidSwatchStyle, height: 8, opacity: 0.3 }} />
+      </Stack>
+    </div>
+  );
+}
+
+function WrapThumbnail() {
+  return (
+    <div style={{ ...wrapperStyle, padding: 12 }}>
+      <Wrap gap="sm" style={{ width: '100%' }}>
+        {['One', 'Two', 'Three', 'Four'].map((label) => (
+          <div key={label} style={{ ...solidSwatchStyle, padding: '2px 8px', fontSize: 9, color: colorVars.fg.onAccent }}>
+            {label}
+          </div>
+        ))}
+      </Wrap>
+    </div>
+  );
+}
+
+function HeadingThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <Heading level={2} size="lg">
+        Aa
+      </Heading>
+    </div>
+  );
+}
+
+function TextThumbnail() {
+  return (
+    <div style={{ ...wrapperStyle, flexDirection: 'column', gap: 4 }}>
+      <Text size="md">The container</Text>
+      <Text size="sm" color="muted">
+        for your interface.
+      </Text>
+    </div>
+  );
+}
+
+const thumbnails: Record<string, () => React.JSX.Element> = {
+  'aspect-ratio': AspectRatioThumbnail,
+  bleed: BleedThumbnail,
+  box: BoxThumbnail,
+  center: CenterThumbnail,
+  container: ContainerThumbnail,
+  flex: FlexThumbnail,
+  float: FloatThumbnail,
+  grid: GridThumbnail,
+  group: GroupThumbnail,
+  'simple-grid': SimpleGridThumbnail,
+  stack: StackThumbnail,
+  wrap: WrapThumbnail,
+  heading: HeadingThumbnail,
+  text: TextThumbnail,
+};
+
+export function ComponentThumbnail({ slug }: { slug: string }) {
+  // `Object.hasOwn` guard, not a bare `thumbnails[slug]` index: `slug` is
+  // untrusted-ish (ultimately sourced from the docs registry, but this is a
+  // generic-looking lookup) and a value like `"constructor"`/`"toString"`/
+  // `"valueOf"` would otherwise resolve through the object prototype chain
+  // to a truthy non-component value instead of `undefined`.
+  if (!Object.hasOwn(thumbnails, slug)) return null;
+  const Thumbnail = thumbnails[slug];
+  if (!Thumbnail) return null;
+  return <Thumbnail />;
+}

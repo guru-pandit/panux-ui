@@ -1,0 +1,84 @@
+---
+title: Theming
+description: ThemeProvider, data-theme mode switching, and the CSS variable token contract every component reads.
+---
+
+Every `@panux-ui/react` component reads its colors, spacing, and typography from CSS custom properties (`--panux-*`) scoped to a `.panux-ui-theme` root — `ThemeProvider` renders that root. Nothing is inline-styled with a literal color or px value; every visual decision is a token.
+
+## `ThemeProvider`
+
+```tsx
+import { ThemeProvider } from '@panux-ui/react';
+
+<ThemeProvider defaultTheme="light">
+  <App />
+</ThemeProvider>;
+```
+
+| Prop | Type | Description |
+|---|---|---|
+| `defaultTheme` | `'light' \| 'dark' \| 'contrast'` | Uncontrolled initial mode. Ignored once `theme` is passed. Default `'light'`. |
+| `theme` | `'light' \| 'dark' \| 'contrast'` | Controlled mode — pass this and `onThemeChange` to own theme state yourself. |
+| `onThemeChange` | `(theme: ThemeMode) => void` | Called on every mode change, controlled or uncontrolled. |
+| `themeOverride` | `ThemeOverride` | Runtime overrides for a subset of the color contract (see below). |
+
+Read and change the current theme from anywhere beneath `ThemeProvider` with the `useTheme()` hook:
+
+```tsx
+import { useTheme } from '@panux-ui/react';
+
+function ThemeToggle() {
+  const { theme, setTheme } = useTheme();
+  return <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{theme}</button>;
+}
+```
+
+## `data-theme` and no-FOUC
+
+`ThemeProvider` renders a `<div className="panux-ui-theme" data-theme={mode}>` — every semantic color token is defined per `data-theme` value in `@panux-ui/tokens`' `colorVars.css.ts`, so switching `data-theme` re-themes every component beneath it instantly, no re-render or JS recomputation required.
+
+`ThemeProvider` also renders a small, static inline script (`ThemeScript`) as its first child. It runs synchronously before paint and corrects `data-theme` from `localStorage`/`prefers-color-scheme` on the client — this is what prevents a flash of the server-guessed default theme on reload. `ThemeScript` is a plain Server Component with no client JS of its own, so it can also be used standalone (without the rest of `ThemeProvider`'s interactive bundle) on a fully static page.
+
+## The token contract
+
+`@panux-ui/tokens` exposes two typed CSS-variable contracts, both generated at build time via vanilla-extract's `createGlobalTheme` — every value is a `var(--panux-...)` reference, never a raw string:
+
+- **`colorVars`** — theme-mode-dependent (redefined per `data-theme`): `bg.*`, `fg.*`, `border.*`, `accent.*`, `danger.*`, `success.*`, `warning.*`, `neutral.*`, `focusRing`.
+- **`staticVars`** — mode-independent (same value regardless of `data-theme`): `space`, `radius`, `shadow`, `zIndex`, `duration`, `easing`, `font.{family,size,weight,lineHeight,letterSpacing}`, `measure`, `focusRing.{width,offset}`.
+
+```tsx
+import { colorVars, staticVars } from '@panux-ui/tokens';
+
+colorVars.accent.solid; // "var(--panux-accent-solid)"
+staticVars.space['4']; // "var(--panux-space-4)"
+```
+
+Component recipes (`<Component>.css.ts`) consume these — never a primitive scale directly and never a hardcoded hex/px value (`.claude/context/coding-standards.md` §Forbidden Patterns).
+
+### Why focus-ring color and geometry are split
+
+`colorVars.focusRing` (color) and `staticVars.focusRing.width`/`.offset` (geometry) are deliberately two separate top-level keys across the two contracts, not one. The ring's color is theme-mode dependent — light/dark/contrast each pick a different accent step — so it lives in the per-mode `colorVars` contract. Its width and offset don't vary by mode, so they live in the mode-independent `staticVars` contract instead. A component's recipe composes both: see `packages/react/src/styles/focusRing.css.ts`.
+
+## Runtime theme overrides
+
+For a one-off custom theme without forking the whole token set, pass `themeOverride` — raw values (not `var()` references) for any subset of the color contract, applied as inline CSS custom properties on `ThemeProvider`'s root, cascading over the compiled theme class beneath:
+
+```tsx
+<ThemeProvider
+  themeOverride={{
+    accent: { solid: '#7C3AED', solidHover: '#6D28D9' },
+  }}
+>
+  <App />
+</ThemeProvider>
+```
+
+## Modes
+
+| Mode | `data-theme` | Use |
+|---|---|---|
+| Light | `light` | Default. |
+| Dark | `dark` | Inverted surface/foreground scale, contrast-checked per token pairing. |
+| Contrast | `contrast` | Higher-contrast variant of light, for WCAG AAA-leaning needs; also respected by the `forced-colors: active` media query components fall back to under Windows High Contrast Mode. |
+
+Every documented example on this site is live-rethemed by the theme switcher in the top-right of the top navbar — flip it to see every component in all three modes without leaving the page.

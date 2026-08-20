@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Container } from './Container';
+import { expectClassPrefix } from '../test-utils';
 
 describe('Container', () => {
   it('renders a div by default', () => {
@@ -11,7 +12,7 @@ describe('Container', () => {
 
   it('applies the lg size by default', () => {
     render(<Container data-testid="c">content</Container>);
-    expect(screen.getByTestId('c')).toHaveClass('panux-size-lg');
+    expectClassPrefix(screen.getByTestId('c'), 'panux-size-lg');
   });
 
   it('applies an explicit size variant', () => {
@@ -20,7 +21,7 @@ describe('Container', () => {
         content
       </Container>,
     );
-    expect(screen.getByTestId('c')).toHaveClass('panux-size-sm');
+    expectClassPrefix(screen.getByTestId('c'), 'panux-size-sm');
   });
 
   it('renders as a different element via `as`', () => {

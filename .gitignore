@@ -8,8 +8,19 @@ next-env.d.ts
 storybook-static
 coverage
 *.tsbuildinfo
+# Backstop for scripts/generate-demo-source.test.mjs's fixture roots
+# (created under apps/docs/ so Node's ESM resolver can find the real
+# `typescript` package under apps/docs/node_modules) — always removed in the
+# test's own after() hook; this only guards against a hard crash mid-test.
+.tmp-*
 .env
 .env.local
 .env*.local
 .DS_Store
 Thumbs.db
+
+# Agent-session config (permission grants), not part of the product diff —
+# keep local, never track. See CLAUDE.md's review-fix history for why this
+# was untracked (it had accumulated broad wildcard grants, including
+# arbitrary-code-execution-shaped ones, that don't belong in the repo).
+.claude/settings.local.json

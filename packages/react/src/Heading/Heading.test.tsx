@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Heading } from './Heading';
+import { expectClassPrefix } from '../test-utils';
 
 describe('Heading', () => {
   it('renders an h2 by default', () => {
@@ -22,7 +23,7 @@ describe('Heading', () => {
     );
     const el = screen.getByTestId('h');
     expect(el.tagName).toBe('H4');
-    expect(el).toHaveClass('panux-size-xl');
+    expectClassPrefix(el, 'panux-size-xl');
   });
 
   it('renders onto the child via asChild', () => {

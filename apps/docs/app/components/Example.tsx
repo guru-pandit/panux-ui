@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { highlightCode, type HighlightLang } from '../../lib/highlight';
+import { useDemoSource } from './DemoSourceProvider';
 
 const tabButtonStyle = (active: boolean): CSSProperties => ({
   padding: '8px 14px',
@@ -20,35 +21,42 @@ const tabButtonStyle = (active: boolean): CSSProperties => ({
  * house standard for every component doc page's examples, not just a
  * one-off. See .claude/context/architecture.md §Every Component Page Must
  * Contain and design-system.md.
+ *
+ * Takes no `code` prop — the Code tab's source is machine-extracted from the
+ * demo's own real JSX at build time (`scripts/generate-demo-source.mjs`) and
+ * delivered via `DemoSourceProvider`/`useDemoSource()`, so it is
+ * structurally impossible for the Code tab to drift from what the Preview
+ * tab renders. See `.claude/context/docs-page-pattern.md` §4.
  */
 export function Example({
-  code,
   lang = 'tsx',
   children,
 }: {
-  code: string;
   /** Language for syntax highlighting. @default 'tsx' */
   lang?: HighlightLang;
   children: ReactNode;
 }) {
+  const source = useDemoSource();
   const [tab, setTab] = useState<'preview' | 'code'>('preview');
   const [copied, setCopied] = useState(false);
   const [html, setHtml] = useState<string | null>(null);
 
   useEffect(() => {
+    if (source === null) return;
     let cancelled = false;
     setHtml(null);
-    highlightCode(code, lang).then((result) => {
+    highlightCode(source, lang).then((result) => {
       if (!cancelled) setHtml(result);
     });
     return () => {
       cancelled = true;
     };
-  }, [code, lang]);
+  }, [source, lang]);
 
   const handleCopy = async () => {
+    if (source === null) return;
     try {
-      await navigator.clipboard.writeText(code);
+      await navigator.clipboard.writeText(source);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -94,6 +102,7 @@ export function Example({
         <button
           type="button"
           onClick={handleCopy}
+          disabled={source === null}
           style={{
             marginRight: 8,
             padding: '4px 10px',
@@ -102,7 +111,7 @@ export function Example({
             border: '1px solid var(--panux-border-default)',
             background: 'var(--panux-bg-canvas)',
             color: 'var(--panux-fg-muted)',
-            cursor: 'pointer',
+            cursor: source === null ? 'not-allowed' : 'pointer',
           }}
         >
           {copied ? 'Copied' : 'Copy'}
@@ -120,10 +129,20 @@ export function Example({
         >
           {children}
         </div>
+      ) : source === null ? (
+        // No `DemoSourceProvider` in the tree, or it was wired with an empty
+        // string — a visible failure, never a silently empty Code tab. This
+        // should only happen if a demo's build-time extraction was skipped
+        // (see scripts/generate-demo-source.mjs), which the generator itself
+        // treats as a hard build error — this is the runtime backstop.
+        <p role="alert" style={{ margin: 0, padding: 16, fontSize: 13, color: 'var(--panux-danger-text)' }}>
+          No source available for this example. Run{' '}
+          <code>node scripts/generate-demo-source.mjs</code> from <code>apps/docs</code>.
+        </p>
       ) : html ? (
-        // `html` is Shiki's own sanitized output for a hardcoded source
-        // string authored in ComponentDemos.tsx — never consumer/user input.
-        // See .claude/context/security-baseline.md.
+        // `html` is Shiki's own sanitized output for a build-time-extracted
+        // source string (see scripts/generate-demo-source.mjs) — never
+        // consumer/user input. See .claude/context/security-baseline.md.
         <div
           style={{ margin: 0, padding: 16, overflow: 'auto', fontSize: 13 }}
           dangerouslySetInnerHTML={{ __html: html }}
@@ -139,7 +158,7 @@ export function Example({
             fontFamily: 'var(--panux-font-family-mono)',
           }}
         >
-          <code>{code}</code>
+          <code>{source}</code>
         </pre>
       )}
     </div>

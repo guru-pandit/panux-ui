@@ -1,0 +1,71 @@
+/*
+ * Overrides Fumadocs' own theme tokens (`--color-fd-*`, its Tailwind v4
+ * custom-property theme — see fumadocs-ui/dist/style.css) for the docs
+ * site's shell chrome (nav, sidebar, search). This is separate from
+ * @panux-ui/tokens' `--panux-*` contract: Fumadocs' `RootProvider` isn't
+ * wired to `ThemeProvider`/`useTheme` yet (see app/layout.tsx's comment),
+ * so this file is the only place Fumadocs' own chrome colors can be
+ * adjusted — not a hack, but the documented seam until that unification
+ * lands.
+ *
+ * `--color-fd-muted-foreground` (Fumadocs' default: `hsl(0, 0%, 45.1%)`)
+ * failed WCAG 2.2 AA color-contrast (design-system.md's 4.5:1 merge gate)
+ * against every background it's actually paired with on the docs site:
+ * the full search trigger's label text (`text-fd-muted-foreground` on
+ * `bg-fd-secondary/50` blended over `bg-fd-background` — 4.20:1), its
+ * `<kbd>` hotkey hint (same foreground on `bg-fd-background` — 4.35:1),
+ * and this project's own page-description paragraph
+ * (`.text-fd-muted-foreground`, e.g. apps/docs/content/docs/components/
+ * index.mdx's frontmatter `description` — 4.34:1). `hsl(0, 0%, 42%)`
+ * clears all three real pairings with margin (4.72:1 / 4.89:1 / 4.72:1 —
+ * verified against actual computed hex, not guessed from the lightness
+ * delta) while staying visually a near-miss adjustment, not a redesign.
+ *
+ * Fumadocs' dark-mode value (`hsla(0, 0%, 70%, 0.8)`) already clears
+ * 4.5:1 against its own backgrounds (~6.1:1) and doesn't need adjustment.
+ * `RootProvider` isn't driven by this app's light/dark/contrast switch
+ * (see app/ThemeSwitcher.tsx's comment) — Fumadocs' chrome only ever
+ * renders its light variant here, so no `.dark` override is needed.
+ */
+:root,
+:host {
+  --color-fd-muted-foreground: hsl(0, 0%, 42%);
+}
+
+/*
+ * `tabMode="top"` (app/docs/layout.tsx) makes fumadocs-ui render its
+ * horizontal LayoutTabs strip — but its own grid template
+ * (fumadocs-ui/dist/layouts/docs/slots/container.js's inline `gridTemplate`)
+ * defines exactly one grid row named "main", and LayoutTabs and the actual
+ * MDX article (`<article id="nd-page">`) are BOTH placed at `grid-area:
+ * main`. Per CSS Grid's spec, two items sharing one named area occupy the
+ * identical cell and, by the default `align-items: stretch`, both stretch
+ * to fill it — LayoutTabs' opaque `bg-fd-background` then paints over the
+ * entire cell (the height of the whole article), hiding every real page
+ * behind a blank strip with only the tab links visible at its bottom edge.
+ * Verified by reading the actual rendered boxes: both
+ * `getBoundingClientRect()`s were pixel-identical (e.g. `{ y: 0, height:
+ * 1606 }` on /docs/components), confirming full overlap, not a z-index or
+ * visibility issue.
+ *
+ * Fix: give the tabs strip its own natural (small) height at the top of
+ * that shared cell instead of stretching, and reserve the same space at
+ * the top of the article so real content renders below the tabs instead of
+ * underneath them. The selector targets LayoutTabs specifically by its
+ * `items-end` class (the article never has it) alongside the `[grid-area:
+ * main]` arbitrary-value class both elements share — brittle across a
+ * fumadocs-ui bump the same way `--color-fd-muted-foreground` above is,
+ * accepted for the same reason (no supported prop exists to change this).
+ * Scoped to md+ (fumadocs-ui's own `max-md:hidden` breakpoint on
+ * LayoutTabs) — below that, tabs don't render, so the article needs no
+ * reserved space.
+ */
+#nd-docs-layout > [class*='[grid-area:main]'][class*='items-end'] {
+  align-self: start;
+}
+
+@media (min-width: 768px) {
+  #nd-page {
+    margin-top: 3rem;
+  }
+}

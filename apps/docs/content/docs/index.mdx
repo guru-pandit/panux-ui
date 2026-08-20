@@ -5,8 +5,11 @@ description: Panux UI — the container for your interface.
 
 Panux UI is a production-grade, accessible, themeable React 19 / Next.js 15 component library.
 
-This docs site is itself built with `@panux-ui/react` — the primary dogfooding surface, per `.claude/context/architecture.md`.
+## Where to go next
 
-## Status
+- **[Get Started](/docs/get-started)** — install `@panux-ui/react`, wire up `ThemeProvider`, render your first component.
+- **[Components](/docs/components)** — every shipped component, searchable, with a live preview and full docs page (Usage, Examples, Customization, Props, Accessibility, …).
+- **[Styling](/docs/styling)** — the three ways to override a component's appearance: `className`, extending a recipe, per-instance CSS variables.
+- **[Theming](/docs/theming)** — `ThemeProvider`, `data-theme` mode switching, and the token contract every component reads.
 
-This page is running through the real Fumadocs MDX pipeline (`fumadocs-mdx` + `fumadocs-core` + `fumadocs-ui`, pinned to the Next.js 15–compatible line — see `docs/adr/0001-styling-engine-and-rsc-strategy.md`). The full docs IA (`/docs/components/[slug]`, live Sandpack playgrounds, Orama search, auto-generated props tables) lands incrementally as real components ship, starting Phase 5.
+This docs site is itself built with `@panux-ui/react` (the primary dogfooding surface) through the real Fumadocs MDX pipeline (`fumadocs-mdx` + `fumadocs-core` + `fumadocs-ui`, on the Next.js 16 line — see `docs/adr/0001-styling-engine-and-rsc-strategy.md` for why this app runs a different Next major than the library itself). Components ship incrementally, one sidebar category (phase) at a time — see the [Components](/docs/components) tab for what's available today.

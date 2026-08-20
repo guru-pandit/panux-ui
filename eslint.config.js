@@ -13,6 +13,15 @@ export default tseslint.config(
       '**/coverage/**',
       '**/next-env.d.ts',
       '**/.source/**',
+      // Build-time-generated output (apps/docs/.generated/props-tables.json,
+      // demo-source.json, demo-components.tsx — see
+      // scripts/generate-props-tables.mjs and scripts/generate-demo-source.mjs).
+      // Gitignored and regenerated on every predev/prebuild/pretypecheck; unlike
+      // Prettier (which already skips dotfiles/dotdirs by default), ESLint's
+      // flat config doesn't auto-ignore dotdirs beyond node_modules/.git, so
+      // this needs an explicit entry or a fresh checkout's first `pnpm lint`
+      // would lint generated .tsx output.
+      '**/.generated/**',
     ],
   },
   js.configs.recommended,

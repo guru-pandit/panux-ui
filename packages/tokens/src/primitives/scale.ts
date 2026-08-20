@@ -68,6 +68,9 @@ export const fontFamily = {
   display: '"Inter Display", Inter, system-ui, sans-serif',
 };
 
+// xs–3xl are additive-only per Phase 2 Typography Step 0 (see
+// .claude/context/architecture.md §Execution Order); '4xl' is the only new
+// step, appended so it doesn't renumber/rename any existing key.
 export const fontSize = {
   xs: '0.75rem',
   sm: '0.875rem',
@@ -76,6 +79,7 @@ export const fontSize = {
   xl: '1.25rem',
   '2xl': '1.5rem',
   '3xl': '1.875rem',
+  '4xl': '2.25rem',
 };
 
 export const fontWeight = {
@@ -85,8 +89,49 @@ export const fontWeight = {
   bold: '700',
 };
 
+// tight–relaxed are additive-only, matching fontSize above; 'snug' is new,
+// inserted in source order between 'tight' and 'normal' (tight → snug →
+// normal → relaxed) since object key order isn't semver-load-bearing for
+// consumers (they reference by name, not position) but keeping the visual
+// scale's own ordering readable in source matters for the next person
+// editing this file.
 export const lineHeight = {
   tight: '1.2',
+  snug: '1.35',
   normal: '1.5',
   relaxed: '1.7',
+};
+
+// New for Phase 2 Typography Step 0 — nests under `font` in
+// semantic/staticVars.css.ts (sibling of size/weight/lineHeight) since it's a
+// font property, unlike `measure`/`focusRing` below.
+export const letterSpacing = {
+  tighter: '-0.025em',
+  tight: '-0.0125em',
+  normal: '0em',
+  wide: '0.025em',
+};
+
+// Max text-measure (line length) in ch units — ~65ch is the commonly cited
+// readable-line-length sweet spot. Top-level in staticVars.css.ts (NOT
+// nested under `font`) because it's a layout width applied to a container's
+// `max-width`, not a font property — see the split documented in
+// semantic/staticVars.css.ts.
+export const measure = {
+  narrow: '45ch',
+  default: '65ch',
+  wide: '80ch',
+};
+
+// Focus ring geometry — width/offset only. The ring *color* is
+// colorVars.focusRing (semantic/colorVars.css.ts), which is theme-mode
+// dependent (light/dark/contrast each pick their own accent step) and so
+// must live in the per-mode color contract, not here. Width/offset don't
+// vary by theme mode, so they live in the mode-independent staticVars
+// contract instead — see the matching comment in semantic/staticVars.css.ts.
+// Do not "unify" these into one contract; that would either force a color
+// into the mode-independent tier or force geometry to be redeclared per mode.
+export const focusRing = {
+  width: '2px',
+  offset: '2px',
 };

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTheme } from '@panux-ui/react';
+import { colorVars } from '@panux-ui/tokens';
 import type { ThemeMode } from '@panux-ui/tokens';
 
 const MODES: { value: ThemeMode; label: string; icon: string }[] = [
@@ -59,7 +60,7 @@ export function ThemeSwitcher() {
             borderRadius: 6,
             border: 'none',
             background: theme === value ? 'var(--panux-accent-solid)' : 'transparent',
-            color: theme === value ? 'var(--panux-fg-onAccent)' : 'var(--panux-fg-default)',
+            color: theme === value ? colorVars.fg.onAccent : 'var(--panux-fg-default)',
             cursor: 'pointer',
             fontSize: 14,
             lineHeight: 1,

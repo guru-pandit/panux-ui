@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Flex } from './Flex';
+import { expectClassPrefix } from '../test-utils';
 
 describe('Flex', () => {
   it('renders a div by default', () => {
@@ -12,11 +13,11 @@ describe('Flex', () => {
   it('applies the default variants', () => {
     render(<Flex data-testid="f">content</Flex>);
     const el = screen.getByTestId('f');
-    expect(el).toHaveClass('panux-direction-row');
-    expect(el).toHaveClass('panux-align-stretch');
-    expect(el).toHaveClass('panux-justify-start');
-    expect(el).toHaveClass('panux-gap-none');
-    expect(el).toHaveClass('panux-wrap-false');
+    expectClassPrefix(el, 'panux-direction-row');
+    expectClassPrefix(el, 'panux-align-stretch');
+    expectClassPrefix(el, 'panux-justify-start');
+    expectClassPrefix(el, 'panux-gap-none');
+    expectClassPrefix(el, 'panux-wrap-false');
   });
 
   it('applies explicit variants', () => {
@@ -26,11 +27,11 @@ describe('Flex', () => {
       </Flex>,
     );
     const el = screen.getByTestId('f');
-    expect(el).toHaveClass('panux-direction-column');
-    expect(el).toHaveClass('panux-align-center');
-    expect(el).toHaveClass('panux-justify-between');
-    expect(el).toHaveClass('panux-gap-lg');
-    expect(el).toHaveClass('panux-wrap-true');
+    expectClassPrefix(el, 'panux-direction-column');
+    expectClassPrefix(el, 'panux-align-center');
+    expectClassPrefix(el, 'panux-justify-between');
+    expectClassPrefix(el, 'panux-gap-lg');
+    expectClassPrefix(el, 'panux-wrap-true');
   });
 
   it('renders as a different element via `as`', () => {

@@ -12,6 +12,7 @@ import type { Metadata } from 'next';
 import { RootProvider } from 'fumadocs-ui/provider/next';
 import 'fumadocs-ui/style.css';
 import type { ReactNode } from 'react';
+import './fumadocs-theme.css';
 import './shiki.css';
 
 export const metadata: Metadata = {

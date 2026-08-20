@@ -23,7 +23,7 @@ Use the `ratio` prop to change the width-to-height ratio. Accepts any number —
 
 ## Customization
 
-`AspectRatio` has no discrete variants — `ratio` is a continuous number, not a fixed size/variant scale — so there's no recipe-level `variants` block to extend via `panux add aspect-ratio`. To change the *default* ratio for every unstyled usage in your app, wrap it:
+`AspectRatio` has no discrete variants — `ratio` is a continuous number, not a fixed size/variant scale — so there's no recipe-level `variants` block to extend via `panux add aspect-ratio` (that command isn't built yet — see [Get Started](/docs/get-started#cli)). To change the *default* ratio for every unstyled usage in your app, wrap it:
 
 ```tsx
 function Thumbnail(props: AspectRatioProps) {

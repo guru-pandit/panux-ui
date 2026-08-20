@@ -1,11 +1,16 @@
-import { Placeholder, ThemeProvider, version } from '@panux-ui/react';
+import { Container, Heading, Stack, Text, ThemeProvider } from '@panux-ui/react';
 
 export function App() {
   return (
     <ThemeProvider>
-      <h1>Panux UI Playground</h1>
-      <p>Phase 1 scaffold — @panux-ui/react placeholder version {version}.</p>
-      <Placeholder />
+      <Container size="md" style={{ paddingTop: 48, paddingBottom: 48 }}>
+        <Stack gap="md">
+          <Heading level={1} size="xl">
+            Panux UI Playground
+          </Heading>
+          <Text color="muted">Live dev sandbox for @panux-ui/react components.</Text>
+        </Stack>
+      </Container>
     </ThemeProvider>
   );
 }

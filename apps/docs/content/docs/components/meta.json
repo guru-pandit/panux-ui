@@ -1,0 +1,23 @@
+{
+  "title": "Components",
+  "root": true,
+  "pages": [
+    "index",
+    "---Layout---",
+    "aspect-ratio",
+    "bleed",
+    "box",
+    "center",
+    "container",
+    "flex",
+    "float",
+    "grid",
+    "group",
+    "simple-grid",
+    "stack",
+    "wrap",
+    "---Typography---",
+    "heading",
+    "text"
+  ]
+}

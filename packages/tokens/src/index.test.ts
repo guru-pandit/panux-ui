@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colorVars, staticVars, themeClassName } from './index';
+import { colorVars, primitiveScale, staticVars, themeClassName } from './index';
 
 describe('@panux-ui/tokens', () => {
   it('exposes a color contract of CSS var references', () => {
@@ -15,5 +15,115 @@ describe('@panux-ui/tokens', () => {
 
   it('exposes the literal theme root class name', () => {
     expect(themeClassName).toBe('panux-ui-theme');
+  });
+
+  // --- Phase 2 Typography Step 0 additions — one assertion per new contract
+  // branch, each a var() reference and non-empty (see .claude/context/architecture.md
+  // §Design Token System / staticVars.css.ts's tier-split comment). ---
+
+  it('exposes font.letterSpacing.* as CSS var references', () => {
+    for (const step of ['tighter', 'tight', 'normal', 'wide'] as const) {
+      const value = staticVars.font.letterSpacing[step];
+      expect(typeof value).toBe('string');
+      expect(value.length).toBeGreaterThan(0);
+      expect(value).toContain('var(');
+    }
+  });
+
+  it('exposes top-level measure.* as CSS var references (not nested under font)', () => {
+    for (const step of ['narrow', 'default', 'wide'] as const) {
+      const value = staticVars.measure[step];
+      expect(typeof value).toBe('string');
+      expect(value.length).toBeGreaterThan(0);
+      expect(value).toContain('var(');
+    }
+    expect((staticVars.font as Record<string, unknown>).measure).toBeUndefined();
+  });
+
+  it('exposes top-level focusRing.width/offset as CSS var references', () => {
+    expect(typeof staticVars.focusRing.width).toBe('string');
+    expect(staticVars.focusRing.width).toContain('var(');
+    expect(typeof staticVars.focusRing.offset).toBe('string');
+    expect(staticVars.focusRing.offset).toContain('var(');
+  });
+
+  it('adds fontSize.4xl without touching xs–3xl (additive-only)', () => {
+    expect(typeof staticVars.font.size['4xl']).toBe('string');
+    expect(staticVars.font.size['4xl']).toContain('var(');
+  });
+
+  it('adds lineHeight.snug without touching tight/normal/relaxed (additive-only)', () => {
+    expect(typeof staticVars.font.lineHeight.snug).toBe('string');
+    expect(staticVars.font.lineHeight.snug).toContain('var(');
+  });
+
+  // Regression pin — the *raw primitive* values (not the generated var()
+  // references) for every pre-existing fontSize/lineHeight step, so a future
+  // edit can't silently revalue one while adding something new nearby.
+  it('pins pre-existing fontSize primitive values unchanged', () => {
+    expect(primitiveScale.fontSize).toMatchObject({
+      xs: '0.75rem',
+      sm: '0.875rem',
+      md: '1rem',
+      lg: '1.125rem',
+      xl: '1.25rem',
+      '2xl': '1.5rem',
+      '3xl': '1.875rem',
+    });
+  });
+
+  it('pins pre-existing lineHeight primitive values unchanged', () => {
+    expect(primitiveScale.lineHeight).toMatchObject({
+      tight: '1.2',
+      normal: '1.5',
+      relaxed: '1.7',
+    });
+  });
+});
+
+// --- Phase 2 (Typography) Step 0 review fix pass — cross-contract CSS
+// var()-name uniqueness regression guard (see the code-review finding this
+// closes). `colorVars` and `staticVars` are two separate `createGlobalTheme`
+// contracts (semantic/colorVars.css.ts, semantic/staticVars.css.ts) that both
+// flatten into the same `--panux-*` custom-property namespace on
+// `.panux-ui-theme` — nothing in vanilla-extract enforces uniqueness *across*
+// two different contracts (only within one). `focusRing` is a near-miss
+// already: `colorVars.focusRing` -> `--panux-focusring`, while
+// `staticVars.focusRing.width` -> `--panux-focusring-width` — different
+// today, but one character away from a real collision if either contract's
+// key path ever shifts. packages/react got a real build-output guard test
+// for its own (structurally different) collision risk — see
+// packages/react/scripts/verify-css-scoping.test.ts — this is the
+// packages/tokens-side equivalent: walk both contracts' `var(--panux-*)`
+// string values and assert no generated custom-property name is produced by
+// both. If a future edit ever renames/adds a key path that collides (e.g.
+// staticVars grows a `focusRing` -> `--panux-focusring` alias, or colorVars
+// grows a `focusRing.width`), this test starts failing with the colliding
+// name(s) listed — that's the regression this guards against; today's state
+// is clean (verified manually during review: 117 vars, 0 duplicates).
+describe('@panux-ui/tokens — cross-contract CSS variable name uniqueness', () => {
+  function collectVarNames(value: unknown, out: string[] = []): string[] {
+    if (typeof value === 'string') {
+      const match = /^var\((--[a-zA-Z0-9-]+)\)$/.exec(value);
+      if (match) out.push(match[1]!);
+    } else if (value && typeof value === 'object') {
+      for (const nested of Object.values(value)) collectVarNames(nested, out);
+    }
+    return out;
+  }
+
+  it('emits no --panux-* var() name shared between colorVars and staticVars', () => {
+    const colorVarNames = collectVarNames(colorVars);
+    const staticVarNames = collectVarNames(staticVars);
+
+    // Sanity check that this test is actually exercising real output, not
+    // silently walking an empty/malformed object.
+    expect(colorVarNames.length).toBeGreaterThan(0);
+    expect(staticVarNames.length).toBeGreaterThan(0);
+
+    const seen = new Set(colorVarNames);
+    const collisions = staticVarNames.filter((name) => seen.has(name));
+
+    expect(collisions).toEqual([]);
   });
 });

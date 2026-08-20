@@ -16,6 +16,8 @@ import {
   Text,
   Wrap,
 } from '@panux-ui/react';
+import { colorVars } from '@panux-ui/tokens';
+import Link from 'next/link';
 import { Example } from './Example';
 
 function Swatch({ label }: { label: string }) {
@@ -24,7 +26,11 @@ function Swatch({ label }: { label: string }) {
       style={{
         padding: '10px 16px',
         background: 'var(--panux-accent-solid)',
-        color: 'var(--panux-fg-onAccent)',
+        // `colorVars.fg.onAccent` (not a hand-typed `var(--panux-fg-onAccent)`
+        // string) so a typo in the token name is a TypeScript error instead
+        // of a silently-dropped CSS declaration — see CLAUDE.md's onAccent
+        // casing bug fix.
+        color: colorVars.fg.onAccent,
         borderRadius: 'var(--panux-radius-sm)',
         fontSize: 13,
       }}
@@ -59,7 +65,7 @@ function AspectRatioSwatch() {
 
 export function AspectRatioUsageExample() {
   return (
-    <Example code={`<AspectRatio ratio={16 / 9}>\n  <img src="/photo.jpg" alt="" />\n</AspectRatio>`}>
+    <Example>
       <div style={{ width: 280 }}>
         <AspectRatio ratio={16 / 9}>
           <AspectRatioSwatch />
@@ -77,9 +83,7 @@ export function AspectRatioRatioExample() {
     { label: '21 / 9', value: 21 / 9 },
   ] as const;
   return (
-    <Example
-      code={ratios.map(({ label }) => `<AspectRatio ratio={${label}}>...</AspectRatio>`).join('\n')}
-    >
+    <Example>
       {ratios.map(({ label, value }) => (
         <div key={label} style={{ width: 200 }}>
           <Text size="xs" color="muted">
@@ -100,7 +104,7 @@ export function AspectRatioRatioExample() {
 
 export function TextUsageExample() {
   return (
-    <Example code={`<Text size="sm" color="muted">\n  Helper text.\n</Text>`}>
+    <Example>
       <Text size="sm" color="muted">
         Helper text.
       </Text>
@@ -110,11 +114,7 @@ export function TextUsageExample() {
 
 export function TextSizesExample() {
   return (
-    <Example
-      code={(['xs', 'sm', 'md', 'lg', 'xl'] as const)
-        .map((size) => `<Text size="${size}">The container for your interface.</Text>`)
-        .join('\n')}
-    >
+    <Example>
       {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((size) => (
         <Text key={size} size={size}>
           The container for your interface.
@@ -126,11 +126,7 @@ export function TextSizesExample() {
 
 export function TextWeightsExample() {
   return (
-    <Example
-      code={(['regular', 'medium', 'semibold', 'bold'] as const)
-        .map((weight) => `<Text weight="${weight}">The container for your interface.</Text>`)
-        .join('\n')}
-    >
+    <Example>
       {(['regular', 'medium', 'semibold', 'bold'] as const).map((weight) => (
         <Text key={weight} weight={weight}>
           The container for your interface.
@@ -142,11 +138,7 @@ export function TextWeightsExample() {
 
 export function TextColorsExample() {
   return (
-    <Example
-      code={(['default', 'muted', 'accent', 'danger'] as const)
-        .map((color) => `<Text color="${color}">The container for your interface.</Text>`)
-        .join('\n')}
-    >
+    <Example>
       {(['default', 'muted', 'accent', 'danger'] as const).map((color) => (
         <Text key={color} color={color}>
           The container for your interface.
@@ -162,7 +154,7 @@ export function TextColorsExample() {
 
 export function HeadingUsageExample() {
   return (
-    <Example code={`<Heading level={1} size="xl">\n  Page title\n</Heading>`}>
+    <Example>
       <Heading level={1} size="xl">
         Page title
       </Heading>
@@ -172,9 +164,7 @@ export function HeadingUsageExample() {
 
 export function HeadingLevelsExample() {
   return (
-    <Example
-      code={([1, 2, 3, 4, 5, 6] as const).map((level) => `<Heading level={${level}}>Heading level ${level}</Heading>`).join('\n')}
-    >
+    <Example>
       <Stack gap="sm">
         {([1, 2, 3, 4, 5, 6] as const).map((level) => (
           <Heading key={level} level={level}>
@@ -188,9 +178,7 @@ export function HeadingLevelsExample() {
 
 export function HeadingSizesExample() {
   return (
-    <Example
-      code={(['sm', 'md', 'lg', 'xl'] as const).map((size) => `<Heading level={2} size="${size}">Heading</Heading>`).join('\n')}
-    >
+    <Example>
       <Stack gap="sm">
         {(['sm', 'md', 'lg', 'xl'] as const).map((size) => (
           <Heading key={size} level={2} size={size}>
@@ -204,11 +192,7 @@ export function HeadingSizesExample() {
 
 export function HeadingWeightsExample() {
   return (
-    <Example
-      code={(['semibold', 'bold'] as const)
-        .map((weight) => `<Heading level={2} weight="${weight}">Heading</Heading>`)
-        .join('\n')}
-    >
+    <Example>
       <Stack gap="sm">
         {(['semibold', 'bold'] as const).map((weight) => (
           <Heading key={weight} level={2} weight={weight}>
@@ -222,11 +206,7 @@ export function HeadingWeightsExample() {
 
 export function HeadingColorsExample() {
   return (
-    <Example
-      code={(['default', 'muted', 'accent'] as const)
-        .map((color) => `<Heading level={2} color="${color}">Heading</Heading>`)
-        .join('\n')}
-    >
+    <Example>
       <Stack gap="sm">
         {(['default', 'muted', 'accent'] as const).map((color) => (
           <Heading key={color} level={2} color={color}>
@@ -244,7 +224,7 @@ export function HeadingColorsExample() {
 
 export function StackUsageExample() {
   return (
-    <Example code={`<Stack direction="horizontal" gap="md" align="center">\n  <Avatar />\n  <Text>Name</Text>\n</Stack>`}>
+    <Example>
       <Stack direction="horizontal" gap="md" align="center">
         <Swatch label="Avatar" />
         <Text>Name</Text>
@@ -255,9 +235,7 @@ export function StackUsageExample() {
 
 export function StackDirectionExample() {
   return (
-    <Example
-      code={`<Stack direction="vertical">...</Stack>\n<Stack direction="horizontal">...</Stack>`}
-    >
+    <Example>
       {(['vertical', 'horizontal'] as const).map((direction) => (
         <Stack key={direction} direction={direction} gap="sm">
           <Swatch label="One" />
@@ -271,7 +249,7 @@ export function StackDirectionExample() {
 
 export function StackGapExample() {
   return (
-    <Example code={(['none', 'sm', 'md', 'lg'] as const).map((gap) => `<Stack direction="horizontal" gap="${gap}">...</Stack>`).join('\n')}>
+    <Example>
       <Stack gap="lg">
         {(['none', 'sm', 'md', 'lg'] as const).map((gap) => (
           <Stack key={gap} direction="horizontal" gap={gap}>
@@ -288,25 +266,133 @@ export function StackGapExample() {
 // Container
 // ---------------------------------------------------------------------------
 
+function ContainerSwatch({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      style={{
+        background: 'var(--panux-accent-bg)',
+        // Explicit pairing for `--panux-accent-bg` (status.accent[2]) rather
+        // than inheriting ambient text color — the accent/text pair is the
+        // one packages/tokens actually designed together (see
+        // colorVars.css.ts's `accent.text: status.accent[10]`, also used by
+        // PageHeaderControls' beta badge). Without this, the swatch inherits
+        // whatever unsynced color sits above it in the DOM (see
+        // app/layout.tsx's "Two theme systems" comment).
+        color: 'var(--panux-accent-text)',
+        border: '1px dashed var(--panux-accent-border)',
+        padding: 12,
+        fontSize: 13,
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function ContainerUsageExample() {
   return (
-    <Example code={`<Container size="md">\n  Page content\n</Container>`}>
+    <Example>
+      <Container size="md">
+        <ContainerSwatch>Page content</ContainerSwatch>
+      </Container>
+    </Example>
+  );
+}
+
+export function ContainerSizesExample() {
+  return (
+    <Example>
       <Stack gap="sm" style={{ width: '100%' }}>
         {(['sm', 'md', 'lg', 'xl', 'full'] as const).map((size) => (
-          <Container
-            key={size}
-            size={size}
+          <Container key={size} size={size}>
+            <ContainerSwatch>size=&quot;{size}&quot;</ContainerSwatch>
+          </Container>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function ContainerGuttersExample() {
+  return (
+    <Example>
+      <Container size="sm" style={{ background: 'var(--panux-bg-subtle)' }}>
+        <Stack gap="sm">
+          {/* Same explicit accent-bg/accent-text pairing as ContainerSwatch
+              above — see that function's comment; this is a separate inline
+              swatch, not a ContainerSwatch instance, so it needs the same
+              fix applied directly rather than inherited. */}
+          <div style={{ background: 'var(--panux-accent-bg)', color: 'var(--panux-accent-text)', padding: 8, fontSize: 13 }}>
+            Regular content sits inside the gutter (space.4 inline padding).
+          </div>
+          <Bleed>
+            <div style={{ background: 'var(--panux-accent-solid)', color: colorVars.fg.onAccent, padding: 8, fontSize: 13 }}>
+              Bleed cancels the container&apos;s inline padding — full width.
+            </div>
+          </Bleed>
+        </Stack>
+      </Container>
+    </Example>
+  );
+}
+
+export function ContainerAsChildExample() {
+  return (
+    <Example>
+      <Stack gap="sm" style={{ width: '100%' }}>
+        <Container as="section" size="sm">
+          <ContainerSwatch>{'as="section"'}</ContainerSwatch>
+        </Container>
+        <Container asChild size="sm">
+          <Link
+            href="/docs/components/container"
             style={{
+              display: 'block',
+              width: '100%',
+              boxSizing: 'border-box',
               background: 'var(--panux-accent-bg)',
               border: '1px dashed var(--panux-accent-border)',
               padding: 12,
               fontSize: 13,
+              color: 'var(--panux-accent-text)',
             }}
           >
-            size=&quot;{size}&quot;
-          </Container>
-        ))}
+            asChild → renders a real &lt;a&gt;
+          </Link>
+        </Container>
       </Stack>
+    </Example>
+  );
+}
+
+export function ContainerStylingExample() {
+  return (
+    <Example>
+      <Container
+        size="sm"
+        style={{ paddingLeft: 'var(--panux-space-2)', paddingRight: 'var(--panux-space-2)' }}
+      >
+        <ContainerSwatch>inline style override — tighter gutter</ContainerSwatch>
+      </Container>
+    </Example>
+  );
+}
+
+export function ContainerCompositionExample() {
+  return (
+    <Example>
+      <Box as="main" style={{ width: '100%', background: 'var(--panux-bg-subtle)' }}>
+        <Container size="sm" style={{ paddingTop: 16, paddingBottom: 16 }}>
+          <Stack gap="sm">
+            <Heading level={2} size="md">
+              Page title
+            </Heading>
+            <Text size="sm" color="muted">
+              Page content.
+            </Text>
+          </Stack>
+        </Container>
+      </Box>
     </Example>
   );
 }
@@ -317,7 +403,7 @@ export function ContainerUsageExample() {
 
 export function CenterUsageExample() {
   return (
-    <Example code={`<Center style={{ width: 200, height: 100 }}>\n  <Swatch />\n</Center>`}>
+    <Example>
       <Center style={{ width: 200, height: 100, background: 'var(--panux-accent-bg)', borderRadius: 'var(--panux-radius-sm)' }}>
         <Swatch label="centered" />
       </Center>
@@ -331,7 +417,7 @@ export function CenterUsageExample() {
 
 export function BoxUsageExample() {
   return (
-    <Example code={`<Box as="section" data-testid="panel">\n  content\n</Box>`}>
+    <Example>
       <Box
         as="section"
         style={{
@@ -350,11 +436,7 @@ export function BoxUsageExample() {
 
 export function BoxAsExample() {
   return (
-    <Example
-      code={(['div', 'section', 'article', 'span'] as const)
-        .map((tag) => `<Box as="${tag}">...</Box>`)
-        .join('\n')}
-    >
+    <Example>
       {(['div', 'section', 'article', 'span'] as const).map((tag) => (
         <Box
           key={tag}
@@ -380,7 +462,7 @@ export function BoxAsExample() {
 
 export function FlexUsageExample() {
   return (
-    <Example code={`<Flex gap="md" align="center">\n  <Avatar />\n  <Text>Name</Text>\n</Flex>`}>
+    <Example>
       <Flex gap="md" align="center">
         <Swatch label="Avatar" />
         <Text>Name</Text>
@@ -391,11 +473,7 @@ export function FlexUsageExample() {
 
 export function FlexDirectionExample() {
   return (
-    <Example
-      code={(['row', 'column', 'row-reverse', 'column-reverse'] as const)
-        .map((direction) => `<Flex direction="${direction}">...</Flex>`)
-        .join('\n')}
-    >
+    <Example>
       <Stack gap="md">
         {(['row', 'column', 'row-reverse', 'column-reverse'] as const).map((direction) => (
           <Stack key={direction} gap="sm" direction="horizontal" align="center">
@@ -416,11 +494,7 @@ export function FlexDirectionExample() {
 
 export function FlexJustifyExample() {
   return (
-    <Example
-      code={(['start', 'center', 'end', 'between', 'around', 'evenly'] as const)
-        .map((justify) => `<Flex justify="${justify}">...</Flex>`)
-        .join('\n')}
-    >
+    <Example>
       <Stack gap="sm" style={{ width: '100%' }}>
         {(['start', 'center', 'end', 'between', 'around', 'evenly'] as const).map((justify) => (
           <Flex
@@ -459,7 +533,7 @@ function GridCell({ label }: { label: string }) {
 
 export function GridUsageExample() {
   return (
-    <Example code={`<Grid columns={3} gap="md">\n  <div>1</div>\n  <div>2</div>\n  <div>3</div>\n</Grid>`}>
+    <Example>
       <Grid columns={3} gap="md" style={{ width: '100%' }}>
         {[1, 2, 3, 4, 5, 6].map((n) => (
           <GridCell key={n} label={String(n)} />
@@ -471,9 +545,7 @@ export function GridUsageExample() {
 
 export function GridColumnsExample() {
   return (
-    <Example
-      code={([2, 3, 4] as const).map((columns) => `<Grid columns={${columns}}>...</Grid>`).join('\n')}
-    >
+    <Example>
       <Stack gap="md" style={{ width: '100%' }}>
         {([2, 3, 4] as const).map((columns) => (
           <Grid key={columns} columns={columns} gap="sm" style={{ width: '100%' }}>
@@ -493,7 +565,7 @@ export function GridColumnsExample() {
 
 export function SimpleGridUsageExample() {
   return (
-    <Example code={`<SimpleGrid columns={3} gap="md">\n  <div>1</div>\n  <div>2</div>\n  <div>3</div>\n</SimpleGrid>`}>
+    <Example>
       <SimpleGrid columns={3} gap="md" style={{ width: '100%' }}>
         {[1, 2, 3, 4, 5, 6].map((n) => (
           <GridCell key={n} label={String(n)} />
@@ -505,11 +577,7 @@ export function SimpleGridUsageExample() {
 
 export function SimpleGridColumnsExample() {
   return (
-    <Example
-      code={([2, 3, 4] as const)
-        .map((columns) => `<SimpleGrid columns={${columns}}>...</SimpleGrid>`)
-        .join('\n')}
-    >
+    <Example>
       <Stack gap="md" style={{ width: '100%' }}>
         {([2, 3, 4] as const).map((columns) => (
           <SimpleGrid key={columns} columns={columns} gap="sm" style={{ width: '100%' }}>
@@ -533,7 +601,7 @@ function Chip({ label }: { label: string }) {
       style={{
         padding: '6px 12px',
         background: 'var(--panux-accent-solid)',
-        color: 'var(--panux-fg-onAccent)',
+        color: colorVars.fg.onAccent,
         borderRadius: 999,
         fontSize: 13,
       }}
@@ -545,7 +613,7 @@ function Chip({ label }: { label: string }) {
 
 export function GroupUsageExample() {
   return (
-    <Example code={`<Group>\n  <Button>Cancel</Button>\n  <Button>Save</Button>\n</Group>`}>
+    <Example>
       <Group>
         <Chip label="Cancel" />
         <Chip label="Save" />
@@ -556,7 +624,7 @@ export function GroupUsageExample() {
 
 export function GroupGapExample() {
   return (
-    <Example code={(['none', 'sm', 'md', 'lg'] as const).map((gap) => `<Group gap="${gap}">...</Group>`).join('\n')}>
+    <Example>
       <Stack gap="md">
         {(['none', 'sm', 'md', 'lg'] as const).map((gap) => (
           <Group key={gap} gap={gap}>
@@ -577,7 +645,7 @@ const wrapTags = ['React', 'TypeScript', 'Vanilla Extract', 'Accessibility', 'De
 
 export function WrapUsageExample() {
   return (
-    <Example code={`<Wrap gap="sm">\n  <Tag>React</Tag>\n  <Tag>TypeScript</Tag>\n  ...\n</Wrap>`}>
+    <Example>
       <Wrap gap="sm" style={{ maxWidth: 280 }}>
         {wrapTags.map((tag) => (
           <Chip key={tag} label={tag} />
@@ -589,7 +657,7 @@ export function WrapUsageExample() {
 
 export function WrapGapExample() {
   return (
-    <Example code={(['none', 'sm', 'md', 'lg'] as const).map((gap) => `<Wrap gap="${gap}">...</Wrap>`).join('\n')}>
+    <Example>
       <Stack gap="md">
         {(['none', 'sm', 'md', 'lg'] as const).map((gap) => (
           <Wrap key={gap} gap={gap} style={{ maxWidth: 240 }}>
@@ -609,9 +677,9 @@ export function WrapGapExample() {
 
 export function BleedUsageExample() {
   return (
-    <Example code={`<Box style={{ padding: 24 }}>\n  <Bleed>Full-bleed content</Bleed>\n</Box>`}>
+    <Example>
       <Box style={{ padding: 24, background: 'var(--panux-bg-subtle)', width: '100%' }}>
-        <Bleed style={{ background: 'var(--panux-accent-solid)', color: 'var(--panux-fg-onAccent)', padding: 12, fontSize: 13 }}>
+        <Bleed style={{ background: 'var(--panux-accent-solid)', color: colorVars.fg.onAccent, padding: 12, fontSize: 13 }}>
           Full-bleed content
         </Bleed>
       </Box>
@@ -621,15 +689,13 @@ export function BleedUsageExample() {
 
 export function BleedInlineExample() {
   return (
-    <Example
-      code={(['none', 'sm', 'md', 'lg'] as const).map((inline) => `<Bleed inline="${inline}">...</Bleed>`).join('\n')}
-    >
+    <Example>
       <Stack gap="md" style={{ width: '100%' }}>
         {(['none', 'sm', 'md', 'lg'] as const).map((inline) => (
           <Box key={inline} style={{ padding: 24, background: 'var(--panux-bg-subtle)', width: '100%' }}>
             <Bleed
               inline={inline}
-              style={{ background: 'var(--panux-accent-solid)', color: 'var(--panux-fg-onAccent)', padding: 12, fontSize: 13 }}
+              style={{ background: 'var(--panux-accent-solid)', color: colorVars.fg.onAccent, padding: 12, fontSize: 13 }}
             >
               inline=&quot;{inline}&quot;
             </Bleed>
@@ -677,7 +743,7 @@ function FloatDot() {
 
 export function FloatUsageExample() {
   return (
-    <Example code={`<Box style={{ position: 'relative' }}>\n  <Avatar />\n  <Float placement="top-end">\n    <StatusDot />\n  </Float>\n</Box>`}>
+    <Example>
       <FloatAnchor>
         <Float placement="top-end">
           <FloatDot />
@@ -689,11 +755,7 @@ export function FloatUsageExample() {
 
 export function FloatPlacementExample() {
   return (
-    <Example
-      code={(['top-start', 'top-end', 'bottom-start', 'bottom-end'] as const)
-        .map((placement) => `<Float placement="${placement}">...</Float>`)
-        .join('\n')}
-    >
+    <Example>
       {(['top-start', 'top-end', 'bottom-start', 'bottom-end'] as const).map((placement) => (
         <FloatAnchor key={placement}>
           <Float placement={placement}>

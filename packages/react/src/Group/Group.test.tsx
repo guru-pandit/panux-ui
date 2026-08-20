@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Group } from './Group';
+import { expectClassPrefix } from '../test-utils';
 
 describe('Group', () => {
   it('renders a div by default', () => {
@@ -12,9 +13,9 @@ describe('Group', () => {
   it('applies the default variants', () => {
     render(<Group data-testid="g">content</Group>);
     const el = screen.getByTestId('g');
-    expect(el).toHaveClass('panux-gap-sm');
-    expect(el).toHaveClass('panux-align-center');
-    expect(el).toHaveClass('panux-wrap-false');
+    expectClassPrefix(el, 'panux-gap-sm');
+    expectClassPrefix(el, 'panux-align-center');
+    expectClassPrefix(el, 'panux-wrap-false');
   });
 
   it('applies explicit variants', () => {
@@ -24,9 +25,9 @@ describe('Group', () => {
       </Group>,
     );
     const el = screen.getByTestId('g');
-    expect(el).toHaveClass('panux-gap-lg');
-    expect(el).toHaveClass('panux-align-start');
-    expect(el).toHaveClass('panux-wrap-true');
+    expectClassPrefix(el, 'panux-gap-lg');
+    expectClassPrefix(el, 'panux-align-start');
+    expectClassPrefix(el, 'panux-wrap-true');
   });
 
   it('renders as a different element via `as`', () => {

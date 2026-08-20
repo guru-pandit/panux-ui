@@ -1,0 +1,162 @@
+/*
+ * /docs/components index card grid — responsive 4/3/2/1 columns at
+ * xl/lg/md/sm per .claude/context/docs-page-pattern.md §2. Breakpoints are
+ * literal px (no breakpoint token scale in @panux-ui/tokens yet — same
+ * documented gap as Container.css.ts's maxWidth steps; promote both
+ * together if/when a breakpoint scale lands).
+ *
+ * Focus ring: this file reads `--panux-focusring*` directly instead of
+ * importing @panux-ui/react's internal `styles/focusRing.css.ts` — that
+ * file is deliberately NOT exported from the package (see
+ * .claude/context/coding-standards.md §File Structure), so apps/docs, like
+ * any other consumer, can only reach the ring via its public CSS variables.
+ * Do not "fix" this by exporting focusRing.css.ts from the package barrel.
+ */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: var(--panux-space-4);
+}
+
+@media (min-width: 640px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  background: var(--panux-bg-canvas);
+  transition: border-color var(--panux-duration-fast) var(--panux-easing-standard);
+}
+
+.card:hover {
+  border-color: var(--panux-accent-border);
+}
+
+.card:focus-visible {
+  outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  outline-offset: var(--panux-focusring-offset);
+}
+
+.thumbnail {
+  aspect-ratio: 16 / 10;
+  background: var(--panux-bg-subtle);
+  border-bottom: 1px solid var(--panux-border-default);
+}
+
+.body {
+  padding: var(--panux-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--panux-space-1);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--panux-font-size-md);
+  font-weight: var(--panux-font-weight-semibold);
+  color: var(--panux-fg-default);
+}
+
+.description {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-muted);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--panux-space-2);
+  align-items: center;
+  margin-bottom: var(--panux-space-6);
+}
+
+.searchInput {
+  flex: 1 1 240px;
+  padding: var(--panux-space-2) var(--panux-space-3);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-sm);
+  background: var(--panux-bg-canvas);
+  color: var(--panux-fg-default);
+  font-size: var(--panux-font-size-sm);
+}
+
+.searchInput:focus-visible {
+  outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  outline-offset: var(--panux-focusring-offset);
+}
+
+.categorySelect {
+  padding: var(--panux-space-2) var(--panux-space-3);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-sm);
+  background: var(--panux-bg-canvas);
+  color: var(--panux-fg-default);
+  font-size: var(--panux-font-size-sm);
+}
+
+.categorySelect:focus-visible {
+  outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  outline-offset: var(--panux-focusring-offset);
+}
+
+.empty {
+  color: var(--panux-fg-muted);
+  font-size: var(--panux-font-size-sm);
+  padding: var(--panux-space-6) 0;
+  /* Explicit background rather than inheriting the ambient container's —
+     this element renders directly inside Fumadocs' DocsPage, whose own
+     `bg-fd-background` is not wired to this project's ThemeProvider (see
+     app/layout.tsx's "Two theme systems" comment). `--panux-fg-muted` is
+     only contrast-verified against `--panux-bg-canvas` (see
+     packages/tokens/src/primitives/colors.test.ts), so this element must
+     supply that exact background itself instead of trusting Fumadocs'
+     unsynced one underneath it. Same fix as PageHeaderControls.module.css's
+     `.link` — this is the third symptom location of the same structural gap
+     (PageHeaderControls, ContainerSwatch/ContainerGuttersExample, and now
+     this dark+empty-search state); deliberately scoped to this component,
+     not a fix to the ambient theme wiring — see .claude/PROGRESS.md's
+     carried open items. */
+  background-color: var(--panux-bg-canvas);
+}
+
+/*
+ * Standard visually-hidden pattern (WebAIM's, not the deprecated
+ * `clip: rect(...)` shorthand alone) — content is announced by screen
+ * readers but never visible or hit-testable. Used for the search/category
+ * filter's `<label>`s, whose visible affordance is the input's placeholder,
+ * not a rendered label.
+ */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

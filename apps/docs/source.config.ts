@@ -1,8 +1,44 @@
 import { defineConfig, defineDocs } from 'fumadocs-mdx/config';
+import { pageSchema } from 'fumadocs-core/source/schema';
+import { z } from 'zod';
 import { panuxShikiDark, panuxShikiLight } from './lib/shiki-theme';
+
+/**
+ * Extends Fumadocs' default page frontmatter schema with the fields
+ * apps/docs/app/components/PageHeaderControls.tsx renders — a status badge
+ * and Source/Recipe/Storybook links — per
+ * .claude/context/docs-page-pattern.md §3.1/§3.5. All four are optional so
+ * non-component pages (get-started, styling, theming, the components index)
+ * don't need to set them. `zod` is a direct dependency here even though
+ * apps/docs doesn't otherwise use it at runtime — it's already resolved in
+ * the workspace lockfile as fumadocs-core's own peer dependency (same
+ * 4.4.3), so declaring it explicitly adds no new supply-chain surface, only
+ * makes `pageSchema.extend()` importable under pnpm's strict isolation.
+ */
+const pageSchemaWithControls = pageSchema.extend({
+  status: z.enum(['stable', 'beta', 'experimental']).optional(),
+  // `z.httpUrl()` — these three are interpolated straight into an `href` in
+  // PageHeaderControls.tsx with no further validation, so the schema is the
+  // only gate standing between frontmatter and that `href`. Plain
+  // `z.string().url()` only validates that the value parses as *some* URL —
+  // it still accepts `javascript:`/`data:` URIs, which `z.httpUrl()` rejects
+  // by construction (it checks the URL's protocol against zod's own
+  // `/^https?$/` regex — see node_modules/zod/v4/core/regexes.ts's
+  // `httpProtocol`). A malformed or non-http(s) value fails the MDX build,
+  // not silently render a broken/unsafe link. This is still a build-time
+  // check on repo-authored frontmatter, not a sanitizer for user input — see
+  // .claude/context/security-baseline.md for the docs site's actual
+  // user-input risk surface (the live playground sandbox).
+  source: z.httpUrl().optional(),
+  recipe: z.httpUrl().optional(),
+  storybook: z.httpUrl().optional(),
+});
 
 export const docs = defineDocs({
   dir: 'content/docs',
+  docs: {
+    schema: pageSchemaWithControls,
+  },
 });
 
 /**

@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Grid } from './Grid';
+import { expectClassPrefix } from '../test-utils';
 
 describe('Grid', () => {
   it('renders a div by default', () => {
@@ -12,8 +13,8 @@ describe('Grid', () => {
   it('applies gap=md and align=stretch by default', () => {
     render(<Grid data-testid="g">content</Grid>);
     const el = screen.getByTestId('g');
-    expect(el).toHaveClass('panux-gap-md');
-    expect(el).toHaveClass('panux-align-stretch');
+    expectClassPrefix(el, 'panux-gap-md');
+    expectClassPrefix(el, 'panux-align-stretch');
   });
 
   it('applies explicit gap/align variants', () => {
@@ -23,8 +24,8 @@ describe('Grid', () => {
       </Grid>,
     );
     const el = screen.getByTestId('g');
-    expect(el).toHaveClass('panux-gap-lg');
-    expect(el).toHaveClass('panux-align-center');
+    expectClassPrefix(el, 'panux-gap-lg');
+    expectClassPrefix(el, 'panux-align-center');
   });
 
   it('applies `columns` as an inline gridTemplateColumns style', () => {

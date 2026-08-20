@@ -3,10 +3,13 @@ import {
   duration,
   durationReducedMotion,
   easing,
+  focusRing,
   fontFamily,
   fontSize,
   fontWeight,
+  letterSpacing,
   lineHeight,
+  measure,
   radii,
   shadows,
   space,
@@ -16,6 +19,23 @@ import {
 /**
  * Mode-independent tokens (same in light/dark/contrast) — applied once to
  * `.panux-ui-theme` rather than per `data-theme`, unlike colorVars.css.ts.
+ *
+ * `font.letterSpacing` nests under `font` — sibling of `size`/`weight`/
+ * `lineHeight` — since it's a font property.
+ *
+ * `measure` is top-level, deliberately NOT nested under `font` — it's a
+ * layout max-width (readable line length), not a font property, even though
+ * it's typography-adjacent.
+ *
+ * `focusRing` here holds only `width`/`offset` (geometry), top-level,
+ * mirroring the top-level `focusRing` *color* key in
+ * semantic/colorVars.css.ts. The split is deliberate, not an oversight:
+ * `colorVars.focusRing` is theme-mode dependent (light/dark/contrast each
+ * pick a different accent step) so it lives in the per-mode color contract;
+ * width/offset don't vary by mode, so they live in this mode-independent
+ * contract instead. Do not unify these into one token — doing so would
+ * either hardcode a single color across all modes (breaking dark mode) or
+ * force geometry to be redeclared per mode for no reason.
  */
 export const staticVars = createGlobalTheme('.panux-ui-theme', {
   space,
@@ -29,7 +49,10 @@ export const staticVars = createGlobalTheme('.panux-ui-theme', {
     size: fontSize,
     weight: fontWeight,
     lineHeight,
+    letterSpacing,
   },
+  measure,
+  focusRing,
 });
 
 // prefers-reduced-motion: every duration collapses to near-instant so

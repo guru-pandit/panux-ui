@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Center } from './Center';
+import { expectClassPrefix } from '../test-utils';
 
 describe('Center', () => {
   it('renders a div by default', () => {
@@ -11,7 +12,7 @@ describe('Center', () => {
 
   it('applies the block (non-inline) variant by default', () => {
     render(<Center data-testid="c">content</Center>);
-    expect(screen.getByTestId('c')).toHaveClass('panux-inline-false');
+    expectClassPrefix(screen.getByTestId('c'), 'panux-inline-false');
   });
 
   it('applies the inline variant', () => {
@@ -20,7 +21,7 @@ describe('Center', () => {
         content
       </Center>,
     );
-    expect(screen.getByTestId('c')).toHaveClass('panux-inline-true');
+    expectClassPrefix(screen.getByTestId('c'), 'panux-inline-true');
   });
 
   it('renders as a different element via `as`', () => {

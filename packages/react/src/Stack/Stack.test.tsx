@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Stack } from './Stack';
+import { expectClassPrefix } from '../test-utils';
 
 describe('Stack', () => {
   it('renders a div by default', () => {
@@ -11,7 +12,7 @@ describe('Stack', () => {
 
   it('applies the vertical direction by default', () => {
     render(<Stack data-testid="stack">content</Stack>);
-    expect(screen.getByTestId('stack')).toHaveClass('panux-direction-vertical');
+    expectClassPrefix(screen.getByTestId('stack'), 'panux-direction-vertical');
   });
 
   it('applies the horizontal direction variant', () => {
@@ -20,7 +21,7 @@ describe('Stack', () => {
         content
       </Stack>,
     );
-    expect(screen.getByTestId('stack')).toHaveClass('panux-direction-horizontal');
+    expectClassPrefix(screen.getByTestId('stack'), 'panux-direction-horizontal');
   });
 
   it('applies gap/align/wrap variants', () => {
@@ -30,9 +31,9 @@ describe('Stack', () => {
       </Stack>,
     );
     const el = screen.getByTestId('stack');
-    expect(el).toHaveClass('panux-gap-lg');
-    expect(el).toHaveClass('panux-align-center');
-    expect(el).toHaveClass('panux-wrap-true');
+    expectClassPrefix(el, 'panux-gap-lg');
+    expectClassPrefix(el, 'panux-align-center');
+    expectClassPrefix(el, 'panux-wrap-true');
   });
 
   it('renders as a different element via `as`', () => {
@@ -63,6 +64,6 @@ describe('Stack', () => {
     );
     const el = screen.getByTestId('stack');
     expect(el).toHaveClass('custom');
-    expect(el).toHaveClass('panux-direction-vertical');
+    expectClassPrefix(el, 'panux-direction-vertical');
   });
 });

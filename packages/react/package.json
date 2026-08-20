@@ -15,9 +15,90 @@
       "require": "./dist/index.cjs"
     },
     "./styles.css": "./dist/index.css",
+    "./aspect-ratio": {
+      "types": "./dist/aspect-ratio.d.ts",
+      "import": "./dist/aspect-ratio.js",
+      "require": "./dist/aspect-ratio.cjs"
+    },
+    "./bleed": {
+      "types": "./dist/bleed.d.ts",
+      "import": "./dist/bleed.js",
+      "require": "./dist/bleed.cjs"
+    },
+    "./box": {
+      "types": "./dist/box.d.ts",
+      "import": "./dist/box.js",
+      "require": "./dist/box.cjs"
+    },
+    "./center": {
+      "types": "./dist/center.d.ts",
+      "import": "./dist/center.js",
+      "require": "./dist/center.cjs"
+    },
+    "./container": {
+      "types": "./dist/container.d.ts",
+      "import": "./dist/container.js",
+      "require": "./dist/container.cjs"
+    },
+    "./flex": {
+      "types": "./dist/flex.d.ts",
+      "import": "./dist/flex.js",
+      "require": "./dist/flex.cjs"
+    },
+    "./float": {
+      "types": "./dist/float.d.ts",
+      "import": "./dist/float.js",
+      "require": "./dist/float.cjs"
+    },
+    "./grid": {
+      "types": "./dist/grid.d.ts",
+      "import": "./dist/grid.js",
+      "require": "./dist/grid.cjs"
+    },
+    "./group": {
+      "types": "./dist/group.d.ts",
+      "import": "./dist/group.js",
+      "require": "./dist/group.cjs"
+    },
+    "./heading": {
+      "types": "./dist/heading.d.ts",
+      "import": "./dist/heading.js",
+      "require": "./dist/heading.cjs"
+    },
+    "./simple-grid": {
+      "types": "./dist/simple-grid.d.ts",
+      "import": "./dist/simple-grid.js",
+      "require": "./dist/simple-grid.cjs"
+    },
+    "./stack": {
+      "types": "./dist/stack.d.ts",
+      "import": "./dist/stack.js",
+      "require": "./dist/stack.cjs"
+    },
+    "./text": {
+      "types": "./dist/text.d.ts",
+      "import": "./dist/text.js",
+      "require": "./dist/text.cjs"
+    },
+    "./wrap": {
+      "types": "./dist/wrap.d.ts",
+      "import": "./dist/wrap.js",
+      "require": "./dist/wrap.cjs"
+    },
+    "./theme-provider": {
+      "types": "./dist/theme-provider.d.ts",
+      "import": "./dist/theme-provider.js",
+      "require": "./dist/theme-provider.cjs"
+    },
     "./package.json": "./package.json"
   },
-  "files": ["dist"],
+  "files": [
+    "dist",
+    "!dist/*.css",
+    "!dist/*.css.map",
+    "dist/index.css",
+    "dist/index.css.map"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",

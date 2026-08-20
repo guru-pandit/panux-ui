@@ -1,17 +1,9 @@
 /**
  * @panux-ui/react — the main styled component package.
- *
- * `Placeholder` is a Phase 1 scaffold placeholder proving the
- * package/build/Storybook wiring works end to end — it is not a real
- * component and carries none of the per-component deliverables required by
- * CLAUDE.md (no recipe, no variants, no a11y test). Delete it once the first
- * real component (Phase 5, starting with Button) lands.
  */
 export const version = '0.0.0';
-export { Placeholder } from './Placeholder';
 
-export { ThemeProvider, useTheme, type ThemeProviderProps } from './ThemeProvider/ThemeProvider';
-export { ThemeScript } from './ThemeProvider/ThemeScript';
+export { ThemeProvider, useTheme, type ThemeProviderProps, ThemeScript } from './ThemeProvider';
 
 export { AspectRatio, type AspectRatioProps } from './AspectRatio/AspectRatio';
 export { Bleed, type BleedProps } from './Bleed/Bleed';

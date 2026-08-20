@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Float } from './Float';
+import { expectClassPrefix } from '../test-utils';
 
 describe('Float', () => {
   it('renders a div by default', () => {
@@ -12,8 +13,8 @@ describe('Float', () => {
   it('applies top-end/sm by default', () => {
     render(<Float data-testid="f">content</Float>);
     const el = screen.getByTestId('f');
-    expect(el).toHaveClass('panux-placement-top-end');
-    expect(el).toHaveClass('panux-offset-sm');
+    expectClassPrefix(el, 'panux-placement-top-end');
+    expectClassPrefix(el, 'panux-offset-sm');
   });
 
   it('applies an explicit placement/offset', () => {
@@ -23,8 +24,8 @@ describe('Float', () => {
       </Float>,
     );
     const el = screen.getByTestId('f');
-    expect(el).toHaveClass('panux-placement-bottom-start');
-    expect(el).toHaveClass('panux-offset-lg');
+    expectClassPrefix(el, 'panux-placement-bottom-start');
+    expectClassPrefix(el, 'panux-offset-lg');
   });
 
   it('renders as a different element via `as`', () => {

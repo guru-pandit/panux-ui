@@ -1,0 +1,85 @@
+/*
+ * Header row for a docs page — status badge + Source/Recipe/Storybook links.
+ * See PageHeaderControls.tsx's header comment for the overall shape.
+ *
+ * Badge color is driven by a `data-status` attribute on the single `.badge`
+ * class (not a per-status class name) — see
+ * .claude/context/react-patterns.md §Data Attributes Over Class Names.
+ */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--panux-space-3);
+  margin: 0 0 var(--panux-space-4) 0;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  /* No border-width token scale exists yet (same documented gap as
+     Container.css.ts's maxWidth steps / typography.css.ts's borderLeftWidth —
+     see .claude/context/coding-standards.md) — 1px is the standard hairline
+     border used throughout apps/docs (e.g. ComponentsIndex.module.css's
+     `.card`), not a one-off literal invented for this component. Padding is
+     fully token-driven: vertical 2px has no exact scale step (space.1 is the
+     smallest, at 4px), so it's expressed as half of space.1 rather than a
+     bare literal. */
+  padding: calc(var(--panux-space-1) / 2) var(--panux-space-2);
+  font-size: var(--panux-font-size-xs);
+  font-weight: var(--panux-font-weight-medium);
+  border-radius: var(--panux-radius-full);
+  border: 1px solid;
+  text-transform: capitalize;
+}
+
+.badge[data-status='stable'] {
+  background: var(--panux-success-bg);
+  color: var(--panux-success-text);
+  border-color: var(--panux-success-border);
+}
+
+.badge[data-status='beta'] {
+  background: var(--panux-accent-bg);
+  color: var(--panux-accent-text);
+  border-color: var(--panux-accent-border);
+}
+
+.badge[data-status='experimental'] {
+  background: var(--panux-warning-bg);
+  color: var(--panux-warning-text);
+  border-color: var(--panux-warning-border);
+}
+
+.link {
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-muted);
+  /* Underlined by default rather than color-only, per WCAG 1.4.1 (Use of
+     Color) — links must not be distinguishable from surrounding text by
+     color alone. Matches ComponentsIndex.module.css's `.card`, which relies
+     on a border-color change instead because it's a block-level card, not
+     inline text; a text link needs the text-decoration treatment itself. */
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  /* Explicit background rather than inheriting the ambient container's —
+     this row renders directly inside Fumadocs' DocsPage, whose own
+     `bg-fd-background` is not wired to this project's ThemeProvider (see
+     app/layout.tsx's "Two theme systems" comment). `--panux-fg-muted` is
+     only contrast-verified against `--panux-bg-canvas` (see
+     packages/tokens/src/primitives/colors.test.ts), so this element must
+     supply that exact background itself instead of trusting Fumadocs'
+     unsynced one underneath it. Deliberately scoped to this component, not
+     a fix to the ambient theme wiring — see .claude/PROGRESS.md's carried
+     open items. */
+  background-color: var(--panux-bg-canvas);
+}
+
+.link:hover {
+  color: var(--panux-fg-default);
+}
+
+.link:focus-visible {
+  outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  outline-offset: var(--panux-focusring-offset);
+}

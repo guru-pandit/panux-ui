@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { Bleed } from './Bleed';
+import { expectClassPrefix } from '../test-utils';
 
 describe('Bleed', () => {
   it('renders a div by default', () => {
@@ -12,8 +13,8 @@ describe('Bleed', () => {
   it('applies inline=md and block=none by default', () => {
     render(<Bleed data-testid="b">content</Bleed>);
     const el = screen.getByTestId('b');
-    expect(el).toHaveClass('panux-inline-md');
-    expect(el).toHaveClass('panux-block-none');
+    expectClassPrefix(el, 'panux-inline-md');
+    expectClassPrefix(el, 'panux-block-none');
   });
 
   it('applies explicit inline/block variants', () => {
@@ -23,8 +24,8 @@ describe('Bleed', () => {
       </Bleed>,
     );
     const el = screen.getByTestId('b');
-    expect(el).toHaveClass('panux-inline-lg');
-    expect(el).toHaveClass('panux-block-sm');
+    expectClassPrefix(el, 'panux-inline-lg');
+    expectClassPrefix(el, 'panux-block-sm');
   });
 
   it('renders as a different element via `as`', () => {

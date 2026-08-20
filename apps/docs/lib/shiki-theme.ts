@@ -12,6 +12,18 @@ import type { ThemeRegistrationRaw } from 'shiki';
  * Scale index -> step (see packages/tokens/src/primitives/colors.ts):
  * [1]=step2 subtle bg, [8]=step9 solid, [9]=step10 hovered solid,
  * [10]=step11 low-contrast text, [11]=step12 high-contrast text.
+ *
+ * Every foreground index below is chosen so its rendered color clears
+ * WCAG 2.2 AA (>= 4.5:1) against `editor.background` (gray[1]) in BOTH
+ * light and dark — verified against the actual computed hex pairs, not
+ * assumed from step number (a step that passes in one mode can fail in the
+ * other). `punctuation`/`meta.tag` uses gray[10] (not gray[9], which reads
+ * 4.01:1 in light / 4.15:1 in dark) — the same step as `comment`, since the
+ * neutral scale's step9/step10 gap is too narrow to fit two distinct
+ * low-emphasis grays that both clear 4.5:1; `comment`'s italic keeps the
+ * two scopes visually distinct despite the shared color. `constant.numeric`/
+ * `constant.language` uses warning[9] (not warning[8], which reads 2.97:1
+ * in light) — still the amber/orange hue, one step further into the scale.
  */
 function buildTheme(
   name: string,
@@ -37,7 +49,7 @@ function buildTheme(
       },
       {
         scope: ['punctuation', 'punctuation.definition.tag', 'meta.tag', 'punctuation.separator'],
-        settings: { foreground: gray[9] },
+        settings: { foreground: gray[10] },
       },
       {
         scope: [
@@ -56,7 +68,7 @@ function buildTheme(
       },
       {
         scope: ['constant.numeric', 'constant.language', 'constant.language.boolean'],
-        settings: { foreground: warning[8] },
+        settings: { foreground: warning[9] },
       },
       {
         scope: [

@@ -1,0 +1,125 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { componentRegistry } from '../../lib/component-registry';
+import { ComponentsIndex } from './ComponentsIndex';
+
+/**
+ * Interaction coverage for the `/docs/components` searchable card grid — a
+ * new client-side surface with no coverage before this pass. Focused on:
+ *   - default render matches the real registry (one card per entry)
+ *   - search field has an accessible name and actually filters
+ *   - category select has an accessible name and actually filters
+ *   - "no results" state is announced as text, not just an empty grid
+ *   - exactly one focusable element (the card's own link) per card — the
+ *     thumbnail must not be independently tab-reachable
+ * See .claude/context/testing-strategy.md and docs-page-pattern.md §2.
+ */
+describe('ComponentsIndex', () => {
+  it('renders one link per registry entry, named after the component', () => {
+    render(<ComponentsIndex />);
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(componentRegistry.length);
+    // Each card's accessible name is its visible text content (name +
+    // description, per ComponentsIndex.tsx's markup) — assert it starts
+    // with the component's display name and the href matches its slug.
+    for (const entry of componentRegistry) {
+      const link = links.find((el) => el.getAttribute('href') === `/docs/components/${entry.slug}`);
+      expect(link, `no card link for slug "${entry.slug}"`).toBeTruthy();
+      expect(link).toHaveAccessibleName(new RegExp(`^${entry.name}`));
+    }
+  });
+
+  it('exposes an accessible name for the search field', () => {
+    render(<ComponentsIndex />);
+    expect(screen.getByRole('searchbox', { name: /search components/i })).toBeInTheDocument();
+  });
+
+  it('exposes an accessible name for the category filter', () => {
+    render(<ComponentsIndex />);
+    expect(screen.getByRole('combobox', { name: /filter by category/i })).toBeInTheDocument();
+  });
+
+  it('filters the card grid as the user types in search', async () => {
+    const user = userEvent.setup();
+    render(<ComponentsIndex />);
+    const search = screen.getByRole('searchbox', { name: /search components/i });
+
+    await user.type(search, 'container');
+
+    expect(screen.getByRole('link', { name: /Container/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Box/ })).not.toBeInTheDocument();
+  });
+
+  it('search matches on description text as well as name', async () => {
+    const user = userEvent.setup();
+    render(<ComponentsIndex />);
+    const search = screen.getByRole('searchbox', { name: /search components/i });
+
+    // "Box" entry's description contains "polymorphic" — verifies the
+    // filter isn't name-only.
+    await user.type(search, 'polymorphic');
+
+    expect(screen.getByRole('link', { name: /^Box/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('shows a text "no results" message, not an empty silent grid, when nothing matches', async () => {
+    const user = userEvent.setup();
+    render(<ComponentsIndex />);
+    const search = screen.getByRole('searchbox', { name: /search components/i });
+
+    await user.type(search, 'zzz-does-not-exist-zzz');
+
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(screen.getByText(/No components match/)).toBeInTheDocument();
+  });
+
+  it('filters the card grid by category', async () => {
+    const user = userEvent.setup();
+    render(<ComponentsIndex />);
+    const select = screen.getByRole('combobox', { name: /filter by category/i });
+
+    await user.selectOptions(select, 'Typography');
+
+    const links = screen.getAllByRole('link');
+    const typographySlugs = componentRegistry
+      .filter((entry) => entry.category === 'Typography')
+      .map((entry) => entry.slug);
+    expect(links).toHaveLength(typographySlugs.length);
+    for (const link of links) {
+      const href = link.getAttribute('href') ?? '';
+      expect(typographySlugs.some((slug) => href.endsWith(slug))).toBe(true);
+    }
+  });
+
+  it('combines search and category filters', async () => {
+    const user = userEvent.setup();
+    render(<ComponentsIndex />);
+    const search = screen.getByRole('searchbox', { name: /search components/i });
+    const select = screen.getByRole('combobox', { name: /filter by category/i });
+
+    await user.selectOptions(select, 'Typography');
+    await user.type(search, 'container'); // Layout-only term, wrong category
+
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(screen.getByText(/No components match/)).toBeInTheDocument();
+  });
+
+  it('has exactly one focusable element per card — the thumbnail is not a separate tab stop', () => {
+    render(<ComponentsIndex />);
+    const links = screen.getAllByRole('link');
+    for (const link of links) {
+      // The thumbnail wrapper is marked aria-hidden and carries no
+      // interactive descendants; assert the card's only tabbable/queryable
+      // interactive element is the link itself.
+      const nested = within(link).queryAllByRole('link');
+      expect(nested).toHaveLength(0); // no interactive elements nested inside the link
+      const thumbnail = link.querySelector('[aria-hidden="true"]');
+      expect(thumbnail).not.toBeNull();
+      // Nothing inside the aria-hidden thumbnail should carry a tabindex
+      // that would pull it back into the tab order.
+      expect(thumbnail?.querySelectorAll('[tabindex]')).toHaveLength(0);
+    }
+  });
+});

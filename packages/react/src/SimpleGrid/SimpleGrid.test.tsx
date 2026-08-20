@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, it } from 'vitest';
 import { SimpleGrid } from './SimpleGrid';
+import { expectClassPrefix } from '../test-utils';
 
 describe('SimpleGrid', () => {
   it('renders a div by default', () => {
@@ -11,7 +12,7 @@ describe('SimpleGrid', () => {
 
   it('applies gap=md by default', () => {
     render(<SimpleGrid data-testid="g">content</SimpleGrid>);
-    expect(screen.getByTestId('g')).toHaveClass('panux-gap-md');
+    expectClassPrefix(screen.getByTestId('g'), 'panux-gap-md');
   });
 
   it('applies `columns` as an inline gridTemplateColumns style', () => {

@@ -1,0 +1,58 @@
+---
+title: Styling
+description: Three ways to override a component's appearance — className, extending a recipe, and per-instance CSS variables.
+---
+
+Every `@panux-ui/react` component's styling comes from a compile-time [vanilla-extract](https://vanilla-extract.style) recipe (`<Component>.css.ts`) — zero runtime CSS-in-JS, so styles work in React Server Components with zero hydration cost. There are three supported ways to override the result, in increasing order of how much you're changing.
+
+## 1. `className`
+
+Every component spreads `className` after its own resolved recipe class, so your class wins on any property it also sets (standard CSS cascade — later wins on equal specificity):
+
+```tsx
+import { Container } from '@panux-ui/react';
+import styles from './page.module.css';
+
+<Container size="md" className={styles.narrowGutters} />;
+```
+
+```css
+/* page.module.css */
+.narrowGutters {
+  padding-inline: var(--panux-space-2);
+}
+```
+
+Reach for a token (`var(--panux-space-2)`) instead of a literal value so your override stays correct across light/dark/contrast and any future theme.
+
+## 2. Extending the recipe
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command isn't built yet (see `.claude/context/architecture.md` §Execution Order) — `npx panux add container` below doesn't work today. This section describes the intended workflow once recipe ejection ships.
+
+For a change you want to reuse across many instances — a new variant value, a different default — you'll eject the component's recipe into your own project with the CLI and edit it directly:
+
+```bash
+npx panux add container
+```
+
+This will copy `Container.tsx` and `Container.css.ts` into your project (default `components/ui/`), unmodified. From there, everything in a component's **Customization** section on its own docs page (adding a variant, adding a size, changing a default) will be a plain edit to the recipe file you now own — see e.g. [Container's Customization section](/docs/components/container#customization) for a worked example. Because the ejected code is the same source the published package builds from, it stays readable and typed the same way.
+
+## 3. Per-instance CSS variable overrides
+
+Some components expose their own component-tier CSS variables (`--panux-<component>-*`) — a semantic override point narrower than the whole theme, scoped to a single instance via inline `style`:
+
+```tsx
+<Button style={{ '--panux-button-radius': 'var(--panux-radius-full)' } as React.CSSProperties} />
+```
+
+This is the narrowest override: it changes one instance, reads from the token system (never a literal value), and needs no build step. Not every component has component-tier tokens yet — check a component's own **CSS Variables** docs section for what it actually emits; a component with none documents that explicitly rather than silently supporting nothing (e.g. [Container](/docs/components/container#css-variables), a layout primitive that reads global `space`/theme tokens directly instead).
+
+## Choosing between them
+
+| Approach | Scope | When |
+|---|---|---|
+| `className` | One instance, one page/app | A one-off visual tweak that doesn't need a new named variant |
+| Extending the recipe | Every instance in your codebase | A new variant/size value, or changing a default, that you'll reuse |
+| CSS variable override | One instance | The component already exposes the exact override point you need |
+
+All three read from the same token system (`@panux-ui/tokens`) — see the [Theming](/docs/theming) tab for the full token contract.
