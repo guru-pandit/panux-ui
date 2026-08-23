@@ -1,11 +1,23 @@
 ---
 title: Heading
 description: Section titles — semantic level (h1–h6) decoupled from visual size.
+status: stable
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Heading/Heading.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Heading/Heading.css.ts
 ---
 
 ```tsx
 import { Heading } from '@panux-ui/react';
 ```
+
+> **Migration note:** `Heading`'s `color` prop was renamed to `colorScheme`
+> and its value set was extended — `default` → `neutral`, plus new
+> `danger`/`success`/`warning` steps. `<Heading color="default">` becomes
+> `<Heading colorScheme="neutral">`. This is a breaking rename (minor
+> changeset — the package is unpublished at `0.0.0`, so no codemod was
+> needed), the same rename [`Text`](/docs/components/text) shipped in its own
+> earlier pass. `size` was also extended from 4 to 6 steps (`xs`/`2xl` are
+> new) — see [Sizes](#sizes) below.
 
 ## Usage
 
@@ -17,13 +29,13 @@ import { Heading } from '@panux-ui/react';
 
 ### Levels
 
-Use the `level` prop to change the semantic heading tag.
+Use the `level` prop to change the semantic heading tag. Levels are placed first among the axes below, ahead of the usual Sizes-first ordering — level is `Heading`'s defining axis (it's what makes this component semantically distinct from `Text`), so it reads first here as a deliberate choice, not an oversight.
 
 <HeadingLevelsExample />
 
 ### Sizes
 
-Use the `size` prop to change the visual size, independent of `level`.
+Use the `size` prop to change the visual size, independent of `level`. Extended from 4 to 6 steps (`xs`/`2xl` are new); the 4 pre-existing steps' font sizes are unchanged from before this pass.
 
 <HeadingSizesExample />
 
@@ -35,37 +47,216 @@ Use the `weight` prop to change the font weight.
 
 ### Colors
 
-Use the `color` prop to change the text color. Every value reads a semantic token, so it automatically follows the active theme (`light`/`dark`/`contrast`).
+Use the `colorScheme` prop to change the text color. Every value reads a semantic token, so it automatically follows the active theme (`light`/`dark`/`contrast`).
 
 <HeadingColorsExample />
 
+### Align
+
+Use the `align` prop to change text alignment. Values are logical (`start`/`end`, never `left`/`right`) so they flip correctly under `dir="rtl"`. Leave it unset to inherit alignment from an ancestor.
+
+Unlike [`Text`](/docs/components/text#align), `align` works natively here with no block-level `as` required — `<h1>`–`<h6>` are `display: block` by default, and `text-align` already applies to a block box's own line boxes. (`Heading` has no `as` prop at all — see [As Child](#as-child) below.)
+
+<HeadingAlignExample />
+
+### Truncate
+
+Use the `truncate` prop to clip a single line of text with an ellipsis once it overflows its container. **This deliberately does not work the same way as [`Text`'s `truncate`](/docs/components/text#truncate).** `Text`'s default `<span>` is inline, so its `truncate` variant needs `display: inline-block; max-width: 100%` to make `overflow`/`text-overflow` apply at all. `Heading`'s default element is already `display: block`, which already establishes its own block container and is already width-constrained by its containing block — so `Heading`'s `truncate` variant is only `white-space: nowrap; overflow: hidden; text-overflow: ellipsis`. Adding `Text`'s `inline-block` treatment here would be an active regression: it would make the heading shrink-to-fit instead of filling its container, which then visibly breaks `align` on the same instance.
+
+<HeadingTruncateExample />
+
+### Line Clamp
+
+Use the `lineClamp` prop to clip text to a fixed number of lines with a trailing ellipsis, via CSS `-webkit-line-clamp`. `lineClamp` takes priority over `truncate` if both are set on the same instance — the second example below sets both to demonstrate the precedence.
+
+<HeadingLineClampExample />
+
+### Level and Size
+
+`level` (semantic) and `size` (visual) are fully decoupled — a document-correct `level={4}` (a real `<h4>`, keeping the page's heading outline intact) can still render at the largest visual `size`:
+
+<HeadingLevelAndSizeExample />
+
+### As Child
+
+`Heading` has no `as` prop — `level` **is** the element (a deliberate divergence from `Text`/`Box`/`Stack`, since a heading's semantic level and visual size are meant to be set independently, not conflated with an arbitrary element swap). Use `asChild` to render `Heading`'s styling and behavior onto a single child element instead of its own node.
+
+<HeadingAsChildExample />
+
+> **Caution:** the second heading above renders `asChild` onto a Next.js
+> `<Link>`, producing a real `<a>` — not an `<h1>`–`<h6>` and not
+> `role="heading"`. The heading role is dropped entirely, not degraded. See
+> [Accessibility](#accessibility) below for the full explanation and what to
+> do if you need the role preserved.
+
+### Ref
+
+`Heading` forwards its ref to the underlying DOM node — `HTMLHeadingElement`, or whatever element `asChild` renders.
+
+```tsx
+const ref = useRef<HTMLHeadingElement>(null);
+<Heading ref={ref}>Some heading</Heading>;
+```
+
 ## Customization
 
-- **Adding a new `size`/`weight`/`color`**: add a step to the relevant `variants` block in `Heading.css.ts`'s `headingRecipe`.
-- **Changing the default `size`/`weight`/`color`**: set `defaultVariants` in the recipe (currently `size: 'md'`, `weight: 'semibold'`, `color: 'default'`) — not a prop default in `Heading.tsx`.
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add heading` command today.
+
+```bash
+npx panux add heading
+```
+
+### Adding a new variant
+
+`Heading` has five **public** variant axes (`size`, `weight`, `colorScheme`, `align`, `truncate`) — every one of them a prop on `Heading.tsx`. The recipe also has a sixth, internal `clamp` axis that is **not** a public prop at all: it's derived from the public `lineClamp` prop (`clamp: lineClamp !== undefined`, see [`Heading.css.ts:197`](https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Heading/Heading.css.ts#L197)) and is never settable directly. Adding a new *public* one — e.g. an `italic` variant — means adding a new key to `variants` in the ejected recipe **and** a matching prop on `Heading.tsx`. Every variant assigns the component-token var only, never the CSS property directly (the property is declared once, in `base`, reading from the var — see the recipe's own comments):
+
+```ts
+// Heading.css.ts
+export const headingRecipe = recipe({
+  base: {
+    // ...existing base
+  },
+  variants: {
+    // ...existing size/weight/colorScheme/align/truncate axes, plus the
+    // internal clamp axis (not a public prop — see above)
+    italic: {
+      true: { fontStyle: 'italic' },
+      false: {},
+    },
+  },
+  defaultVariants: {
+    size: 'md',
+    weight: 'semibold',
+    colorScheme: 'neutral',
+    truncate: false,
+    clamp: false,
+    italic: false,
+  },
+});
+```
+
+```tsx
+<Heading italic>Emphasized heading.</Heading>
+```
+
+### Adding a new size
+
+Add a step to `variants.size`, assigning the component-token vars. `Heading`'s own scale already reaches the top of the shared primitive type scale: `size="2xl"` (the current largest step) reads `staticVars.font.size['4xl']` (2.25rem) via `heading1Metrics`, and `4xl` is the last step `@panux-ui/tokens` defines (`packages/tokens/src/primitives/scale.ts`). Reassigning a new `'3xl'` step to `staticVars.font.size['4xl']` again would render at the **identical** font size as the existing `2xl` — not larger. A genuinely bigger step needs a literal value past the top of the scale, since there's no bigger primitive to point at:
+
+```ts
+// Heading.css.ts
+variants: {
+  size: {
+    // ...existing steps
+    '3xl': {
+      vars: {
+        // Past the top of the primitive scale — `4xl` (2.25rem) is already
+        // used by `2xl` via `heading1Metrics`, so this is a literal, not a
+        // `staticVars.font.size` reference (there's no bigger step to read).
+        [headingVars.fontSize]: '2.75rem',
+        [headingVars.lineHeight]: staticVars.font.lineHeight.tight,
+      },
+    },
+  },
+},
+```
+
+```tsx
+<Heading size="3xl">Even larger heading.</Heading>
+```
+
+### Changing the default size
+
+Set `defaultVariants.size` in the recipe — never a prop default in `Heading.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// Heading.css.ts
+defaultVariants: {
+  size: 'lg', // was 'md'
+  weight: 'semibold',
+  colorScheme: 'neutral',
+  truncate: false,
+  clamp: false,
+},
+```
+
+### Changing the default variant
+
+Same mechanism for any other axis — e.g. changing the default `colorScheme`:
+
+```ts
+// Heading.css.ts
+defaultVariants: {
+  size: 'md',
+  weight: 'semibold',
+  colorScheme: 'muted', // was 'neutral'
+  truncate: false,
+  clamp: false,
+},
+```
 
 ## Props
 
 <PropsTable component="Heading" />
 
-## Data attributes
+Recipe-driven props (`size`/`weight`/`colorScheme`) show a real default value above because `Heading.tsx` documents each with a `@default` JSDoc tag — the *actual* default still lives in `Heading.css.ts`'s `defaultVariants`, never a prop default in the component itself (see [Customization](#customization) above). `align`/`truncate`/`lineClamp` have no default — they're `undefined` (inherit/off) until set. `level` also has a real default (`@default 2`) but is a plain component prop, not a recipe variant.
 
-`Heading` sets none of its own — visual state (size/weight/color) is expressed via recipe variants/class names, not data attributes, since none of it is runtime *state*.
+## Data Attributes
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-truncate` | `""` | `truncate` is `true` and `lineClamp` is unset |
+| `data-line-clamp` | The `lineClamp` line count, e.g. `"2"` | `lineClamp` is set — takes priority over `data-truncate` (never both at once) |
+
+## CSS Variables
+
+`Heading` copies `Text`'s component-tier token shape exactly — every value below is a `--panux-heading-*` custom property, set by the recipe's variants and overridable per instance (see [Styling](#styling) below).
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to — copy it directly into your own CSS/`style` override. The TypeScript accessor that produces it is noted in parentheses for contributors reading the recipe source; it's never itself a valid CSS value.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-heading-color` | `var(--panux-fg-default)` (`colorVars.fg.default` in source; default at `colorScheme="neutral"`) | Text color — reassigned by every `colorScheme` step |
+| `--panux-heading-font-size` | `var(--panux-font-size-xl)` (`staticVars.font.size.xl` in source, via `heading4Metrics`; default at `size="md"`) | Font size — reassigned by every `size` step |
+| `--panux-heading-font-weight` | `var(--panux-font-weight-semibold)` (`staticVars.font.weight.semibold` in source; default at `weight="semibold"`) | Font weight — reassigned by every `weight` step |
+| `--panux-heading-line-height` | `var(--panux-font-lineheight-snug)` (`staticVars.font.lineHeight.snug` in source, via `heading4Metrics`) | Line height — no dedicated prop; override via this variable, or via `size` (`lg` and below use `snug`; `xl`/`2xl` use `tight`) |
+| `--panux-heading-letter-spacing` | `var(--panux-font-letterspacing-normal)` (`staticVars.font.letterSpacing.normal` in source; `lg`/`xl`/`2xl` reassign to `tighter`/`tight`/`tight`) | Letter spacing — no dedicated prop; override via this variable, or via `size` |
+| `--panux-heading-line-clamp` | Unset until `lineClamp` is passed | Line count read by `-webkit-line-clamp` when `lineClamp` is set |
+
+## Keyboard Interactions
+
+N/A — `Heading` is a non-interactive typography primitive; it renders no focusable or actionable element of its own.
 
 ## Accessibility
 
-Keep heading levels sequential in the surrounding page (don't skip from `h1` to `h4`) — `Heading` renders whatever `level` you pass without validating document order, since that's a page-composition concern, not something a single component can enforce.
+- Keep heading levels sequential in the surrounding page (don't skip from `h1` to `h4`) — `Heading` renders whatever `level` you pass without validating document order, since that's a page-composition concern, not something a single component can enforce.
+- **`asChild` onto a non-heading element drops the heading role entirely.** `Heading` renders no `role="heading"` fallback when its `asChild` target is a non-heading element (e.g. a `<div>` or `<a>`) — the rendered node is exactly what you hand it, with `Heading`'s classes/styling applied on top, and nothing else. This is regression-tested (`Heading.a11y.test.tsx`'s `asChild onto a non-heading element drops the heading role (documented caveat)` block asserts no `h1`–`h6` tag and no `role="heading"` remain), not just documented — if you need the heading semantics preserved, don't use `asChild` for that instance, or add `role="heading"` and `aria-level` yourself on the child.
+- Truncation (`truncate`) and line-clamping (`lineClamp`) are purely visual — the full, untruncated string stays in the accessible name and is exposed to assistive technology exactly as authored; neither prop hides or summarizes content.
 
 ## Composition
 
 A page header where the semantic level and the visual size deliberately diverge — a document-correct `h1` styled smaller than the hero text above it:
 
-```tsx
-<Heading level={1} size="lg">
-  Getting Started
-</Heading>
-```
+<HeadingCompositionExample />
 
 ## Styling
 
-`size`, `weight`, and `color` are all vanilla-extract recipe variants reading from the static/color token contracts (`packages/tokens`) — see `Heading.css.ts`. `color`'s values read semantic tokens (`fg.default`, `fg.muted`, `accent.text`), so they follow the active theme automatically.
+- **`className`** — every component spreads `className` after its own resolved recipe class, so yours wins on any property it also sets:
+
+<HeadingClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`HeadingClassNameDemo.module.css`) via `className={headingClassNameStyles.wideUppercase}` — shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.wideUppercase {
+  text-transform: uppercase;
+  letter-spacing: var(--panux-space-1);
+}
+```
+
+- **Extending the recipe** — for a change you want to reuse across every instance (a new size, a different default), you'll eject the recipe with `npx panux add heading` and edit it directly — see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables** — `Heading` has real component-tier tokens (see [CSS Variables](#css-variables) above). Override `--panux-heading-color` (or any of the other five) directly via inline `style` on a single instance, no recipe ejection needed:
+
+<HeadingStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

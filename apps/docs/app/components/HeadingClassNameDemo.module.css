@@ -1,0 +1,26 @@
+/*
+ * Backing stylesheet for `HeadingClassNameStylingExample` (ComponentDemos.tsx)
+ * — a real consumer stylesheet applying a `className` override to `Heading`,
+ * demonstrating heading.mdx's "className" Styling bullet with a live
+ * example, matching text.mdx's already-approved `TextClassNameStylingExample`
+ * pattern (a live demo under each Styling bullet, not prose only).
+ *
+ * Deliberately a SEPARATE file from `TextClassNameDemo.module.css`, not a
+ * reused import — `text.mdx` statically lists that file's exact contents in
+ * a fenced code block (the live Code tab only extracts a demo's own JSX, not
+ * its imported CSS module), so a `Text`-named module imported by a `Heading`
+ * demo would both read as confusing and risk desyncing that listing if this
+ * file's contents ever changed independently.
+ *
+ * `Heading` spreads `className` after its own resolved recipe class (see
+ * Heading.tsx), so this class's declarations win over anything the recipe
+ * itself sets for the same property — the recipe never sets
+ * `text-transform`/`letter-spacing` as a variant (only via the `size` axis's
+ * component-token `letter-spacing`, which this class's own literal value
+ * overrides), so the visual proof is the uppercase/wide-tracking treatment
+ * itself.
+ */
+.wideUppercase {
+  text-transform: uppercase;
+  letter-spacing: var(--panux-space-1);
+}

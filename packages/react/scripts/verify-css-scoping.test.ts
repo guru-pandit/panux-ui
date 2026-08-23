@@ -258,4 +258,146 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     expect(combinedDeclarations).toMatch(/overflow:\s*hidden/);
     expect(combinedDeclarations).toMatch(/text-overflow:\s*ellipsis/);
   });
+
+  /**
+   * Real-build proof for Heading's `truncate` variant — the deliberate
+   * DIVERGENCE from Text's `truncate` shape above, not a copy of it. Pins
+   * this against the real compiled `heading.css` output, same reasoning as
+   * the Text B1 guard above: a jsdom unit test can't see actual CSS cascade
+   * behavior, which is exactly how Text's original defect (missing
+   * `display`/`max-width` on an inline default element) shipped past
+   * multiple prior verification passes (see .claude/PROGRESS.md's `Text`
+   * section).
+   *
+   * `<h1>`-`<h6>` are `display: block` by default (unlike Text's inline
+   * `<span>`), so `overflow`/`text-overflow` already apply without any
+   * `display` override, and the box is already width-constrained by its
+   * containing block, so no `max-width: 100%` rescue is needed either.
+   * Adding `display: inline-block` here would be an ACTIVE REGRESSION (see
+   * Heading.css.ts's `truncate` variant comment): it would make the heading
+   * shrink-to-fit instead of filling its container, which then visibly
+   * breaks `align` on the same instance — exactly the failure mode flagged
+   * as a risk for Heading during Text's own `/checkpoint` gate. This test
+   * asserts BOTH that the three real clipping properties are present AND
+   * that `display: inline-block`/`max-width: 100%` are absent.
+   *
+   * Mutation-tested per the approved plan: temporarily adding
+   * `display: 'inline-block'` to Heading's `truncate` variant and rebuilding
+   * makes this test fail (verified during implementation, then reverted —
+   * see this component's `/implement` pass output), confirming the negative
+   * assertion actually catches the defect class it exists to guard against,
+   * not just a coincidentally-passing regex.
+   */
+  it("Heading's built CSS gives the `truncate` variant ONLY white-space/overflow/text-overflow — no display: inline-block, no max-width: 100% (deliberate divergence from Text)", () => {
+    const css = readFileSync(join(outDir, 'heading.css'), 'utf-8');
+
+    const ruleMatches = Array.from(
+      css.matchAll(/\.[a-zA-Z0-9_-]*panux-truncate-true[a-zA-Z0-9_-]*\s*\{([^}]*)\}/gs),
+    );
+    expect(ruleMatches.length).toBeGreaterThan(0);
+
+    const combinedDeclarations = ruleMatches.map((match) => match[1]).join('\n');
+    expect(combinedDeclarations).toMatch(/white-space:\s*nowrap/);
+    expect(combinedDeclarations).toMatch(/overflow:\s*hidden/);
+    expect(combinedDeclarations).toMatch(/text-overflow:\s*ellipsis/);
+    // The negative assertions — the whole point of this test, per the
+    // approved plan's mutation-testing requirement.
+    expect(combinedDeclarations).not.toMatch(/display:\s*inline-block/);
+    expect(combinedDeclarations).not.toMatch(/max-width:\s*100%/);
+  });
+
+  /**
+   * Real-build proof for the `align` prop's core, plan-stated premise —
+   * that Heading needs no companion `display` change the way Text's inline
+   * `<span>` default does (see Heading.css.ts's `align` variant comment and
+   * Heading.tsx's `align` JSDoc). Before this test, `align` had only a
+   * jsdom class-name assertion (Heading.test.tsx) — that proves the variant
+   * class is applied, but jsdom has no CSS engine and can't see whether the
+   * compiled rule actually sets `text-align`, or whether some other rule in
+   * the same stylesheet quietly reintroduces a `display: inline-block`
+   * override that would break it (exactly the failure class flagged for
+   * Heading's `truncate` variant above). This reads the real compiled
+   * `heading.css` and asserts each `align` step's own rule sets the correct
+   * `text-align` value, that no `align` rule sets `display`, and that
+   * `heading.css` overall never emits `inline-block` anywhere (base rule
+   * included) — the strongest available proof, short of a real browser,
+   * that Heading's block-level-by-default premise holds against the actual
+   * build output, not just the `.css.ts` source.
+   */
+  it("Heading's built CSS gives each `align` step the correct `text-align`, with no `display` override anywhere in the stylesheet", () => {
+    const css = readFileSync(join(outDir, 'heading.css'), 'utf-8');
+
+    for (const [value, expected] of [
+      ['start', 'start'],
+      ['center', 'center'],
+      ['end', 'end'],
+      ['justify', 'justify'],
+    ] as const) {
+      const ruleMatches = Array.from(
+        css.matchAll(
+          new RegExp(`\\.[a-zA-Z0-9_-]*panux-align-${value}[a-zA-Z0-9_-]*\\s*\\{([^}]*)\\}`, 'gs'),
+        ),
+      );
+      expect(ruleMatches.length, `expected an align="${value}" rule`).toBeGreaterThan(0);
+      const declarations = ruleMatches.map((match) => match[1]).join('\n');
+      expect(declarations).toMatch(new RegExp(`text-align:\\s*${expected}`));
+      // Each align step's own rule sets ONLY text-align — no display change
+      // riding along with it.
+      expect(declarations).not.toMatch(/display:/);
+    }
+
+    // Strongest-available proof of the "no display fix needed" premise:
+    // `inline-block` never appears anywhere in Heading's compiled
+    // stylesheet — not in `align`, not in `truncate` (already pinned
+    // above), not in `base`, not anywhere else.
+    expect(css).not.toMatch(/inline-block/);
+  });
+
+  /**
+   * Real-build proof that the `size` axis extension (4 → 6 steps) left the
+   * 4 pre-existing steps' `fontSize` byte-identical — a claim made in
+   * Heading.css.ts's `size` variant comment, in the changeset, and in
+   * heading.mdx's Sizes section, but (before this test) never actually
+   * pinned by an automated test — only "verified against the pre-change
+   * recipe" by the implementer during `/implement`, which isn't
+   * reproducible in CI. Reads the real compiled `heading.css`: `sm`/`lg`/
+   * `xl` each reassign `--panux-heading-font-size` in their own variant
+   * rule (asserted against the exact pre-change static token below); `md`
+   * is the recipe's default (an intentionally empty `{}` variant step, see
+   * Heading.css.ts) and so takes its `font-size` from the `base` rule
+   * instead — asserted against that rule directly.
+   */
+  it("Heading's built CSS pins sm/md/lg/xl `font-size` to the exact static tokens the pre-this-pass recipe used (size axis extension didn't regress the 4 existing steps)", () => {
+    const css = readFileSync(join(outDir, 'heading.css'), 'utf-8');
+
+    // `md` has no dedicated variant rule (see Heading.css.ts's `size.md`
+    // comment) — its font-size comes from the recipe's `base` rule, which
+    // has no `panux-size-*`/`panux-weight-*`/etc. variant suffix (it's the
+    // recipe's own always-applied class). A prefix match on a bare
+    // `.panux-<hash>-<hash>` class, excluding every other variant-suffixed
+    // rule, isolates it.
+    const baseRuleMatches = Array.from(
+      css.matchAll(/\.panux-[a-zA-Z0-9]+-[a-zA-Z0-9]+\s*\{([^}]*)\}/gs),
+    ).filter((match) => !/panux-(size|weight|colorscheme|align|truncate|clamp)-/.test(match[0]));
+    expect(baseRuleMatches.length, 'expected exactly one base recipe rule').toBe(1);
+    expect(baseRuleMatches[0][1]).toMatch(/--panux-heading-font-size:\s*var\(--panux-font-size-xl\)/);
+
+    const sizeToPreChangeToken: Record<string, string> = {
+      sm: 'lg',
+      lg: '2xl',
+      xl: '3xl',
+    };
+    for (const [size, token] of Object.entries(sizeToPreChangeToken)) {
+      const ruleMatches = Array.from(
+        css.matchAll(
+          new RegExp(`\\.[a-zA-Z0-9_-]*panux-size-${size}-[a-zA-Z0-9_-]*\\s*\\{([^}]*)\\}`, 'gs'),
+        ),
+      );
+      expect(ruleMatches.length, `expected a size="${size}" rule`).toBeGreaterThan(0);
+      const declarations = ruleMatches.map((match) => match[1]).join('\n');
+      expect(declarations).toMatch(
+        new RegExp(`--panux-heading-font-size:\\s*var\\(--panux-font-size-${token}\\)`),
+      );
+    }
+  });
 });

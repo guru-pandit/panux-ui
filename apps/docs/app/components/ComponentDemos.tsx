@@ -20,6 +20,7 @@ import { colorVars, staticVars } from '@panux-ui/tokens';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { Example } from './Example';
+import headingClassNameStyles from './HeadingClassNameDemo.module.css';
 import textClassNameStyles from './TextClassNameDemo.module.css';
 
 function Swatch({ label }: { label: string }) {
@@ -307,7 +308,7 @@ export function HeadingSizesExample() {
   return (
     <Example>
       <Stack gap="sm">
-        {(['sm', 'md', 'lg', 'xl'] as const).map((size) => (
+        {(['xs', 'sm', 'md', 'lg', 'xl', '2xl'] as const).map((size) => (
           <Heading key={size} level={2} size={size}>
             Heading
           </Heading>
@@ -335,12 +336,151 @@ export function HeadingColorsExample() {
   return (
     <Example>
       <Stack gap="sm">
-        {(['default', 'muted', 'accent'] as const).map((color) => (
-          <Heading key={color} level={2} color={color}>
+        {(['neutral', 'muted', 'accent', 'danger', 'success', 'warning'] as const).map((colorScheme) => (
+          <Heading key={colorScheme} level={2} colorScheme={colorScheme}>
             Heading
           </Heading>
         ))}
       </Stack>
+    </Example>
+  );
+}
+
+export function HeadingAlignExample() {
+  return (
+    <Example>
+      {/*
+        Unlike Text, `align` works natively on Heading's default rendered
+        element — <h1>-<h6> are `display: block` by default, so `text-align`
+        already applies to Heading's own block box (see Heading.tsx's
+        `align` JSDoc). No `as` prop exists on Heading, and none is needed.
+      */}
+      {(['start', 'center', 'end', 'justify'] as const).map((align) => (
+        <div
+          key={align}
+          style={{ width: 220, background: 'var(--panux-bg-subtle)', padding: 8 }}
+        >
+          <Heading level={3} size="sm" align={align}>
+            align=&quot;{align}&quot;
+          </Heading>
+        </div>
+      ))}
+    </Example>
+  );
+}
+
+export function HeadingTruncateExample() {
+  return (
+    <Example>
+      <div style={{ width: 220 }}>
+        <Text as="p" size="sm" colorScheme="muted">
+          truncate=false (default)
+        </Text>
+        <Heading level={3} size="sm">
+          A much longer heading than the container can fit on one line, truncated with an ellipsis.
+        </Heading>
+      </div>
+      <div style={{ width: 220 }}>
+        <Text as="p" size="sm" colorScheme="muted">
+          truncate=true
+        </Text>
+        <Heading level={3} size="sm" truncate>
+          A much longer heading than the container can fit on one line, truncated with an ellipsis.
+        </Heading>
+      </div>
+    </Example>
+  );
+}
+
+export function HeadingLineClampExample() {
+  return (
+    <Example>
+      <div style={{ width: 220 }}>
+        <Text as="p" size="sm" colorScheme="muted">
+          lineClamp=2
+        </Text>
+        <Heading level={3} size="sm" lineClamp={2}>
+          A much longer heading than the container can fit on two lines — clamped with an ellipsis on the final
+          visible line instead of overflowing.
+        </Heading>
+      </div>
+      <div style={{ width: 220 }}>
+        <Text as="p" size="sm" colorScheme="muted">
+          truncate AND lineClamp=2 — lineClamp wins
+        </Text>
+        <Heading level={3} size="sm" truncate lineClamp={2}>
+          A much longer heading than the container can fit on two lines — clamped, not single-line truncated,
+          because lineClamp takes priority.
+        </Heading>
+      </div>
+    </Example>
+  );
+}
+
+export function HeadingLevelAndSizeExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Text as="p" size="sm" colorScheme="muted">
+          A document-correct {'level={4}'} styled as the largest heading on the page.
+        </Text>
+        <Heading level={4} size="2xl">
+          Getting Started
+        </Heading>
+      </Stack>
+    </Example>
+  );
+}
+
+export function HeadingAsChildExample() {
+  return (
+    <Example>
+      <Heading level={3} size="sm">
+        Default — a real &lt;h3&gt;
+      </Heading>
+      <Heading asChild level={3} size="sm" colorScheme="accent">
+        <Link href="/docs/components/heading">asChild renders a real &lt;a&gt;</Link>
+      </Heading>
+    </Example>
+  );
+}
+
+export function HeadingCompositionExample() {
+  return (
+    <Example>
+      <Stack gap="sm" style={{ width: 260 }}>
+        <Heading level={1} size="lg">
+          Getting Started
+        </Heading>
+        <Text as="p" size="sm" colorScheme="muted">
+          A document-correct h1, styled smaller than a hero heading elsewhere on the page — semantic level and
+          visual size are independent.
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function HeadingStylingExample() {
+  return (
+    <Example>
+      <Heading
+        level={3}
+        size="sm"
+        style={{ '--panux-heading-color': 'var(--panux-accent-text)' } as CSSProperties}
+      >
+        Per-instance --panux-heading-color override.
+      </Heading>
+    </Example>
+  );
+}
+
+export function HeadingClassNameStylingExample() {
+  return (
+    <Example>
+      <Heading level={3} size="sm" className={headingClassNameStyles.wideUppercase}>
+        className override — a real consumer stylesheet class applied on top of Heading&apos;s own recipe class.
+      </Heading>
     </Example>
   );
 }
