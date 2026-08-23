@@ -123,6 +123,23 @@ export const measure = {
   wide: '80ch',
 };
 
+// Border-width scale — geometry only, mirroring `focusRing`'s
+// width/offset-only split below (no color tier here; a border's color is
+// always a semantic color token applied directly by the consuming recipe,
+// e.g. `colorVars.border.default`). Added in Phase 2 Typography's `Text`
+// pass (the component-token template pass) to close two self-flagged
+// `staticVars.space['1']` placeholders in
+// packages/react/src/styles/typography.css.ts (`blockquote.borderLeftWidth`,
+// `link.textUnderlineOffset`) — see that file's comments for the exact
+// mapping. Top-level in staticVars.css.ts (NOT nested under `font`), same
+// reasoning as `measure` above: a border width is geometry, not a font
+// property, even though its first consumers are typography-adjacent.
+export const borderWidth = {
+  hairline: '1px',
+  thin: '2px',
+  thick: '4px',
+};
+
 // Focus ring geometry — width/offset only. The ring *color* is
 // colorVars.focusRing (semantic/colorVars.css.ts), which is theme-mode
 // dependent (light/dark/contrast each pick their own accent step) and so

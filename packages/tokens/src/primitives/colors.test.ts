@@ -64,4 +64,30 @@ describe('primitive color scales', () => {
   ])('%s meets WCAG AA (>= 4.5:1)', (_label, fg, bg) => {
     expect(contrastRatio(fg as string, bg as string)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
   });
+
+  // Phase 2 Typography `Text` pass — the pairings the extended `colorScheme`
+  // (`muted` on a subtle surface, and the four new/existing status `.text`
+  // steps on the app canvas) now genuinely ships, per CLAUDE.md's item 11.
+  // Hand-verified during planning to already clear 4.5:1 (tightest: light
+  // `fg.muted`-on-`bg.subtle` ~4.97, light `success.text` ~4.96) — if any of
+  // these ever regresses, fix the hex in colors.ts, don't skip the test.
+  it.each([
+    ['light fg.muted on bg.subtle', light.gray[10], light.gray[1]],
+    ['dark fg.muted on bg.subtle', dark.gray[10], dark.gray[1]],
+    // Contrast mode overrides fg.muted to gray[11] (see colorVars.css.ts's
+    // `contrastValues`) but bg.subtle stays gray[1] (contrast reuses the
+    // light scale wholesale for backgrounds) — both sides pulled from
+    // `light`, since `contrast` IS `light` (`contrast: ColorScales = light`).
+    ['contrast fg.muted on bg.subtle', light.gray[11], light.gray[1]],
+    ['light accent.text on bg.canvas', light.accent[10], light.gray[0]],
+    ['dark accent.text on bg.canvas', dark.accent[10], dark.gray[0]],
+    ['light danger.text on bg.canvas', light.danger[10], light.gray[0]],
+    ['dark danger.text on bg.canvas', dark.danger[10], dark.gray[0]],
+    ['light success.text on bg.canvas', light.success[10], light.gray[0]],
+    ['dark success.text on bg.canvas', dark.success[10], dark.gray[0]],
+    ['light warning.text on bg.canvas', light.warning[10], light.gray[0]],
+    ['dark warning.text on bg.canvas', dark.warning[10], dark.gray[0]],
+  ])('%s meets WCAG AA (>= 4.5:1)', (_label, fg, bg) => {
+    expect(contrastRatio(fg as string, bg as string)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
 });

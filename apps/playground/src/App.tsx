@@ -8,7 +8,7 @@ export function App() {
           <Heading level={1} size="xl">
             Panux UI Playground
           </Heading>
-          <Text color="muted">Live dev sandbox for @panux-ui/react components.</Text>
+          <Text colorScheme="muted">Live dev sandbox for @panux-ui/react components.</Text>
         </Stack>
       </Container>
     </ThemeProvider>

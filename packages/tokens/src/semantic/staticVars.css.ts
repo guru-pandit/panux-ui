@@ -1,5 +1,6 @@
 import { createGlobalTheme, globalStyle } from '@vanilla-extract/css';
 import {
+  borderWidth,
   duration,
   durationReducedMotion,
   easing,
@@ -36,6 +37,12 @@ import {
  * contract instead. Do not unify these into one token — doing so would
  * either hardcode a single color across all modes (breaking dark mode) or
  * force geometry to be redeclared per mode for no reason.
+ *
+ * `borderWidth` is also top-level, deliberately NOT nested under `font`,
+ * same split as `measure` above — a border/underline width is geometry, not
+ * a font property. See `primitives/scale.ts`'s comment on `borderWidth` for
+ * why it was added (closing two self-flagged placeholders in
+ * `packages/react/src/styles/typography.css.ts`).
  */
 export const staticVars = createGlobalTheme('.panux-ui-theme', {
   space,
@@ -53,6 +60,7 @@ export const staticVars = createGlobalTheme('.panux-ui-theme', {
   },
   measure,
   focusRing,
+  borderWidth,
 });
 
 // prefers-reduced-motion: every duration collapses to near-instant so

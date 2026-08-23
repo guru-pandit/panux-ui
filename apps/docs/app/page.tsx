@@ -9,7 +9,7 @@ export default function HomePage() {
         <Heading level={1} size="xl">
           Panux UI
         </Heading>
-        <Text size="lg" color="muted">
+        <Text size="lg" colorScheme="muted">
           The container for your interface.
         </Text>
         <ThemeSwitcher />

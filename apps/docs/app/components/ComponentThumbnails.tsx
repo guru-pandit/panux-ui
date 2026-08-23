@@ -198,7 +198,7 @@ function TextThumbnail() {
   return (
     <div style={{ ...wrapperStyle, flexDirection: 'column', gap: 4 }}>
       <Text size="md">The container</Text>
-      <Text size="sm" color="muted">
+      <Text size="sm" colorScheme="muted">
         for your interface.
       </Text>
     </div>

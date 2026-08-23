@@ -39,10 +39,12 @@ This will copy `Container.tsx` and `Container.css.ts` into your project (default
 
 ## 3. Per-instance CSS variable overrides
 
-Some components expose their own component-tier CSS variables (`--panux-<component>-*`) — a semantic override point narrower than the whole theme, scoped to a single instance via inline `style`:
+Some components expose their own component-tier CSS variables (`--panux-<component>-*`) — a semantic override point narrower than the whole theme, scoped to a single instance via inline `style`. `Text` is the first component in the library to ship real component-tier tokens (`--panux-text-color`, `--panux-text-font-size`, `--panux-text-font-weight`, `--panux-text-line-height`, `--panux-text-letter-spacing`, `--panux-text-line-clamp`) — see its own [CSS Variables](/docs/components/text#css-variables) section:
 
 ```tsx
-<Button style={{ '--panux-button-radius': 'var(--panux-radius-full)' } as React.CSSProperties} />
+<Text style={{ '--panux-text-color': 'var(--panux-accent-text)' } as React.CSSProperties}>
+  Per-instance color override.
+</Text>
 ```
 
 This is the narrowest override: it changes one instance, reads from the token system (never a literal value), and needs no build step. Not every component has component-tier tokens yet — check a component's own **CSS Variables** docs section for what it actually emits; a component with none documents that explicitly rather than silently supporting nothing (e.g. [Container](/docs/components/container#css-variables), a layout primitive that reads global `space`/theme tokens directly instead).

@@ -42,6 +42,22 @@ const parser = withCustomConfig(tsconfigPath, {
 const sourceFiles = findComponentFiles(srcDir);
 const table = {};
 
+// `react-docgen-typescript` collapses any union type to the bare literal
+// name "enum" on `prop.type.name`, putting the actual expanded union (e.g.
+// `"xs" | "sm" | "md"`) on `prop.type.value` instead — an array of
+// `{ value: string }` entries. Rendering `type.name` verbatim (the previous
+// behavior) showed the literal word "enum" in every variant prop's Props
+// table type cell, violating docs-page-pattern.md §3.6 ("full union expanded
+// in the type cell"). This is general, not Text-specific — it fixes every
+// existing enum-typed prop across every already-documented component too
+// (e.g. Container's `size`).
+function resolveTypeString(type) {
+  if (type.name === 'enum' && Array.isArray(type.value)) {
+    return type.value.map((entry) => entry.value).join(' | ');
+  }
+  return type.name;
+}
+
 for (const file of sourceFiles) {
   const docs = parser.parse(file);
   for (const doc of docs) {
@@ -49,7 +65,7 @@ for (const file of sourceFiles) {
       Object.entries(doc.props).map(([name, prop]) => [
         name,
         {
-          type: prop.type.name,
+          type: resolveTypeString(prop.type),
           required: prop.required,
           defaultValue: prop.defaultValue?.value ?? null,
           description: prop.description || null,

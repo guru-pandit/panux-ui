@@ -57,6 +57,28 @@ describe('@panux-ui/tokens', () => {
     expect(staticVars.font.lineHeight.snug).toContain('var(');
   });
 
+  // --- Phase 2 Typography `Text` pass addition — new top-level borderWidth
+  // scale (geometry only, not nested under font, mirroring measure's split —
+  // see primitives/scale.ts / this file's staticVars.css.ts comment). ---
+
+  it('exposes top-level borderWidth.* as CSS var references (not nested under font)', () => {
+    for (const step of ['hairline', 'thin', 'thick'] as const) {
+      const value = staticVars.borderWidth[step];
+      expect(typeof value).toBe('string');
+      expect(value.length).toBeGreaterThan(0);
+      expect(value).toContain('var(');
+    }
+    expect((staticVars.font as Record<string, unknown>).borderWidth).toBeUndefined();
+  });
+
+  it('pins borderWidth primitive values', () => {
+    expect(primitiveScale.borderWidth).toMatchObject({
+      hairline: '1px',
+      thin: '2px',
+      thick: '4px',
+    });
+  });
+
   // Regression pin — the *raw primitive* values (not the generated var()
   // references) for every pre-existing fontSize/lineHeight step, so a future
   // edit can't silently revalue one while adding something new nearby.

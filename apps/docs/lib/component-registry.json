@@ -81,6 +81,6 @@
     "slug": "text",
     "name": "Text",
     "category": "Typography",
-    "description": "Inline/block text with token-driven size, weight, and color variants."
+    "description": "Inline/block text with token-driven size, weight, and colorScheme variants."
   }
 ]

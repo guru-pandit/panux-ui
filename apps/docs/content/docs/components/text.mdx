@@ -1,11 +1,21 @@
 ---
 title: Text
-description: Inline/block text with token-driven size, weight, and color variants.
+description: Inline/block text with token-driven size, weight, and colorScheme variants.
+status: stable
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Text/Text.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Text/Text.css.ts
 ---
 
 ```tsx
 import { Text } from '@panux-ui/react';
 ```
+
+> **Migration note:** `Text`'s `color` prop was renamed to `colorScheme` and its
+> value set was extended — `default` → `neutral`, plus new `success`/`warning`
+> steps. `<Text color="default">` becomes `<Text colorScheme="neutral">`. This
+> is a breaking rename (minor changeset — the package is unpublished at
+> `0.0.0`, so no codemod was needed); `Heading` still has the old `color` prop
+> for now, closed in its own future pass.
 
 ## Usage
 
@@ -27,37 +37,197 @@ Use the `weight` prop to change the font weight.
 
 ### Colors
 
-Use the `color` prop to change the text color. Every value reads a semantic token, so it automatically follows the active theme (`light`/`dark`/`contrast`).
+Use the `colorScheme` prop to change the text color. Every value reads a semantic token, so it automatically follows the active theme (`light`/`dark`/`contrast`).
 
 <TextColorsExample />
 
+### Align
+
+Use the `align` prop to change text alignment. Values are logical (`start`/`end`, never `left`/`right`) so they flip correctly under `dir="rtl"`. Leave it unset to inherit alignment from an ancestor.
+
+> **Requires a block-level rendered element.** `text-align` only applies within a block container's own line boxes — `Text`'s default `<span>` is a plain inline box and never establishes one, so `align` alone has no visible effect on it. Pair `align` with a block-level `as` (`as="p"`, `as="div"`, …) or an `asChild` target that is itself block-level, as every example below does. This is a documented constraint, not a bug — see [Truncate](#truncate) below for the one case (`truncate`) where `Text` compensates for its inline default instead of requiring one.
+
+<TextAlignExample />
+
+### Truncate
+
+Use the `truncate` prop to clip a single line of text with an ellipsis once it overflows its container. Unlike `align` above, `truncate` works on `Text`'s default `<span>` with no block-level `as` required — its recipe sets `display: inline-block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis`, so the box stays inline-level (keeps flowing with surrounding text) while still clamping to whatever width its container makes available. It still needs an actual width constraint somewhere — from an ancestor, or an explicit `width`/`maxWidth` on the instance itself — `max-width: 100%` clamps to available space, it doesn't invent a constraint that isn't there.
+
+<TextTruncateExample />
+
+### Line Clamp
+
+Use the `lineClamp` prop to clip text to a fixed number of lines with a trailing ellipsis, via CSS `-webkit-line-clamp`. `lineClamp` takes priority over `truncate` if both are set on the same instance — the second example below sets both to demonstrate the precedence.
+
+<TextLineClampExample />
+
+### As Another Element
+
+Use `as` to render a different element, or `asChild` to render `Text`'s styling and behavior onto a single child element instead of its own node.
+
+<TextAsChildExample />
+
+### Ref
+
+`Text` forwards its ref to the underlying DOM node — `HTMLSpanElement` by default, or whatever element `as`/`asChild` renders.
+
+```tsx
+const ref = useRef<HTMLSpanElement>(null);
+<Text ref={ref}>Some text</Text>;
+```
+
 ## Customization
 
-- **Adding a new `size`/`weight`/`color`**: add a step to the relevant `variants` block in `Text.css.ts`'s `textRecipe`.
-- **Changing the default `size`/`weight`/`color`**: set `defaultVariants` in the recipe (currently `size: 'md'`, `weight: 'regular'`, `color: 'default'`) — not a prop default in `Text.tsx`.
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add text` command today.
+
+```bash
+npx panux add text
+```
+
+### Adding a new variant
+
+`Text` has five variant axes (`size`, `weight`, `colorScheme`, `align`, `truncate`). Adding a new one — e.g. a `fontStyle` variant for italics — means adding a new key to `variants` in the ejected recipe. Every variant assigns the component-token var only, never the CSS property directly (the property is declared once, in `base`, reading from the var — see the recipe's own comments):
+
+```ts
+// Text.css.ts
+export const textRecipe = recipe({
+  base: {
+    // ...existing base
+  },
+  variants: {
+    // ...existing size/weight/colorScheme/align/truncate/clamp axes
+    fontStyle: {
+      normal: { fontStyle: 'normal' },
+      italic: { fontStyle: 'italic' },
+    },
+  },
+  defaultVariants: {
+    size: 'md',
+    weight: 'regular',
+    colorScheme: 'neutral',
+    truncate: false,
+    clamp: false,
+    fontStyle: 'normal',
+  },
+});
+```
+
+```tsx
+<Text fontStyle="italic">Emphasized text.</Text>
+```
+
+### Adding a new size
+
+Add a step to `variants.size`, assigning the component-token var:
+
+```ts
+// Text.css.ts
+variants: {
+  size: {
+    // ...existing steps
+    '2xl': { vars: { [textVars.fontSize]: staticVars.font.size['2xl'] } },
+  },
+},
+```
+
+```tsx
+<Text size="2xl">Larger text.</Text>
+```
+
+### Changing the default size
+
+Set `defaultVariants.size` in the recipe — never a prop default in `Text.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// Text.css.ts
+defaultVariants: {
+  size: 'lg', // was 'md'
+  weight: 'regular',
+  colorScheme: 'neutral',
+  truncate: false,
+  clamp: false,
+},
+```
+
+### Changing the default variant
+
+Same mechanism for any other axis — e.g. changing the default `colorScheme`:
+
+```ts
+// Text.css.ts
+defaultVariants: {
+  size: 'md',
+  weight: 'regular',
+  colorScheme: 'muted', // was 'neutral'
+  truncate: false,
+  clamp: false,
+},
+```
 
 ## Props
 
 <PropsTable component="Text" />
 
-## Data attributes
+Recipe-driven props (`size`/`weight`/`colorScheme`) show a real default value above because `Text.tsx` documents each with a `@default` JSDoc tag — the *actual* default still lives in `Text.css.ts`'s `defaultVariants`, never a prop default in the component itself (see [Customization](#customization) above). `align`/`truncate` have no default — they're `undefined` (inherit/off) until set.
 
-`Text` sets none of its own — visual state (size/weight/color) is expressed via recipe variants/class names, not data attributes, since none of it is runtime *state*.
+## Data Attributes
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-truncate` | `""` | `truncate` is `true` and `lineClamp` is unset |
+| `data-line-clamp` | The `lineClamp` line count, e.g. `"2"` | `lineClamp` is set — takes priority over `data-truncate` (never both at once) |
+
+## CSS Variables
+
+`Text` is the first component in the library to ship real, documented component-tier tokens — every value below is a `--panux-text-*` custom property, set by the recipe's variants and overridable per instance (see [Styling](#styling) below).
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to — copy it directly into your own CSS/`style` override. The TypeScript accessor that produces it is noted in parentheses for contributors reading the recipe source; it's never itself a valid CSS value.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-text-color` | `var(--panux-fg-default)` (`colorVars.fg.default` in source; default at `colorScheme="neutral"`) | Text color — reassigned by every `colorScheme` step |
+| `--panux-text-font-size` | `var(--panux-font-size-md)` (`staticVars.font.size.md` in source, via `bodyMetrics`; default at `size="md"`) | Font size — reassigned by every `size` step |
+| `--panux-text-font-weight` | `var(--panux-font-weight-regular)` (`staticVars.font.weight.regular` in source; default at `weight="regular"`) | Font weight — reassigned by every `weight` step |
+| `--panux-text-line-height` | `var(--panux-font-lineheight-normal)` (`staticVars.font.lineHeight.normal` in source, via `bodyMetrics`) | Line height — no dedicated prop; override via this variable |
+| `--panux-text-letter-spacing` | `var(--panux-font-letterspacing-normal)` (`staticVars.font.letterSpacing.normal` in source) | Letter spacing — no dedicated prop; override via this variable |
+| `--panux-text-line-clamp` | Unset until `lineClamp` is passed | Line count read by `-webkit-line-clamp` when `lineClamp` is set |
+
+## Keyboard Interactions
+
+N/A — `Text` is a non-interactive typography primitive; it renders no focusable or actionable element of its own.
 
 ## Accessibility
 
 `Text` renders a `<span>` by default — inline, no implicit block semantics. Use `as="p"` for a genuine paragraph so screen readers announce paragraph boundaries correctly; don't rely on `Text`'s default element for body copy that should read as a paragraph.
 
+CSS truncation (`truncate`) and line-clamping (`lineClamp`) are purely visual — the full, untruncated string stays in the accessible name and is exposed to assistive technology exactly as authored; neither prop hides or summarizes content. Add a `title` attribute yourself if you want a truncated instance to also expose the full string as a tooltip/accessible-name hint on hover/focus — `Text` does not do this by default, since not every truncated instance wants a native tooltip.
+
 ## Composition
 
-A muted helper/caption line under a form field, using `as="p"` for correct block semantics:
+A labeled form field: `Text asChild` renders `Text`'s styling and behavior onto a real `<label htmlFor>` (a second live `asChild` demonstration, alongside [As Another Element](#as-another-element) above), paired with a matching `id` on the `<input>`; the helper line uses `as="p"` for correct block semantics:
 
-```tsx
-<Text as="p" size="sm" color="muted">
-  We'll never share your email.
-</Text>
-```
+<TextCompositionExample />
 
 ## Styling
 
-`size`, `weight`, and `color` are all vanilla-extract recipe variants reading from the static/color token contracts (`packages/tokens`) — see `Text.css.ts`. `color`'s values read semantic tokens (`fg.default`, `fg.muted`, `accent.text`, `danger.text`), so they follow the active theme automatically.
+- **`className`** — every component spreads `className` after its own resolved recipe class, so yours wins on any property it also sets:
+
+<TextClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`TextClassNameDemo.module.css`) via `className={textClassNameStyles.wavyUnderline}` — shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.wavyUnderline {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--panux-accent-border);
+  text-underline-offset: var(--panux-space-1);
+}
+```
+
+- **Extending the recipe** — for a change you want to reuse across every instance (a new size, a different default), you'll eject the recipe with `npx panux add text` and edit it directly — see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables** — `Text` is the first component with real component-tier tokens (see [CSS Variables](#css-variables) above). Override `--panux-text-color` (or any of the other five) directly via inline `style` on a single instance, no recipe ejection needed:
+
+<TextStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

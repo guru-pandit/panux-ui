@@ -8,12 +8,14 @@ import type { StyleRule } from '@vanilla-extract/css';
  * .claude/context/coding-standards.md §File Structure. Every value below is
  * token-derived — zero literal colors/px — per CLAUDE.md's hard rule.
  *
- * The full per-role set ships now even though none of these have real
- * consumers yet — `Text`/`Heading` still define their own inline recipe
- * values today; they'll be rebuilt onto `body`/`heading1`–`heading6` in
- * their own `/component` runs later this phase, refactoring
- * `Text.css.ts`/`Heading.css.ts` onto these objects instead of their current
- * inline values (out of scope for this pass, see the approved plan). The shape is
+ * The full per-role set shipped ahead of every consumer having landed.
+ * `Text.css.ts` is the first real consumer: its recipe composes `textBase`
+ * (the shared reset) directly and `bodyMetrics` (below) as the source of its
+ * `size="md"` default `fontSize`/`lineHeight`. `Heading` and the rest of the
+ * Typography category (`Em`, `Mark`, `Code`, `Highlight`, `Link`,
+ * `Blockquote`, `Prose`) still define their own inline recipe values today;
+ * they'll be rebuilt onto `body`/`heading1`–`heading6` (and their `*Metrics`
+ * siblings) in their own `/component` runs later this phase. The shape is
  * settled once, here, because `Prose` (built last in the Typography
  * category) styles descendant `h1`–`h6`/`p`/`code`/`blockquote`/`a`/`mark`
  * elements via `globalStyle`, and needs to pass these exact same objects
@@ -96,17 +98,16 @@ export const inlineCode: StyleRule = {
 /**
  * Blockquote — a muted left border and indent, no literal px.
  *
- * `borderLeftWidth` deliberately reuses the `space` scale, not a dedicated
- * border-width primitive — there is no `borderWidth` token tier yet (same
- * documented class of gap as the missing breakpoint scale — see
- * Container.css.ts's maxWidth steps and .claude/context/coding-standards.md).
- * Tracked, not fixed here: adding a real `borderWidth` scale is out of scope
- * for this pass.
+ * `borderLeftWidth` reads the real `borderWidth` primitive scale (`thick`,
+ * closest to the previous `space['1']`/4px placeholder value) — see
+ * .claude/context/architecture.md §Design Token System and
+ * `packages/tokens/src/primitives/scale.ts`'s `borderWidth` comment for why
+ * it was added in this pass.
  */
 export const blockquote: StyleRule = {
   ...textBase,
   color: colorVars.fg.muted,
-  borderLeftWidth: staticVars.space['1'],
+  borderLeftWidth: staticVars.borderWidth.thick,
   borderLeftStyle: 'solid',
   borderLeftColor: colorVars.border.default,
   paddingLeft: staticVars.space['4'],
@@ -117,16 +118,17 @@ export const blockquote: StyleRule = {
 /**
  * Inline link — accent text color, underline that thickens on hover.
  *
- * `textUnderlineOffset` also deliberately reuses the `space` scale for the
- * same reason as `blockquote.borderLeftWidth` above — no dedicated
- * underline-offset primitive exists; `space['1']` is a reasonable small
- * offset, not a semantically-correct one.
+ * `textUnderlineOffset` reads `borderWidth.thin` — not semantically an
+ * underline-offset primitive (there isn't one yet), but the closest
+ * available token and a real, documented CSS variable rather than a
+ * borrowed `space` step. A dedicated underline-offset primitive is deferred
+ * to `Link`'s own `/component` pass (see the approved Text plan).
  */
 export const link: StyleRule = {
   color: colorVars.accent.text,
   textDecorationLine: 'underline',
   textDecorationColor: colorVars.accent.border,
-  textUnderlineOffset: staticVars.space['1'],
+  textUnderlineOffset: staticVars.borderWidth.thin,
   ':hover': {
     textDecorationColor: colorVars.accent.text,
   },
@@ -139,4 +141,76 @@ export const mark: StyleRule = {
   borderRadius: staticVars.radius.sm,
   paddingLeft: staticVars.space['1'],
   paddingRight: staticVars.space['1'],
+};
+
+/**
+ * `*Metrics` — sibling exports of `body`/`heading1`–`heading6` above,
+ * holding ONLY the `fontSize`/`lineHeight`/`letterSpacing` keys that role
+ * object actually sets (never `fontWeight`, never `color`). `Text`'s recipe
+ * (the component-token template for this Typography category, see
+ * Text.css.ts) composes `bodyMetrics` — not `body` itself — as the actual
+ * source of its `base.vars` default for `textVars.fontSize`/
+ * `textVars.lineHeight` (`size="md"`'s default values). This is what
+ * structurally avoids two real collisions the full role objects would
+ * otherwise cause: `body`'s own `fontWeight` colliding with Text's
+ * independent `weight` variant axis (avoided because `bodyMetrics` has no
+ * `fontWeight` key AT ALL, so there is no second `fontWeight` source to
+ * collide with `textVars.fontWeight`), and `textBase`'s `color` colliding
+ * with Text's `colorScheme` axis (avoided the same way: `bodyMetrics` has no
+ * `color` key, and `Text.css.ts`'s own `color: textVars.color` property
+ * declaration, positioned after `textBase`'s spread, is the recipe's only
+ * `color` declaration) — see Text.css.ts's "Conflict A/B" comments for the
+ * full resolution. Do NOT reshape `body`/`heading1`–`6` themselves to drop
+ * `fontWeight`/`color` — `Prose` (built last in this category) still needs
+ * the whole role object, unmodified, to pass into a `globalStyle` descendant
+ * selector.
+ *
+ * Deliberately plain object literals (not derived via property access off
+ * `body`/`heading1`–`6`) — every `.css.ts` export vanilla-extract processes
+ * must be a trivially serializable value; a duplicated literal here is
+ * simpler to statically verify than a property-access chain, at the cost of
+ * repeating a handful of token references already declared above. Values are
+ * pinned to match their source role object exactly, enforced two ways:
+ * `styles.test.ts` asserts on shape (no `fontWeight`/`color` key) AND on
+ * value equality against the matching role object's `fontSize`/`lineHeight`/
+ * `letterSpacing` (e.g. `bodyMetrics.fontSize` must `toBe(body.fontSize)`),
+ * so an accidental drift between a role object and its `*Metrics` sibling
+ * fails a test instead of silently diverging.
+ */
+export const bodyMetrics: Pick<StyleRule, 'fontSize' | 'lineHeight'> = {
+  fontSize: staticVars.font.size.md,
+  lineHeight: staticVars.font.lineHeight.normal,
+};
+
+export const heading1Metrics: Pick<StyleRule, 'fontSize' | 'lineHeight' | 'letterSpacing'> = {
+  fontSize: staticVars.font.size['4xl'],
+  lineHeight: staticVars.font.lineHeight.tight,
+  letterSpacing: staticVars.font.letterSpacing.tight,
+};
+
+export const heading2Metrics: Pick<StyleRule, 'fontSize' | 'lineHeight' | 'letterSpacing'> = {
+  fontSize: staticVars.font.size['3xl'],
+  lineHeight: staticVars.font.lineHeight.tight,
+  letterSpacing: staticVars.font.letterSpacing.tight,
+};
+
+export const heading3Metrics: Pick<StyleRule, 'fontSize' | 'lineHeight' | 'letterSpacing'> = {
+  fontSize: staticVars.font.size['2xl'],
+  lineHeight: staticVars.font.lineHeight.snug,
+  letterSpacing: staticVars.font.letterSpacing.tighter,
+};
+
+export const heading4Metrics: Pick<StyleRule, 'fontSize' | 'lineHeight'> = {
+  fontSize: staticVars.font.size.xl,
+  lineHeight: staticVars.font.lineHeight.snug,
+};
+
+export const heading5Metrics: Pick<StyleRule, 'fontSize' | 'lineHeight'> = {
+  fontSize: staticVars.font.size.lg,
+  lineHeight: staticVars.font.lineHeight.snug,
+};
+
+export const heading6Metrics: Pick<StyleRule, 'fontSize' | 'lineHeight'> = {
+  fontSize: staticVars.font.size.md,
+  lineHeight: staticVars.font.lineHeight.snug,
 };

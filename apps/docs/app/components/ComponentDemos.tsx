@@ -16,9 +16,11 @@ import {
   Text,
   Wrap,
 } from '@panux-ui/react';
-import { colorVars } from '@panux-ui/tokens';
+import { colorVars, staticVars } from '@panux-ui/tokens';
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { Example } from './Example';
+import textClassNameStyles from './TextClassNameDemo.module.css';
 
 function Swatch({ label }: { label: string }) {
   return (
@@ -86,7 +88,7 @@ export function AspectRatioRatioExample() {
     <Example>
       {ratios.map(({ label, value }) => (
         <div key={label} style={{ width: 200 }}>
-          <Text size="xs" color="muted">
+          <Text size="xs" colorScheme="muted">
             ratio={label}
           </Text>
           <AspectRatio ratio={value}>
@@ -105,7 +107,7 @@ export function AspectRatioRatioExample() {
 export function TextUsageExample() {
   return (
     <Example>
-      <Text size="sm" color="muted">
+      <Text size="sm" colorScheme="muted">
         Helper text.
       </Text>
     </Example>
@@ -139,11 +141,136 @@ export function TextWeightsExample() {
 export function TextColorsExample() {
   return (
     <Example>
-      {(['default', 'muted', 'accent', 'danger'] as const).map((color) => (
-        <Text key={color} color={color}>
+      {(['neutral', 'muted', 'accent', 'danger', 'success', 'warning'] as const).map((colorScheme) => (
+        <Text key={colorScheme} colorScheme={colorScheme}>
           The container for your interface.
         </Text>
       ))}
+    </Example>
+  );
+}
+
+export function TextAlignExample() {
+  return (
+    <Example>
+      {(['start', 'center', 'end', 'justify'] as const).map((align) => (
+        <div
+          key={align}
+          style={{ width: 220, background: 'var(--panux-bg-subtle)', padding: 8 }}
+        >
+          <Text as="p" align={align} size="sm">
+            align=&quot;{align}&quot; — Panux UI is the container for your interface.
+          </Text>
+        </div>
+      ))}
+    </Example>
+  );
+}
+
+export function TextTruncateExample() {
+  return (
+    <Example>
+      <div style={{ width: 220 }}>
+        <Text as="p" size="sm" colorScheme="muted">
+          truncate=false (default)
+        </Text>
+        <Text as="p">
+          A much longer line of text than the container can fit on one line, truncated with an ellipsis.
+        </Text>
+      </div>
+      <div style={{ width: 220 }}>
+        <Text as="p" size="sm" colorScheme="muted">
+          truncate=true (default span — no `as` needed)
+        </Text>
+        <Text truncate>
+          A much longer line of text than the container can fit on one line, truncated with an ellipsis.
+        </Text>
+      </div>
+    </Example>
+  );
+}
+
+export function TextLineClampExample() {
+  return (
+    <Example>
+      <div style={{ width: 220 }}>
+        <Text as="p" size="sm" colorScheme="muted">
+          lineClamp=2
+        </Text>
+        <Text as="p" lineClamp={2}>
+          A much longer paragraph of text than the container can fit on two lines — clamped with an ellipsis on the
+          final visible line instead of overflowing.
+        </Text>
+      </div>
+      <div style={{ width: 220 }}>
+        <Text as="p" size="sm" colorScheme="muted">
+          truncate AND lineClamp=2 — lineClamp wins
+        </Text>
+        <Text as="p" truncate lineClamp={2}>
+          A much longer paragraph of text than the container can fit on two lines — clamped, not single-line
+          truncated, because lineClamp takes priority.
+        </Text>
+      </div>
+    </Example>
+  );
+}
+
+export function TextAsChildExample() {
+  return (
+    <Example>
+      <Text as="p" size="sm" colorScheme="muted">
+        as=&quot;p&quot; renders a real paragraph.
+      </Text>
+      <Text asChild size="sm" weight="semibold" colorScheme="accent">
+        <Link href="/docs/components/text">asChild renders a real &lt;a&gt;</Link>
+      </Text>
+    </Example>
+  );
+}
+
+export function TextCompositionExample() {
+  return (
+    <Example>
+      <Stack gap="sm" style={{ width: 220 }}>
+        <Text asChild size="sm" weight="medium">
+          <label htmlFor="text-composition-email">Email</label>
+        </Text>
+        <input
+          id="text-composition-email"
+          type="email"
+          placeholder="you@example.com"
+          style={{
+            padding: 8,
+            borderRadius: 'var(--panux-radius-sm)',
+            border: `${staticVars.borderWidth.hairline} solid var(--panux-border-default)`,
+            background: 'var(--panux-bg-subtle)',
+            color: 'var(--panux-fg-default)',
+          }}
+        />
+        <Text as="p" size="sm" colorScheme="muted">
+          We&apos;ll never share your email.
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function TextStylingExample() {
+  return (
+    <Example>
+      <Text style={{ '--panux-text-color': 'var(--panux-accent-text)' } as CSSProperties}>
+        Per-instance --panux-text-color override.
+      </Text>
+    </Example>
+  );
+}
+
+export function TextClassNameStylingExample() {
+  return (
+    <Example>
+      <Text className={textClassNameStyles.wavyUnderline}>
+        className override — a real consumer stylesheet class applied on top of Text&apos;s own recipe class.
+      </Text>
     </Example>
   );
 }
@@ -387,7 +514,7 @@ export function ContainerCompositionExample() {
             <Heading level={2} size="md">
               Page title
             </Heading>
-            <Text size="sm" color="muted">
+            <Text size="sm" colorScheme="muted">
               Page content.
             </Text>
           </Stack>
@@ -477,7 +604,7 @@ export function FlexDirectionExample() {
       <Stack gap="md">
         {(['row', 'column', 'row-reverse', 'column-reverse'] as const).map((direction) => (
           <Stack key={direction} gap="sm" direction="horizontal" align="center">
-            <Text size="xs" color="muted">
+            <Text size="xs" colorScheme="muted">
               {direction}
             </Text>
             <Flex direction={direction} gap="sm">

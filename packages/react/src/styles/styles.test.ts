@@ -100,3 +100,97 @@ describe('styles/typography.css', () => {
     walk(rule, name, (value, path) => assertNoLiteralColorOrPx(value, path));
   });
 });
+
+describe('styles/typography.css — *Metrics exports', () => {
+  const metricsRoles = [
+    ['bodyMetrics', typography.bodyMetrics],
+    ['heading1Metrics', typography.heading1Metrics],
+    ['heading2Metrics', typography.heading2Metrics],
+    ['heading3Metrics', typography.heading3Metrics],
+    ['heading4Metrics', typography.heading4Metrics],
+    ['heading5Metrics', typography.heading5Metrics],
+    ['heading6Metrics', typography.heading6Metrics],
+  ] as const;
+
+  it('exposes one *Metrics export per body/heading1-6 role', () => {
+    const names = Object.keys(typography);
+    for (const [name] of metricsRoles) {
+      expect(names).toContain(name);
+    }
+  });
+
+  it.each(metricsRoles)('%s is a plain serializable object', (_name, metrics) => {
+    expect(() => JSON.stringify(metrics)).not.toThrow();
+    expect(typeof metrics).toBe('object');
+    expect(metrics).not.toBeNull();
+  });
+
+  // The precondition that keeps both Text.css.ts composition conflicts
+  // (fontWeight vs. the `weight` axis, color vs. the `colorScheme` axis)
+  // structurally unregressable — see Text.css.ts's "Conflict A/B" comments
+  // and typography.css.ts's *Metrics header comment.
+  it.each(metricsRoles)('%s has no fontWeight key', (_name, metrics) => {
+    expect(metrics).not.toHaveProperty('fontWeight');
+  });
+
+  it.each(metricsRoles)('%s has no color key', (_name, metrics) => {
+    expect(metrics).not.toHaveProperty('color');
+  });
+
+  it.each(metricsRoles)('%s only ever sets fontSize/lineHeight/letterSpacing', (_name, metrics) => {
+    const allowed = new Set(['fontSize', 'lineHeight', 'letterSpacing']);
+    for (const key of Object.keys(metrics)) {
+      expect(allowed.has(key), `unexpected key "${key}"`).toBe(true);
+    }
+  });
+
+  it('bodyMetrics has no letterSpacing key (body never sets one)', () => {
+    expect(typography.bodyMetrics).not.toHaveProperty('letterSpacing');
+  });
+
+  it.each(['heading1Metrics', 'heading2Metrics', 'heading3Metrics'] as const)(
+    '%s has fontSize/lineHeight/letterSpacing (all three)',
+    (name) => {
+      const metrics = typography[name];
+      expect(metrics).toHaveProperty('fontSize');
+      expect(metrics).toHaveProperty('lineHeight');
+      expect(metrics).toHaveProperty('letterSpacing');
+    },
+  );
+
+  it.each(['heading4Metrics', 'heading5Metrics', 'heading6Metrics'] as const)(
+    '%s has no letterSpacing key (heading4-6 never set one)',
+    (name) => {
+      expect(typography[name]).not.toHaveProperty('letterSpacing');
+    },
+  );
+
+  // Value-equality sync guard: `*Metrics` objects are hand-duplicated
+  // literals (not derived via property access — see this file's header
+  // comment on `body`/`heading1`–`6` above), so nothing at the type level
+  // stops `bodyMetrics.fontSize` from silently drifting away from
+  // `body.fontSize` if one is edited and not the other. `Text.css.ts`'s
+  // recipe now reads `bodyMetrics` as its actual `size="md"` default (see
+  // Text.css.ts's base.vars comment), so a drift here would be a real,
+  // silent visual regression, not just a documentation mismatch. This would
+  // fail loudly if either literal were edited without the other: e.g.
+  // bumping `body.fontSize` to a new step without also updating
+  // `bodyMetrics.fontSize` fails the matching assertion below immediately.
+  const roleBySourceName = {
+    body: typography.body,
+    heading1: typography.heading1,
+    heading2: typography.heading2,
+    heading3: typography.heading3,
+    heading4: typography.heading4,
+    heading5: typography.heading5,
+    heading6: typography.heading6,
+  } as const;
+
+  it.each(metricsRoles)('%s stays value-equal to its source role object', (name, metrics) => {
+    const sourceName = name.replace(/Metrics$/, '') as keyof typeof roleBySourceName;
+    const role = roleBySourceName[sourceName];
+    for (const key of Object.keys(metrics) as Array<keyof typeof metrics>) {
+      expect(metrics[key], `${name}.${key} vs. ${sourceName}.${key}`).toBe(role[key as keyof typeof role]);
+    }
+  });
+});

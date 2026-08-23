@@ -1,0 +1,19 @@
+/*
+ * Backing stylesheet for `TextClassNameStylingExample` (ComponentDemos.tsx)
+ * — a real consumer stylesheet applying a `className` override to `Text`,
+ * demonstrating text.mdx's "className" Styling bullet with a live example,
+ * matching container.mdx's already-approved `ContainerStylingExample`
+ * pattern (a live demo under each Styling bullet, not prose only).
+ *
+ * `Text` spreads `className` after its own resolved recipe class (see
+ * Text.tsx), so this class's `text-decoration-line` declaration wins over
+ * anything the recipe itself sets for that property (the recipe never sets
+ * `text-decoration-line`, so there's no actual collision here — the visual
+ * proof is the underline itself, which the recipe doesn't provide).
+ */
+.wavyUnderline {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--panux-accent-border);
+  text-underline-offset: var(--panux-space-1);
+}

@@ -44,7 +44,7 @@ function ThemeToggle() {
 `@panux-ui/tokens` exposes two typed CSS-variable contracts, both generated at build time via vanilla-extract's `createGlobalTheme` — every value is a `var(--panux-...)` reference, never a raw string:
 
 - **`colorVars`** — theme-mode-dependent (redefined per `data-theme`): `bg.*`, `fg.*`, `border.*`, `accent.*`, `danger.*`, `success.*`, `warning.*`, `neutral.*`, `focusRing`.
-- **`staticVars`** — mode-independent (same value regardless of `data-theme`): `space`, `radius`, `shadow`, `zIndex`, `duration`, `easing`, `font.{family,size,weight,lineHeight,letterSpacing}`, `measure`, `focusRing.{width,offset}`.
+- **`staticVars`** — mode-independent (same value regardless of `data-theme`): `space`, `radius`, `shadow`, `zIndex`, `duration`, `easing`, `font.{family,size,weight,lineHeight,letterSpacing}`, `measure`, `focusRing.{width,offset}`, `borderWidth.{hairline,thin,thick}`.
 
 ```tsx
 import { colorVars, staticVars } from '@panux-ui/tokens';
