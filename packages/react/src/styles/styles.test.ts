@@ -85,6 +85,7 @@ describe('styles/typography.css', () => {
       'blockquote',
       'link',
       'mark',
+      'em',
     ]) {
       expect(names).toContain(role);
     }
@@ -99,6 +100,34 @@ describe('styles/typography.css', () => {
   it.each(roles)('%s has zero literal colors/px — token references only', (name, rule) => {
     walk(rule, name, (value, path) => assertNoLiteralColorOrPx(value, path));
   });
+});
+
+/**
+ * `em`'s zero-inheritance shape guard — the highest-risk property of this
+ * component per the approved plan: unlike every other role object above,
+ * `em` must NOT spread `textBase` (or set any typographic property beyond
+ * `font-style`), or emphasized text stops inheriting its parent's color/
+ * line-height/margin/font-size/font-weight/font-family. See
+ * typography.css.ts's `em` export comment and Em.css.ts's header comment
+ * (citing the approved Q5 resolution) for the full "why". This is a static/
+ * source-object guard; the real-build proof against Em's actual compiled CSS
+ * output lives in ../scripts/verify-css-scoping.test.ts.
+ */
+describe('styles/typography.css — em (zero-inheritance shape)', () => {
+  it('has exactly one key: fontStyle', () => {
+    expect(Object.keys(typography.em)).toEqual(['fontStyle']);
+  });
+
+  it('sets fontStyle to italic', () => {
+    expect(typography.em.fontStyle).toBe('italic');
+  });
+
+  it.each(['color', 'fontFamily', 'lineHeight', 'margin', 'fontSize', 'fontWeight'] as const)(
+    'has no %s key (must inherit from the parent, not override it)',
+    (key) => {
+      expect(typography.em).not.toHaveProperty(key);
+    },
+  );
 });
 
 describe('styles/typography.css — *Metrics exports', () => {

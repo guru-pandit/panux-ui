@@ -72,6 +72,12 @@
     "description": "A flex container that always wraps — the standard layout for tag/chip lists."
   },
   {
+    "slug": "em",
+    "name": "Em",
+    "category": "Typography",
+    "description": "Semantic stress emphasis — italic styling only; every other typographic property inherits from its parent."
+  },
+  {
     "slug": "heading",
     "name": "Heading",
     "category": "Typography",

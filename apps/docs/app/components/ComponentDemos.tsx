@@ -6,6 +6,7 @@ import {
   Box,
   Center,
   Container,
+  Em,
   Flex,
   Float,
   Grid,
@@ -20,6 +21,7 @@ import { colorVars, staticVars } from '@panux-ui/tokens';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { Example } from './Example';
+import emClassNameStyles from './EmClassNameDemo.module.css';
 import headingClassNameStyles from './HeadingClassNameDemo.module.css';
 import textClassNameStyles from './TextClassNameDemo.module.css';
 
@@ -481,6 +483,168 @@ export function HeadingClassNameStylingExample() {
       <Heading level={3} size="sm" className={headingClassNameStyles.wideUppercase}>
         className override — a real consumer stylesheet class applied on top of Heading&apos;s own recipe class.
       </Heading>
+    </Example>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Em
+// ---------------------------------------------------------------------------
+
+export function EmUsageExample() {
+  return (
+    <Example>
+      <Text as="p">
+        Panux is the <Em>container</Em> for your interface.
+      </Text>
+    </Example>
+  );
+}
+
+export function EmInTextBySizeExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((size) => (
+          <Text key={size} as="p" size={size}>
+            size=&quot;{size}&quot; — Panux is the <Em>container</Em> for your interface.
+          </Text>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function EmInTextByColorSchemeExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {(['neutral', 'muted', 'accent', 'danger', 'success', 'warning'] as const).map((colorScheme) => (
+          <Text key={colorScheme} as="p" colorScheme={colorScheme}>
+            colorScheme=&quot;{colorScheme}&quot; — Panux is the <Em>container</Em> for your interface.
+          </Text>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function EmInTextByWeightExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {(['regular', 'medium', 'semibold', 'bold'] as const).map((weight) => (
+          <Text key={weight} as="p" weight={weight}>
+            weight=&quot;{weight}&quot; — Panux is the <Em>container</Em> for your interface.
+          </Text>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function EmInHeadingExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {([1, 2, 3, 4, 5, 6] as const).map((level) => (
+          <Heading key={level} level={level} size="sm">
+            level={level} — Panux is the <Em>container</Em> for your interface.
+          </Heading>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function EmVsVisualItalicExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Text as="p" size="sm">
+          Semantic — <Em>stress emphasis</Em>, a real <code>&lt;em&gt;</code>.
+        </Text>
+        <Text as="p" size="sm">
+          Visual only —{' '}
+          <span style={{ fontStyle: 'italic' }}>italic styling</span>, a <code>&lt;span&gt;</code> with no emphasis
+          semantics.
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function EmTruncatedTextExample() {
+  return (
+    <Example>
+      <div style={{ width: 220 }}>
+        <Text truncate>
+          A much longer line than fits its container, with <Em>emphasis</Em> somewhere in the middle of it.
+        </Text>
+      </div>
+    </Example>
+  );
+}
+
+export function EmNestedExample() {
+  return (
+    <Example>
+      <Text as="p">
+        <Em>
+          outer <Em>inner</Em> outer
+        </Em>
+      </Text>
+    </Example>
+  );
+}
+
+export function EmAsAndAsChildExample() {
+  return (
+    <Example>
+      <Text as="p" size="sm">
+        Default element — Panux is the <Em>container</Em> for your interface.
+      </Text>
+      <Text as="p" size="sm">
+        Rendered with <code>as=&quot;cite&quot;</code> — Panux is the <Em as="cite">container</Em> for your
+        interface.
+      </Text>
+      <Text as="p" size="sm">
+        Rendered onto a child via <code>asChild</code> — Panux is the{' '}
+        <Em asChild>
+          <cite>container</cite>
+        </Em>{' '}
+        for your interface.
+      </Text>
+    </Example>
+  );
+}
+
+export function EmCompositionExample() {
+  return (
+    <Example>
+      <Stack gap="sm" style={{ width: 280 }}>
+        <Heading level={2} size="md">
+          Release notes
+        </Heading>
+        <Text as="p" size="sm">
+          This update is <Em>backwards compatible</Em> with the previous major version. It is{' '}
+          <Text as="strong" weight="bold">
+            not
+          </Text>{' '}
+          compatible with the version before that — use <Em>backwards compatible</Em> for stress emphasis, and{' '}
+          <code>{'as="strong"'}</code> for importance.
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function EmClassNameStylingExample() {
+  return (
+    <Example>
+      <Text as="p">
+        Panux is the <Em className={emClassNameStyles.accentColor}>container</Em> for your interface.
+      </Text>
     </Example>
   );
 }

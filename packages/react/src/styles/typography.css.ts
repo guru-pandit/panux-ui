@@ -9,17 +9,46 @@ import type { StyleRule } from '@vanilla-extract/css';
  * token-derived — zero literal colors/px — per CLAUDE.md's hard rule.
  *
  * The full per-role set shipped ahead of every consumer having landed.
- * `Text.css.ts` is the first real consumer: its recipe composes `textBase`
- * (the shared reset) directly and `bodyMetrics` (below) as the source of its
- * `size="md"` default `fontSize`/`lineHeight`. `Heading` and the rest of the
- * Typography category (`Em`, `Mark`, `Code`, `Highlight`, `Link`,
- * `Blockquote`, `Prose`) still define their own inline recipe values today;
- * they'll be rebuilt onto `body`/`heading1`–`heading6` (and their `*Metrics`
- * siblings) in their own `/component` runs later this phase. The shape is
- * settled once, here, because `Prose` (built last in the Typography
- * category) styles descendant `h1`–`h6`/`p`/`code`/`blockquote`/`a`/`mark`
- * elements via `globalStyle`, and needs to pass these exact same objects
- * into a descendant selector rather than a second, drifted copy.
+ * `Text.css.ts` composes `textBase` (the shared reset) directly and
+ * `bodyMetrics` (below) as the source of its `size="md"` default
+ * `fontSize`/`lineHeight`; `Heading.css.ts` composes `heading1Metrics`–
+ * `heading6Metrics` the same way; `Em.css.ts` composes the `em` export
+ * below. The rest of the Typography category (`Mark`, `Code`, `Highlight`,
+ * `Link`, `Blockquote`, `Prose`) still define their own inline recipe values
+ * today; they'll be rebuilt onto these shared objects in their own
+ * `/component` runs later this phase. The shape is settled once, here,
+ * because `Prose` (built last in the Typography category) styles descendant
+ * `h1`–`h6`/`p`/`code`/`blockquote`/`a`/`mark`/`em` elements via
+ * `globalStyle`, and needs to pass these exact same objects into a
+ * descendant selector rather than a second, drifted copy.
+ *
+ * CANONICAL RULE — `truncate`'s shape depends on the component's default
+ * display, not on a per-component judgment call. Read this before writing
+ * any Typography component's `truncate` variant:
+ *   - **Inline-default element → copy `Text`'s shape**: the `truncate`
+ *     variant sets `display: inline-block; max-width: 100%` alongside
+ *     `white-space: nowrap; overflow: hidden; text-overflow: ellipsis`. The
+ *     `max-width: 100%` is load-bearing (shrink-to-fit math), not decorative
+ *     — see `Text.css.ts`'s `truncate` variant comment for the full proof.
+ *     Applies to: `Mark`, `Code`, `Highlight`, `Link` — inline-default
+ *     components that ship a `truncate` variant. `Em` is ALSO inline-default
+ *     (`<em>`) but, per the approved Q5 resolution (`.claude/PROGRESS.md`,
+ *     2026-08-19), ships NO variant axes at all, `truncate` included — its
+ *     recipe is `{ fontStyle: 'italic' }` only, so every other typographic
+ *     property (including truncation) must inherit from Em's parent
+ *     instead. This rule is therefore conditionally-vacuous for `Em` unless
+ *     a future approved plan adds a `truncate` axis to it — do not read this
+ *     list as implying `Em` currently has one. Use `<Text truncate>` wrapping
+ *     an `<Em>` instead (see `Em.stories.tsx`'s truncate-wrapping story).
+ *   - **Block-default element → copy `Heading`'s shape**: `truncate` sets
+ *     only the three clipping properties, with NO `display` override —
+ *     adding `inline-block` to an already-block element makes it
+ *     shrink-to-fit, which visibly breaks `align` on the same instance. See
+ *     `Heading.css.ts`'s `truncate` variant comment. Applies to:
+ *     `Blockquote`, `Prose`.
+ * Verify the choice against real compiled CSS (`verify-css-scoping.test.ts`
+ * pattern), not just by reasoning about it — this exact defect class caused
+ * `Text`'s `/checkpoint` NO-GO.
  */
 
 /** Base reset shared by every text role — no margin, the UI font, body line-height. */
@@ -142,6 +171,27 @@ export const mark: StyleRule = {
   paddingLeft: staticVars.space['1'],
   paddingRight: staticVars.space['1'],
 };
+
+/**
+ * `<em>` stress emphasis — `font-style: italic` only, and NOTHING else.
+ * Deliberately does NOT spread `textBase` (or any other role object) the way
+ * every sibling export above does. `textBase` sets `color`/`lineHeight`/
+ * `margin` — spreading it here would make every `<Em>` instance override its
+ * parent's color/line-height/margin unconditionally, which is exactly the
+ * inheritance this object exists to preserve. `<em>` is a fragment inside
+ * someone else's type context (`<Text size="lg"><Em size="sm">` has no
+ * correct answer — this is *why* `Em` ships zero variant axes at all, see
+ * `Em.css.ts`), so every typographic property except `font-style` must
+ * inherit from whatever ancestor renders it. Concretely: if this spread
+ * `textBase`, `<Text colorScheme="muted"><Em>...</Em></Text>` would render
+ * the emphasized run in `colorVars.fg.default` (full-strength foreground)
+ * instead of inheriting the surrounding `muted` color — a real, visible
+ * regression, not a hypothetical one. See `Em.css.ts`'s header comment
+ * (citing the approved Q5 resolution) and
+ * `../scripts/verify-css-scoping.test.ts`'s real-build inheritance guard,
+ * which asserts this object's shape against Em's actual compiled CSS output.
+ */
+export const em: StyleRule = { fontStyle: 'italic' };
 
 /**
  * `*Metrics` — sibling exports of `body`/`heading1`–`heading6` above,

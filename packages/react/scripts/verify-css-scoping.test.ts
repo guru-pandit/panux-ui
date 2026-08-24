@@ -400,4 +400,84 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       );
     }
   });
+
+  /**
+   * Real-build inheritance guard for `Em` — the highest-risk item flagged in
+   * the approved plan. Every other Typography role object composed into a
+   * recipe's `base` (`textBase`/`body`/`heading1`–`6`) sets `color`/
+   * `lineHeight`/`margin`/`fontFamily` alongside its own distinguishing
+   * property; `em` (`../src/styles/typography.css.ts`) deliberately sets
+   * ONLY `font-style: italic` (see that file's `em` export comment and
+   * `../src/Em/Em.css.ts`'s header comment, citing the approved Q5
+   * resolution). A jsdom unit test can assert the `.css.ts` *source* object's
+   * shape (see `../src/styles/styles.test.ts`'s `em` shape guard and
+   * `../src/Em/Em.css.test.ts`), but only a real compiled stylesheet proves
+   * `Em`'s built CSS never gained one of these properties through some other
+   * path (a stray `base` merge, a leaked `vars` default, etc.) — exactly the
+   * class of defect a source-object-only test can't see, per this file's own
+   * header comment on why it shells out to a real esbuild build at all.
+   *
+   * Mutation-tested per the approved plan: temporarily changing
+   * `../src/styles/typography.css.ts`'s `em` export to
+   * `{ ...textBase, fontStyle: 'italic' }` (spreading `textBase`, the exact
+   * trap this guard exists to catch) and rebuilding makes this test fail on
+   * the `color`/`font-family`/`line-height` assertions below (verified during
+   * implementation, then reverted — see this component's `/implement` pass
+   * output for the actual mutation-test transcript).
+   */
+  it("Em's built CSS sets font-style: italic and nothing else — every other typographic property is genuinely absent from em.css", () => {
+    const css = readFileSync(join(outDir, 'em.css'), 'utf-8');
+
+    expect(css).toMatch(/font-style:\s*italic/);
+
+    for (const property of [
+      'color',
+      'font-size',
+      'font-weight',
+      'line-height',
+      'font-family',
+      'display',
+      'overflow',
+      'text-overflow',
+      'white-space',
+      'text-align',
+    ]) {
+      expect(css, `expected em.css to NOT declare "${property}"`).not.toMatch(
+        new RegExp(`(?<![-a-z])${property}\\s*:`),
+      );
+    }
+  });
+
+  /**
+   * Real-build no-component-token guard for `Em` — unlike `Text`/`Heading`
+   * (both declare a six-var `createGlobalThemeContract` component-token
+   * contract, see `Text.css.ts`'s header comment), `Em` has zero variant axes
+   * and so needs no per-instance-overridable CSS variable at all (see
+   * `../src/Em/Em.css.ts`'s header comment). This asserts that against real
+   * compiled output, not just "Em.css.ts never calls
+   * `createGlobalThemeContract`" by source inspection — rides the same real
+   * `beforeAll` build as every other guard in this file.
+   *
+   * Mutation-tested — corrected here after the `/review-implementation`
+   * Test Engineer re-ran it and found the original transcript overclaimed:
+   * an *unused* `createGlobalThemeContract({ color: 'panux-em-color' })` call
+   * added to `Em.css.ts` (declared but never referenced by the recipe) does
+   * **not** trip this guard, because `createGlobalThemeContract` only emits
+   * a `--panux-em-*` declaration into compiled CSS when a generated var is
+   * actually wired into a `recipe()`'s `vars:` key — an unreferenced call
+   * produces no declaration to find. That dead-declaration case is instead
+   * caught by `Em.css.test.ts`'s source-level "exports no `--panux-em-*`
+   * accessor" assertion. This real-build guard's own mutation-tested,
+   * verified-failing case is the realistic one: wiring the contract through
+   * `vars: { [emVars.color]: 'red' }` (the same mechanism `Text.css.ts`
+   * actually uses) does make this test fail, confirmed by both the
+   * implementer and, independently, the Test Engineer.
+   */
+  it('Em\'s built CSS declares zero --panux-* custom properties (no component-tier token contract)', () => {
+    const css = readFileSync(join(outDir, 'em.css'), 'utf-8');
+    const declared = Array.from(css.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)).map(
+      (match) => match[1],
+    );
+    expect(declared).toEqual([]);
+  });
 });

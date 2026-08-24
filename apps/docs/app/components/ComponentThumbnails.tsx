@@ -6,6 +6,7 @@ import {
   Box,
   Center,
   Container,
+  Em,
   Flex,
   Float,
   Grid,
@@ -205,6 +206,16 @@ function TextThumbnail() {
   );
 }
 
+function EmThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <Text size="sm">
+        for your <Em>interface</Em>.
+      </Text>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -218,6 +229,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   'simple-grid': SimpleGridThumbnail,
   stack: StackThumbnail,
   wrap: WrapThumbnail,
+  em: EmThumbnail,
   heading: HeadingThumbnail,
   text: TextThumbnail,
 };

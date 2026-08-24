@@ -40,6 +40,11 @@
       "import": "./dist/container.js",
       "require": "./dist/container.cjs"
     },
+    "./em": {
+      "types": "./dist/em.d.ts",
+      "import": "./dist/em.js",
+      "require": "./dist/em.cjs"
+    },
     "./flex": {
       "types": "./dist/flex.d.ts",
       "import": "./dist/flex.js",

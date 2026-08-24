@@ -1,0 +1,174 @@
+---
+title: Em
+description: Semantic stress emphasis — italic styling only; every other typographic property inherits from its parent.
+status: stable
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Em/Em.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Em/Em.css.ts
+---
+
+```tsx
+import { Em } from '@panux-ui/react';
+```
+
+> **`Em` ships no `size`/`weight`/`colorScheme`/`align`/`truncate`/`lineClamp` props at all** — a deliberate divergence from every other Typography component (`Text`, `Heading`). Per the approved Q5 resolution (`.claude/PROGRESS.md`, 2026-08-19): `Em` is always a fragment inside someone else's type context — `<Text size="lg"><Em size="sm">` has no correct answer — so every typographic property except `font-style` is left to inherit from whatever ancestor renders it. Reach for [`Text`](/docs/components/text)/[`Heading`](/docs/components/heading) when you need independently-sized or independently-colored text. Reach for `<Text as="strong" weight="bold">` for *importance* (`<strong>`'s semantics) rather than `Em`'s *stress emphasis* (`<em>`'s semantics) — the two are not interchangeable even though both commonly render as bold/italic.
+
+## Usage
+
+<EmUsageExample />
+
+## Examples
+
+Every subsection below is an **inheritance or composition axis**, not a prop axis — `Em` has no variant props of its own (see the callout above), so its examples prove what it inherits from its ancestor rather than what it can be configured to do.
+
+### Inheriting Size
+
+`Em` sets no `font-size` of its own — it renders at whatever size its ancestor renders at. Every step below is [`Text`'s `size` prop](/docs/components/text#sizes); the emphasized word tracks it exactly.
+
+<EmInTextBySizeExample />
+
+### Inheriting Color
+
+`Em` sets no `color` of its own — `../styles/typography.css.ts`'s `em` style-rule object deliberately does not spread `textBase` (the shared reset every other Typography role object composes), specifically so it never overrides an ancestor's color. Every step below is [`Text`'s `colorScheme` prop](/docs/components/text#colors); the emphasized word matches its surrounding text's color exactly, live proof no color leaked in.
+
+<EmInTextByColorSchemeExample />
+
+### Inheriting Weight
+
+`Em` sets no `font-weight` of its own. Every step below is [`Text`'s `weight` prop](/docs/components/text#weights); the emphasized word matches its surrounding text's weight exactly.
+
+<EmInTextByWeightExample />
+
+### Inside a Heading
+
+The same inheritance holds inside [`Heading`](/docs/components/heading) — `Em` tracks whichever `level` renders it, with no size/weight override of its own.
+
+<EmInHeadingExample />
+
+### Emphasis vs. Visual Italics
+
+`<Em>` sets `font-style: italic` **and carries stress-emphasis semantics** — it renders a real `<em>` (or whatever `as`/`asChild` target you give it), exposed in the accessibility tree as emphasized content. A plain element styled italic via `className`/`style` looks identical but carries no semantics at all. Reach for `Em` when the emphasis is part of what the sentence means; reach for a visually-italic `span` only for a typographic effect that has no bearing on meaning (a book title, a foreign phrase glossed elsewhere, etc. — cases with their own dedicated semantics are still better served by a purpose-built element like `<cite>`, which `Em`'s own `as`/`asChild` can also render onto).
+
+<EmVsVisualItalicExample />
+
+### Truncating Emphasized Text
+
+`Em` has no `truncate` prop (see the callout above) — wrap it in [`Text truncate`](/docs/components/text#truncate) instead. `Em` contributes no `display`/`overflow` of its own, so it truncates cleanly as part of the parent's single-line ellipsis.
+
+<EmTruncatedTextExample />
+
+### Nested Emphasis
+
+`<Em>` inside `<Em>` — each instance independently sets `font-style: italic` on its own element; there is no browser-default "un-italicize" behavior for a nested `<em>`; the CSS cascades and both the outer and inner runs render italic (nested `<em>`s do not toggle style back to upright — that would not be real behavior for this or any UA). **Screen-reader announcement of nesting depth is not verified here** — MDN documents that some assistive technology may vary verbosity/inflection with `<em>` nesting depth, which is manual, AT-specific QA territory this page does not (and cannot, from source alone) claim to have covered.
+
+<EmNestedExample />
+
+### As Another Element
+
+Use `as` to render a different element, or `asChild` to render `Em`'s styling and behavior onto a single child element instead of its own node.
+
+<EmAsAndAsChildExample />
+
+### Ref
+
+`Em` forwards its ref to the underlying DOM node. `<em>` has no dedicated `HTMLEmElement` interface in the DOM lib — it maps to the generic `HTMLElement`, which is what the ref resolves to regardless of `as`/`asChild`:
+
+```tsx
+const ref = useRef<HTMLElement>(null);
+<Em ref={ref}>emphasized</Em>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add em` command today.
+
+```bash
+npx panux add em
+```
+
+### Adding a new variant
+
+`Em`'s recipe (`Em.css.ts`) ships with **zero** variant axes today — `base: em` only, no `variants` key, no `defaultVariants` key (verified by `Em.css.test.ts`'s "emRecipe exposes zero variant keys" assertion). This is not an oversight to work around; it's the approved Q5 resolution's whole point — `Em` is a fragment inside someone else's type context, and giving it its own `size`/`weight`/`colorScheme` axis would reintroduce the exact ambiguity (`<Text size="lg"><Em size="sm">`) that resolution avoids. The worked example below is **hypothetical** — a sketch of what adding a first axis would look like, upstream deliberately does not ship this:
+
+```ts
+// Em.css.ts (hypothetical — not shipped)
+import { recipe } from '@vanilla-extract/recipes';
+import { em } from '../styles/typography.css';
+
+export const emRecipe = recipe({
+  base: em,
+  variants: {
+    // A hypothetical weight override — NOT part of the shipped recipe. Q5
+    // deliberately rejected axes like this; see the callout at the top of
+    // this page and Em.css.ts's own header comment for the full reasoning.
+    weight: {
+      regular: {},
+      bold: { fontWeight: 'bold' },
+    },
+  },
+  defaultVariants: {
+    weight: 'regular',
+  },
+});
+```
+
+```tsx
+{/* Hypothetical — `weight` is not a real Em prop today. */}
+<Em weight="bold">emphasized and bold</Em>
+```
+
+### Adding a new size
+
+Not applicable — `Em` has no `size` axis to extend (see [Adding a new variant](#adding-a-new-variant) above). A `size` step needs a `size` axis to exist first; none does.
+
+### Changing the default size
+
+Not applicable, for the same reason — there is no `defaultVariants.size` in `Em.css.ts` to change, because there is no `size` variant at all.
+
+### Changing the default variant
+
+Not applicable — `Em.css.ts`'s `defaultVariants` key doesn't exist (an empty recipe has nothing to default). Changing a default requires a variant axis to exist first.
+
+## Props
+
+<PropsTable component="Em" />
+
+`Em` has no recipe-driven props (`size`/`weight`/`colorScheme`/…) to document a default for — `as`/`asChild` are its only two props beyond full DOM prop forwarding.
+
+## Data Attributes
+
+None. `Em` emits no `data-*` attribute of its own — it has no internal state and no variant axis to expose a styling hook for (unlike `Text`/`Heading`'s `data-truncate`/`data-line-clamp`). Verified by `Em.test.tsx`'s "emits no data-* attribute of its own" test.
+
+## CSS Variables
+
+None. `Em` declares no `createGlobalThemeContract` and exports no `--panux-em-*` component-tier token — `font-style: italic` is a fixed keyword, not a token-driven value, and a per-instance override surface here would contradict `Em`'s inherit-by-design contract (adding a `--panux-em-color` token, for instance, would give every `Em` instance a second source of `color` to collide with whatever it's meant to inherit). Verified two ways: `Em.css.test.ts`'s "exports no --panux-em-* component-token accessor" test at the source level, and `verify-css-scoping.test.ts`'s "Em's built CSS declares zero --panux-* custom properties" guard against the real compiled stylesheet.
+
+## Keyboard Interactions
+
+N/A — `Em` is a non-interactive typography primitive; it renders no focusable or actionable element of its own, and implements no ARIA widget pattern.
+
+## Accessibility
+
+- `Em` renders a real `<em>` by default, exposed in the accessibility tree with no `aria-*` override — `Em.a11y.test.tsx` asserts the rendered element carries no `aria-hidden`/`aria-label` and its text content is intact.
+- **Most screen readers do not announce `<em>` by default** — announcement of emphasis depends on the user's verbosity settings and varies by assistive technology. Don't rely on `Em` alone to carry meaning a sighted-only reader would otherwise miss; emphasis must never be the *sole* carrier of meaning (pair it with wording that also makes the point in plain text).
+- `<em>` is exposed in the accessibility tree (in the DOM/AOM) even when a given screen reader doesn't verbally announce it — the semantic distinction from a plain visually-italic element is real and inspectable, even where it isn't always audible.
+- Nested `<em>` (see [Nested Emphasis](#nested-emphasis) above) is not verified for screen-reader announcement behavior here — that's manual, AT-specific QA, not something this page or its tests claim to have covered.
+- `asChild` onto a non-`<em>` target changes the accessible semantics to whatever that target provides (e.g. `asChild` onto `<cite>` — see [As Another Element](#as-another-element) above) — `Em`'s own styling still applies, but the stress-emphasis role is whatever the target element natively carries, not forced by `Em`.
+
+## Composition
+
+`Em` inside a realistic block of `Heading`/`Text`/`Stack`, alongside the `<Text as="strong" weight="bold">` pattern for *importance* rather than *stress emphasis* (see the callout at the top of this page):
+
+<EmCompositionExample />
+
+## Styling
+
+`Em` has no component-tier CSS variables (see [CSS Variables](#css-variables) above), so `className` is its only per-instance styling hook:
+
+- **`className`** — `Em` spreads `className` after its own resolved recipe class, so yours wins on any property it also sets. Because `Em`'s own recipe sets `font-style` only, a consumer class is free to set `color` (or anything else) without fighting an inherited default:
+
+<EmClassNameStylingExample />
+
+- **Extending the recipe** — for a change you want to reuse across every instance, you'd eject the recipe with `npx panux add em` and edit it directly — see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today, and the recipe itself has no variant axis to extend without a new approved plan — see [Adding a new variant](#adding-a-new-variant)).
+- **Per-instance CSS variables** — not applicable. `Em` ships no `--panux-em-*` tokens (see [CSS Variables](#css-variables) above), so there's nothing to override this way; use `className` instead.
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

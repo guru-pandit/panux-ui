@@ -1,0 +1,19 @@
+/*
+ * Backing stylesheet for `EmClassNameStylingExample` (ComponentDemos.tsx) —
+ * a real consumer stylesheet applying a `className` override to `Em`,
+ * demonstrating em.mdx's "className" Styling bullet with a live example,
+ * matching text.mdx's/heading.mdx's already-approved
+ * `TextClassNameStylingExample`/`HeadingClassNameStylingExample` pattern (a
+ * live demo under each Styling bullet, not prose only).
+ *
+ * `Em` spreads `className` after its own resolved recipe class (see
+ * Em.tsx), so this class's `color` declaration wins even though `Em`'s own
+ * recipe never sets `color` at all (see `Em.css.ts`'s header comment —
+ * `color` is deliberately left to inherit) — this is `Em`'s ONLY
+ * per-instance styling hook, since it ships no `--panux-em-*` component
+ * tokens to override via `style` (see the CSS Variables section of
+ * em.mdx).
+ */
+.accentColor {
+  color: var(--panux-accent-text);
+}

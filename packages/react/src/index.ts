@@ -11,6 +11,7 @@ export { Box, type BoxProps } from './Box/Box';
 export { Stack, type StackProps } from './Stack/Stack';
 export { Container, type ContainerProps } from './Container/Container';
 export { Center, type CenterProps } from './Center/Center';
+export { Em, type EmProps } from './Em/Em';
 export { Flex, type FlexProps } from './Flex/Flex';
 export { Float, type FloatProps } from './Float/Float';
 export { Grid, type GridProps } from './Grid/Grid';
