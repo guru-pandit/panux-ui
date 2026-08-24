@@ -480,4 +480,164 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     );
     expect(declared).toEqual([]);
   });
+
+  /**
+   * Real-build proof for `Mark`'s D1 (no `truncate` axis) — the same defect
+   * class as `Text`'s original `truncate` bug (missing `display`/`max-width`
+   * on an inline-default element shipped past multiple prior verification
+   * passes, see .claude/PROGRESS.md's `Text` section), inverted: here the
+   * risk is a `truncate`/`inline-block`/line-clamp property accidentally
+   * leaking into Mark's compiled CSS (e.g. via an accidental spread of a
+   * role object that carries one), not a missing one. `<mark>` is a run
+   * inside someone else's sentence — `inline-block`/`-webkit-line-clamp` on
+   * it would either break mid-sentence wrapping or make a highlighted phrase
+   * unbreakable across lines, a real regression for `Highlight`'s future
+   * multi-hit search snippets (see `../src/styles/typography.css.ts`'s
+   * `CANONICAL RULE` comment, amended in this pass).
+   *
+   * Mutation-tested per the approved plan: temporarily adding
+   * `display: 'inline-block'` to `Mark.css.ts`'s `base` and rebuilding makes
+   * this test fail on the `display`/`overflow`/`text-overflow`/
+   * `white-space` assertions below (verified during implementation, then
+   * reverted — see this component's `/implement` pass output for the actual
+   * mutation-test transcript).
+   */
+  it("Mark's built CSS has no truncate/line-clamp properties anywhere — no display: inline-block, no white-space/overflow/text-overflow/-webkit-line-clamp (D1: Mark ships no truncate axis)", () => {
+    const css = readFileSync(join(outDir, 'mark.css'), 'utf-8');
+
+    for (const property of [
+      'display',
+      'white-space',
+      'overflow',
+      'text-overflow',
+      'max-width',
+      '-webkit-line-clamp',
+      '-webkit-box-orient',
+    ]) {
+      expect(css, `expected mark.css to NOT declare "${property}"`).not.toMatch(
+        new RegExp(`(?<![-a-z])${property}\\s*:`),
+      );
+    }
+  });
+
+  /**
+   * Real-build proof for `Mark`'s D3 (no `size`/`weight`/`font-family` axis)
+   * — every typographic metric except the surface (background/foreground/
+   * radius/padding) must genuinely inherit from whatever ancestor renders
+   * `Mark`, the same "fragment inside someone else's type context" reasoning
+   * `Em`'s own real-build inheritance guard above already established for
+   * `Em`. A jsdom unit test can assert the `.css.ts` source object's shape,
+   * but only a real compiled stylesheet proves Mark's built CSS never gained
+   * one of these properties through some other path (a stray `base` merge,
+   * a leaked `vars` default, etc.).
+   *
+   * Mutation-tested per the approved plan: temporarily adding
+   * `fontSize: staticVars.font.size.md` to `Mark.css.ts`'s `base` and
+   * rebuilding makes this test fail on the `font-size` assertion below
+   * (verified during implementation, then reverted — see this component's
+   * `/implement` pass output for the actual mutation-test transcript).
+   */
+  it("Mark's built CSS sets no font-size/font-weight/font-family/line-height of its own (D3: font metrics inherit, only the surface is Mark's own)", () => {
+    const css = readFileSync(join(outDir, 'mark.css'), 'utf-8');
+
+    for (const property of ['font-size', 'font-weight', 'font-family', 'line-height', 'letter-spacing']) {
+      expect(css, `expected mark.css to NOT declare "${property}"`).not.toMatch(
+        new RegExp(`(?<![-a-z])${property}\\s*:`),
+      );
+    }
+  });
+
+  /**
+   * Real-build proof for `Mark`'s D4 component-token contract — the four
+   * approved `--panux-mark-*` vars are genuinely declared (not just present
+   * in `Mark.css.ts`'s source), with no hash suffix (the
+   * `createGlobalThemeContract`-not-`createThemeContract` guarantee every
+   * other Typography component's own token contract already gets, see the
+   * naming-convention guard test above), and `background-color` (the
+   * longhand — see `Mark.css.ts`'s `base.backgroundColor` comment for why
+   * the shorthand was deliberately avoided) is declared as a real CSS
+   * property backed by `markVars.background` (proving D4's "declared once,
+   * variants only reassign the var" structure survived the real build, not
+   * just the `.css.ts` source read).
+   */
+  it("Mark's built CSS declares exactly the four approved --panux-mark-* custom properties, hash-free, with background-color wired to a real property declaration", () => {
+    const css = readFileSync(join(outDir, 'mark.css'), 'utf-8');
+
+    const declared = new Set(
+      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)).map((match) => match[1]),
+    );
+    expect(Array.from(declared).sort()).toEqual(
+      [
+        '--panux-mark-background',
+        '--panux-mark-color',
+        '--panux-mark-border-radius',
+        '--panux-mark-padding-inline',
+      ].sort(),
+    );
+
+    expect(css).toMatch(/background-color:\s*var\(--panux-mark-background\)/);
+    expect(css).toMatch(/color:\s*var\(--panux-mark-color\)/);
+    expect(css).toMatch(/border-radius:\s*var\(--panux-mark-border-radius\)/);
+    expect(css).toMatch(/padding-inline:\s*var\(--panux-mark-padding-inline\)/);
+  });
+
+  /**
+   * Real-build proof that every `colorScheme` step reassigns
+   * `--panux-mark-background` to a distinct semantic `.bg` token — the D2
+   * "5 values, no `muted`" decision, pinned against real compiled output
+   * (Mark.css.test.ts already pins this against the `.css.ts` source; this
+   * is the real-build counterpart).
+   */
+  it("Mark's built CSS gives each of the 5 colorScheme steps its own --panux-mark-background value, reading the matching semantic .bg token", () => {
+    const css = readFileSync(join(outDir, 'mark.css'), 'utf-8');
+
+    const schemeToToken: Record<string, string> = {
+      neutral: '--panux-neutral-bg',
+      accent: '--panux-accent-bg',
+      danger: '--panux-danger-bg',
+      success: '--panux-success-bg',
+      warning: '--panux-warning-bg',
+    };
+
+    for (const [scheme, token] of Object.entries(schemeToToken)) {
+      const ruleMatches = Array.from(
+        css.matchAll(
+          new RegExp(`\\.[a-zA-Z0-9_-]*panux-colorscheme-${scheme}[a-zA-Z0-9_-]*\\s*\\{([^}]*)\\}`, 'gis'),
+        ),
+      );
+      expect(ruleMatches.length, `expected a colorScheme="${scheme}" rule`).toBeGreaterThan(0);
+      const declarations = ruleMatches.map((match) => match[1]).join('\n');
+      expect(declarations).toMatch(
+        new RegExp(`--panux-mark-background:\\s*var\\(${token}\\)`),
+      );
+    }
+
+    // No `muted` step exists in the compiled output at all (D2).
+    expect(css).not.toMatch(/panux-colorscheme-muted/i);
+  });
+
+  /**
+   * Real-build proof for the forced-colors fix (`Mark.css.ts`'s
+   * `@media (forced-colors: active)` block) — found by a live `/e2e-qa`
+   * forced-colors emulation pass on `<Mark as="span">`/`<Mark asChild>`,
+   * which showed the highlight vanishing entirely: a genuine `<mark>`
+   * element gets the browser's `Mark`/`MarkText` treatment from the UA
+   * stylesheet, but that's keyed to the literal tag name, so `as`/`asChild`
+   * rendering onto a non-`<mark>` element got none of it, and forced-colors
+   * mode strips the author `background-color`/`color` with nothing to
+   * replace them. Mutation-tested per this file's standing practice: this
+   * test was confirmed failing before the `@media` block was added (no
+   * `forced-colors` media rule present in the CSS), and confirmed passing
+   * after.
+   */
+  it("Mark's built CSS has a forced-colors branch mapping to the system Mark/MarkText colors, independent of the underlying element", () => {
+    const css = readFileSync(join(outDir, 'mark.css'), 'utf-8');
+    const forcedColorsBlockMatch = css.match(
+      /@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}/,
+    );
+    expect(forcedColorsBlockMatch, 'expected a @media (forced-colors: active) block in mark.css').not.toBeNull();
+    const block = forcedColorsBlockMatch?.[1] ?? '';
+    expect(block).toMatch(/background-color:\s*Mark\s*;/);
+    expect(block).toMatch(/color:\s*MarkText\s*;/);
+  });
 });

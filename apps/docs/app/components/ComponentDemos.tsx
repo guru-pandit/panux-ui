@@ -12,6 +12,7 @@ import {
   Grid,
   Group,
   Heading,
+  Mark,
   SimpleGrid,
   Stack,
   Text,
@@ -23,6 +24,7 @@ import type { CSSProperties } from 'react';
 import { Example } from './Example';
 import emClassNameStyles from './EmClassNameDemo.module.css';
 import headingClassNameStyles from './HeadingClassNameDemo.module.css';
+import markClassNameStyles from './MarkClassNameDemo.module.css';
 import textClassNameStyles from './TextClassNameDemo.module.css';
 
 function Swatch({ label }: { label: string }) {
@@ -644,6 +646,191 @@ export function EmClassNameStylingExample() {
     <Example>
       <Text as="p">
         Panux is the <Em className={emClassNameStyles.accentColor}>container</Em> for your interface.
+      </Text>
+    </Example>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Mark
+// ---------------------------------------------------------------------------
+
+export function MarkUsageExample() {
+  return (
+    <Example>
+      <Text as="p">
+        Searching for &quot;container&quot; found 3 results — for example, Panux is the <Mark>container</Mark> for
+        your interface.
+      </Text>
+    </Example>
+  );
+}
+
+export function MarkColorsExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {(['neutral', 'accent', 'danger', 'success', 'warning'] as const).map((colorScheme) => (
+          <Text key={colorScheme} as="p" size="sm">
+            colorScheme=&quot;{colorScheme}&quot; — Panux is the{' '}
+            <Mark colorScheme={colorScheme}>container</Mark> for your interface.
+          </Text>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function MarkInTextBySizeExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((size) => (
+          <Text key={size} as="p" size={size}>
+            size=&quot;{size}&quot; — Panux is the <Mark>container</Mark> for your interface.
+          </Text>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function MarkInTextByWeightExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {(['regular', 'medium', 'semibold', 'bold'] as const).map((weight) => (
+          <Text key={weight} as="p" weight={weight}>
+            weight=&quot;{weight}&quot; — Panux is the <Mark>container</Mark> for your interface.
+          </Text>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function MarkInHeadingExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {([1, 2, 3, 4, 5, 6] as const).map((level) => (
+          <Heading key={level} level={level} size="sm">
+            level={level} — Panux is the <Mark>container</Mark> for your interface.
+          </Heading>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function MarkAnnounceExample() {
+  return (
+    <Example>
+      <Text as="p" size="sm">
+        Without <code>announce</code> — 3 results for &quot;container&quot;: Panux is the{' '}
+        <Mark>container</Mark> for your interface.
+      </Text>
+      <Text as="p" size="sm">
+        With <code>announce</code> (visually identical — inspect the accessible name to see the difference) — 3
+        results for &quot;container&quot;: Panux is the{' '}
+        <Mark announce={{ start: 'highlighted match, ', end: ', end of match' }}>container</Mark> for your
+        interface.
+      </Text>
+    </Example>
+  );
+}
+
+export function MarkMultipleInParagraphExample() {
+  return (
+    <Example>
+      <Text as="p">
+        Searching for &quot;container&quot; found <Mark colorScheme="warning">container</Mark> in the title,{' '}
+        <Mark colorScheme="warning">container</Mark> in the description, and one related match:{' '}
+        <Mark colorScheme="accent">containers</Mark>.
+      </Text>
+    </Example>
+  );
+}
+
+export function MarkInsideTruncatedTextExample() {
+  return (
+    <Example>
+      <div style={{ width: 240 }}>
+        <Text truncate>
+          A much longer line of text than the container can fit, with <Mark>a highlighted term</Mark> somewhere in
+          the middle of it.
+        </Text>
+      </div>
+    </Example>
+  );
+}
+
+export function MarkAsAndAsChildExample() {
+  return (
+    <Example>
+      <Text as="p" size="sm">
+        Default element — Panux is the <Mark>container</Mark> for your interface.
+      </Text>
+      <Text as="p" size="sm">
+        Rendered with <code>as=&quot;span&quot;</code> — Panux is the <Mark as="span">container</Mark> for your
+        interface.
+      </Text>
+      <Text as="p" size="sm">
+        Rendered onto a child via <code>asChild</code> — Panux is the{' '}
+        <Mark asChild>
+          <span>container</span>
+        </Mark>{' '}
+        for your interface.
+      </Text>
+    </Example>
+  );
+}
+
+export function MarkCompositionExample() {
+  return (
+    <Example>
+      <Stack gap="sm" style={{ width: 280 }}>
+        <Heading level={2} size="md">
+          Search results
+        </Heading>
+        <Text as="p" size="sm" colorScheme="muted">
+          3 results for &quot;container&quot;
+        </Text>
+        <Text as="p" size="sm">
+          Panux is the{' '}
+          <Mark announce={{ start: 'match, ', end: ', end match' }}>container</Mark> for your interface.
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function MarkClassNameStylingExample() {
+  return (
+    <Example>
+      <Text as="p">
+        Panux is the <Mark className={markClassNameStyles.underline}>container</Mark> for your interface.
+      </Text>
+    </Example>
+  );
+}
+
+export function MarkStylingExample() {
+  return (
+    <Example>
+      <Text as="p">
+        Panux is the{' '}
+        <Mark
+          style={
+            {
+              '--panux-mark-background': 'var(--panux-accent-solid)',
+              '--panux-mark-color': colorVars.fg.onAccent,
+            } as CSSProperties
+          }
+        >
+          container
+        </Mark>{' '}
+        for your interface.
       </Text>
     </Example>
   );

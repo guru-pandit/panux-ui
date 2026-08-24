@@ -13,10 +13,13 @@ import type { StyleRule } from '@vanilla-extract/css';
  * `bodyMetrics` (below) as the source of its `size="md"` default
  * `fontSize`/`lineHeight`; `Heading.css.ts` composes `heading1Metrics`–
  * `heading6Metrics` the same way; `Em.css.ts` composes the `em` export
- * below. The rest of the Typography category (`Mark`, `Code`, `Highlight`,
- * `Link`, `Blockquote`, `Prose`) still define their own inline recipe values
- * today; they'll be rebuilt onto these shared objects in their own
- * `/component` runs later this phase. The shape is settled once, here,
+ * below; `Mark.css.ts` reads the `mark` export below as the source of its
+ * `--panux-mark-*` component-token defaults (via `base.vars`, not a `base`
+ * spread — see the `mark` export's own comment). The rest of the Typography
+ * category (`Code`, `Highlight`, `Link`, `Blockquote`, `Prose`) still define
+ * their own inline recipe values today; they'll be rebuilt onto these
+ * shared objects in their own `/component` runs later this phase. The shape
+ * is settled once, here,
  * because `Prose` (built last in the Typography category) styles descendant
  * `h1`–`h6`/`p`/`code`/`blockquote`/`a`/`mark`/`em` elements via
  * `globalStyle`, and needs to pass these exact same objects into a
@@ -30,9 +33,9 @@ import type { StyleRule } from '@vanilla-extract/css';
  *     `white-space: nowrap; overflow: hidden; text-overflow: ellipsis`. The
  *     `max-width: 100%` is load-bearing (shrink-to-fit math), not decorative
  *     — see `Text.css.ts`'s `truncate` variant comment for the full proof.
- *     Applies to: `Mark`, `Code`, `Highlight`, `Link` — inline-default
- *     components that ship a `truncate` variant. `Em` is ALSO inline-default
- *     (`<em>`) but, per the approved Q5 resolution (`.claude/PROGRESS.md`,
+ *     Applies to: `Code`, `Highlight`, `Link` — inline-default components
+ *     that ship a `truncate` variant. `Em` is ALSO inline-default (`<em>`)
+ *     but, per the approved Q5 resolution (`.claude/PROGRESS.md`,
  *     2026-08-19), ships NO variant axes at all, `truncate` included — its
  *     recipe is `{ fontStyle: 'italic' }` only, so every other typographic
  *     property (including truncation) must inherit from Em's parent
@@ -40,6 +43,17 @@ import type { StyleRule } from '@vanilla-extract/css';
  *     a future approved plan adds a `truncate` axis to it — do not read this
  *     list as implying `Em` currently has one. Use `<Text truncate>` wrapping
  *     an `<Em>` instead (see `Em.stories.tsx`'s truncate-wrapping story).
+ *     `Mark` is ALSO inline-default (`<mark>`) and, per its own approved plan
+ *     (D1, Phase 2 Typography `Mark` pass), ships NO `truncate` axis either —
+ *     not for the same "fragment of someone else's type context" reason as
+ *     `Em`, but because a `<mark>` highlighting a run inside a sentence would
+ *     produce a broken mid-sentence ellipsis if truncated independently, and
+ *     `display: inline-block` would make a highlighted phrase unbreakable
+ *     across lines, a real layout regression for `Highlight`'s future
+ *     multi-hit search snippets. This rule is therefore ALSO
+ *     conditionally-vacuous for `Mark` unless a future approved plan adds a
+ *     `truncate` axis to it. Use `<Text truncate>` wrapping a `<Mark>`
+ *     instead (see `Mark.stories.tsx`'s truncate-wrapping story).
  *   - **Block-default element → copy `Heading`'s shape**: `truncate` sets
  *     only the three clipping properties, with NO `display` override —
  *     adding `inline-block` to an already-block element makes it
@@ -163,13 +177,33 @@ export const link: StyleRule = {
   },
 };
 
-/** `<mark>` highlight — warning-scale background, default foreground. */
+/**
+ * `<mark>` highlight — warning-scale background, default foreground.
+ *
+ * `Mark.css.ts` (the standalone `Mark` component's recipe, Phase 2
+ * Typography component 4 of 9) consumes this object as the SOURCE OF
+ * DEFAULT VAR VALUES for its `--panux-mark-*` component-tier token contract
+ * — `base.vars` seeds `markVars.color`/`.borderRadius`/`.paddingInline` from
+ * this object's literal `color`/`borderRadius`/`paddingInline` values, and
+ * `base` declares each CSS property exactly once, reading back from its own
+ * var. It is NOT spread into `Mark.css.ts`'s `base` (unlike `body`/
+ * `heading1`–`6` above, which their consuming recipes don't spread either,
+ * for the same "Conflict A/B" reason documented in `Text.css.ts`) — this
+ * object stays load-bearing as the one place the literal default values are
+ * written down, not a dead duplicate. `background` is deliberately excluded
+ * from what `base.vars` seeds: `Mark`'s `colorScheme` variant steps are the
+ * ONLY thing that ever assigns `markVars.background` (see `Mark.css.ts`),
+ * since `defaultVariants` guarantees a `colorScheme` step always applies.
+ *
+ * `paddingInline` (a single logical shorthand) replaces the previous
+ * `paddingLeft`/`paddingRight` physical-property pair — logical properties
+ * flip correctly under `dir="rtl"`, physical ones don't.
+ */
 export const mark: StyleRule = {
   background: colorVars.warning.bg,
   color: colorVars.fg.default,
   borderRadius: staticVars.radius.sm,
-  paddingLeft: staticVars.space['1'],
-  paddingRight: staticVars.space['1'],
+  paddingInline: staticVars.space['1'],
 };
 
 /**

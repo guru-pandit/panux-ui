@@ -90,4 +90,42 @@ describe('primitive color scales', () => {
   ])('%s meets WCAG AA (>= 4.5:1)', (_label, fg, bg) => {
     expect(contrastRatio(fg as string, bg as string)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
   });
+
+  // Phase 2 Typography `Mark` pass — `Mark.css.ts`'s recipe declares `color`
+  // exactly once in `base`, seeded from `fg.default`, and no `colorScheme`
+  // step ever reassigns it (D2 in the approved Mark plan: foreground is
+  // forced, not inherited, so an arbitrary ancestor color can never land on
+  // a highlighted background with an unbound contrast ratio), paired
+  // against that same step's
+  // `colorScheme.bg` token (`neutral.bg`/`accent.bg`/`danger.bg`/
+  // `success.bg`/`warning.bg` — the exact step 3/index-2 swatch each scheme
+  // uses, see colorVars.css.ts's `semanticFromScale`). All 10 pairings
+  // hand-verified during planning (computed via this file's own
+  // `contrastRatio` helper, not eyeballed): every pairing clears >= 11.7:1,
+  // far above the 4.5:1 floor — these `.bg` swatches are deliberately pale
+  // (light mode)/dark (dark mode) app-canvas-adjacent tints, not saturated
+  // "solid" steps, so headroom is expected. No contrast-mode row set: unlike
+  // `fg.muted` (overridden in `contrastValues`, see the `fg.muted` block
+  // above), `fg.default` is NOT overridden in `contrastValues` — it stays
+  // `contrastBase.fg.default`, which is `contrast.gray[11]`, and `contrast IS
+  // light` (this file's own `contrast mode reuses the light scale` test
+  // above), so a contrast-mode row would be byte-identical to the light row
+  // already present and add no new coverage — same reasoning this file
+  // already applies to the `onWarning`/`onNeutral`/etc. block above, which
+  // also has no separate contrast rows. If any of these ever regresses, fix
+  // the hex in colors.ts, don't skip the test.
+  it.each([
+    ['light fg.default on neutral.bg', light.gray[11], light.gray[2]],
+    ['light fg.default on accent.bg', light.gray[11], light.accent[2]],
+    ['light fg.default on danger.bg', light.gray[11], light.danger[2]],
+    ['light fg.default on success.bg', light.gray[11], light.success[2]],
+    ['light fg.default on warning.bg', light.gray[11], light.warning[2]],
+    ['dark fg.default on neutral.bg', dark.gray[11], dark.gray[2]],
+    ['dark fg.default on accent.bg', dark.gray[11], dark.accent[2]],
+    ['dark fg.default on danger.bg', dark.gray[11], dark.danger[2]],
+    ['dark fg.default on success.bg', dark.gray[11], dark.success[2]],
+    ['dark fg.default on warning.bg', dark.gray[11], dark.warning[2]],
+  ])('%s meets WCAG AA (>= 4.5:1)', (_label, fg, bg) => {
+    expect(contrastRatio(fg as string, bg as string)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
 });

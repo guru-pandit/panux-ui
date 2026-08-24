@@ -1,0 +1,17 @@
+/*
+ * Backing stylesheet for `MarkClassNameStylingExample` (ComponentDemos.tsx)
+ * — a real consumer stylesheet applying a `className` override to `Mark`,
+ * demonstrating mark.mdx's "className" Styling bullet with a live example,
+ * matching Text/Em/Heading's own `*ClassNameStylingExample` pattern (a live
+ * demo under each Styling bullet, not prose only).
+ *
+ * `text-decoration-line` is a property Mark's own recipe never sets (see
+ * Mark.css.ts: background/color/borderRadius/paddingInline only) — proves
+ * the override lands without needing to out-specificity anything the
+ * recipe already declares.
+ */
+.underline {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--panux-danger-text);
+}

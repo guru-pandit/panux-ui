@@ -1,0 +1,210 @@
+---
+title: Mark
+description: Semantic highlight for a search-result hit, diff callout, or defined term — a token-driven background/foreground surface with an opt-in screen-reader announcement.
+status: stable
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Mark/Mark.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Mark/Mark.css.ts
+---
+
+```tsx
+import { Mark } from '@panux-ui/react';
+```
+
+```tsx
+<Mark>highlighted text</Mark>
+```
+
+## Usage
+
+<MarkUsageExample />
+
+## Examples
+
+### Colors
+
+Use the `colorScheme` prop to change the highlight surface. Every value reads a semantic `*.bg` token, so it follows the active theme (`light`/`dark`/`contrast`). 5 values — deliberately no `muted`: there is no `muted.bg` semantic token, and `Mark`'s defining surface IS a background, so `muted` has no correct mapping.
+
+<MarkColorsExample />
+
+### Inheriting Size
+
+`Mark` sets no `font-size` of its own — a `<mark>` fragment inside someone else's type context has no correct independent font-metrics answer, so it inherits size from whatever ancestor renders it. Every step below is [`Text`'s `size` prop](/docs/components/text#sizes); the highlighted word tracks it exactly.
+
+<MarkInTextBySizeExample />
+
+### Inheriting Weight
+
+`Mark` sets no `font-weight` of its own, for the same reason. Every step below is [`Text`'s `weight` prop](/docs/components/text#weights); the highlighted word matches its surrounding text's weight exactly.
+
+<MarkInTextByWeightExample />
+
+### Inside a Heading
+
+The same inheritance holds inside [`Heading`](/docs/components/heading) — `Mark` tracks whichever `level` renders it, with no size/weight override of its own. Its background/foreground surface still applies at every level.
+
+<MarkInHeadingExample />
+
+### Announcing to Screen Readers
+
+Most screen readers don't announce `<mark>` by default, so a search-result hit or diff callout is otherwise silent to assistive technology. Set `announce` to render `VisuallyHidden` boundary text immediately before/after the marked run — visually identical either way (`VisuallyHidden` clips its content from sighted rendering entirely); the difference is only observable via the accessible name / text content.
+
+<MarkAnnounceExample />
+
+### Multiple Marks in One Line
+
+`announce` defaults to unset for a reason: a search-result snippet with several hits in one line (foreshadowing the future `Highlight` component, which will generate exactly this shape) would double-announce every one of them if each `Mark` carried its own boundary text by default. Reach for `announce` on a single instance that needs it, not as a blanket default.
+
+<MarkMultipleInParagraphExample />
+
+### Inside Truncated Text
+
+`Mark` ships no `truncate` axis of its own — a `<mark>` highlighting a run inside a sentence would produce a broken mid-sentence ellipsis if truncated independently, and `display: inline-block` would make a highlighted phrase unbreakable across lines, a real layout regression for multi-hit search snippets. Wrap it in [`Text truncate`](/docs/components/text#truncate) instead — `Mark` contributes no `display`/`overflow` of its own, so it clips cleanly as part of the parent's single-line ellipsis.
+
+<MarkInsideTruncatedTextExample />
+
+### As Another Element
+
+Use `as` to render a different element, or `asChild` to render `Mark`'s styling and behavior onto a single child element instead of its own node. `asChild` takes priority over `as` when both are set, and suppresses `announce`'s span injection (see [Accessibility](#accessibility) below) — `Slot`'s prop merge gives the `asChild` target's own `children` priority, so injecting boundary spans first would either drop them or break `asChild`'s single-element contract.
+
+<MarkAsAndAsChildExample />
+
+### Ref
+
+`Mark` forwards its ref to the underlying DOM node. `<mark>` has no dedicated `HTMLMarkElement` interface in the DOM lib — it maps to the generic `HTMLElement`, which is what the ref resolves to regardless of `as`/`asChild`:
+
+```tsx
+const ref = useRef<HTMLElement>(null);
+<Mark ref={ref}>highlighted</Mark>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add mark` command today.
+
+```bash
+npx panux add mark
+```
+
+### Adding a new variant
+
+`Mark`'s recipe (`Mark.css.ts`) ships one variant axis today, `colorScheme` — a second axis (e.g. a `variant` prop for `solid`/`subtle`/`underline` surface treatments) is deferred future work noted in the approved `Mark` plan, **not shipped**. The worked example below is **hypothetical** — a sketch of what adding that axis would look like:
+
+```ts
+// Mark.css.ts (hypothetical `variant` axis — NOT part of the shipped recipe)
+export const markRecipe = recipe({
+  base: {
+    // ...existing base (background/color/borderRadius/paddingInline)
+  },
+  variants: {
+    colorScheme: {
+      // ...existing 5 approved steps
+    },
+    // A hypothetical `variant` axis — NOT a real Mark prop today.
+    variant: {
+      solid: {},
+      subtle: { vars: { [markVars.background]: 'color-mix(in srgb, var(--panux-mark-background) 40%, transparent)' } },
+      underline: {
+        vars: { [markVars.background]: 'transparent' },
+        textDecorationLine: 'underline',
+        textDecorationColor: markVars.background,
+      },
+    },
+  },
+  defaultVariants: {
+    colorScheme: 'warning',
+    variant: 'solid',
+  },
+});
+```
+
+```tsx
+{/* Hypothetical — `variant` is not a real Mark prop today. */}
+<Mark variant="underline">container</Mark>
+```
+
+### Adding a new size
+
+Not applicable — `Mark` has no `size` axis to extend (see [Inheriting Size](#inheriting-size) above). A `size` step needs a `size` axis to exist first; none does, by design — `Mark` inherits font metrics from its ancestor rather than setting its own.
+
+### Changing the default size
+
+Not applicable, for the same reason — there is no `defaultVariants.size` in `Mark.css.ts` to change, because there is no `size` variant at all.
+
+### Changing the default variant
+
+`colorScheme` is a real, changeable default. Set `defaultVariants.colorScheme` in the recipe — never a prop default in `Mark.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// Mark.css.ts
+defaultVariants: {
+  colorScheme: 'accent', // was 'warning'
+},
+```
+
+```tsx
+<Mark>container</Mark> {/* now renders the accent-scale surface by default */}
+```
+
+## Props
+
+<PropsTable component="Mark" />
+
+`colorScheme` shows a real default value above because `Mark.tsx` documents it with a `@default 'warning'` JSDoc tag — the *actual* default still lives in `Mark.css.ts`'s `defaultVariants`, never a prop default in the component itself (see [Customization](#customization) above). `announce` has no default — it's `undefined` (off) until set.
+
+## Data Attributes
+
+None. `Mark` emits no `data-*` attribute of its own — it has no internal state and no variant axis to expose a styling hook for (unlike `Text`/`Heading`'s `data-truncate`/`data-line-clamp`). Verified by `Mark.test.tsx`'s "emits no data-* attribute of its own" test.
+
+## CSS Variables
+
+`Mark` ships real, documented component-tier tokens, same shape as `Text`/`Heading` — every value below is a `--panux-mark-*` custom property, set by the recipe's `base`/variants and overridable per instance (see [Styling](#styling) below).
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to (read from the real built `packages/react/dist/mark.css`) — copy it directly into your own CSS/`style` override. The TypeScript accessor that produces it is noted in parentheses for contributors reading the recipe source; it's never itself a valid CSS value.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-mark-background` | `var(--panux-warning-bg)` (`colorVars.warning.bg` in source; default at `colorScheme="warning"`) | Highlight surface background — reassigned by every `colorScheme` step; never seeded in `base` (a `colorScheme` step always applies, via `defaultVariants`, so there's no "unset" case) |
+| `--panux-mark-color` | `var(--panux-fg-default)` (`colorVars.fg.default` in source, via the shared `mark` style object) | Foreground text color — declared once in `base` and never reassigned by any `colorScheme` step; forced, not inherited (`Mark`'s contrast guarantee) |
+| `--panux-mark-border-radius` | `var(--panux-radius-sm)` (`staticVars.radius.sm` in source, via the shared `mark` style object) | Corner radius of the highlight surface |
+| `--panux-mark-padding-inline` | `var(--panux-space-1)` (`staticVars.space['1']` in source, via the shared `mark` style object) | Inline (logical) padding around the highlighted run — flips correctly under `dir="rtl"`, unlike a physical `padding-left`/`padding-right` pair |
+
+## Keyboard Interactions
+
+N/A — `Mark` is a non-interactive typography primitive; it renders no focusable or actionable element of its own, and implements no ARIA widget pattern (no `role="mark"` — see [Accessibility](#accessibility) below).
+
+## Accessibility
+
+- `Mark` renders a genuine `<mark>` by default, exposed in the accessibility tree with no `aria-*` override — `Mark.a11y.test.tsx` asserts the rendered element carries no `role`/`aria-hidden`/`aria-label` and its text content is intact. `<mark>` maps to the implicit ARIA role "mark" (HTML-AAM) natively, which is what lets `Mark.tsx` skip setting `role="mark"` explicitly — uneven assistive-tech support for that role made an explicit override not worth the redundancy.
+- **Most screen readers don't announce `<mark>` by default** — a search-result hit or diff callout is otherwise silent to assistive technology. `announce` exists for exactly this: an opt-in `{ start, end }` pair rendered as `VisuallyHidden` boundary text around the marked run. It's opt-in rather than a baked-in default string for two reasons: a `Highlight`-generated list of many hits shouldn't double-announce every one of them (see [Multiple Marks in One Line](#multiple-marks-in-one-line) above), and the library never ships an untranslated English string ahead of the future `LocaleProvider`.
+- **Contrast is guaranteed numerically, not visually reasoned about.** Foreground is forced — `color` is declared exactly once in `base`, reading `--panux-mark-color`, and no `colorScheme` step ever reassigns it — so every real pairing is `fg.default` on that scheme's own `.bg` step. All 10 pairings (5 `colorScheme` values × light/dark) are verified in `packages/tokens/src/primitives/colors.test.ts`, clearing roughly 11.7:1–15.6:1, well above the 4.5:1 WCAG 2.2 AA floor for normal text.
+- **Caveat, stated plainly rather than glossed over:** for most components in this library, color pairs with an icon, label, or pattern rather than carrying meaning alone (`design-system.md`'s accessibility baseline). `Mark` is a genuine exception — its highlight IS conveyed primarily by background/foreground color; there's no icon or pattern rendered alongside it. **Forced-colors / Windows High Contrast mode is handled explicitly**, not left to chance: `Mark.css.ts` sets `background-color: Mark; color: MarkText` under `@media (forced-colors: active)`, the same system color pair the browser already gives a genuine `<mark>` element for free — but that automatic UA-stylesheet treatment is keyed to the literal tag name, so `<Mark as="span">`/`<Mark asChild>` onto a non-`<mark>` element would otherwise lose the highlight entirely once forced-colors mode strips the author `background-color`/`color`. Found by a live `/e2e-qa` forced-colors emulation pass (not by reasoning about it), fixed, and pinned by a real-build guard in `verify-css-scoping.test.ts` — every render path (default, `as`, `asChild`) now gets identical forced-colors treatment.
+- `announce` + `asChild` together: `Mark` renders the child exactly as authored, with no injected spans, and warns once in development (`Mark:announce-with-aschild`) — compose `VisuallyHidden` inside your own child instead. See [As Another Element](#as-another-element) above.
+
+## Composition
+
+A search-result snippet: `Heading`/`Text`/`Stack` around a `Mark` with `announce` set, so the match is both visually highlighted and, for screen-reader users, called out as a match rather than silently present:
+
+<MarkCompositionExample />
+
+## Styling
+
+- **`className`** — every component spreads `className` after its own resolved recipe class, so yours wins on any property it also sets:
+
+<MarkClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`MarkClassNameDemo.module.css`) via `className={markClassNameStyles.underline}` — shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.underline {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--panux-danger-text);
+}
+```
+
+- **Extending the recipe** — for a change you want to reuse across every instance (a new variant, a different default), you'll eject the recipe with `npx panux add mark` and edit it directly — see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables** — `Mark` has real component-tier tokens (see [CSS Variables](#css-variables) above). Override `--panux-mark-background`/`--panux-mark-color` (or either of the other two) directly via inline `style` on a single instance, no recipe ejection needed:
+
+<MarkStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

@@ -1,3 +1,4 @@
+import { colorVars } from '@panux-ui/tokens';
 import { describe, expect, it } from 'vitest';
 import { focusRingStyle } from './focusRing.css';
 import * as typography from './typography.css';
@@ -128,6 +129,43 @@ describe('styles/typography.css — em (zero-inheritance shape)', () => {
       expect(typography.em).not.toHaveProperty(key);
     },
   );
+});
+
+/**
+ * `mark` shape/drift guard — added in the Phase 2 Typography `Mark` pass.
+ * `Mark.css.ts` reads this object as the source of its `--panux-mark-*`
+ * component-token defaults (see this file's `mark` export comment above), so
+ * a drift between the two would be a real, silent visual regression, not
+ * just a stale comment. `paddingLeft`/`paddingRight` must be genuinely gone
+ * (replaced by the logical `paddingInline` shorthand, see the `mark` export
+ * comment), and `mark.background` must stay in sync with the `warning`
+ * colorScheme step `Mark.css.ts`'s recipe ships as its default (D2 in the
+ * approved Mark plan) — if either drifts, this fails loudly instead of
+ * silently. `mark.color` gets the same drift pin — it's the more
+ * load-bearing of the two syncs, since every one of `colors.test.ts`'s 10
+ * new Mark contrast rows is predicated on the foreground actually being
+ * `fg.default`; a silent change to `fg.muted` here would leave every
+ * existing test green while invalidating Mark's stated contrast guarantee.
+ */
+describe('styles/typography.css — mark (shape/drift guard)', () => {
+  it('has exactly the four keys: background, color, borderRadius, paddingInline', () => {
+    expect(Object.keys(typography.mark).sort()).toEqual(
+      ['background', 'borderRadius', 'color', 'paddingInline'].sort(),
+    );
+  });
+
+  it('has no paddingLeft/paddingRight keys (replaced by the logical paddingInline shorthand)', () => {
+    expect(typography.mark).not.toHaveProperty('paddingLeft');
+    expect(typography.mark).not.toHaveProperty('paddingRight');
+  });
+
+  it('mark.background stays in sync with colorVars.warning.bg (Mark.css.ts\'s default colorScheme step)', () => {
+    expect(typography.mark.background).toBe(colorVars.warning.bg);
+  });
+
+  it('mark.color stays in sync with colorVars.fg.default (the forced foreground every colorScheme step relies on — see colors.test.ts\'s fg.default-on-*.bg rows)', () => {
+    expect(typography.mark.color).toBe(colorVars.fg.default);
+  });
 });
 
 describe('styles/typography.css — *Metrics exports', () => {

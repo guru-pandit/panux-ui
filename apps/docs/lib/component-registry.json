@@ -84,6 +84,12 @@
     "description": "Section titles — semantic level (h1–h6) decoupled from visual size."
   },
   {
+    "slug": "mark",
+    "name": "Mark",
+    "category": "Typography",
+    "description": "Semantic highlight for a search-result hit, diff callout, or defined term — a token-driven background/foreground surface with an opt-in screen-reader announcement."
+  },
+  {
     "slug": "text",
     "name": "Text",
     "category": "Typography",

@@ -12,6 +12,7 @@ import {
   Grid,
   Group,
   Heading,
+  Mark,
   SimpleGrid,
   Stack,
   Text,
@@ -216,6 +217,16 @@ function EmThumbnail() {
   );
 }
 
+function MarkThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <Text size="sm">
+        the <Mark colorScheme="warning">container</Mark> for interfaces.
+      </Text>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -231,6 +242,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   wrap: WrapThumbnail,
   em: EmThumbnail,
   heading: HeadingThumbnail,
+  mark: MarkThumbnail,
   text: TextThumbnail,
 };
 
