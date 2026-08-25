@@ -1,0 +1,217 @@
+---
+title: Code
+description: Inline code for a short fragment, file name, command, or literal value inside a sentence — a token-driven surface with three variants; font metrics inherit from its parent, only the monospace font family is Code's own.
+status: stable
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Code/Code.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Code/Code.css.ts
+---
+
+```tsx
+import { Code } from '@panux-ui/react';
+```
+
+```tsx
+<Code>const answer = 42;</Code>
+```
+
+## Usage
+
+<CodeUsageExample />
+
+## Examples
+
+### Variants
+
+Use the `variant` prop to change `Code`'s surface. Unlike [`Mark`'s `colorScheme`](/docs/components/mark#colors) — a semantic highlight *type* — `Code`'s surface is conventionally one correct look, so this is a `variant` axis instead: `subtle` (default) is a filled `bg.subtle` background with a transparent border; `outline` is a transparent background with a visible hairline border; `plain` has no visible background, border, or inline padding — monospace only. There's deliberately no `colorScheme` axis here — a code span's color isn't semantic the way a highlight's is.
+
+`outline`'s border is decorative, not a real contrast guarantee: `colorVars.border.default` on `bg.canvas` computes to roughly 1.70:1 in light mode and 2.06:1 in dark mode (`packages/tokens/src/primitives/colors.test.ts`), both well below the WCAG 1.4.11 3:1 non-text-contrast floor. That's accepted, not a defect — `Code` is identified by its monospace font and content, not by its border, the same way `Mark` is identified by its background and `Em` by its italics.
+
+<CodeVariantsExample />
+
+### Inheriting Size
+
+`Code` sets no `font-size`, `font-weight`, or `line-height` of its own — only `font-family` (mono) is `Code`'s own; every other metric comes from whatever ancestor renders it. Every step below is [`Text`'s `size` prop](/docs/components/text#sizes); the code fragment tracks it exactly.
+
+<CodeInTextBySizeExample />
+
+### Inside a Heading
+
+The same inheritance holds inside [`Heading`](/docs/components/heading). `level` and `size` are independent props on `Heading`, so pairing each `level` here with its matching `size` step (`level={1}` at `size="2xl"` down to `level={6}` at `size="xs"`) is a deliberate choice for this demo, not something `Heading` derives automatically — it's what makes the size difference visible across all six rows. `Code` sets no size of its own at any of them; it renders at exactly whatever the surrounding `Heading` renders at.
+
+<CodeInHeadingExample />
+
+### Long Tokens and Wrapping
+
+`Code` ships no `truncate`/`align`/`lineClamp` axis (see [Inside Truncated Text](#inside-truncated-text) below) — but a long, unbreakable token still needs somewhere to go. `Code.css.ts` declares `overflow-wrap: break-word` once in `base`, so a long file path or package name wraps onto a new line inside a narrow container instead of overflowing it or being silently clipped.
+
+<CodeLongTokenWrappingExample />
+
+### Inside Truncated Text
+
+`Code` has no `truncate` prop of its own — clipping a code fragment destroys its meaning and copyability (a truncated shell command or file path is wrong, not just shorter), a stronger case than [`Mark`'s](/docs/components/mark#inside-truncated-text) own reasoning for the same gap. Wrap it in [`Text truncate`](/docs/components/text#truncate) instead — `Code` contributes no `display`/`overflow` of its own, so it clips cleanly as part of the parent's single-line ellipsis.
+
+<CodeInsideTruncatedTextExample />
+
+### Inside a Pre Block
+
+`Code` is inline (`<code>`) only — there's no `Pre`/`CodeBlock` compound component in this pass. For a multi-line block, compose `<pre><Code variant="plain">…</Code></pre>` yourself: `variant="plain"` removes the visible padding/background/border that would otherwise conflict with `<pre>`'s own block-level styling. The underlying transparent-colored border box and unchanged `border-radius` stay present but invisible under the hood (so switching variants elsewhere never reflows text), and foreground is still forced to `fg.default` — `plain` does not inherit color from its parent any more than `subtle`/`outline` do.
+
+<CodeInsidePreExample />
+
+### As Another Element
+
+Use `as` to render a different element, or `asChild` to render `Code`'s styling onto a single child element instead of its own node. `asChild` takes priority over `as` when both are set.
+
+<CodeAsAndAsChildExample />
+
+### Ref
+
+`Code` forwards its ref to the underlying DOM node. `<code>` has no dedicated `HTMLCodeElement` interface in the DOM lib — it maps to the generic `HTMLElement`, which is what the ref resolves to regardless of `as`/`asChild`:
+
+```tsx
+const ref = useRef<HTMLElement>(null);
+<Code ref={ref}>const answer = 42;</Code>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add code` command today.
+
+```bash
+npx panux add code
+```
+
+### Adding a new variant
+
+`Code`'s recipe (`Code.css.ts`) ships one variant axis, `variant`, with three approved steps (`subtle`/`outline`/`plain`). A fourth step is added the same way every existing step is — a new key under `variants.variant`, assigning `codeVars.background`/`.borderColor` only, never a CSS property directly (each property is already declared once in `base`, reading its own var):
+
+```ts
+// Code.css.ts
+export const codeRecipe = recipe({
+  base: {
+    // ...existing base (color/backgroundColor/borderColor/borderStyle/borderWidth/borderRadius/paddingInline/fontFamily/overflowWrap)
+  },
+  variants: {
+    variant: {
+      // ...existing subtle/outline/plain steps
+      // A new step — NOT part of the shipped 3-value `variant` union today.
+      // `codeVars.color` is forced to `fg.default` in `base` and no existing
+      // step ever reassigns it — an inverted (dark) background like this one
+      // would also need its own `[codeVars.color]: colorVars.fg.onAccent`
+      // override to stay legible, or it inherits `base`'s `fg.default`
+      // against its own inverted background.
+      inverted: {
+        vars: {
+          [codeVars.background]: colorVars.fg.default,
+          [codeVars.color]: colorVars.fg.onAccent,
+          [codeVars.borderColor]: 'transparent',
+        },
+      },
+    },
+  },
+  defaultVariants: {
+    variant: 'subtle',
+  },
+});
+```
+
+A new step also needs its value added to `Code.tsx`'s hand-declared `variant` union — that type isn't derived from the recipe (see `Code.tsx`'s header comment on why), so it has to be extended by hand alongside the recipe:
+
+```tsx
+// Code.tsx
+variant?: 'subtle' | 'outline' | 'plain' | 'inverted';
+```
+
+```tsx
+{/* Illustrative — `inverted` is not a shipped Code variant today. */}
+<Code variant="inverted">container</Code>
+```
+
+### Adding a new size
+
+Not applicable — `Code` has no `size` axis to extend (see [Inheriting Size](#inheriting-size) above). Font metrics inherit from whatever ancestor renders it, by design; there's no independent size step to add without contradicting that.
+
+### Changing the default size
+
+Not applicable, for the same reason — there is no `defaultVariants.size` in `Code.css.ts` to change, because there is no `size` variant at all.
+
+### Changing the default variant
+
+`variant` is a real, changeable default — `defaultVariants.variant` is pinned to `'subtle'` today (`Code.test.tsx`'s "default instance matches an explicit variant='subtle' instance" test asserts this externally). Set it in the recipe — never a prop default in `Code.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// Code.css.ts
+defaultVariants: {
+  variant: 'outline', // was 'subtle'
+},
+```
+
+```tsx
+<Code>container</Code> {/* now renders the outline surface by default */}
+```
+
+## Props
+
+<PropsTable component="Code" />
+
+`variant` shows a real default value above because `Code.tsx` documents it with a `@default 'subtle'` JSDoc tag — the *actual* default still lives in `Code.css.ts`'s `defaultVariants`, never a prop default in the component itself (see [Customization](#customization) above). `as` also documents a real default (`@default 'code'`) as a plain component prop, not a recipe variant. `asChild` has no default — it's `undefined` (off) until set.
+
+## Data Attributes
+
+None. `Code` emits no `data-*` attribute of its own — it has no internal state and no variant axis to expose a styling hook for (unlike `Text`/`Heading`'s `data-truncate`/`data-line-clamp`). Verified by `Code.test.tsx`'s "emits no data-* attribute of its own" test.
+
+## CSS Variables
+
+`Code` ships real, documented component-tier tokens — six `--panux-code-*` custom properties, set by the recipe's `base`/`variant` steps and overridable per instance (see [Styling](#styling) below).
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to (read from the real built `packages/react/dist/code.css`) — copy it directly into your own CSS/`style` override. The TypeScript accessor that produces it is noted in parentheses for contributors reading the recipe source; it's never itself a valid CSS value.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-code-color` | `var(--panux-fg-default)` (`colorVars.fg.default` in source, via the shared `inlineCode` style object) | Foreground text color — declared once in `base` and never reassigned by any `variant` step, including `plain`; forced, not inherited (see [Accessibility](#accessibility)) |
+| `--panux-code-background` | `var(--panux-bg-subtle)` (`colorVars.bg.subtle` in source, via the shared `inlineCode` style object; default at `variant="subtle"`) | Surface background — reassigned by every `variant` step; never seeded in `base` (a `variant` step always applies, via `defaultVariants`, so there's no "unset" case) |
+| `--panux-code-border-color` | `transparent` (a literal structural default, not a themed value; default at `variant="subtle"`) | Border color — `transparent` for `subtle`/`plain`, `colorVars.border.default` for `outline` (decorative, see [Accessibility](#accessibility)) |
+| `--panux-code-border-width` | `var(--panux-borderwidth-hairline)` (`staticVars.borderWidth.hairline` in source) | Border width — declared once in `base`, identical across every `variant` so switching variants never reflows surrounding text |
+| `--panux-code-border-radius` | `var(--panux-radius-sm)` (`staticVars.radius.sm` in source, via the shared `inlineCode` style object) | Corner radius of the surface — left unchanged by `plain` even though it has no visible border/background to round |
+| `--panux-code-padding-inline` | `var(--panux-space-2)` (`staticVars.space['2']` in source, via the shared `inlineCode` style object; `0` at `variant="plain"`) | Inline (logical) padding around the code fragment — flips correctly under `dir="rtl"`; zeroed by `plain` |
+
+## Keyboard Interactions
+
+N/A — `Code` is a non-interactive typography primitive; it renders no focusable or actionable element of its own, and implements no ARIA widget pattern.
+
+## Accessibility
+
+- `Code` renders a genuine `<code>` by default, exposed in the accessibility tree with no `aria-*` override — `Code.a11y.test.tsx` asserts the rendered element carries no `role`/`aria-hidden`/`aria-label` and its text content is intact. `<code>` maps to the implicit ARIA role "code" (HTML-AAM) natively — `Code.test.tsx` queries it via `getByRole('code')` to confirm this holds, which is what lets `Code.tsx` skip setting `role="code"` explicitly. **Screen-reader announcement of the "code" role is uneven across assistive technology** — some announce it, some don't; this is documented here, not claimed as fixed. Don't rely on the role alone to signal that a run of text is code — the surrounding sentence should still make that clear on its own.
+- **Foreground is forced, not inherited — on every variant, including `plain`.** `color` is declared exactly once in `base`, reading `--panux-code-color` (seeded from `fg.default`), and no `variant` step ever reassigns it in normal rendering. Don't assume `plain` is a "transparent, does-nothing" variant — it removes the visible background/border/padding, but its text color is still forced to `fg.default`, exactly like `subtle`/`outline`.
+- **`subtle`'s surface contrast is verified numerically, not visually reasoned about.** `fg.default` on `bg.subtle` computes to roughly 16.25:1 in light mode and 15.15:1 in dark mode (`packages/tokens/src/primitives/colors.test.ts`), well above the 4.5:1 WCAG 2.2 AA floor for normal text.
+- **`outline`'s border does not meet WCAG 1.4.11 non-text contrast, and that's accepted, not a defect.** `colorVars.border.default` on `bg.canvas` computes to roughly 1.70:1 in light mode and 2.06:1 in dark mode — both well below the 3:1 floor. `Code` is identified by its monospace font and content, not by its border, the same way `Mark` is identified by its background and `Em` by its italics — don't rely on `outline`'s border alone to convey that something is code.
+- **Forced-colors / Windows High Contrast mode is handled per variant, not uniformly — and was corrected by a live browser pass, not just a structural guard.** `subtle`/`outline` map to the system `Canvas`/`CanvasText` pair under `@media (forced-colors: active)` — a code span, not a highlight, unlike [`Mark`'s `Mark`/`MarkText` mapping](/docs/components/mark#accessibility). `plain` also carries its own forced-colors override, but a narrower one: `border-style: none`, not a surface-restoring `Canvas`/`CanvasText` pair, since `plain` has no surface to restore. That override exists because of a real Chromium quirk a live `/e2e-qa` forced-colors emulation pass found: forced-colors mode normalizes ANY declared `border-color` — including `plain`'s explicit `transparent` — to `CanvasText` whenever `border-style` is non-`none`, which every variant's `base` declares unconditionally (for zero layout shift between variants). Reassigning the color alone couldn't suppress this; only removing the border style does. Verified in both directions: pinned against real compiled CSS in `verify-css-scoping.test.ts` (mutation-tested), and re-confirmed in a real Chromium browser under `forced-colors: active` emulation — `subtle`/`outline`/`plain` each now render correctly (bordered `Canvas`/`CanvasText` box, bordered `Canvas`/`CanvasText` box, and no border at all, respectively).
+
+## Composition
+
+A "getting started" snippet — inline `Code` inside a sentence, followed by a multi-line block via the `<pre><Code variant="plain">` composition path:
+
+<CodeCompositionExample />
+
+A real block-code component — syntax highlighting, line numbers, a copy button — is intentionally out of scope for this pass; `<pre><Code variant="plain">` above is the only composition path today.
+
+## Styling
+
+- **`className`** — every component spreads `className` after its own resolved recipe class, so yours wins on any property it also sets:
+
+<CodeClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`CodeClassNameDemo.module.css`) via `className={codeClassNameStyles.strong}` — shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.strong {
+  font-weight: var(--panux-font-weight-bold);
+}
+```
+
+- **Extending the recipe** — for a change you want to reuse across every instance (a new variant, a different default), you'll eject the recipe with `npx panux add code` and edit it directly — see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables** — `Code` has real component-tier tokens (see [CSS Variables](#css-variables) above). Override `--panux-code-background`/`--panux-code-color` (or any of the other four) directly via inline `style` on a single instance, no recipe ejection needed:
+
+<CodeStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

@@ -128,4 +128,53 @@ describe('primitive color scales', () => {
   ])('%s meets WCAG AA (>= 4.5:1)', (_label, fg, bg) => {
     expect(contrastRatio(fg as string, bg as string)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
   });
+
+  // Phase 2 Typography `Code` pass (component 5 of 9) — `Code.css.ts`'s
+  // `base` declares `color` exactly once, seeded from `inlineCode.color`
+  // (`colorVars.fg.default`), and no `variant` step ever reassigns it — the
+  // same "foreground is forced, not inherited from the surface" guarantee
+  // `Mark`'s own contrast rows above establish, applied to Code's `subtle`
+  // variant surface (`inlineCode.backgroundColor`, i.e. `colorVars.bg.subtle`
+  // — the same background `Text`'s own `fg.muted`-on-`bg.subtle` row above
+  // already covers for a DIFFERENT foreground; this pair is the one Code's
+  // `subtle` variant actually renders). Hand-verified during planning
+  // (computed via this file's own `contrastRatio` helper): light ~16.25:1,
+  // dark ~15.15:1 — far above the 4.5:1 floor, expected headroom since
+  // `bg.subtle` is a pale/near-black app-canvas-adjacent tint, not a
+  // saturated surface.
+  it.each([
+    ['light fg.default on bg.subtle (Code subtle variant)', light.gray[11], light.gray[1]],
+    ['dark fg.default on bg.subtle (Code subtle variant)', dark.gray[11], dark.gray[1]],
+  ])('%s meets WCAG AA (>= 4.5:1)', (_label, fg, bg) => {
+    expect(contrastRatio(fg as string, bg as string)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  // `Code`'s `outline`/`plain` variants render `fg.default` directly on
+  // whatever surface the component is composed into — for a bare `<Code>`
+  // with no ancestor override, that's `bg.canvas`. No new row needed here:
+  // this exact pairing is ALREADY covered above, in the first `it.each`
+  // block in this file (`'light fg.default on bg.canvas'` /
+  // `'dark fg.default on bg.canvas'`, both >= 4.5:1) — cited, not
+  // duplicated, per this file's own precedent of not re-asserting a
+  // byte-identical pairing a prior block already proves (see the `Mark`
+  // pass's comment above on why it adds no separate contrast-mode rows for
+  // the same reason).
+  //
+  // `Code`'s `outline` variant border (`colorVars.border.default`) is
+  // DECORATIVE — the approved decision for this component (Code is
+  // identified by its monospace font and content, not by its border, the
+  // same way `Mark` is identified by its background and `Em` by its
+  // italics) — so it is deliberately NOT covered by a passing/failing
+  // contrast assertion below. Computed (via this file's own
+  // `contrastRatio` helper) and recorded here as an accurate fact, not
+  // fixed to clear a threshold it doesn't:
+  //   border.default (gray[6]) on bg.canvas (gray[0]):
+  //     light: #C4C4C4 on #FCFCFC ≈ 1.70:1
+  //     dark:  #484848 on #111111 ≈ 2.06:1
+  // Both are well below the WCAG 1.4.11 non-text-contrast floor (3:1) — an
+  // accurate LOW number, and the correct, intended outcome here, not a bug
+  // to fix. If a future plan ever wants `outline`'s border to itself carry
+  // the "this is code" signal (rather than font/content), that would need a
+  // new approved plan swapping the token (e.g. to a higher-contrast one) —
+  // not a silent edit to this comment.
 });

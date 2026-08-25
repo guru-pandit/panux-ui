@@ -15,11 +15,20 @@ import type { StyleRule } from '@vanilla-extract/css';
  * `heading6Metrics` the same way; `Em.css.ts` composes the `em` export
  * below; `Mark.css.ts` reads the `mark` export below as the source of its
  * `--panux-mark-*` component-token defaults (via `base.vars`, not a `base`
- * spread — see the `mark` export's own comment). The rest of the Typography
- * category (`Code`, `Highlight`, `Link`, `Blockquote`, `Prose`) still define
- * their own inline recipe values today; they'll be rebuilt onto these
- * shared objects in their own `/component` runs later this phase. The shape
- * is settled once, here,
+ * spread — see the `mark` export's own comment); `Code.css.ts` (Phase 2
+ * Typography component 5 of 9) reads the `inlineCode` export below the same
+ * way — `base.vars` seeds `codeVars.color`/`.background`/`.borderRadius`/
+ * `.paddingInline` from `inlineCode.color`/`.backgroundColor`/
+ * `.borderRadius`/`.paddingInline`, and `base` declares `fontFamily` as a
+ * plain literal from `inlineCode.fontFamily` directly (not part of Code's
+ * six-token `--panux-code-*` contract — see Code.css.ts's header comment).
+ * `Code.css.ts` deliberately does NOT read `inlineCode.fontSize`/
+ * `.lineHeight` into anything — those two keys stay `Prose`-only (D7 in the
+ * approved Code plan: font metrics inherit, only `font-family` is Code's
+ * own). The rest of the Typography category (`Highlight`, `Link`,
+ * `Blockquote`, `Prose`) still define their own inline recipe values today;
+ * they'll be rebuilt onto these shared objects in their own `/component`
+ * runs later this phase. The shape is settled once, here,
  * because `Prose` (built last in the Typography category) styles descendant
  * `h1`–`h6`/`p`/`code`/`blockquote`/`a`/`mark`/`em` elements via
  * `globalStyle`, and needs to pass these exact same objects into a
@@ -33,7 +42,7 @@ import type { StyleRule } from '@vanilla-extract/css';
  *     `white-space: nowrap; overflow: hidden; text-overflow: ellipsis`. The
  *     `max-width: 100%` is load-bearing (shrink-to-fit math), not decorative
  *     — see `Text.css.ts`'s `truncate` variant comment for the full proof.
- *     Applies to: `Code`, `Highlight`, `Link` — inline-default components
+ *     Applies to: `Highlight`, `Link` — inline-default components
  *     that ship a `truncate` variant. `Em` is ALSO inline-default (`<em>`)
  *     but, per the approved Q5 resolution (`.claude/PROGRESS.md`,
  *     2026-08-19), ships NO variant axes at all, `truncate` included — its
@@ -54,6 +63,18 @@ import type { StyleRule } from '@vanilla-extract/css';
  *     conditionally-vacuous for `Mark` unless a future approved plan adds a
  *     `truncate` axis to it. Use `<Text truncate>` wrapping a `<Mark>`
  *     instead (see `Mark.stories.tsx`'s truncate-wrapping story).
+ *     `Code` is ALSO inline-default (`<code>`) and, per its own approved
+ *     plan (D3, Phase 2 Typography `Code` pass), ships NO `truncate` axis
+ *     either — a THIRD, distinct reason from `Em`'s and `Mark`'s: truncating
+ *     a code fragment destroys its meaning and copyability (a clipped shell
+ *     command or file path is wrong, not just shorter), arguably a stronger
+ *     case than `Mark`'s. Instead, `Code.css.ts` declares
+ *     `overflow-wrap: break-word` once in `base` so long tokens wrap onto a
+ *     new line rather than overflowing or being silently clipped. This rule
+ *     is therefore ALSO conditionally-vacuous for `Code` unless a future
+ *     approved plan adds a `truncate` axis to it. Use `<Text truncate>`
+ *     wrapping a `<Code>` instead (see `Code.stories.tsx`'s
+ *     truncate-wrapping story).
  *   - **Block-default element → copy `Heading`'s shape**: `truncate` sets
  *     only the three clipping properties, with NO `display` override —
  *     adding `inline-block` to an already-block element makes it
@@ -124,18 +145,46 @@ export const heading6: StyleRule = {
   lineHeight: staticVars.font.lineHeight.snug,
 };
 
-/** Inline code (`<code>`) — mono font, muted surface, tight padding. */
+/**
+ * Inline code (`<code>`) — mono font, muted surface, tight padding.
+ *
+ * `Code.css.ts` (the standalone `Code` component's recipe, Phase 2
+ * Typography component 5 of 9) reads `color`/`backgroundColor`/
+ * `borderRadius`/`paddingInline` from this object as the SOURCE OF DEFAULT
+ * VAR VALUES for its `--panux-code-*` component-tier token contract (same
+ * "reads, doesn't supersede" relationship `Mark.css.ts` already has with the
+ * `mark` export above) — but deliberately does NOT read `fontSize`/
+ * `lineHeight`: Code's font metrics INHERIT (D7 in the approved Code plan,
+ * approved as-is over the fixed-`sm` alternative), so those two keys stay
+ * here only for `Prose`'s future `pre > code` descendant styling, not
+ * consumed by the standalone `Code` component. `fontFamily` IS consumed by
+ * `Code.css.ts`, but as a plain literal property, not through the
+ * `--panux-code-*` var contract (see Code.css.ts's header comment for why).
+ *
+ * Reshaped in the `Code` pass (D8) — three changes, each with the same
+ * rationale `Mark`'s own pass already established for the sibling `mark`
+ * export below:
+ * 1. `background` (shorthand) → `backgroundColor` (longhand) — the
+ *    shorthand resets `background-image`/`-clip`/`-origin`/`-position`,
+ *    fighting a consumer who layers a gradient via `className`.
+ * 2. Physical `paddingLeft`/`paddingRight` → the logical `paddingInline`
+ *    shorthand — flips correctly under `dir="rtl"`, the physical pair
+ *    doesn't.
+ * 3. `paddingTop`/`paddingBottom` DROPPED entirely (not converted to
+ *    `paddingBlock`) — block padding on an inline box overflows into
+ *    neighboring lines once a paragraph wraps; this object already made the
+ *    same call for `mark` below, for the same reason.
+ * See `./styles.test.ts`'s `inlineCode` shape/drift guard block, which
+ * pins this exact key set and asserts the old keys are genuinely gone.
+ */
 export const inlineCode: StyleRule = {
   fontFamily: staticVars.font.family.mono,
   fontSize: staticVars.font.size.sm,
   lineHeight: staticVars.font.lineHeight.normal,
   color: colorVars.fg.default,
-  background: colorVars.bg.subtle,
+  backgroundColor: colorVars.bg.subtle,
   borderRadius: staticVars.radius.sm,
-  paddingTop: staticVars.space['1'],
-  paddingBottom: staticVars.space['1'],
-  paddingLeft: staticVars.space['2'],
-  paddingRight: staticVars.space['2'],
+  paddingInline: staticVars.space['2'],
 };
 
 /**

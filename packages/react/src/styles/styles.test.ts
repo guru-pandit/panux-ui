@@ -50,7 +50,10 @@ describe('styles/focusRing.css', () => {
   });
 
   it('has a forced-colors branch mapping to the system Highlight color', () => {
-    const media = focusRingStyle['@media'] as Record<string, Record<string, Record<string, unknown>>>;
+    const media = focusRingStyle['@media'] as Record<
+      string,
+      Record<string, Record<string, unknown>>
+    >;
     expect(media).toBeDefined();
     const forcedColors = media['(forced-colors: active)'];
     expect(forcedColors).toBeDefined();
@@ -159,12 +162,56 @@ describe('styles/typography.css — mark (shape/drift guard)', () => {
     expect(typography.mark).not.toHaveProperty('paddingRight');
   });
 
-  it('mark.background stays in sync with colorVars.warning.bg (Mark.css.ts\'s default colorScheme step)', () => {
+  it("mark.background stays in sync with colorVars.warning.bg (Mark.css.ts's default colorScheme step)", () => {
     expect(typography.mark.background).toBe(colorVars.warning.bg);
   });
 
-  it('mark.color stays in sync with colorVars.fg.default (the forced foreground every colorScheme step relies on — see colors.test.ts\'s fg.default-on-*.bg rows)', () => {
+  it("mark.color stays in sync with colorVars.fg.default (the forced foreground every colorScheme step relies on — see colors.test.ts's fg.default-on-*.bg rows)", () => {
     expect(typography.mark.color).toBe(colorVars.fg.default);
+  });
+});
+
+/**
+ * `inlineCode` shape/drift guard — added in the Phase 2 Typography `Code`
+ * pass (component 5 of 9), mirroring the `mark` block above. `Code.css.ts`
+ * reads this object's `color`/`backgroundColor`/`borderRadius`/
+ * `paddingInline` as the source of its `--panux-code-*` component-token
+ * defaults, so a drift between the two would be a real, silent visual
+ * regression, not just a stale comment. This pins the NEW key set the D8
+ * reshape produces (`background` → `backgroundColor`, `paddingLeft`/
+ * `paddingRight` → `paddingInline`, `paddingTop`/`paddingBottom` dropped
+ * entirely) and asserts the OLD keys are genuinely gone — see
+ * typography.css.ts's `inlineCode` export comment for the full "why".
+ */
+describe('styles/typography.css — inlineCode (shape/drift guard)', () => {
+  it('has exactly the seven keys: fontFamily, fontSize, lineHeight, color, backgroundColor, borderRadius, paddingInline', () => {
+    expect(Object.keys(typography.inlineCode).sort()).toEqual(
+      [
+        'fontFamily',
+        'fontSize',
+        'lineHeight',
+        'color',
+        'backgroundColor',
+        'borderRadius',
+        'paddingInline',
+      ].sort(),
+    );
+  });
+
+  it('has no background/paddingLeft/paddingRight/paddingTop/paddingBottom keys (D8 reshape)', () => {
+    expect(typography.inlineCode).not.toHaveProperty('background');
+    expect(typography.inlineCode).not.toHaveProperty('paddingLeft');
+    expect(typography.inlineCode).not.toHaveProperty('paddingRight');
+    expect(typography.inlineCode).not.toHaveProperty('paddingTop');
+    expect(typography.inlineCode).not.toHaveProperty('paddingBottom');
+  });
+
+  it('inlineCode.backgroundColor stays in sync with colorVars.bg.subtle', () => {
+    expect(typography.inlineCode.backgroundColor).toBe(colorVars.bg.subtle);
+  });
+
+  it("inlineCode.color stays in sync with colorVars.fg.default (Code's base forces this same foreground for `subtle`/`outline`/`plain` alike in normal rendering — only overridden inside `subtle`/`outline`'s own forced-colors media block)", () => {
+    expect(typography.inlineCode.color).toBe(colorVars.fg.default);
   });
 });
 
@@ -257,7 +304,9 @@ describe('styles/typography.css — *Metrics exports', () => {
     const sourceName = name.replace(/Metrics$/, '') as keyof typeof roleBySourceName;
     const role = roleBySourceName[sourceName];
     for (const key of Object.keys(metrics) as Array<keyof typeof metrics>) {
-      expect(metrics[key], `${name}.${key} vs. ${sourceName}.${key}`).toBe(role[key as keyof typeof role]);
+      expect(metrics[key], `${name}.${key} vs. ${sourceName}.${key}`).toBe(
+        role[key as keyof typeof role],
+      );
     }
   });
 });

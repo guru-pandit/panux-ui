@@ -5,6 +5,7 @@ import {
   Bleed,
   Box,
   Center,
+  Code,
   Container,
   Em,
   Flex,
@@ -22,6 +23,7 @@ import { colorVars, staticVars } from '@panux-ui/tokens';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { Example } from './Example';
+import codeClassNameStyles from './CodeClassNameDemo.module.css';
 import emClassNameStyles from './EmClassNameDemo.module.css';
 import headingClassNameStyles from './HeadingClassNameDemo.module.css';
 import markClassNameStyles from './MarkClassNameDemo.module.css';
@@ -831,6 +833,200 @@ export function MarkStylingExample() {
           container
         </Mark>{' '}
         for your interface.
+      </Text>
+    </Example>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Code
+// ---------------------------------------------------------------------------
+
+export function CodeUsageExample() {
+  return (
+    <Example>
+      <Text as="p">
+        Run <Code>npm install</Code> to install dependencies.
+      </Text>
+    </Example>
+  );
+}
+
+export function CodeVariantsExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {(['subtle', 'outline', 'plain'] as const).map((variant) => (
+          <Text key={variant} as="p" size="sm">
+            variant=&quot;{variant}&quot; — run <Code variant={variant}>panux add button</Code> to scaffold it.
+          </Text>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function CodeInTextBySizeExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((size) => (
+          <Text key={size} as="p" size={size}>
+            size=&quot;{size}&quot; — run <Code>panux add button</Code> to scaffold it.
+          </Text>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function CodeInHeadingExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Heading level={1} size="2xl">
+          The <Code>panux</Code> CLI
+        </Heading>
+        <Heading level={2} size="xl">
+          The <Code>panux</Code> CLI
+        </Heading>
+        <Heading level={3} size="lg">
+          The <Code>panux</Code> CLI
+        </Heading>
+        <Heading level={4} size="md">
+          The <Code>panux</Code> CLI
+        </Heading>
+        <Heading level={5} size="sm">
+          The <Code>panux</Code> CLI
+        </Heading>
+        <Heading level={6} size="xs">
+          The <Code>panux</Code> CLI
+        </Heading>
+      </Stack>
+    </Example>
+  );
+}
+
+export function CodeLongTokenWrappingExample() {
+  return (
+    <Example>
+      <div style={{ width: 220 }}>
+        <Text as="p" size="sm">
+          Config lives at{' '}
+          <Code>/very/deeply/nested/project/directory/config/settings.production.json</Code>.
+        </Text>
+      </div>
+    </Example>
+  );
+}
+
+export function CodeInsideTruncatedTextExample() {
+  return (
+    <Example>
+      <div style={{ width: 260 }}>
+        <Text truncate>
+          A much longer line of text than the container can fit, mentioning <Code>panux add button</Code> somewhere
+          in the middle.
+        </Text>
+      </div>
+    </Example>
+  );
+}
+
+export function CodeInsidePreExample() {
+  return (
+    <Example>
+      <pre
+        tabIndex={0}
+        style={{
+          margin: 0,
+          background: 'var(--panux-bg-subtle)',
+          padding: 16,
+          borderRadius: 'var(--panux-radius-md)',
+          overflow: 'auto',
+        }}
+      >
+        <Code variant="plain">{'function greet(name) {\n  return `Hello, ${name}!`;\n}'}</Code>
+      </pre>
+    </Example>
+  );
+}
+
+export function CodeAsAndAsChildExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Text as="p" size="sm">
+          Default element — run <Code>panux add button</Code> to scaffold it.
+        </Text>
+        <Text as="p" size="sm">
+          Rendered with <code>as=&quot;samp&quot;</code> — output was <Code as="samp">Build succeeded</Code>.
+        </Text>
+        <Text as="p" size="sm">
+          Rendered onto a child via <code>asChild</code> — run{' '}
+          <Code asChild>
+            <span>panux add button</span>
+          </Code>{' '}
+          to scaffold it.
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function CodeCompositionExample() {
+  return (
+    <Example>
+      <Stack gap="sm" style={{ width: 320 }}>
+        <Heading level={2} size="md">
+          Installation
+        </Heading>
+        <Text as="p" size="sm">
+          Run <Code>npm install @panux-ui/react</Code>, then import the component you need:
+        </Text>
+        <pre
+          tabIndex={0}
+          style={{
+            margin: 0,
+            background: 'var(--panux-bg-subtle)',
+            padding: 12,
+            borderRadius: 'var(--panux-radius-md)',
+            overflow: 'auto',
+          }}
+        >
+          <Code variant="plain">{"import { Button } from '@panux-ui/react';"}</Code>
+        </pre>
+      </Stack>
+    </Example>
+  );
+}
+
+export function CodeClassNameStylingExample() {
+  return (
+    <Example>
+      <Text as="p">
+        Run <Code className={codeClassNameStyles.strong}>panux add button</Code> to scaffold it.
+      </Text>
+    </Example>
+  );
+}
+
+export function CodeStylingExample() {
+  return (
+    <Example>
+      <Text as="p">
+        Run{' '}
+        <Code
+          style={
+            {
+              '--panux-code-background': 'var(--panux-accent-solid)',
+              '--panux-code-color': colorVars.fg.onAccent,
+            } as CSSProperties
+          }
+        >
+          panux add button
+        </Code>{' '}
+        to scaffold it.
       </Text>
     </Example>
   );

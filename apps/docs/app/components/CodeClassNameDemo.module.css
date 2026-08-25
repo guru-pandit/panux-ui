@@ -1,0 +1,17 @@
+/*
+ * Backing stylesheet for `CodeClassNameStylingExample` (ComponentDemos.tsx)
+ * — a real consumer stylesheet applying a `className` override to `Code`,
+ * demonstrating code.mdx's "className" Styling bullet with a live example,
+ * matching Text/Em/Heading/Mark's own `*ClassNameStylingExample` pattern (a
+ * live demo under each Styling bullet, not prose only).
+ *
+ * `font-weight` is a property Code's own recipe never sets (see
+ * Code.css.ts's base: color/backgroundColor/borderColor/borderStyle/
+ * borderWidth/borderRadius/paddingInline/fontFamily/overflowWrap only, no
+ * fontWeight — font metrics besides font-family inherit, per Code.tsx's
+ * JSDoc) — proves the override lands without needing to out-specificity
+ * anything the recipe already declares.
+ */
+.strong {
+  font-weight: var(--panux-font-weight-bold);
+}

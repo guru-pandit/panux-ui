@@ -72,6 +72,12 @@
     "description": "A flex container that always wraps — the standard layout for tag/chip lists."
   },
   {
+    "slug": "code",
+    "name": "Code",
+    "category": "Typography",
+    "description": "Inline code for a short fragment, file name, command, or literal value inside a sentence — a token-driven surface with three variants; font metrics inherit from its parent, only the monospace font family is Code's own."
+  },
+  {
     "slug": "em",
     "name": "Em",
     "category": "Typography",

@@ -5,6 +5,7 @@ import {
   Bleed,
   Box,
   Center,
+  Code,
   Container,
   Em,
   Flex,
@@ -227,6 +228,16 @@ function MarkThumbnail() {
   );
 }
 
+function CodeThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <Text size="sm">
+        run <Code>npm install</Code>
+      </Text>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -240,6 +251,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   'simple-grid': SimpleGridThumbnail,
   stack: StackThumbnail,
   wrap: WrapThumbnail,
+  code: CodeThumbnail,
   em: EmThumbnail,
   heading: HeadingThumbnail,
   mark: MarkThumbnail,

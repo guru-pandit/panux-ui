@@ -35,6 +35,11 @@
       "import": "./dist/center.js",
       "require": "./dist/center.cjs"
     },
+    "./code": {
+      "types": "./dist/code.d.ts",
+      "import": "./dist/code.js",
+      "require": "./dist/code.cjs"
+    },
     "./container": {
       "types": "./dist/container.d.ts",
       "import": "./dist/container.js",

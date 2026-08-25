@@ -237,7 +237,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
    * are no-ops on Text's default inline `<span>` (see Text.css.ts's
    * `truncate` variant comment for the full CSS-spec reasoning).
    */
-  it('Text\'s built CSS gives the `truncate` variant `display: inline-block; max-width: 100%` (checkpoint B1)', () => {
+  it("Text's built CSS gives the `truncate` variant `display: inline-block; max-width: 100%` (checkpoint B1)", () => {
     const css = readFileSync(join(outDir, 'text.css'), 'utf-8');
 
     // Find every rule whose selector's class list includes a
@@ -380,7 +380,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       css.matchAll(/\.panux-[a-zA-Z0-9]+-[a-zA-Z0-9]+\s*\{([^}]*)\}/gs),
     ).filter((match) => !/panux-(size|weight|colorscheme|align|truncate|clamp)-/.test(match[0]));
     expect(baseRuleMatches.length, 'expected exactly one base recipe rule').toBe(1);
-    expect(baseRuleMatches[0][1]).toMatch(/--panux-heading-font-size:\s*var\(--panux-font-size-xl\)/);
+    expect(baseRuleMatches[0][1]).toMatch(
+      /--panux-heading-font-size:\s*var\(--panux-font-size-xl\)/,
+    );
 
     const sizeToPreChangeToken: Record<string, string> = {
       sm: 'lg',
@@ -473,7 +475,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
    * actually uses) does make this test fail, confirmed by both the
    * implementer and, independently, the Test Engineer.
    */
-  it('Em\'s built CSS declares zero --panux-* custom properties (no component-tier token contract)', () => {
+  it("Em's built CSS declares zero --panux-* custom properties (no component-tier token contract)", () => {
     const css = readFileSync(join(outDir, 'em.css'), 'utf-8');
     const declared = Array.from(css.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)).map(
       (match) => match[1],
@@ -540,7 +542,13 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   it("Mark's built CSS sets no font-size/font-weight/font-family/line-height of its own (D3: font metrics inherit, only the surface is Mark's own)", () => {
     const css = readFileSync(join(outDir, 'mark.css'), 'utf-8');
 
-    for (const property of ['font-size', 'font-weight', 'font-family', 'line-height', 'letter-spacing']) {
+    for (const property of [
+      'font-size',
+      'font-weight',
+      'font-family',
+      'line-height',
+      'letter-spacing',
+    ]) {
       expect(css, `expected mark.css to NOT declare "${property}"`).not.toMatch(
         new RegExp(`(?<![-a-z])${property}\\s*:`),
       );
@@ -564,7 +572,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     const css = readFileSync(join(outDir, 'mark.css'), 'utf-8');
 
     const declared = new Set(
-      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)).map((match) => match[1]),
+      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)).map(
+        (match) => match[1],
+      ),
     );
     expect(Array.from(declared).sort()).toEqual(
       [
@@ -602,14 +612,15 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     for (const [scheme, token] of Object.entries(schemeToToken)) {
       const ruleMatches = Array.from(
         css.matchAll(
-          new RegExp(`\\.[a-zA-Z0-9_-]*panux-colorscheme-${scheme}[a-zA-Z0-9_-]*\\s*\\{([^}]*)\\}`, 'gis'),
+          new RegExp(
+            `\\.[a-zA-Z0-9_-]*panux-colorscheme-${scheme}[a-zA-Z0-9_-]*\\s*\\{([^}]*)\\}`,
+            'gis',
+          ),
         ),
       );
       expect(ruleMatches.length, `expected a colorScheme="${scheme}" rule`).toBeGreaterThan(0);
       const declarations = ruleMatches.map((match) => match[1]).join('\n');
-      expect(declarations).toMatch(
-        new RegExp(`--panux-mark-background:\\s*var\\(${token}\\)`),
-      );
+      expect(declarations).toMatch(new RegExp(`--panux-mark-background:\\s*var\\(${token}\\)`));
     }
 
     // No `muted` step exists in the compiled output at all (D2).
@@ -635,9 +646,362 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     const forcedColorsBlockMatch = css.match(
       /@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}/,
     );
-    expect(forcedColorsBlockMatch, 'expected a @media (forced-colors: active) block in mark.css').not.toBeNull();
+    expect(
+      forcedColorsBlockMatch,
+      'expected a @media (forced-colors: active) block in mark.css',
+    ).not.toBeNull();
     const block = forcedColorsBlockMatch?.[1] ?? '';
     expect(block).toMatch(/background-color:\s*Mark\s*;/);
     expect(block).toMatch(/color:\s*MarkText\s*;/);
+  });
+
+  // =========================================================================
+  // Code (Phase 2 Typography component 5 of 9) — seven real-build guards,
+  // all mutation-tested: six from `/implement`, plus a seventh (border-radius
+  // never reassigned by any variant step) added during the Test Engineer
+  // review phase. The D5 positive guard below was also rewritten during the
+  // Code Reviewer phase to fix a union-matching bug — see its own docblock.
+  // =========================================================================
+
+  /**
+   * Real-build proof for Code's D6 six-token component-tier contract AND its
+   * zero-layout-shift structure: `border-style`/`border-width` must be
+   * declared exactly ONCE in the whole compiled stylesheet (in `base`), with
+   * every variant step only ever reassigning the border-COLOR var — never
+   * redeclaring `border-style`/`border-width` themselves, OUTSIDE
+   * `@media (forced-colors: active)`. This is what guarantees switching
+   * `variant` (or forced-colors activating for `subtle`/`outline`) never
+   * reflows surrounding text, unlike a naive "add/remove the border"
+   * approach that would change the rendered border box's width.
+   *
+   * `border-width` holds that invariant everywhere, with zero exceptions —
+   * no variant, forced-colors included, ever needs a different border
+   * WIDTH, only a different color or (for `plain`, under forced-colors
+   * only) a different style. `border-style` is declared exactly once
+   * OUTSIDE any media query (`solid`, in `base`) plus exactly once MORE
+   * inside `plain`'s own `@media (forced-colors: active)` block (`none`) —
+   * see that guard, below, for why: a real Chromium quirk found by a live
+   * `/e2e-qa` pass normalizes any declared `border-color` to `CanvasText`
+   * under forced-colors whenever `border-style` is non-`none`, so
+   * suppressing `plain`'s border under forced-colors requires overriding
+   * the STYLE, not just the color.
+   *
+   * Mutation-tested: temporarily adding a second `borderWidth:
+   * staticVars.borderWidth.thin` declaration inside Code.css.ts's `outline`
+   * variant step (redeclaring the property instead of only reassigning the
+   * var) made the `borderWidthDeclarations.length` assertion fail (2, not
+   * 1) — verified during implementation, then reverted.
+   */
+  it("Code's built CSS declares exactly the six approved --panux-code-* custom properties, hash-free, wired to real property declarations, with border-width declared exactly once and border-style exactly once outside forced-colors (D6 zero-layout-shift structure)", () => {
+    const css = readFileSync(join(outDir, 'code.css'), 'utf-8');
+
+    const declared = new Set(
+      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)).map(
+        (match) => match[1],
+      ),
+    );
+    expect(Array.from(declared).sort()).toEqual(
+      [
+        '--panux-code-color',
+        '--panux-code-background',
+        '--panux-code-border-color',
+        '--panux-code-border-width',
+        '--panux-code-border-radius',
+        '--panux-code-padding-inline',
+      ].sort(),
+    );
+
+    expect(css).toMatch(/color:\s*var\(--panux-code-color\)/);
+    expect(css).toMatch(/background-color:\s*var\(--panux-code-background\)/);
+    expect(css).toMatch(/border-color:\s*var\(--panux-code-border-color\)/);
+    expect(css).toMatch(/border-width:\s*var\(--panux-code-border-width\)/);
+    expect(css).toMatch(/border-radius:\s*var\(--panux-code-border-radius\)/);
+    expect(css).toMatch(/padding-inline:\s*var\(--panux-code-padding-inline\)/);
+
+    // D6 — `border-width` is declared exactly once in the whole stylesheet
+    // (in `base`), with no exception even under forced-colors — every
+    // variant step ONLY reassigns the color var, never redeclares this
+    // property.
+    const borderWidthDeclarations = Array.from(css.matchAll(/(?<![-a-z])border-width\s*:/g));
+    expect(borderWidthDeclarations.length).toBe(1);
+
+    // `border-style` is declared exactly once OUTSIDE any `@media` block
+    // (`solid`, in `base`) — split the stylesheet at the first `@media` to
+    // count only the non-media portion, since `plain`'s own forced-colors
+    // block legitimately adds a second, narrowly-scoped `border-style: none`
+    // declaration (see that guard below).
+    const firstMediaIndex = css.indexOf('@media');
+    const nonMediaCss = firstMediaIndex === -1 ? css : css.slice(0, firstMediaIndex);
+    const borderStyleDeclarationsOutsideMedia = Array.from(
+      nonMediaCss.matchAll(/(?<![-a-z])border-style\s*:/g),
+    );
+    expect(borderStyleDeclarationsOutsideMedia.length).toBe(1);
+    expect(nonMediaCss).toMatch(/border-style:\s*solid\s*;/);
+  });
+
+  /**
+   * Real-build proof for Code's D7 (font metrics inherit, approved over the
+   * fixed-`sm` alternative) — every typographic metric except `font-family`
+   * must genuinely inherit from whatever ancestor renders `<Code>`, the same
+   * "fragment inside someone else's type context" reasoning `Em`'s/`Mark`'s
+   * own real-build inheritance guards above already established.
+   *
+   * Mutation-tested: temporarily adding `fontSize: staticVars.font.size.sm`
+   * to Code.css.ts's `base` (the fixed-`sm` alternative D7 explicitly
+   * declined) and rebuilding made this test fail on the `font-size`
+   * assertion below — verified during implementation, then reverted.
+   */
+  it("Code's built CSS sets no font-size/font-weight/line-height/letter-spacing of its own — only font-family is Code's own (D7: font metrics inherit)", () => {
+    const css = readFileSync(join(outDir, 'code.css'), 'utf-8');
+
+    for (const property of ['font-size', 'font-weight', 'line-height', 'letter-spacing']) {
+      expect(css, `expected code.css to NOT declare "${property}"`).not.toMatch(
+        new RegExp(`(?<![-a-z])${property}\\s*:`),
+      );
+    }
+
+    // `font-family` IS Code's own (D7) — present, reading the shared mono
+    // family token directly (not wired through the six-token `codeVars`
+    // contract — see Code.css.ts's header comment for why).
+    expect(css).toMatch(/font-family:\s*var\(--panux-font-family-mono\)/);
+  });
+
+  /**
+   * Real-build proof for Code's D3 (no `truncate`/`align`/`lineClamp` axis)
+   * and D9 (`overflow-wrap: break-word` instead) — the same defect class as
+   * Mark's own "no truncate leak" guard above, plus the specific regex trap
+   * the approved plan calls out: a naive "no overflow/truncate properties"
+   * check using an unanchored `overflow` pattern would false-match
+   * `overflow-wrap`, so the negative assertions below use the same
+   * colon-anchored, hyphen-excluding pattern as every other property guard
+   * in this file, and there is a SEPARATE positive assertion proving
+   * `overflow-wrap: break-word` is genuinely present (exactly once).
+   *
+   * Mutation-tested: temporarily changing the negative-list regex to the
+   * naive unanchored `/overflow/` (no colon anchor) made the `overflow`
+   * assertion fail against Code's own legitimate `overflow-wrap:
+   * break-word` declaration — confirming the trap is real, not
+   * hypothetical — then reverted to the colon-anchored version below.
+   * Separately, temporarily adding `whiteSpace: 'nowrap'` to Code.css.ts's
+   * `base` made the `white-space` negative assertion fail as expected —
+   * verified during implementation, then reverted.
+   */
+  it("Code's built CSS has no truncate/line-clamp properties anywhere, and declares overflow-wrap: break-word exactly once (D3: no truncate axis; D9: wrap instead of clip)", () => {
+    const css = readFileSync(join(outDir, 'code.css'), 'utf-8');
+
+    for (const property of [
+      'display',
+      'white-space',
+      'overflow',
+      'text-overflow',
+      'max-width',
+      '-webkit-line-clamp',
+      '-webkit-box-orient',
+    ]) {
+      expect(css, `expected code.css to NOT declare "${property}"`).not.toMatch(
+        new RegExp(`(?<![-a-z])${property}\\s*:`),
+      );
+    }
+
+    const overflowWrapDeclarations = Array.from(css.matchAll(/overflow-wrap\s*:\s*break-word/g));
+    expect(overflowWrapDeclarations.length).toBe(1);
+  });
+
+  /**
+   * Real-build proof that each of the 3 `variant` steps reassigns
+   * `--panux-code-background`/`--panux-code-border-color` (and, for
+   * `plain`, `--panux-code-padding-inline`) to the correct value, reading a
+   * semantic token where one applies (D2). `Code.css.test.ts` already pins
+   * this against the `.css.ts` source; this is the real-build counterpart —
+   * the same proof Mark's own colorScheme guard above provides for its own
+   * variant axis.
+   */
+  it("Code's built CSS gives each of the 3 variant steps its own --panux-code-background/--panux-code-border-color values (D2)", () => {
+    const css = readFileSync(join(outDir, 'code.css'), 'utf-8');
+
+    const subtleMatches = Array.from(
+      css.matchAll(/\.[a-zA-Z0-9_-]*panux-variant-subtle[a-zA-Z0-9_-]*\s*\{([^}]*)\}/gis),
+    );
+    expect(subtleMatches.length, 'expected a variant="subtle" rule').toBeGreaterThan(0);
+    const subtleDeclarations = subtleMatches.map((match) => match[1]).join('\n');
+    expect(subtleDeclarations).toMatch(/--panux-code-background:\s*var\(--panux-bg-subtle\)/);
+    expect(subtleDeclarations).toMatch(/--panux-code-border-color:\s*transparent/);
+
+    const outlineMatches = Array.from(
+      css.matchAll(/\.[a-zA-Z0-9_-]*panux-variant-outline[a-zA-Z0-9_-]*\s*\{([^}]*)\}/gis),
+    );
+    expect(outlineMatches.length, 'expected a variant="outline" rule').toBeGreaterThan(0);
+    const outlineDeclarations = outlineMatches.map((match) => match[1]).join('\n');
+    expect(outlineDeclarations).toMatch(/--panux-code-background:\s*transparent/);
+    expect(outlineDeclarations).toMatch(
+      /--panux-code-border-color:\s*var\(--panux-border-default\)/,
+    );
+
+    const plainMatches = Array.from(
+      css.matchAll(/\.[a-zA-Z0-9_-]*panux-variant-plain[a-zA-Z0-9_-]*\s*\{([^}]*)\}/gis),
+    );
+    expect(plainMatches.length, 'expected a variant="plain" rule').toBeGreaterThan(0);
+    const plainDeclarations = plainMatches.map((match) => match[1]).join('\n');
+    expect(plainDeclarations).toMatch(/--panux-code-background:\s*transparent/);
+    expect(plainDeclarations).toMatch(/--panux-code-border-color:\s*transparent/);
+    expect(plainDeclarations).toMatch(/--panux-code-padding-inline:\s*0/);
+  });
+
+  /**
+   * Real-build proof for Code.css.ts's `plain` step comment ("`borderRadius`
+   * is deliberately left alone (not zeroed)"): no variant step — `subtle`,
+   * `outline`, or `plain` — ever reassigns `--panux-code-border-radius`; it
+   * is set exactly once, in `base`, from `inlineCode.borderRadius`. Gap
+   * test, added during `/review-implementation` Phase 3 — the pre-existing
+   * "3 variant steps" guard directly above asserts what each step's rule
+   * DOES declare, but never asserted the negative for this specific var, so
+   * a future edit that accidentally zeroed (or otherwise reassigned)
+   * `borderRadius` inside a variant step — silently contradicting the
+   * `plain` step's own documented rationale — would have shipped with no
+   * automated guard catching it.
+   *
+   * Mutation-tested: temporarily adding `[codeVars.borderRadius]: '0'` to
+   * `plain`'s `vars` in Code.css.ts and rebuilding made this test fail on
+   * the per-variant-rule negative check — `.panux-variant-plain-*`'s own
+   * compiled rule then contained `--panux-code-border-radius: 0;`, tripping
+   * the `not.toMatch(/--panux-code-border-radius\s*:/)` assertion — verified,
+   * then reverted.
+   */
+  it("Code's built CSS never reassigns --panux-code-border-radius inside any variant step — declared exactly once, in base only", () => {
+    const css = readFileSync(join(outDir, 'code.css'), 'utf-8');
+
+    const variantRuleMatches = Array.from(
+      css.matchAll(/\.[a-zA-Z0-9_-]*panux-variant-[a-zA-Z0-9_-]+\s*\{([^}]*)\}/gis),
+    );
+    expect(variantRuleMatches.length, 'expected at least one variant rule').toBeGreaterThan(0);
+    for (const match of variantRuleMatches) {
+      expect(match[1]).not.toMatch(/--panux-code-border-radius\s*:/);
+    }
+
+    const borderRadiusVarDeclarations = Array.from(
+      css.matchAll(/--panux-code-border-radius\s*:/g),
+    );
+    expect(borderRadiusVarDeclarations.length).toBe(1);
+  });
+
+  /**
+   * Real-build proof for the D5 forced-colors fix, POSITIVE half: `subtle`'s
+   * and `outline`'s own compiled variant rules each carry their OWN
+   * declarations restoring a bordered Canvas/CanvasText surface — mapped to
+   * `Canvas`/`CanvasText` (NOT `Mark`/`MarkText` — this is a code span, not
+   * a highlight, per D5's explicit divergence from `Mark`'s own
+   * forced-colors mapping).
+   *
+   * Corrected during `/review-implementation`'s Code Reviewer pass: an
+   * earlier version of this guard matched against the WHOLE
+   * `@media (forced-colors: active) { ... }` block as one string. vanilla-
+   * extract merges every variant step's forced-colors rule into a single
+   * shared media block (confirmed against real `dist/code.css` — one
+   * `@media` containing both `.panux-variant-subtle-*` and
+   * `.panux-variant-outline-*` rules back to back), so a whole-block match
+   * is a UNION assertion: it stays green even if only ONE variant's
+   * declaration is present, because the other variant's copy of the same
+   * three properties satisfies the shared string. Demonstrated by deleting
+   * `border-color: CanvasText;` from only `subtle`'s step and rebuilding —
+   * the old assertion still passed. Fixed by extracting each variant's OWN
+   * per-class rule out of the shared media block first, and asserting only
+   * against that capture — re-run against the same single-variant deletion,
+   * confirmed failing this time, then reverted.
+   */
+  it("Code's built CSS restores a Canvas/CanvasText bordered surface under forced-colors for `subtle`/`outline` (D5)", () => {
+    const css = readFileSync(join(outDir, 'code.css'), 'utf-8');
+
+    const forcedColorsBlockMatch = css.match(
+      /@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}/,
+    );
+    expect(
+      forcedColorsBlockMatch,
+      'expected a @media (forced-colors: active) block in code.css',
+    ).not.toBeNull();
+    const forcedColorsBlock = forcedColorsBlockMatch?.[1] ?? '';
+
+    const subtleRuleMatch = forcedColorsBlock.match(
+      /\.[a-zA-Z0-9_-]*panux-variant-subtle[a-zA-Z0-9_-]*\s*\{([^}]*)\}/,
+    );
+    expect(
+      subtleRuleMatch,
+      'expected a forced-colors rule scoped to variant="subtle"',
+    ).not.toBeNull();
+    const subtleDeclarations = subtleRuleMatch?.[1] ?? '';
+    expect(subtleDeclarations).toMatch(/background-color:\s*Canvas\s*;/);
+    expect(subtleDeclarations).toMatch(/color:\s*CanvasText\s*;/);
+    expect(subtleDeclarations).toMatch(/border-color:\s*CanvasText\s*;/);
+
+    const outlineRuleMatch = forcedColorsBlock.match(
+      /\.[a-zA-Z0-9_-]*panux-variant-outline[a-zA-Z0-9_-]*\s*\{([^}]*)\}/,
+    );
+    expect(
+      outlineRuleMatch,
+      'expected a forced-colors rule scoped to variant="outline"',
+    ).not.toBeNull();
+    const outlineDeclarations = outlineRuleMatch?.[1] ?? '';
+    expect(outlineDeclarations).toMatch(/background-color:\s*Canvas\s*;/);
+    expect(outlineDeclarations).toMatch(/color:\s*CanvasText\s*;/);
+    expect(outlineDeclarations).toMatch(/border-color:\s*CanvasText\s*;/);
+  });
+
+  /**
+   * Real-build proof for the D5 forced-colors fix, NEGATIVE half — the
+   * highest-risk item flagged in the approved plan: `plain` must NOT get a
+   * visible SURFACE painted onto it under forced-colors, since it
+   * deliberately has no surface at all in any rendering mode.
+   *
+   * Corrected during a live `/e2e-qa` forced-colors emulation pass, which
+   * found the ORIGINAL version of this invariant was wrong: `plain` giving
+   * `background-color: Canvas` doesn't need suppressing (it never has one),
+   * but a real Chromium quirk normalizes ANY declared `border-color` —
+   * including `plain`'s explicit `'transparent'` — to the system
+   * `CanvasText` color whenever forced-colors is active and `border-style`
+   * is non-`none`. Since `base` declares `border-style: solid`
+   * unconditionally (D6), `plain` rendered a visible 1px `CanvasText` box
+   * under forced-colors before this fix, even with a correct
+   * `border-color: transparent` in its own rule. The real fix (see
+   * `Code.css.ts`'s `plain` step) is `border-style: none` scoped to
+   * `plain`'s own `@media (forced-colors: active)` key — so `plain` DOES
+   * now carry a forced-colors override, and the invariant this guard checks
+   * is narrower: that override must be `border-style: none` ONLY, never a
+   * `background-color`/`color`/`border-color` reassignment (which would
+   * mean `plain` is picking up `subtle`/`outline`'s surface-restoring
+   * treatment instead of its own border-removal fix).
+   *
+   * Mutation-tested twice: (1) temporarily reverted `plain`'s step to carry
+   * no `'@media'` key at all (the pre-fix shape) and rebuilt — confirmed the
+   * `borderStyleMatch` assertion fails (`not.toBeNull()` on a `null` match,
+   * since no forced-colors rule exists for `plain` at all); (2) temporarily
+   * changed `plain`'s forced-colors override to
+   * `{ borderColor: 'CanvasText' }` (the `subtle`/`outline` shape, wrongly
+   * applied to `plain`) and rebuilt — confirmed the `not.toMatch` assertions
+   * against `background-color:`/`color:`/`border-color:` fail. Both
+   * reverted after confirming.
+   */
+  it("Code's built CSS gives `plain` a forced-colors override that removes the border (border-style: none), never a surface-restoring override", () => {
+    const css = readFileSync(join(outDir, 'code.css'), 'utf-8');
+
+    const forcedColorsBlockMatch = css.match(
+      /@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}/,
+    );
+    expect(
+      forcedColorsBlockMatch,
+      'expected a @media (forced-colors: active) block in code.css',
+    ).not.toBeNull();
+    const forcedColorsBlock = forcedColorsBlockMatch?.[1] ?? '';
+
+    const plainRuleMatch = forcedColorsBlock.match(
+      /\.[a-zA-Z0-9_-]*panux-variant-plain[a-zA-Z0-9_-]*\s*\{([^}]*)\}/,
+    );
+    expect(
+      plainRuleMatch,
+      'expected a forced-colors rule scoped to variant="plain" (the border-removal fix)',
+    ).not.toBeNull();
+    const plainDeclarations = plainRuleMatch?.[1] ?? '';
+    expect(plainDeclarations).toMatch(/border-style:\s*none\s*;/);
+    expect(plainDeclarations).not.toMatch(/background-color:/);
+    expect(plainDeclarations).not.toMatch(/(?<!border-)color:/);
+    expect(plainDeclarations).not.toMatch(/border-color:/);
   });
 });
