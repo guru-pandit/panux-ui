@@ -90,6 +90,12 @@
     "description": "Section titles — semantic level (h1–h6) decoupled from visual size."
   },
   {
+    "slug": "highlight",
+    "name": "Highlight",
+    "category": "Typography",
+    "description": "Splits text on a search query and wraps every match in a real Mark — string-only query (never RegExp) for ReDoS safety; composes Mark's surface entirely, with no recipe or asChild of its own."
+  },
+  {
     "slug": "mark",
     "name": "Mark",
     "category": "Typography",

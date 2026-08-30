@@ -55,8 +55,9 @@ export type MarkProps = ComponentPropsWithoutRef<'mark'> & {
  * `truncate` axis either (a `<mark>` is a run inside someone else's
  * sentence — truncating it independently would produce a broken mid-sentence
  * ellipsis, and `display: inline-block` would make a highlighted phrase
- * unbreakable across lines, a real regression for `Highlight`'s future
- * multi-hit search snippets — see `../styles/typography.css.ts`'s
+ * unbreakable across lines, a real regression for `Highlight`'s multi-hit
+ * search snippets (`Highlight` composes real `Mark` elements for its hits —
+ * see `../Highlight/Highlight.tsx`) — see `../styles/typography.css.ts`'s
  * `CANONICAL RULE` comment). Wrap a `<Mark>` in `<Text truncate>` instead.
  *
  * No `role="mark"` — uneven assistive-tech support, redundant with the

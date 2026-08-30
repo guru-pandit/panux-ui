@@ -1,0 +1,18 @@
+/*
+ * Backing stylesheet for `HighlightClassNameStylingExample` (ComponentDemos.tsx)
+ * — a real consumer stylesheet applying a `className` override to `Highlight`.
+ *
+ * Unlike `MarkClassNameDemo.module.css`/`CodeClassNameDemo.module.css` (which
+ * style the recipe-backed element itself), this class targets `Highlight`'s
+ * plain `<span>` WRAPPER — `Highlight` has no recipe class to merge with (see
+ * `Highlight.tsx`'s header comment), so a consumer `className` here is the
+ * only thing applied to that element, with nothing to out-specificity. The
+ * generated `<mark>` hits inside are untouched by this class — they keep
+ * whatever `Mark.css.ts` gives them.
+ */
+.frame {
+  display: inline-flex;
+  padding: 2px 6px;
+  border: var(--panux-borderwidth-hairline) dashed var(--panux-border-default);
+  border-radius: var(--panux-radius-sm);
+}

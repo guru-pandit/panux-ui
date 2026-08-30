@@ -13,6 +13,7 @@ import {
   Grid,
   Group,
   Heading,
+  Highlight,
   Mark,
   SimpleGrid,
   Stack,
@@ -218,6 +219,16 @@ function EmThumbnail() {
   );
 }
 
+function HighlightThumbnail() {
+  return (
+    <div style={wrapperStyle}>
+      <Text size="sm">
+        <Highlight query={['container', 'interface']}>Panux is the container for your interface.</Highlight>
+      </Text>
+    </div>
+  );
+}
+
 function MarkThumbnail() {
   return (
     <div style={wrapperStyle}>
@@ -254,6 +265,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   code: CodeThumbnail,
   em: EmThumbnail,
   heading: HeadingThumbnail,
+  highlight: HighlightThumbnail,
   mark: MarkThumbnail,
   text: TextThumbnail,
 };

@@ -52,7 +52,7 @@ Most screen readers don't announce `<mark>` by default, so a search-result hit o
 
 ### Multiple Marks in One Line
 
-`announce` defaults to unset for a reason: a search-result snippet with several hits in one line (foreshadowing the future `Highlight` component, which will generate exactly this shape) would double-announce every one of them if each `Mark` carried its own boundary text by default. Reach for `announce` on a single instance that needs it, not as a blanket default.
+`announce` defaults to unset for a reason: a search-result snippet with several hits in one line (exactly the shape the [`Highlight`](/docs/components/highlight) component generates, one real `Mark` per hit) would double-announce every one of them if each `Mark` carried its own boundary text by default. Reach for `announce` on a single instance that needs it, not as a blanket default.
 
 <MarkMultipleInParagraphExample />
 

@@ -75,6 +75,11 @@
       "import": "./dist/heading.js",
       "require": "./dist/heading.cjs"
     },
+    "./highlight": {
+      "types": "./dist/highlight.d.ts",
+      "import": "./dist/highlight.js",
+      "require": "./dist/highlight.cjs"
+    },
     "./mark": {
       "types": "./dist/mark.d.ts",
       "import": "./dist/mark.js",

@@ -1,0 +1,184 @@
+---
+title: Highlight
+description: Splits text on a search query and wraps every match in a real Mark — string-only query (never RegExp) for ReDoS safety; composes Mark's surface entirely, with no recipe or asChild of its own.
+status: stable
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Highlight/Highlight.tsx
+---
+
+```tsx
+import { Highlight } from '@panux-ui/react';
+```
+
+```tsx
+<Highlight query="container">Panux is the container for your interface.</Highlight>
+```
+
+> **`Highlight` ships no `Highlight.css.ts` at all** — not even an empty one. It paints nothing of its own: every pixel (background, foreground, radius, padding, forced-colors mapping) comes from a real composed [`Mark`](/docs/components/mark), one per match. A real-build guard in `verify-css-scoping.test.ts` proves `highlight.css`'s compiled rule set is exactly `mark.css`'s, with zero `--panux-highlight-*` custom properties of its own. There is also **no `Recipe` link in the header above** — there's no recipe file to link to.
+>
+> **`Highlight` has no `asChild`**, the first component in this library without it. `asChild` merges `Slot`'s resolved props onto a single child element, but `Highlight`'s `children` is simultaneously the value `asChild` would target AND the raw text `highlightMatches` splits into matched/non-matched runs — once split, it's no longer a single element for `Slot` to clone onto. This isn't an oversight; it's a structural contradiction a cleverer implementation can't resolve. Reach for `as` instead (see [As Another Element](#as-another-element) below).
+
+## Usage
+
+<HighlightUsageExample />
+
+## Examples
+
+### Query
+
+`query` accepts a single string, matched everywhere it occurs — a single hit, several hits of the same term, zero hits, or a query that matches the entire string.
+
+<HighlightQueryExample />
+
+### Multiple Query Terms
+
+`query` also accepts a `string[]` — every listed term is matched, each becoming its own run. Terms are sorted longest-first before matching: JS regex alternation (`|`) is first-alternative-wins at a given position, so an unsorted `['cat', 'catalog']` would only ever match the shorter `cat` inside `"catalog"`. Sorting longest-first fixes that structurally — the second row below shows `catalog` winning over `cat` where they'd otherwise collide.
+
+<HighlightMultipleQueryTermsExample />
+
+### Case Sensitivity
+
+Use `caseSensitive` to match exact case only. Default is `false` (case-insensitive) — the compiled flags are `'g'` plus, when `caseSensitive` is unset, `'i'`; the `'u'` flag is never used (see [Special Characters in the Query](#special-characters-in-the-query) below for why that matters less than it might seem).
+
+<HighlightCaseSensitivityExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the surface every generated `Mark` renders with — passed through verbatim to each one. See [`Mark`'s own `colorScheme`](/docs/components/mark#colors) for the full 5-value union and its numeric contrast guarantee; `Highlight` introduces no new pairing of its own.
+
+<HighlightColorsExample />
+
+### Special Characters in the Query
+
+A query term is never compiled as a regular expression pattern — every character with special regex meaning (`. * + ? ^ $ { } ( ) | [ ] \ -`) is escaped before the match runs, so a query like `C++` or `$5.00` matches those literal characters, not "one or more `+`" or "end of string then `5.00`". This is a correctness property first (a search box shouldn't silently reinterpret a user's punctuation) and a security property second — see [Accessibility](#accessibility) below for the full ReDoS reasoning.
+
+<HighlightSpecialCharactersExample />
+
+### Adjacent and Overlapping Matches
+
+Two matches that are contiguous — the next one starts exactly where the previous one ended — merge into a single `<mark>`, so `['data', 'base']` against `"a database"` highlights `database` as one run, not two adjacent marks with a visible double `padding-inline` seam. Overlapping terms resolve leftmost-wins: `['ab', 'bc']` against `"abc"` matches `ab` only — the scan's `lastIndex` has already advanced past position 0 by the time `bc` would otherwise be considered, so the overlapping tail is intentionally not separately highlighted.
+
+<HighlightAdjacentAndOverlappingMatchesExample />
+
+### No Match
+
+When nothing in `query` is found, `Highlight` renders `children` completely unchanged — zero `<mark>` elements, and `container.textContent` still equals `children` exactly.
+
+<HighlightNoMatchExample />
+
+### Inheriting Size
+
+`Highlight` sets no `font-size` of its own — same as the `Mark` elements it generates. Every step below is [`Text`'s `size` prop](/docs/components/text#sizes); the highlighted word tracks it exactly.
+
+<HighlightInTextBySizeExample />
+
+### Inside a Heading
+
+The same inheritance holds inside [`Heading`](/docs/components/heading) — `Highlight` tracks whichever `level` renders it, with no size override of its own.
+
+<HighlightInHeadingExample />
+
+### Announcing to Screen Readers
+
+`announce` is passed through verbatim to **every** generated `Mark` — see [`Mark`'s own `announce`](/docs/components/mark#announcing-to-screen-readers) for the full mechanism. Every matched run gets the identical `{ start, end }` pair; there's no per-hit differentiation and no `Highlight`-level "N matches" summary. Because a `Highlight` with a multi-term or frequently-occurring query can generate many hits in one line, set `announce` here judiciously — the same guidance [`Mark`'s "Multiple Marks in One Line"](/docs/components/mark#multiple-marks-in-one-line) already gives, now doubly relevant since `Highlight` is exactly the shape that produces several `Mark`s from a single query.
+
+<HighlightAnnounceExample />
+
+### Inside Truncated Text
+
+`Highlight` has no `truncate` prop of its own, for the same reason `Mark` doesn't ([Mark's reasoning](/docs/components/mark#inside-truncated-text) applies unchanged, since every generated hit is a real `Mark`). Wrap it in [`Text truncate`](/docs/components/text#truncate) instead.
+
+<HighlightInsideTruncatedTextExample />
+
+### As Another Element
+
+Use `as` to render a different wrapper element. There is no `asChild` — see the callout at the top of this page for why the two props aren't equivalent here the way they are on `Mark`/`Em`/`Code`.
+
+<HighlightAsAnotherElementExample />
+
+### Ref
+
+`Highlight` forwards its ref to the underlying DOM node. The default wrapper is a `<span>`, and `ref` resolves to the generic `HTMLElement` regardless of `as` (there's no dedicated interface to narrow to, matching every other non-`asChild` Typography component's ref type):
+
+```tsx
+const ref = useRef<HTMLElement>(null);
+<Highlight ref={ref} query="container">
+  Panux is the container for your interface.
+</Highlight>;
+```
+
+## Customization
+
+`Highlight` ships no `Highlight.css.ts` at all — there is no recipe here to eject, extend, or set defaults on. Every pixel a `Highlight` instance renders belongs to the `Mark` elements it generates, so the four subsections below all point at [`Mark`'s own Customization section](/docs/components/mark#customization) — that recipe is the real one backing every hit `Highlight` produces.
+
+### Adding a new variant
+
+Not applicable to `Highlight` directly. `Highlight` has no `variant`/`colorScheme` recipe step of its own to extend — its `colorScheme` prop is a pass-through, not a local variant. See [Mark → Adding a new variant](/docs/components/mark#adding-a-new-variant) to extend the recipe that actually renders every hit.
+
+### Adding a new size
+
+Not applicable — `Highlight` has no `size` axis, and neither does `Mark` (see [Inheriting Size](#inheriting-size) above). Font metrics inherit from whatever ancestor renders the `Highlight`.
+
+### Changing the default size
+
+Not applicable, for the same reason — there is no `size` variant anywhere in this composition to default.
+
+### Changing the default variant
+
+`Highlight`'s `colorScheme` prop defaults to `undefined`, which lets `Mark.css.ts`'s own `defaultVariants.colorScheme` (`'warning'`) decide — `Highlight.tsx` never sets a default of its own. To change what an un-set `Highlight` renders as, change `Mark`'s recipe default: see [Mark → Changing the default variant](/docs/components/mark#changing-the-default-variant).
+
+## Props
+
+<PropsTable component="Highlight" />
+
+`caseSensitive` shows a real default (`@default false`) and `as` shows a real default (`@default 'span'`) because `Highlight.tsx` documents both with a `@default` JSDoc tag — both are plain component props, not recipe variants (`Highlight` has no recipe). `colorScheme` also documents a default (`@default 'warning'`) for the props table's benefit, but the actual default lives in `Mark.css.ts`'s `defaultVariants`, not in `Highlight.tsx` — `Highlight` passes `colorScheme` through as `undefined` when unset and lets `Mark`'s own recipe decide (see [Customization](#customization) above). `query` is required, with no default. `announce` has no default — it's `undefined` (off) until set. There is no `asChild` row: `Highlight` doesn't have the prop (see the callout at the top of this page).
+
+## Data Attributes
+
+None. `Highlight` emits no `data-*` attribute of its own on its wrapper — it has no internal state and no variant axis to expose a styling hook for. This follows from the source directly: `Highlight.tsx`'s wrapper spreads only `{...rest}` (the consumer's own forwarded DOM props) with nothing added. Pinned by `Highlight.test.tsx`'s "emits no data-\* attribute of its own on the wrapper" test, matching the equivalent test on `Mark`/`Code`/`Em`.
+
+## CSS Variables
+
+None of its own. `Highlight` declares no `createGlobalThemeContract` and exports no `--panux-highlight-*` component-tier token — every generated hit is a real `Mark`, so restyle hits by overriding [`Mark`'s `--panux-mark-*` tokens](/docs/components/mark#css-variables), either globally (theme override) or per instance (see [Styling](#styling) below). Verified against the real built CSS: `verify-css-scoping.test.ts` asserts `highlight.css` declares zero `--panux-highlight-*` custom properties, and that its compiled rule set is exactly `mark.css`'s.
+
+## Keyboard Interactions
+
+N/A — `Highlight` is a non-interactive typography primitive; it renders no focusable or actionable element of its own, and implements no ARIA widget pattern.
+
+## Accessibility
+
+- **`query` accepts `string | string[]` only — never a raw `RegExp` — and this is a load-bearing security property, not a convenience gap.** Accepting a consumer `RegExp` would make ReDoS structurally unmitigatable: an arbitrary consumer-authored pattern can't be escaped, capped, or timed out of danger, since JS regex execution isn't interruptible once started. With string-only input, the only pattern `highlightMatches` ever compiles is a literal alternation of escaped terms — zero quantifiers, zero nesting, zero backreferences — which rules out catastrophic backtracking structurally, not by a length cap or timeout (neither is used). The type constraint is re-checked at runtime, not trusted alone: a value that merely *looks* like a string (has a `.length` and a callable `.replace`, reachable from `JSON.parse` output typed `any` or an untyped call site) is filtered by an explicit `typeof term === 'string'` check before anything touches it — closing the gap a compile-time-only type would leave at an untyped call site. `Highlight.test.tsx`'s `@ts-expect-error query={/re/}` assertion is treated as a security regression test, not decoration.
+- **No `asChild`.** `Highlight`'s `children` is simultaneously "the text to split into matched/non-matched runs" and what `asChild` would need as a single target element to clone props onto — once split, there's no single element left for `Slot` to merge onto. This was verified against `Slot`'s actual source, not just asserted. Use `as` for the element-swap escape hatch instead (see [As Another Element](#as-another-element) above).
+- `announce` is passed through verbatim to every generated `Mark` — every hit gets the identical `{ start, end }` boundary pair, with no per-hit differentiation and no synthesized "N matches" summary (deliberately: such a string is inherently English ahead of the future `LocaleProvider`, and a live region would be the wrong tool for static, non-dynamically-updating content). **Use `announce` judiciously on a `Highlight` with many hits** — a multi-term query or a frequently-occurring term can generate several `Mark`s from one instance, each announcing the same boundary text; see [Mark's "Multiple Marks in One Line"](/docs/components/mark#multiple-marks-in-one-line) for the same guidance from the other side of this composition.
+- **Contrast introduces no new token pairing.** Every real background/foreground surface belongs to the composed `Mark`, whose 10 pairings (5 `colorScheme` values × light/dark) are already verified numerically in `packages/tokens/src/primitives/colors.test.ts`, clearing roughly 11.7:1–15.6:1 — well above the 4.5:1 WCAG 2.2 AA floor. `Highlight` itself paints nothing, so there is nothing further to verify at this layer.
+- Non-string `children` (reachable only by bypassing the type system) renders untouched, with a dev-only `warnOnce` — never a thrown error — matching the pattern `Mark` already establishes for its own misuse cases.
+- Output is always ordinary JSX text nodes, never `dangerouslySetInnerHTML` — `Highlight.test.tsx`'s XSS block confirms `<script>` content in either `children` or `query` renders as literal text, never a real `<script>` element, in both directions.
+
+## Composition
+
+A search-result snippet: `Heading`/`Text`/`Stack` around a `Highlight` with `announce` set, so the match is both visually highlighted and, for screen-reader users, called out as a match — the same shape as [`Mark`'s own composition example](/docs/components/mark#composition), but with `Highlight` doing the term-splitting instead of a hand-wrapped `<Mark>`:
+
+<HighlightCompositionExample />
+
+## Styling
+
+- **`className`** — applied to the wrapper exactly as given. Unlike `Mark`'s `${recipeClassName} ${className}` merge, there's no recipe class here to merge with — `Highlight` has none — so your class is the only thing on that element, nothing to out-specificity:
+
+<HighlightClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`HighlightClassNameDemo.module.css`) via `className={highlightClassNameStyles.frame}` — shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.frame {
+  display: inline-flex;
+  padding: 2px 6px;
+  border: var(--panux-borderwidth-hairline) dashed var(--panux-border-default);
+  border-radius: var(--panux-radius-sm);
+}
+```
+
+- **Extending the recipe** — not applicable. There is no `Highlight.css.ts` to eject (see [Customization](#customization) above) — eject and extend [`Mark`'s recipe](/docs/components/mark#styling) instead, since that's what actually renders every hit.
+- **Per-instance CSS variables** — `Highlight` has none of its own, but a CSS custom property set via inline `style` on the wrapper inherits down through the DOM to every generated `Mark` inside it, without `Highlight` doing anything to forward it. Override `--panux-mark-background`/`--panux-mark-color` (or either of `Mark`'s other two tokens) directly on the `Highlight` instance, and it reaches every hit it generates — a useful property of plain CSS variable inheritance, not a feature `Highlight` implements:
+
+<HighlightStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

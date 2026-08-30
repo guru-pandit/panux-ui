@@ -13,6 +13,7 @@ import {
   Grid,
   Group,
   Heading,
+  Highlight,
   Mark,
   SimpleGrid,
   Stack,
@@ -26,6 +27,7 @@ import { Example } from './Example';
 import codeClassNameStyles from './CodeClassNameDemo.module.css';
 import emClassNameStyles from './EmClassNameDemo.module.css';
 import headingClassNameStyles from './HeadingClassNameDemo.module.css';
+import highlightClassNameStyles from './HighlightClassNameDemo.module.css';
 import markClassNameStyles from './MarkClassNameDemo.module.css';
 import textClassNameStyles from './TextClassNameDemo.module.css';
 
@@ -1027,6 +1029,284 @@ export function CodeStylingExample() {
           panux add button
         </Code>{' '}
         to scaffold it.
+      </Text>
+    </Example>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Highlight
+// ---------------------------------------------------------------------------
+
+export function HighlightUsageExample() {
+  return (
+    <Example>
+      <Text as="p">
+        <Highlight query="container">Panux is the container for your interface.</Highlight>
+      </Text>
+    </Example>
+  );
+}
+
+export function HighlightQueryExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Text as="p" size="sm">
+          Single hit — <Highlight query="fox">the quick fox jumps</Highlight>
+        </Text>
+        <Text as="p" size="sm">
+          Multiple hits, same term — <Highlight query="fox">a fox and a fox</Highlight>
+        </Text>
+        <Text as="p" size="sm">
+          No match — <Highlight query="zebra">the quick fox jumps</Highlight>
+        </Text>
+        <Text as="p" size="sm">
+          Query equals the whole string — <Highlight query="hello world">hello world</Highlight>
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightMultipleQueryTermsExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Text as="p" size="sm">
+          Several terms, each its own hit —{' '}
+          <Highlight query={['quick', 'fox', 'lazy', 'dog']}>
+            The quick brown fox jumps over the lazy dog.
+          </Highlight>
+        </Text>
+        <Text as="p" size="sm">
+          Longest term wins at the same position —{' '}
+          <Highlight query={['cat', 'catalog']}>the catalog is here, not the cat</Highlight>
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightCaseSensitivityExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Text as="p" size="sm">
+          caseSensitive=false (default) —{' '}
+          <Highlight query="Fox">the quick fox jumps over the FOX and one real Fox.</Highlight>
+        </Text>
+        <Text as="p" size="sm">
+          caseSensitive=true —{' '}
+          <Highlight query="Fox" caseSensitive>
+            the quick fox jumps over the FOX and one real Fox.
+          </Highlight>
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightColorsExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {(['neutral', 'accent', 'danger', 'success', 'warning'] as const).map((colorScheme) => (
+          <Text key={colorScheme} as="p" size="sm">
+            colorScheme=&quot;{colorScheme}&quot; —{' '}
+            <Highlight query="container" colorScheme={colorScheme}>
+              Panux is the container for your interface.
+            </Highlight>
+          </Text>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightSpecialCharactersExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Text as="p" size="sm">
+          Query contains <code>.</code> and <code>+</code>, matched literally —{' '}
+          <Highlight query="C++">Panux is written in C++ and TypeScript.</Highlight>
+        </Text>
+        <Text as="p" size="sm">
+          Query contains <code>$</code>, matched literally —{' '}
+          <Highlight query="$5.00">Starter tier is $5.00 per month.</Highlight>
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightAdjacentAndOverlappingMatchesExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Text as="p" size="sm">
+          Contiguous matches merge into a single <code>&lt;mark&gt;</code> —{' '}
+          <Highlight query={['data', 'base']}>A database is not the same as a data lake.</Highlight>
+        </Text>
+        <Text as="p" size="sm">
+          Overlapping terms — leftmost match wins, the overlapping tail is not separately highlighted —{' '}
+          <Highlight query={['ab', 'bc']}>abc xyz</Highlight>
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightNoMatchExample() {
+  return (
+    <Example>
+      <Text as="p">
+        <Highlight query="zzz-not-present">Panux is the container for your interface.</Highlight>
+      </Text>
+    </Example>
+  );
+}
+
+export function HighlightInTextBySizeExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((size) => (
+          <Text key={size} as="p" size={size}>
+            size=&quot;{size}&quot; —{' '}
+            <Highlight query="container">Panux is the container for your interface.</Highlight>
+          </Text>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightInHeadingExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        {([1, 2, 3, 4, 5, 6] as const).map((level) => (
+          <Heading key={level} level={level} size="sm">
+            level={level} — <Highlight query="container">Panux is the container for your interface.</Highlight>
+          </Heading>
+        ))}
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightAnnounceExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Text as="p" size="sm">
+          Without <code>announce</code> —{' '}
+          <Highlight query={['quick', 'fox']}>the quick brown fox jumps</Highlight>
+        </Text>
+        <Text as="p" size="sm">
+          With <code>announce</code> (visually identical — every hit gets the SAME boundary pair; inspect the
+          accessible name to see the difference) —{' '}
+          <Highlight query={['quick', 'fox']} announce={{ start: 'match: ', end: ' :end' }}>
+            the quick brown fox jumps
+          </Highlight>
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightInsideTruncatedTextExample() {
+  return (
+    <Example>
+      <div style={{ width: 240 }}>
+        <Text truncate>
+          <Highlight query="highlighted term">
+            A much longer line of text than the container can fit, with a highlighted term somewhere in the
+            middle of it.
+          </Highlight>
+        </Text>
+      </div>
+    </Example>
+  );
+}
+
+export function HighlightAsAnotherElementExample() {
+  return (
+    <Example>
+      <Stack gap="sm">
+        <Text as="p" size="sm">
+          Default element (<code>span</code>) —{' '}
+          <Highlight query="container">Panux is the container for your interface.</Highlight>
+        </Text>
+        {/* `Text asChild` composes Text's size/color tokens onto the element
+            Highlight itself renders (its own `as="p"`) — Highlight paints no
+            color of its own by design (every pixel comes from the Mark
+            elements it generates), so without a token-bearing ancestor this
+            line would fall back to the raw HTML default text color, which
+            reads fine in light mode but is nearly invisible against the
+            dark-theme demo frame. Nesting a plain `<Text as="p">` around it
+            isn't an option here — that would double-nest two `<p>` elements. */}
+        <Text asChild size="sm">
+          <Highlight as="p" query="container">
+            Rendered with as=&quot;p&quot;: Panux is the container for your interface.
+          </Highlight>
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightCompositionExample() {
+  return (
+    <Example>
+      <Stack gap="sm" style={{ width: 280 }}>
+        <Heading level={2} size="md">
+          Search results
+        </Heading>
+        <Text as="p" size="sm" colorScheme="muted">
+          3 results for &quot;container&quot;
+        </Text>
+        <Text as="p" size="sm">
+          <Highlight query="container" announce={{ start: 'match, ', end: ', end match' }}>
+            Panux is the container for your interface.
+          </Highlight>
+        </Text>
+      </Stack>
+    </Example>
+  );
+}
+
+export function HighlightClassNameStylingExample() {
+  return (
+    <Example>
+      <Text as="p">
+        Panux is the{' '}
+        <Highlight query="container" className={highlightClassNameStyles.frame}>
+          container
+        </Highlight>{' '}
+        for your interface.
+      </Text>
+    </Example>
+  );
+}
+
+export function HighlightStylingExample() {
+  return (
+    <Example>
+      <Text as="p">
+        <Highlight
+          query={['container', 'interface']}
+          style={
+            {
+              '--panux-mark-background': 'var(--panux-accent-solid)',
+              '--panux-mark-color': colorVars.fg.onAccent,
+            } as CSSProperties
+          }
+        >
+          Panux is the container for your interface.
+        </Highlight>
       </Text>
     </Example>
   );

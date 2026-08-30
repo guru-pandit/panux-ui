@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { vanillaExtractPlugin } from '@vanilla-extract/esbuild-plugin';
 import { build } from 'tsup';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { preserveDirectivesPlugin } from '../preserve-directives-plugin';
 import { panuxUiIdentifiers } from '../vanilla-extract-identifiers';
 
 /**
@@ -56,6 +57,52 @@ for (const dir of componentDirs) {
   entry[subpath] = dir === 'ThemeProvider' ? `src/${dir}/index.ts` : `src/${dir}/${dir}.tsx`;
 }
 
+/**
+ * Components that compose another real component (import it directly, not
+ * through the barrel — see `Highlight.tsx`'s header comment) and so
+ * legitimately re-emit that dependency's compiled CSS rules/vars verbatim in
+ * their OWN entry's output. Multi-entry esbuild builds every entry
+ * independently (`splitting: false`, see `../tsup.config.ts`'s own header
+ * comment), so `highlight.css` genuinely contains every rule `mark.css` does
+ * — this is expected of component composition, not a scoping bug. Every
+ * guard below that would otherwise flag this as a collision/naming violation
+ * subtracts a composed dependency's own class names/vars from the composer's
+ * contribution before evaluating. Any future component that composes
+ * another component's recipe this way — rendering its real React component
+ * rather than reading a shared style object (`Code`'s relationship to
+ * `inlineCode` does NOT need an entry here, since that's a plain style
+ * object, not a rendered component) — needs an entry here too. `Prose` is
+ * documented (see `typography.css.ts`'s header comment) to style descendant
+ * `h1`–`h6`/`p`/`code`/`blockquote`/`a`/`mark`/`em` elements via a
+ * `globalStyle` selector, not by rendering `Mark`/`Code`/etc. as React
+ * components — so it is NOT expected to need an entry here; do not add one
+ * speculatively.
+ *
+ * Verified below (not just asserted): every key must be a real directory
+ * under `src/`, and its `.tsx` must literally import from the composed
+ * component's own module path — this converts the map from an unverified
+ * escape hatch into a checked fact, so a future collision can't be silenced
+ * by adding an entry that doesn't correspond to a real import.
+ */
+const COMPOSES: Record<string, string[]> = {
+  Highlight: ['Mark'],
+};
+
+for (const [composer, composed] of Object.entries(COMPOSES)) {
+  if (!componentDirs.includes(composer)) {
+    throw new Error(`COMPOSES key "${composer}" is not a real directory under src/`);
+  }
+  const composerSource = readFileSync(join(srcDir, composer, `${composer}.tsx`), 'utf-8');
+  for (const dep of composed) {
+    const importPath = `../${dep}/${dep}`;
+    if (!composerSource.includes(importPath)) {
+      throw new Error(
+        `COMPOSES["${composer}"] claims it composes "${dep}", but ${composer}.tsx has no import from '${importPath}'`,
+      );
+    }
+  }
+}
+
 describe('CSS class-name scoping across components (build-output guard)', () => {
   beforeAll(async () => {
     process.chdir(packageRoot);
@@ -69,7 +116,20 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       external: ['react', 'react-dom'],
       outDir,
       silent: true,
-      esbuildPlugins: [vanillaExtractPlugin({ identifiers: panuxUiIdentifiers })],
+      // `preserveDirectivesPlugin` is included here (unlike this file's
+      // pre-Highlight version) so the new "use client" real-build guard
+      // below is meaningful rather than vacuous: without it, esbuild strips
+      // every top-level "use client"/"use server" directive once its
+      // declaring file is bundled mid-output regardless of whether the
+      // entry's import graph SHOULD carry one — a build lacking this plugin
+      // would report "no directive" for every entry unconditionally, even
+      // one that wrongly imported the barrel. Matches ../tsup.config.ts's
+      // real plugin list (minus `dts`/sourcemaps, which don't affect CSS or
+      // directives and are already skipped here for speed).
+      esbuildPlugins: [
+        vanillaExtractPlugin({ identifiers: panuxUiIdentifiers }),
+        preserveDirectivesPlugin(),
+      ],
     });
   }, 60_000);
 
@@ -90,8 +150,29 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
         // A component whose recipe emits no CSS output has nothing to scope-check.
         continue;
       }
+
+      // COMPOSES guard (see the map's own header comment) — a composed
+      // dependency's class names are excluded from what `dir` contributes
+      // here, since re-emitting them verbatim is expected composition, not a
+      // collision. The composed dependency's OWN entry still contributes
+      // them under its own name below, so a genuine collision elsewhere is
+      // still caught.
+      const composedClassNames = new Set<string>();
+      for (const composedDir of COMPOSES[dir] ?? []) {
+        const composedCssPath = join(outDir, `${kebabCase(composedDir)}.css`);
+        try {
+          const composedCss = readFileSync(composedCssPath, 'utf-8');
+          for (const match of composedCss.matchAll(/^\.([a-zA-Z0-9-]+)\s*\{/gm)) {
+            composedClassNames.add(match[1]);
+          }
+        } catch {
+          // Composed dependency emits no CSS of its own — nothing to exclude.
+        }
+      }
+
       for (const match of css.matchAll(/^\.([a-zA-Z0-9-]+)\s*\{/gm)) {
         const className = match[1];
+        if (composedClassNames.has(className)) continue;
         if (!classNameOwners.has(className)) classNameOwners.set(className, new Set());
         classNameOwners.get(className)?.add(dir);
       }
@@ -160,8 +241,28 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
         if (name) declared.add(name);
       }
 
+      // COMPOSES guard (see the map's own header comment) — a composed
+      // dependency's own vars (e.g. `--panux-mark-*` inside `highlight.css`)
+      // are excluded before checking `dir`'s naming convention: they
+      // legitimately belong to the composed component's own contract, not a
+      // `--panux-highlight-*`-shaped one, and are already checked under the
+      // composed dependency's own entry.
+      const composedVarNames = new Set<string>();
+      for (const composedDir of COMPOSES[dir] ?? []) {
+        const composedCssPath = join(outDir, `${kebabCase(composedDir)}.css`);
+        try {
+          const composedCss = readFileSync(composedCssPath, 'utf-8');
+          for (const match of composedCss.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)) {
+            if (match[1]) composedVarNames.add(match[1]);
+          }
+        } catch {
+          // Composed dependency declares no vars of its own — nothing to exclude.
+        }
+      }
+
       const expectedPattern = namingPattern(subpath);
       for (const varName of declared) {
+        if (composedVarNames.has(varName)) continue;
         if (!expectedPattern.test(varName)) {
           violations.push(
             `${dir}'s built CSS declares "${varName}", which doesn't match ${expectedPattern}`,
@@ -1003,5 +1104,167 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     expect(plainDeclarations).not.toMatch(/background-color:/);
     expect(plainDeclarations).not.toMatch(/(?<!border-)color:/);
     expect(plainDeclarations).not.toMatch(/border-color:/);
+  });
+
+  // =========================================================================
+  // Highlight (Phase 2 Typography component 6 of 9) — three real-build
+  // guards, all mutation-tested (plus the COMPOSES map's own module-load-time
+  // validation above, which is a source-level check, not a real-build guard).
+  // Highlight ships no `Highlight.css.ts` at
+  // all (D11, approved) — it composes real `Mark` elements for every hit, so
+  // its compiled CSS output is expected to be exactly Mark's, verbatim, and
+  // its compiled JS output is expected to carry no "use client" directive
+  // (it imports `Mark` directly, never the barrel — see `Highlight.tsx`'s
+  // header comment for the RSC-safety reasoning, R2 in the approved plan).
+  // =========================================================================
+
+  /**
+   * Normalizes a compiled CSS file into a flat, order-independent set of
+   * rule strings — every `<selector> { ... }`-shaped block (regardless of
+   * nesting depth, so rules inside an `@media` block are captured too, and
+   * regardless of what the selector itself is — a class, an element type
+   * like `body`, `:root`, etc.) plus every `@media (...) {` condition header
+   * present. Deliberately NOT anchored to a leading `.` (an earlier version
+   * of this helper was — see this guard's own mutation-test note below for
+   * the real gap that caused, a bare-element-selector rule like `body {
+   * color: red }` slipping through uncaught). Whitespace is collapsed and any
+   * `/*# sourceMappingURL=...` comment is stripped first, since neither
+   * affects the actual rules a browser applies. Shared by both guards below
+   * that compare `highlight.css` against `mark.css`.
+   */
+  function extractNormalizedRules(css: string): Set<string> {
+    const withoutSourceMapComment = css.replace(/\/\*#\s*sourceMappingURL=[^*]*\*\//g, '');
+    const normalized = withoutSourceMapComment.replace(/\s+/g, ' ').trim();
+    const rules = new Set<string>();
+    // `[^{}]+\{[^{}]*\}` — any non-brace selector text immediately followed
+    // by a brace-balanced (one level deep) body. This can't accidentally
+    // match an `@media (...) {` wrapper as one giant rule, because the
+    // wrapper's own body contains a nested `{`, which `[^{}]*` disallows —
+    // the regex engine fails that starting position and advances to the
+    // first genuinely leaf-level rule instead, exactly like the pre-existing
+    // per-property guards elsewhere in this file rely on for `@media`-nested
+    // content.
+    for (const match of normalized.matchAll(/[^{}]+\{[^{}]*\}/g)) {
+      rules.add(match[0].trim());
+    }
+    for (const match of normalized.matchAll(/@media[^{]*\{/g)) {
+      rules.add(match[0].trim());
+    }
+    return rules;
+  }
+
+  /**
+   * Real-build proof for D11 — `Highlight` paints nothing of its own; every
+   * visual rule it ships is `Mark`'s, composed verbatim (multi-entry esbuild
+   * builds each entry independently, so `highlight.css` genuinely re-emits
+   * every rule `mark.css` does — see the `COMPOSES` map's header comment
+   * above). This asserts SET-equality (not just "highlight.css contains
+   * mark.css's rules") — the stronger, more useful claim: `highlight.css`
+   * contributes ZERO rules beyond what `Mark` already supplies. Uses the
+   * shared `extractNormalizedRules` helper rather than a whole-file string
+   * compare so build-order/whitespace differences between the two entries'
+   * independently-built output can't produce a false failure.
+   *
+   * Mutation-tested — and the mutation test itself caught a real bug in this
+   * guard's first draft, not just confirmed the happy path: temporarily
+   * adding a throwaway `.css.ts` file with `globalStyle('body', { color:
+   * 'red' })`, imported from `Highlight.tsx`, and rebuilding should have
+   * failed this test (an extra rule present in `highlightRules` but absent
+   * from `markRules`) — it did NOT, on the first attempt, because
+   * `extractNormalizedRules`'s rule regex was originally anchored to a
+   * leading `.` (`/\.[a-zA-Z0-9_-]+\s*\{[^{}]*\}/g`), so a bare-element
+   * selector rule like `body { color: red; }` (no leading dot) silently
+   * passed through uncaught by either side of the comparison. Confirmed by
+   * inspecting the real compiled `highlight.css` directly (a standalone
+   * debug build, not this test) — the mutation's rule WAS present in the
+   * file; the guard's own extraction just couldn't see it. Fixed by
+   * generalizing the regex to `/[^{}]+\{[^{}]*\}/g` (any selector, not just
+   * a class) — re-ran the same mutation afterward and confirmed a real
+   * failure (`AssertionError: expected [ …(9) ] to deeply equal [ …(8) ]`,
+   * the extra `body { color: red; }` rule now present in `highlightRules`
+   * only), then reverted the mutation and re-confirmed a clean pass.
+   */
+  it("highlight.css's compiled rule set is exactly mark.css's, verbatim — Highlight contributes zero CSS rules of its own (D11)", () => {
+    const highlightCss = readFileSync(join(outDir, 'highlight.css'), 'utf-8');
+    const markCss = readFileSync(join(outDir, 'mark.css'), 'utf-8');
+
+    const highlightRules = extractNormalizedRules(highlightCss);
+    const markRules = extractNormalizedRules(markCss);
+
+    // Guards against a vacuous pass — two empty sets would otherwise satisfy
+    // the equality assertion below without proving anything (e.g. if a
+    // future `Mark.css.ts`/extraction regression silently emitted no rules
+    // at all).
+    expect(markRules.size).toBeGreaterThan(0);
+    expect(Array.from(highlightRules).sort()).toEqual(Array.from(markRules).sort());
+  });
+
+  /**
+   * Real-build proof, narrower half of D11: `highlight.css` declares zero
+   * `--panux-highlight-*` custom properties — `Highlight` has no
+   * component-tier token contract of its own (unlike `Text`/`Heading`/`Mark`/
+   * `Code`, each of which has a real `--panux-<component>-*` set, see the
+   * guards above). The vars `highlight.css` DOES contain
+   * (`--panux-mark-*`, composed from `Mark`) are deliberately not asserted
+   * against here — they're covered by the naming-convention guard's
+   * `COMPOSES` exclusion above, and by `Mark`'s own dedicated var guard.
+   *
+   * Mutation-tested: temporarily added a throwaway `.css.ts` file wiring
+   * `createGlobalThemeContract({ color: 'panux-highlight-color' })` through a
+   * `globalStyle('body', { vars: { ... } })` call (the only shape that
+   * actually emits a declaration — an unwired contract call doesn't, same
+   * caveat `Em`'s own equivalent guard documents above), imported from
+   * `Highlight.tsx`, and rebuilt — confirmed this test fails
+   * (`AssertionError: expected [ '--panux-highlight-color' ] to deeply equal
+   * []`), then reverted both the import and the temp file (no
+   * `Highlight.css.ts` exists in the shipped implementation, D11).
+   */
+  it('highlight.css declares zero --panux-highlight-* custom properties (D11: Highlight has no component-tier token contract of its own)', () => {
+    const css = readFileSync(join(outDir, 'highlight.css'), 'utf-8');
+    const declared = Array.from(
+      css.matchAll(/(?:^|[\s{;])(--panux-highlight-[a-zA-Z0-9-]+)\s*:/gm),
+    ).map((match) => match[1]);
+    expect(declared).toEqual([]);
+  });
+
+  /**
+   * Real-build proof for R2 in the approved plan: `Highlight.tsx` imports
+   * `Mark` via a direct sibling-module import (`'../Mark/Mark'`), never the
+   * barrel (`'../index'`) — a barrel import would drag `ThemeProvider`'s
+   * `"use client"` directive into `dist/highlight.js`, since a single-file
+   * build entry gets one directive verdict for its whole output (see
+   * `../tsup.config.ts`'s own documented barrel caveat). This
+   * build's own `beforeAll` now includes `preserveDirectivesPlugin` (added in
+   * this pass — see that call's own comment) specifically so this guard is
+   * meaningful: without the plugin, esbuild strips every top-level directive
+   * once its declaring file is bundled mid-output regardless of the entry's
+   * actual import graph, which would make "no directive present" trivially
+   * true for every entry and catch nothing.
+   *
+   * Mutation-tested, and the mutation test surfaced a real nuance worth
+   * recording rather than glossing over: temporarily changing only the
+   * import to `import { Mark, ThemeProvider } from '../index'` (adding an
+   * unused `ThemeProvider` named import, or even a bare `void ThemeProvider;`
+   * reference) and rebuilding did NOT make this test fail — esbuild's
+   * tree-shaking (`sideEffects: false`) correctly proves `ThemeProvider` is
+   * never actually consumed by this entry's output and drops it, so no
+   * directive leaks in. The mutation that DOES reproduce the real risk is
+   * genuine usage: temporarily wrapping `Highlight`'s returned JSX in
+   * `<ThemeProvider>...</ThemeProvider>` (a real, non-tree-shakeable render
+   * dependency) and rebuilding made this test fail exactly as expected —
+   * `dist/highlight.js` (built with `preserveDirectivesPlugin` active)
+   * opened with `"use client";`, confirmed via `js.includes('ThemeProvider')`
+   * / `js.includes('use client')` both flipping to `true` — then reverted.
+   * Conclusion this guard's real value rests on: current tree-shaking already
+   * protects an incidental/unused barrel import, but NOT a genuine one, and
+   * both the direct-sibling-import discipline and this guard are defense in
+   * depth against relying on tree-shaking correctness surviving a future
+   * refactor (e.g. `Highlight` gaining a real dependency on something
+   * client-only, or a bundler config change like `splitting: true`
+   * reintroducing shared chunks) — not against today's known-safe shape.
+   */
+  it('highlight.js carries no "use client" directive (Highlight stays RSC-safe — direct Mark import, never the barrel)', () => {
+    const js = readFileSync(join(outDir, 'highlight.js'), 'utf-8');
+    expect(js).not.toMatch(/^["']use client["']/);
   });
 });

@@ -25,10 +25,13 @@ import type { StyleRule } from '@vanilla-extract/css';
  * `Code.css.ts` deliberately does NOT read `inlineCode.fontSize`/
  * `.lineHeight` into anything — those two keys stay `Prose`-only (D7 in the
  * approved Code plan: font metrics inherit, only `font-family` is Code's
- * own). The rest of the Typography category (`Highlight`, `Link`,
- * `Blockquote`, `Prose`) still define their own inline recipe values today;
- * they'll be rebuilt onto these shared objects in their own `/component`
- * runs later this phase. The shape is settled once, here,
+ * own). `Highlight.css.ts` does not exist at all (D11 in its approved
+ * plan) — `Highlight` paints nothing of its own; every visual comes from the
+ * `Mark` elements it composes, so it has no role object here to read. The
+ * rest of the Typography category (`Link`, `Blockquote`, `Prose`) still
+ * define their own inline recipe values today; they'll be rebuilt onto
+ * these shared objects in their own `/component` runs later this phase.
+ * The shape is settled once, here,
  * because `Prose` (built last in the Typography category) styles descendant
  * `h1`–`h6`/`p`/`code`/`blockquote`/`a`/`mark`/`em` elements via
  * `globalStyle`, and needs to pass these exact same objects into a
@@ -42,8 +45,8 @@ import type { StyleRule } from '@vanilla-extract/css';
  *     `white-space: nowrap; overflow: hidden; text-overflow: ellipsis`. The
  *     `max-width: 100%` is load-bearing (shrink-to-fit math), not decorative
  *     — see `Text.css.ts`'s `truncate` variant comment for the full proof.
- *     Applies to: `Highlight`, `Link` — inline-default components
- *     that ship a `truncate` variant. `Em` is ALSO inline-default (`<em>`)
+ *     Applies to: `Link` — an inline-default component that ships a
+ *     `truncate` variant. `Em` is ALSO inline-default (`<em>`)
  *     but, per the approved Q5 resolution (`.claude/PROGRESS.md`,
  *     2026-08-19), ships NO variant axes at all, `truncate` included — its
  *     recipe is `{ fontStyle: 'italic' }` only, so every other typographic
@@ -58,11 +61,13 @@ import type { StyleRule } from '@vanilla-extract/css';
  *     `Em`, but because a `<mark>` highlighting a run inside a sentence would
  *     produce a broken mid-sentence ellipsis if truncated independently, and
  *     `display: inline-block` would make a highlighted phrase unbreakable
- *     across lines, a real layout regression for `Highlight`'s future
- *     multi-hit search snippets. This rule is therefore ALSO
- *     conditionally-vacuous for `Mark` unless a future approved plan adds a
- *     `truncate` axis to it. Use `<Text truncate>` wrapping a `<Mark>`
- *     instead (see `Mark.stories.tsx`'s truncate-wrapping story).
+ *     across lines, a real layout regression for `Highlight`'s multi-hit
+ *     search snippets (`Highlight` is now real — Phase 2 Typography
+ *     component 6 of 9 — and composes exactly this shape: one real `Mark`
+ *     per hit). This rule is therefore ALSO conditionally-vacuous for `Mark`
+ *     unless a future approved plan adds a `truncate` axis to it. Use
+ *     `<Text truncate>` wrapping a `<Mark>` instead (see `Mark.stories.tsx`'s
+ *     truncate-wrapping story).
  *     `Code` is ALSO inline-default (`<code>`) and, per its own approved
  *     plan (D3, Phase 2 Typography `Code` pass), ships NO `truncate` axis
  *     either — a THIRD, distinct reason from `Em`'s and `Mark`'s: truncating
@@ -75,6 +80,17 @@ import type { StyleRule } from '@vanilla-extract/css';
  *     approved plan adds a `truncate` axis to it. Use `<Text truncate>`
  *     wrapping a `<Code>` instead (see `Code.stories.tsx`'s
  *     truncate-wrapping story).
+ *     `Highlight` (Phase 2 Typography component 6 of 9) is a FOURTH, distinct
+ *     case, not merely another inline-default exception: it ships no
+ *     `Highlight.css.ts` at all (D11 in its approved plan), so this rule is
+ *     conditionally-vacuous for it in a stronger sense than `Em`/`Mark`/
+ *     `Code` above — those three at least HAVE a recipe that a `truncate`
+ *     axis could be added to (each currently ships zero variants, or zero
+ *     `truncate` variants specifically); `Highlight` paints NOTHING of its
+ *     own (every pixel comes from the `Mark` elements it composes for its
+ *     hits) and has no `.css.ts` file at all, so there is no recipe to add
+ *     a `truncate` variant to in the first place.
+ *     Wrap a `<Highlight>` in `<Text truncate>` instead, same as the others.
  *   - **Block-default element → copy `Heading`'s shape**: `truncate` sets
  *     only the three clipping properties, with NO `display` override —
  *     adding `inline-block` to an already-block element makes it

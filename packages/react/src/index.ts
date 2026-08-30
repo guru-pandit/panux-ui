@@ -17,6 +17,7 @@ export { Flex, type FlexProps } from './Flex/Flex';
 export { Float, type FloatProps } from './Float/Float';
 export { Grid, type GridProps } from './Grid/Grid';
 export { Group, type GroupProps } from './Group/Group';
+export { Highlight, type HighlightProps } from './Highlight/Highlight';
 export { Mark, type MarkProps } from './Mark/Mark';
 export { SimpleGrid, type SimpleGridProps } from './SimpleGrid/SimpleGrid';
 export { Wrap, type WrapProps } from './Wrap/Wrap';
