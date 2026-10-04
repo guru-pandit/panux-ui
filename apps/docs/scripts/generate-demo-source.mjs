@@ -12,7 +12,7 @@
 // `ts.createSourceFile` (no type info needed, so no full `ts.Program`).
 // `typescript` is already an apps/docs devDependency — no new package.
 //
-// Globs `app/components/*Demos.tsx` (today just ComponentDemos.tsx) via a
+// Globs `app/components/*Demos.tsx` (today ComponentDemos.tsx and LinkDemos.tsx) via a
 // plain readdirSync + regex filter, matching generate-docs-meta.mjs's house
 // style — no glob dependency, and this stays glob-safe for a later
 // per-category demo-file split with no script change.

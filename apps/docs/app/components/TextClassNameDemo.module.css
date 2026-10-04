@@ -15,5 +15,5 @@
   text-decoration-line: underline;
   text-decoration-style: wavy;
   text-decoration-color: var(--panux-accent-border);
-  text-underline-offset: var(--panux-space-1);
+  text-underline-offset: var(--panux-font-underlineoffset-normal);
 }

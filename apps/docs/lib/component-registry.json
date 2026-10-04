@@ -96,6 +96,12 @@
     "description": "Splits text on a search query and wraps every match in a real Mark — string-only query (never RegExp) for ReDoS safety; composes Mark's surface entirely, with no recipe or asChild of its own."
   },
   {
+    "slug": "link",
+    "name": "Link",
+    "category": "Typography",
+    "description": "A hyperlink with token-driven variant and colorScheme axes, a shared focus ring, and an opt-in external-link treatment; font metrics inherit from its parent."
+  },
+  {
     "slug": "mark",
     "name": "Mark",
     "category": "Typography",

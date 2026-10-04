@@ -27,10 +27,15 @@ import type { StyleRule } from '@vanilla-extract/css';
  * approved Code plan: font metrics inherit, only `font-family` is Code's
  * own). `Highlight.css.ts` does not exist at all (D11 in its approved
  * plan) — `Highlight` paints nothing of its own; every visual comes from the
- * `Mark` elements it composes, so it has no role object here to read. The
- * rest of the Typography category (`Link`, `Blockquote`, `Prose`) still
- * define their own inline recipe values today; they'll be rebuilt onto
- * these shared objects in their own `/component` runs later this phase.
+ * `Mark` elements it composes, so it has no role object here to read.
+ * `Link.css.ts` (Phase 2 Typography component 7 of 9) reads the `link` export
+ * below as the source of its `--panux-link-decoration-thickness`/
+ * `--panux-link-decoration-thickness-hover`/`--panux-link-underline-offset`
+ * defaults (via `base.vars`, the same "reads, doesn't spread" relationship
+ * `Mark.css.ts` has with `mark` and `Code.css.ts` with `inlineCode`). The
+ * rest of the Typography category (`Blockquote`, `Prose`) still define their
+ * own inline recipe values today; they'll be rebuilt onto these shared
+ * objects in their own `/component` runs later this phase.
  * The shape is settled once, here,
  * because `Prose` (built last in the Typography category) styles descendant
  * `h1`–`h6`/`p`/`code`/`blockquote`/`a`/`mark`/`em` elements via
@@ -45,8 +50,9 @@ import type { StyleRule } from '@vanilla-extract/css';
  *     `white-space: nowrap; overflow: hidden; text-overflow: ellipsis`. The
  *     `max-width: 100%` is load-bearing (shrink-to-fit math), not decorative
  *     — see `Text.css.ts`'s `truncate` variant comment for the full proof.
- *     Applies to: `Link` — an inline-default component that ships a
- *     `truncate` variant. `Em` is ALSO inline-default (`<em>`)
+ *     Applies to: `Text` only, among the components shipped so far — no
+ *     other inline-default Typography component ships a `truncate` variant
+ *     (see each exception below). `Em` is ALSO inline-default (`<em>`)
  *     but, per the approved Q5 resolution (`.claude/PROGRESS.md`,
  *     2026-08-19), ships NO variant axes at all, `truncate` included — its
  *     recipe is `{ fontStyle: 'italic' }` only, so every other typographic
@@ -91,6 +97,19 @@ import type { StyleRule } from '@vanilla-extract/css';
  *     hits) and has no `.css.ts` file at all, so there is no recipe to add
  *     a `truncate` variant to in the first place.
  *     Wrap a `<Highlight>` in `<Text truncate>` instead, same as the others.
+ *     `Link` (Phase 2 Typography component 7 of 9) is a FIFTH exception, with
+ *     its own reason: its approved plan's D3 (no `truncate`/`align`/`lineClamp`
+ *     axis) rules all three out because each needs a box. `display:
+ *     inline-block` on a link inside running text shifts its baseline
+ *     (`overflow: hidden` on an inline-block moves the baseline to the bottom
+ *     margin edge) and clips the underline and the focus ring at the box edge;
+ *     `align` is a no-op on an inline box; and `lineClamp` turns the link into
+ *     a block (`display: -webkit-box`). This rule is therefore ALSO
+ *     conditionally-vacuous for `Link` unless a future approved plan adds one
+ *     of those axes. To truncate a link, make it one element with `Text` via `asChild`
+ *     (`<Link asChild href="..."><Text truncate as="a">`), not a `<Link>` inside a
+ *     separate `<Text truncate>`, whose `overflow: hidden` would clip the link's
+ *     focus ring.
  *   - **Block-default element → copy `Heading`'s shape**: `truncate` sets
  *     only the three clipping properties, with NO `display` override —
  *     adding `inline-block` to an already-block element makes it
@@ -190,7 +209,7 @@ export const heading6: StyleRule = {
  *    `paddingBlock`) — block padding on an inline box overflows into
  *    neighboring lines once a paragraph wraps; this object already made the
  *    same call for `mark` below, for the same reason.
- * See `./styles.test.ts`'s `inlineCode` shape/drift guard block, which
+ * See the "styles/typography.css — inlineCode (shape/drift guard)" describe in `./styles.test.ts`, which
  * pins this exact key set and asserts the old keys are genuinely gone.
  */
 export const inlineCode: StyleRule = {
@@ -224,21 +243,41 @@ export const blockquote: StyleRule = {
 };
 
 /**
- * Inline link — accent text color, underline that thickens on hover.
+ * Inline link — accent text color, a hairline underline that thickens on
+ * hover.
  *
- * `textUnderlineOffset` reads `borderWidth.thin` — not semantically an
- * underline-offset primitive (there isn't one yet), but the closest
- * available token and a real, documented CSS variable rather than a
- * borrowed `space` step. A dedicated underline-offset primitive is deferred
- * to `Link`'s own `/component` pass (see the approved Text plan).
+ * `Link.css.ts` (Phase 2 Typography component 7 of 9) reads
+ * `textDecorationThickness`, the `:hover` `textDecorationThickness`, and
+ * `textUnderlineOffset` from this object as the SOURCE OF DEFAULT VAR VALUES
+ * for its `--panux-link-decoration-thickness`/
+ * `--panux-link-decoration-thickness-hover`/`--panux-link-underline-offset`
+ * component-tier tokens (same "reads, doesn't supersede" relationship as
+ * `mark`/`inlineCode` above). `color` stays `accent.text`, the `accent`
+ * colorScheme step's value, pinned by `./styles.test.ts`'s describe block
+ * "styles/typography.css — link (shape/drift guard)".
+ *
+ * Reshaped in the `Link` pass (D7 ("reshape the shared link object")), three changes:
+ * 1. `textDecorationColor` (previously the `accent.border` tint) REMOVED —
+ *    with no `text-decoration-color` declared, the underline takes
+ *    `currentColor`, so it always matches the link's own text contrast. The
+ *    old tint measured 1.93:1 on `bg.canvas` in light mode (recorded in
+ *    `packages/tokens/src/primitives/colors.test.ts`), close to invisible.
+ * 2. `textDecorationThickness` ADDED (`borderWidth.hairline`), with the
+ *    `:hover` step at `borderWidth.thin` — hover changes the underline's
+ *    thickness only, never its color.
+ * 3. `textUnderlineOffset` now reads the dedicated
+ *    `font.underlineOffset.normal` token instead of borrowing
+ *    `borderWidth.thin` (D4 ("font.underlineOffset.normal token"), the borrow this object previously flagged).
+ * The same describe block, "styles/typography.css — link (shape/drift guard)",
+ * pins this exact key set.
  */
 export const link: StyleRule = {
   color: colorVars.accent.text,
   textDecorationLine: 'underline',
-  textDecorationColor: colorVars.accent.border,
-  textUnderlineOffset: staticVars.borderWidth.thin,
+  textDecorationThickness: staticVars.borderWidth.hairline,
+  textUnderlineOffset: staticVars.font.underlineOffset.normal,
   ':hover': {
-    textDecorationColor: colorVars.accent.text,
+    textDecorationThickness: staticVars.borderWidth.thin,
   },
 };
 

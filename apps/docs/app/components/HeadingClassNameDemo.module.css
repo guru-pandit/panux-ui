@@ -16,11 +16,14 @@
  * Heading.tsx), so this class's declarations win over anything the recipe
  * itself sets for the same property — the recipe never sets
  * `text-transform`/`letter-spacing` as a variant (only via the `size` axis's
- * component-token `letter-spacing`, which this class's own literal value
- * overrides), so the visual proof is the uppercase/wide-tracking treatment
+ * component-token `letter-spacing`, which this class's own value
+ * overrides). The uppercase transform is the unmistakable proof; the
+ * `letterspacing-wide` step (0.025em) is a deliberately subtle added
+ * tracking, visible on close inspection in a browser but far less obvious than
+ * the former 4px literal, and the visual proof is the uppercase treatment
  * itself.
  */
 .wideUppercase {
   text-transform: uppercase;
-  letter-spacing: var(--panux-space-1);
+  letter-spacing: var(--panux-font-letterspacing-wide);
 }

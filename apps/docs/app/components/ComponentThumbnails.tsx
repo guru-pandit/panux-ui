@@ -14,6 +14,7 @@ import {
   Group,
   Heading,
   Highlight,
+  Link,
   Mark,
   SimpleGrid,
   Stack,
@@ -249,6 +250,23 @@ function CodeThumbnail() {
   );
 }
 
+function LinkThumbnail() {
+  // Cards are wrapped in a next/link anchor, so a real <a> here would nest
+  // interactive content. `asChild` onto a <span> keeps the real Link styling
+  // (color, underline, focus-ring rules) without emitting a second anchor.
+  return (
+    <div style={wrapperStyle}>
+      <Text size="sm">
+        read the{' '}
+        <Link asChild>
+          <span>documentation</span>
+        </Link>
+        .
+      </Text>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -266,6 +284,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   em: EmThumbnail,
   heading: HeadingThumbnail,
   highlight: HighlightThumbnail,
+  link: LinkThumbnail,
   mark: MarkThumbnail,
   text: TextThumbnail,
 };

@@ -177,4 +177,67 @@ describe('primitive color scales', () => {
   // the "this is code" signal (rather than font/content), that would need a
   // new approved plan swapping the token (e.g. to a higher-contrast one) —
   // not a silent edit to this comment.
+  // Phase 2 Typography `Link` pass (component 7 of 9) — `Link`'s
+  // `colorScheme` steps read `accent.text`/`danger.text`/`success.text`/
+  // `warning.text` (the same steps `Text` reads), and a link routinely sits on
+  // a `bg.subtle` surface (a card, a callout), so the four status `.text`
+  // steps need their own rows on `bg.subtle`; the `bg.canvas` rows already
+  // exist in the `Text` block above. Computed via this file's own
+  // `contrastRatio` helper: light accent 5.64, danger 5.45, success 4.75
+  // (tightest), warning 6.62; dark accent 12.57, danger 9.26, success 12.52,
+  // warning 12.19. If any of these ever regresses, fix the hex in colors.ts,
+  // don't skip the test.
+  it.each([
+    ['light accent.text on bg.subtle (Link)', light.accent[10], light.gray[1]],
+    ['dark accent.text on bg.subtle (Link)', dark.accent[10], dark.gray[1]],
+    ['light danger.text on bg.subtle (Link)', light.danger[10], light.gray[1]],
+    ['dark danger.text on bg.subtle (Link)', dark.danger[10], dark.gray[1]],
+    ['light success.text on bg.subtle (Link)', light.success[10], light.gray[1]],
+    ['dark success.text on bg.subtle (Link)', dark.success[10], dark.gray[1]],
+    ['light warning.text on bg.subtle (Link)', light.warning[10], light.gray[1]],
+    ['dark warning.text on bg.subtle (Link)', dark.warning[10], dark.gray[1]],
+  ])('%s meets WCAG AA (>= 4.5:1)', (_label, fg, bg) => {
+    expect(contrastRatio(fg as string, bg as string)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  // `Link` is the first consumer of the shared focus ring
+  // (`styles/focusRing.css.ts`: `colorVars.focusRing`, which is accent step 9,
+  // `status.accent[8]`, in every mode; contrast mode reuses the light scale).
+  // The ring is a non-text UI indicator, so the gate is WCAG 2.2 1.4.11's
+  // 3:1 floor against the surfaces a link sits on. Computed via this file's
+  // own `contrastRatio` helper: light 5.33 on canvas / 5.11 on subtle, dark
+  // 10.14 on canvas / 9.44 on subtle. Contrast mode is byte-identical to
+  // light for both backgrounds and the ring, so no separate rows.
+  it.each([
+    ['light focusRing on bg.canvas', light.accent[8], light.gray[0]],
+    ['light focusRing on bg.subtle', light.accent[8], light.gray[1]],
+    ['dark focusRing on bg.canvas', dark.accent[8], dark.gray[0]],
+    ['dark focusRing on bg.subtle', dark.accent[8], dark.gray[1]],
+  ])('%s meets WCAG 1.4.11 non-text contrast (>= 3:1)', (_label, ring, bg) => {
+    expect(contrastRatio(ring as string, bg as string)).toBeGreaterThanOrEqual(3);
+  });
+
+  // Recorded facts for `Link`, computed with this file's own `contrastRatio`
+  // helper and deliberately NOT gated (a passing or failing assertion would
+  // misstate what they mean), same treatment as `Code`'s decorative border
+  // above:
+  //
+  // 1. Link color vs surrounding body text (`accent.text` against
+  //    `fg.default`): light 2.88:1, dark 1.21:1. Both are below the 3:1 that
+  //    WCAG 1.4.1 (use of color) would require if color were the ONLY cue
+  //    distinguishing a link from surrounding text. This is the reason
+  //    `variant="inline"` is ALWAYS underlined at rest: the underline, not
+  //    the color, is the non-color cue. `variant="standalone"` drops the
+  //    resting underline only because it is meant for a context where the
+  //    link is not embedded in running text (nav rows, footers, lists of
+  //    links), where its position carries the cue.
+  //
+  // 2. The previous shared `link` role object tinted the underline with
+  //    `accent.border` (accent step 7, `light.accent[6]`). Against `bg.canvas`
+  //    that is 1.93:1 in light and 3.67:1 in dark; against `bg.subtle` 1.85:1
+  //    light and 3.42:1 dark. The light values are far below 3:1, so a
+  //    hairline underline in that tint would be close to invisible. The `Link`
+  //    pass removed the tint: the underline now takes `currentColor` (the
+  //    link's own `accent.text`, 5.89:1 on canvas in light), so the underline
+  //    always meets at least the text contrast of the link itself.
 });

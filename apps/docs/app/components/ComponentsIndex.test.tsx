@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { componentRegistry } from '../../lib/component-registry';
@@ -113,8 +113,12 @@ describe('ComponentsIndex', () => {
       // The thumbnail wrapper is marked aria-hidden and carries no
       // interactive descendants; assert the card's only tabbable/queryable
       // interactive element is the link itself.
-      const nested = within(link).queryAllByRole('link');
-      expect(nested).toHaveLength(0); // no interactive elements nested inside the link
+      // A plain DOM query, not a role query: role queries skip aria-hidden
+      // subtrees, and the thumbnail is aria-hidden, so `queryAllByRole('link')`
+      // could never see a real <a> rendered inside it (a nested-interactive
+      // violation nobody would notice). This selector sees everything.
+      const nested = link.querySelectorAll('a, button, input, select, textarea, [href]');
+      expect(nested).toHaveLength(0); // no interactive elements nested inside the card link
       const thumbnail = link.querySelector('[aria-hidden="true"]');
       expect(thumbnail).not.toBeNull();
       // Nothing inside the aria-hidden thumbnail should carry a tabindex

@@ -1,0 +1,14 @@
+/*
+ * Backing stylesheet for `LinkClassNameStylingExample` (LinkDemos.tsx) — a
+ * real consumer stylesheet applying a `className` override to `Link`,
+ * demonstrating link.mdx's "className" Styling bullet with a live example,
+ * matching Text/Em/Code/Heading's own `*ClassNameStylingExample` pattern.
+ *
+ * `font-weight` is a property Link's own recipe never sets (see Link.css.ts:
+ * color, text-decoration-line, text-decoration-thickness, text-underline-offset, and outline only; font metrics
+ * inherit, per Link.tsx's JSDoc), so the override lands without needing to
+ * out-specificity anything the recipe already declares.
+ */
+.bold {
+  font-weight: var(--panux-font-weight-bold);
+}

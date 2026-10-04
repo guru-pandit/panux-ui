@@ -112,6 +112,18 @@ export const letterSpacing = {
   wide: '0.025em',
 };
 
+// Underline offset — the distance between a text baseline and its underline
+// (`text-underline-offset`). Nests under `font` in
+// semantic/staticVars.css.ts (sibling of letterSpacing) since it is a
+// typographic property of the text itself, unlike `borderWidth` below, which
+// is box geometry. Em-based, so it scales with the rendered font size; a
+// px/rem value would sit too close on large text and too far on small text.
+// `normal` is the only step today (Link is its first and only consumer); add
+// steps only when a second consumer needs one.
+export const underlineOffset = {
+  normal: '0.15em',
+};
+
 // Max text-measure (line length) in ch units — ~65ch is the commonly cited
 // readable-line-length sweet spot. Top-level in staticVars.css.ts (NOT
 // nested under `font`) because it's a layout width applied to a container's
@@ -129,9 +141,12 @@ export const measure = {
 // e.g. `colorVars.border.default`). Added in Phase 2 Typography's `Text`
 // pass (the component-token template pass) to close two self-flagged
 // `staticVars.space['1']` placeholders in
-// packages/react/src/styles/typography.css.ts (`blockquote.borderLeftWidth`,
-// `link.textUnderlineOffset`) — see that file's comments for the exact
-// mapping. Top-level in staticVars.css.ts (NOT nested under `font`), same
+// packages/react/src/styles/typography.css.ts (`blockquote.borderLeftWidth`
+// and `link.textUnderlineOffset`). Later passes added consumers: `Code`
+// reads `hairline` as its border width, and `Link` reads `hairline`/`thin`
+// as its text-decoration thickness. `link.textUnderlineOffset` itself no
+// longer reads this scale: it moved to the dedicated `underlineOffset`
+// scale above in the `Link` pass. Top-level in staticVars.css.ts (NOT nested under `font`), same
 // reasoning as `measure` above: a border width is geometry, not a font
 // property, even though its first consumers are typography-adjacent.
 export const borderWidth = {

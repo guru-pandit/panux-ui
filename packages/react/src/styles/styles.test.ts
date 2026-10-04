@@ -1,4 +1,4 @@
-import { colorVars } from '@panux-ui/tokens';
+import { colorVars, staticVars } from '@panux-ui/tokens';
 import { describe, expect, it } from 'vitest';
 import { focusRingStyle } from './focusRing.css';
 import * as typography from './typography.css';
@@ -212,6 +212,56 @@ describe('styles/typography.css — inlineCode (shape/drift guard)', () => {
 
   it("inlineCode.color stays in sync with colorVars.fg.default (Code's base forces this same foreground for `subtle`/`outline`/`plain` alike in normal rendering — only overridden inside `subtle`/`outline`'s own forced-colors media block)", () => {
     expect(typography.inlineCode.color).toBe(colorVars.fg.default);
+  });
+});
+
+/**
+ * `link` shape/drift guard — added in the Phase 2 Typography `Link` pass
+ * (component 7 of 9), mirroring the `mark`/`inlineCode` blocks above.
+ * `Link.css.ts` reads this object's `textDecorationThickness`, `:hover`
+ * `textDecorationThickness`, and `textUnderlineOffset` as the source of its
+ * `--panux-link-decoration-thickness`/`--panux-link-decoration-thickness-hover`/
+ * `--panux-link-underline-offset` defaults, so a drift between the two is a
+ * silent visual regression, not just a stale comment. This pins the
+ * `link` reshape (approved Link plan's D7, "reshape the shared link object"): the `textDecorationColor` tint is genuinely gone, the thickness
+ * pair is present, and the offset reads the dedicated token rather than the
+ * old `borderWidth.thin` borrow. See the `link` export comment in
+ * typography.css.ts.
+ */
+describe('styles/typography.css — link (shape/drift guard)', () => {
+  it('has exactly the five keys: color, textDecorationLine, textDecorationThickness, textUnderlineOffset, :hover', () => {
+    expect(Object.keys(typography.link).sort()).toEqual(
+      [
+        ':hover',
+        'color',
+        'textDecorationLine',
+        'textDecorationThickness',
+        'textUnderlineOffset',
+      ].sort(),
+    );
+  });
+
+  it('has no textDecorationColor key (the accent.border underline tint was removed; the underline takes currentColor)', () => {
+    expect(typography.link).not.toHaveProperty('textDecorationColor');
+  });
+
+  it('link.color stays in sync with colorVars.accent.text (the `accent` colorScheme step Link.css.ts ships as its default)', () => {
+    expect(typography.link.color).toBe(colorVars.accent.text);
+  });
+
+  it('link.textDecorationThickness stays in sync with staticVars.borderWidth.hairline', () => {
+    expect(typography.link.textDecorationThickness).toBe(staticVars.borderWidth.hairline);
+  });
+
+  it('link.textUnderlineOffset reads staticVars.font.underlineOffset.normal, not the old borderWidth.thin borrow', () => {
+    expect(typography.link.textUnderlineOffset).toBe(staticVars.font.underlineOffset.normal);
+    expect(typography.link.textUnderlineOffset).not.toBe(staticVars.borderWidth.thin);
+  });
+
+  it(':hover sets ONLY textDecorationThickness (staticVars.borderWidth.thin) — never a color', () => {
+    const hover = typography.link[':hover'] as Record<string, unknown>;
+    expect(Object.keys(hover)).toEqual(['textDecorationThickness']);
+    expect(hover.textDecorationThickness).toBe(staticVars.borderWidth.thin);
   });
 });
 

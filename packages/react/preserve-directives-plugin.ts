@@ -1,5 +1,10 @@
 import { readFileSync } from 'node:fs';
-import type { Plugin } from 'esbuild';
+import type { Options } from 'tsup';
+
+// `esbuild` is not a direct dependency of this package (pnpm's strict
+// node_modules layout doesn't expose it), so the plugin type is derived from
+// tsup's own `esbuildPlugins` option instead of importing it from 'esbuild'.
+type Plugin = NonNullable<Options['esbuildPlugins']>[number];
 
 const DIRECTIVES = ['use client', 'use server'] as const;
 

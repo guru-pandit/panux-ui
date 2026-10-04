@@ -104,37 +104,59 @@ for (const [composer, composed] of Object.entries(COMPOSES)) {
 }
 
 describe('CSS class-name scoping across components (build-output guard)', () => {
+  // A build failure is captured here instead of thrown out of `beforeAll`:
+  // vitest reports a throwing `beforeAll` as a suite-level failure that skips
+  // every guard below (0 failed, N skipped), so a broken build would make the
+  // whole file vanish without a single named failing test. Capturing it lets
+  // the named test directly below fail instead. Every guard that reads one
+  // specific output file (all the per-component ones) then also fails on its
+  // own, because its `readFileSync` of the missing file throws; the two
+  // cross-component guards that tolerate a missing file are the reason the
+  // named build test exists at all.
+  let buildError: unknown;
+
   beforeAll(async () => {
-    process.chdir(packageRoot);
-    await build({
-      entry,
-      format: ['esm'],
-      dts: false,
-      sourcemap: false,
-      clean: true,
-      splitting: false,
-      external: ['react', 'react-dom'],
-      outDir,
-      silent: true,
-      // `preserveDirectivesPlugin` is included here (unlike this file's
-      // pre-Highlight version) so the new "use client" real-build guard
-      // below is meaningful rather than vacuous: without it, esbuild strips
-      // every top-level "use client"/"use server" directive once its
-      // declaring file is bundled mid-output regardless of whether the
-      // entry's import graph SHOULD carry one — a build lacking this plugin
-      // would report "no directive" for every entry unconditionally, even
-      // one that wrongly imported the barrel. Matches ../tsup.config.ts's
-      // real plugin list (minus `dts`/sourcemaps, which don't affect CSS or
-      // directives and are already skipped here for speed).
-      esbuildPlugins: [
-        vanillaExtractPlugin({ identifiers: panuxUiIdentifiers }),
-        preserveDirectivesPlugin(),
-      ],
-    });
+    try {
+      process.chdir(packageRoot);
+      await build({
+        entry,
+        format: ['esm'],
+        dts: false,
+        sourcemap: false,
+        clean: true,
+        splitting: false,
+        external: ['react', 'react-dom'],
+        outDir,
+        silent: true,
+        // `preserveDirectivesPlugin` is included here (unlike this file's
+        // pre-Highlight version) so the new "use client" real-build guard
+        // below is meaningful rather than vacuous: without it, esbuild strips
+        // every top-level "use client"/"use server" directive once its
+        // declaring file is bundled mid-output regardless of whether the
+        // entry's import graph SHOULD carry one — a build lacking this plugin
+        // would report "no directive" for every entry unconditionally, even
+        // one that wrongly imported the barrel. Matches ../tsup.config.ts's
+        // real plugin list (minus `dts`/sourcemaps, which don't affect CSS or
+        // directives and are already skipped here for speed).
+        esbuildPlugins: [
+          vanillaExtractPlugin({ identifiers: panuxUiIdentifiers }),
+          preserveDirectivesPlugin(),
+        ],
+      });
+    } catch (error) {
+      buildError = error;
+    }
   }, 60_000);
 
   afterAll(() => {
     rmSync(outDir, { recursive: true, force: true });
+  });
+
+  // Deliberately first: if the real tsup build above fails, this is the one
+  // named failing test that says so, instead of the whole file silently
+  // reporting 0 failed / N skipped.
+  it('the real tsup build completes (every guard below reads its output)', () => {
+    expect(buildError, `build threw: ${String(buildError)}`).toBeUndefined();
   });
 
   it('emits no .panux-* class name shared by more than one component', () => {
@@ -163,7 +185,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
         try {
           const composedCss = readFileSync(composedCssPath, 'utf-8');
           for (const match of composedCss.matchAll(/^\.([a-zA-Z0-9-]+)\s*\{/gm)) {
-            composedClassNames.add(match[1]);
+            if (match[1]) composedClassNames.add(match[1]);
           }
         } catch {
           // Composed dependency emits no CSS of its own — nothing to exclude.
@@ -172,6 +194,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
 
       for (const match of css.matchAll(/^\.([a-zA-Z0-9-]+)\s*\{/gm)) {
         const className = match[1];
+        if (!className) continue;
         if (composedClassNames.has(className)) continue;
         if (!classNameOwners.has(className)) classNameOwners.set(className, new Set());
         classNameOwners.get(className)?.add(dir);
@@ -425,7 +448,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
    * that Heading's block-level-by-default premise holds against the actual
    * build output, not just the `.css.ts` source.
    */
-  it("Heading's built CSS gives each `align` step the correct `text-align`, with no `display` override anywhere in the stylesheet", () => {
+  it("Heading's built CSS gives each `align` step the correct `text-align` and no `display` in any align rule, and emits no `inline-block` anywhere in the stylesheet", () => {
     const css = readFileSync(join(outDir, 'heading.css'), 'utf-8');
 
     for (const [value, expected] of [
@@ -481,7 +504,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       css.matchAll(/\.panux-[a-zA-Z0-9]+-[a-zA-Z0-9]+\s*\{([^}]*)\}/gs),
     ).filter((match) => !/panux-(size|weight|colorscheme|align|truncate|clamp)-/.test(match[0]));
     expect(baseRuleMatches.length, 'expected exactly one base recipe rule').toBe(1);
-    expect(baseRuleMatches[0][1]).toMatch(
+    expect(baseRuleMatches[0]?.[1]).toMatch(
       /--panux-heading-font-size:\s*var\(--panux-font-size-xl\)/,
     );
 
@@ -1265,6 +1288,338 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
    */
   it('highlight.js carries no "use client" directive (Highlight stays RSC-safe — direct Mark import, never the barrel)', () => {
     const js = readFileSync(join(outDir, 'highlight.js'), 'utf-8');
+    expect(js).not.toMatch(/^["']use client["']/);
+  });
+  // =========================================================================
+  // Link (Phase 2 Typography component 7 of 9) — nine real-build guards
+  // (guards G1 through G9 in the approved Link plan's test strategy), every one mutation-tested during
+  // `/implement`; each guard's docblock records its own mutation. They read
+  // the real compiled `link.css` / `link.js`, not the `.css.ts` source.
+  // =========================================================================
+
+  const FORCED_COLORS_BLOCK = /@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}/;
+
+  /** Everything before the first `@media` — Link's only media block is forced-colors, emitted last. */
+  function outsideMedia(css: string): string {
+    const index = css.indexOf('@media');
+    return index === -1 ? css : css.slice(0, index);
+  }
+
+  /** Bodies of every rule whose selector contains `selectorFragment` (regex source), `s`-flagged. */
+  function ruleBodies(css: string, selectorFragment: string): string[] {
+    return Array.from(
+      css.matchAll(new RegExp(`[^{}]*${selectorFragment}[^{}]*\\{([^}]*)\\}`, 'gs')),
+    ).map((match) => match[1] ?? '');
+  }
+
+  /**
+   * G1 — Link's four-token component-tier contract, against real output:
+   * exactly `--panux-link-color`, `-decoration-thickness`,
+   * `-decoration-thickness-hover`, `-underline-offset` are declared, hash-free,
+   * each one is READ by a real property declaration (a declared-but-unused var
+   * would be dead contract), and the offset default is seeded from the new
+   * `font.underlineOffset.normal` token (D4 ("font.underlineOffset.normal token")), not a literal.
+   *
+   * Mutation-tested: (1) changing the literal var name `'panux-link-
+   * underline-offset'` to `'panux-link-offset'` in Link.css.ts changed the
+   * declared set and failed the `toEqual` on the var list; (2) removing the `textUnderlineOffset:
+   * linkVars.underlineOffset` property from `base` (leaving the var declared
+   * but unread) failed the `text-underline-offset` read assertion.
+   */
+  it("Link's built CSS declares exactly the four approved --panux-link-* custom properties, hash-free, each feeding a real declaration, with the offset seeded from --panux-font-underlineoffset-normal (G1)", () => {
+    const css = readFileSync(join(outDir, 'link.css'), 'utf-8');
+
+    const declared = new Set(
+      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)).map(
+        (match) => match[1],
+      ),
+    );
+    expect(Array.from(declared).sort()).toEqual(
+      [
+        '--panux-link-color',
+        '--panux-link-decoration-thickness',
+        '--panux-link-decoration-thickness-hover',
+        '--panux-link-underline-offset',
+      ].sort(),
+    );
+
+    // Each var feeds a real (non-custom-property) declaration.
+    expect(css).toMatch(/(?<![-a-z])color:\s*var\(--panux-link-color\)/);
+    expect(css).toMatch(
+      /(?<![-a-z])text-decoration-thickness:\s*var\(--panux-link-decoration-thickness\)/,
+    );
+    expect(css).toMatch(
+      /(?<![-a-z])text-decoration-thickness:\s*var\(--panux-link-decoration-thickness-hover\)/,
+    );
+    expect(css).toMatch(
+      /(?<![-a-z])text-underline-offset:\s*var\(--panux-link-underline-offset\)/,
+    );
+
+    // Defaults come from the shared tokens (D4 ("font.underlineOffset.normal token") and D7 ("reshape the shared link object")), not literals.
+    expect(css).toMatch(
+      /--panux-link-underline-offset:\s*var\(--panux-font-underlineoffset-normal\)/,
+    );
+    expect(css).toMatch(/--panux-link-decoration-thickness:\s*var\(--panux-borderwidth-hairline\)/);
+    expect(css).toMatch(
+      /--panux-link-decoration-thickness-hover:\s*var\(--panux-borderwidth-thin\)/,
+    );
+  });
+
+  /**
+   * G2 — the shared focus ring (D8 ("shared focus ring and forced-colors LinkText/VisitedText")), compiled: a `:focus-visible` rule with
+   * the `--panux-focusring-width`/`--panux-focusring` outline and the
+   * `--panux-focusring-offset` offset; the forced-colors block maps the same
+   * outline to `Highlight`; there is no bare `:focus` selector anywhere (only
+   * `:focus-visible`); and nothing sets `outline` to `none`/`0`. Also proves
+   * `focusRingStyle`'s forced-colors block and Link's own forced-colors color
+   * block coexist in the compiled output (the array merge that D8 ("shared focus ring and forced-colors LinkText/VisitedText") required), which
+   * G7 pins from the color side.
+   *
+   * Mutation-tested: (1) replacing `focusRingStyle` in Link.css.ts's `base`
+   * array with nothing failed the `:focus-visible`/outline assertions here
+   * and the focus-ring assertion in G7;
+   * (2) adding `outline: 'none'` to `base` failed the no-`outline: none/0`
+   * assertion; (3) adding a `':focus'` key failed the bare-`:focus` assertion.
+   */
+  it("Link's built CSS carries the compiled focus ring — :focus-visible outline from the focusring tokens, a forced-colors Highlight outline, no bare :focus, no outline none/0 (G2)", () => {
+    const css = readFileSync(join(outDir, 'link.css'), 'utf-8');
+
+    const focusVisibleBodies = ruleBodies(outsideMedia(css), ':focus-visible').join('\n');
+    expect(focusVisibleBodies).toMatch(
+      /outline:\s*var\(--panux-focusring-width\)\s+solid\s+var\(--panux-focusring\)\s*;/,
+    );
+    expect(focusVisibleBodies).toMatch(/outline-offset:\s*var\(--panux-focusring-offset\)\s*;/);
+
+    const forcedBlock = css.match(FORCED_COLORS_BLOCK)?.[1] ?? '';
+    expect(forcedBlock).toMatch(
+      /:focus-visible\s*\{[^}]*outline:\s*var\(--panux-focusring-width\)\s+solid\s+Highlight\s*;/,
+    );
+
+    expect(css, 'expected no bare :focus selector (only :focus-visible)').not.toMatch(
+      /:focus(?!-visible)/,
+    );
+    expect(css, 'expected no outline: none / outline: 0 anywhere').not.toMatch(
+      /(?<![-a-z])outline(-style)?\s*:\s*(none|0)\b/,
+    );
+  });
+
+  /**
+   * G3 — Link ships NO box-forming or truncation property (D3 ("no truncate/align/lineClamp")). Any of
+   * `display`, `white-space`, `overflow`, `text-overflow`, `max-width`,
+   * `-webkit-line-clamp`, `-webkit-box-orient`, `text-align` would turn the
+   * link into an inline-block/block box, which shifts its baseline inside
+   * running text and clips its underline and focus ring (see the CANONICAL
+   * RULE block in `../src/styles/typography.css.ts`). Colon-anchored and
+   * hyphen-excluding, same pattern as Code's guard, so `text-overflow` cannot
+   * false-match `overflow` and vice versa.
+   *
+   * Mutation-tested: adding `display: 'inline-block'` to Link.css.ts's `base`
+   * failed the `display` assertion; adding `textAlign: 'center'` failed the
+   * `text-align` assertion.
+   */
+  it("Link's built CSS declares none of display/white-space/overflow/text-overflow/max-width/-webkit-line-clamp/-webkit-box-orient/text-align (G3: no truncate/align/lineClamp shape)", () => {
+    const css = readFileSync(join(outDir, 'link.css'), 'utf-8');
+    for (const property of [
+      'display',
+      'white-space',
+      'overflow',
+      'text-overflow',
+      'max-width',
+      '-webkit-line-clamp',
+      '-webkit-box-orient',
+      'text-align',
+    ]) {
+      expect(css, `expected link.css to NOT declare "${property}"`).not.toMatch(
+        new RegExp(`(?<![-a-z])${property}\\s*:`),
+      );
+    }
+  });
+
+  /**
+   * G4 — Link sets no font metric of its own (D3 ("no truncate/align/lineClamp")): a link is a fragment
+   * inside someone else's type context, so size/weight/family/line-height/
+   * letter-spacing all inherit.
+   *
+   * Mutation-tested: adding `fontSize: staticVars.font.size.sm` to
+   * Link.css.ts's `base` failed the `font-size` assertion.
+   */
+  it("Link's built CSS sets no font-size/font-weight/font-family/line-height/letter-spacing — every font metric inherits (G4)", () => {
+    const css = readFileSync(join(outDir, 'link.css'), 'utf-8');
+    for (const property of [
+      'font-size',
+      'font-weight',
+      'font-family',
+      'line-height',
+      'letter-spacing',
+    ]) {
+      expect(css, `expected link.css to NOT declare "${property}"`).not.toMatch(
+        new RegExp(`(?<![-a-z])${property}\\s*:`),
+      );
+    }
+  });
+
+  /**
+   * G5 — the six `colorScheme` steps each assign `--panux-link-color` to the
+   * semantic token the plan maps them to (D2 ("six-value colorScheme, default accent")), and `color:` itself is
+   * declared exactly once outside `@media`, reading `--panux-link-color`
+   * (steps only reassign the var; the forced-colors `color` overrides live
+   * inside the media block, which is checked by G7).
+   *
+   * Mutation-tested: (1) pointing the `danger` step at `colorVars.danger.bg`
+   * failed the `danger` mapping assertion; (2) adding `color:
+   * colorVars.fg.default` to the `neutral` step (redeclaring the property
+   * instead of the var) failed the exactly-once assertion.
+   */
+  it("Link's built CSS maps the six colorScheme steps to their semantic tokens and declares `color` exactly once outside @media (G5)", () => {
+    const css = readFileSync(join(outDir, 'link.css'), 'utf-8');
+
+    const expected: Record<string, string> = {
+      neutral: 'fg-default',
+      muted: 'fg-muted',
+      accent: 'accent-text',
+      danger: 'danger-text',
+      success: 'success-text',
+      warning: 'warning-text',
+    };
+    for (const [scheme, token] of Object.entries(expected)) {
+      const bodies = ruleBodies(css, `panux-colorscheme-${scheme}-`).join('\n');
+      expect(bodies, `expected a colorScheme="${scheme}" rule`).not.toBe('');
+      expect(bodies).toMatch(new RegExp(`--panux-link-color:\\s*var\\(--panux-${token}\\)\\s*;`));
+    }
+
+    const plainColorDeclarations = Array.from(
+      outsideMedia(css).matchAll(/(?<![-a-z])color\s*:\s*([^;]+);/g),
+    ).map((match) => match[1]?.trim());
+    expect(plainColorDeclarations).toEqual(['var(--panux-link-color)']);
+  });
+
+  /**
+   * G6 — the underline model (D1 ("inline is the default and always underlined"), D5 ("no visited token, no visited color"), D6 ("hover never changes color")), compiled. Inline is underlined at
+   * rest; standalone is `none` at rest and underlined on `:hover` and
+   * `:focus-visible`; the base `:hover` rule changes ONLY the thickness var
+   * (never a color); no `:hover`/`:visited` rule outside forced-colors sets
+   * `color`, and there is no `:visited` rule outside forced-colors at all;
+   * and there is no `transition` anywhere.
+   *
+   * Mutation-tested: (1) changing `inline` to `textDecorationLine: 'none'`
+   * failed the inline assertion; (2) adding `color: colorVars.accent.text` to
+   * the base `:hover` block failed the hover-thickness-only assertion;
+   * (3) adding a `':visited': { color: ... }` key outside the media block
+   * failed the no-`:visited` assertion; (4) removing standalone's
+   * `':focus-visible'` step failed the standalone focus-visible assertion.
+   */
+  it("Link's built CSS underlines inline at rest, hides the standalone underline at rest but shows it on hover/focus-visible, and the base hover changes thickness only — no :hover/:visited color, no transition (G6)", () => {
+    const css = readFileSync(join(outDir, 'link.css'), 'utf-8');
+    const nonMedia = outsideMedia(css);
+
+    const inlineBodies = ruleBodies(nonMedia, 'panux-variant-inline-').join('\n');
+    expect(inlineBodies).toMatch(/text-decoration-line:\s*underline\s*;/);
+    expect(inlineBodies, 'no inline rule may set text-decoration-line: none').not.toMatch(
+      /text-decoration-line:\s*none/,
+    );
+
+    const standaloneRest = Array.from(
+      nonMedia.matchAll(/\.panux-variant-standalone-[a-z0-9]+\s*\{([^}]*)\}/g),
+    ).map((match) => match[1] ?? '');
+    expect(standaloneRest, 'expected exactly one standalone at-rest rule').toHaveLength(1);
+    expect(standaloneRest[0]).toMatch(/text-decoration-line:\s*none\s*;/);
+    for (const pseudo of [':hover', ':focus-visible']) {
+      const bodies = ruleBodies(nonMedia, `panux-variant-standalone-[a-z0-9]+${pseudo}`).join('\n');
+      expect(bodies, `expected a standalone ${pseudo} rule`).toMatch(
+        /text-decoration-line:\s*underline\s*;/,
+      );
+    }
+
+    // Base `:hover` (the one rule that is NOT a variant-class rule) changes
+    // the thickness var only.
+    const baseHoverBodies = Array.from(nonMedia.matchAll(/([^{}]+):hover\s*\{([^}]*)\}/g))
+      .filter((match) => !(match[1] ?? '').includes('panux-variant-'))
+      .map((match) => match[2] ?? '');
+    expect(baseHoverBodies, 'expected exactly one base :hover rule').toHaveLength(1);
+    const declarations = (baseHoverBodies[0] ?? '')
+      .split(';')
+      .map((declaration) => declaration.trim())
+      .filter(Boolean);
+    expect(declarations).toEqual([
+      'text-decoration-thickness: var(--panux-link-decoration-thickness-hover)',
+    ]);
+
+    // No `:hover`/`:visited` rule outside forced-colors sets `color`, and no
+    // `:visited` rule exists outside forced-colors at all.
+    expect(nonMedia).not.toMatch(/:visited/);
+    for (const body of ruleBodies(nonMedia, ':hover')) {
+      expect(body).not.toMatch(/(?<![-a-z])color\s*:/);
+    }
+
+    expect(css).not.toMatch(/transition/);
+  });
+
+  /**
+   * G7 — the forced-colors branch (D8 ("shared focus ring and forced-colors LinkText/VisitedText")), compiled: base `color: LinkText`,
+   * `:visited` gets `VisitedText`, and standalone forces its underline on at
+   * rest. Also confirms the focus-ring outline and the color overrides ended
+   * up in the SAME `@media (forced-colors: active)` block (the array merge
+   * with `focusRingStyle`), so neither clobbered the other.
+   *
+   * Mutation-tested: (1) deleting the `':visited'` entry from Link.css.ts's
+   * forced-colors block failed the `VisitedText` assertion; (2) deleting the
+   * standalone `'@media'` key failed the standalone-underline assertion;
+   * (3) changing `LinkText` to `CanvasText` failed the `LinkText` assertion.
+   */
+  it("Link's built CSS maps links to LinkText/VisitedText under forced-colors, forces the standalone underline on there, and shares one forced-colors block with the focus ring (G7)", () => {
+    const css = readFileSync(join(outDir, 'link.css'), 'utf-8');
+    expect(css.match(/@media\s*\(forced-colors:\s*active\)/g)).toHaveLength(1);
+    const block = css.match(FORCED_COLORS_BLOCK)?.[1] ?? '';
+    expect(block, 'expected a @media (forced-colors: active) block in link.css').not.toBe('');
+
+    // Base rule (no variant/colorscheme suffix, no pseudo): `color: LinkText`.
+    const baseColor = Array.from(
+      block.matchAll(/\.(panux-[a-z0-9]+-[a-z0-9]+)\s*\{([^}]*)\}/g),
+    ).map((match) => match[2] ?? '');
+    expect(baseColor.join('\n')).toMatch(/(?<![-a-z])color:\s*LinkText\s*;/);
+
+    expect(block).toMatch(/:visited\s*\{[^}]*(?<![-a-z])color:\s*VisitedText\s*;/);
+
+    const standalone = ruleBodies(block, 'panux-variant-standalone-[a-z0-9]+(?![:a-z0-9-])').join(
+      '\n',
+    );
+    expect(standalone).toMatch(/text-decoration-line:\s*underline\s*;/);
+
+    // The focus ring's Highlight outline lives in this same block (G2 pins
+    // its exact shape).
+    expect(block).toMatch(/:focus-visible\s*\{[^}]*outline:[^;]*Highlight/);
+  });
+
+  /**
+   * G8 — logical-only: no physical `left`/`right` property or value anywhere
+   * in the compiled stylesheet (a link has no directional geometry of its
+   * own; this catches an accidental `margin-left`/`float: left`/etc. that
+   * would break `dir="rtl"`).
+   *
+   * Mutation-tested: adding `marginLeft: '4px'` to Link.css.ts's `base`
+   * failed the property assertion; adding `float: 'left'` failed the value
+   * assertion.
+   */
+  it("Link's built CSS declares no physical left/right property or value (G8: RTL-safe by construction)", () => {
+    const css = readFileSync(join(outDir, 'link.css'), 'utf-8');
+    const physicalProperties = Array.from(
+      css.matchAll(/(?:^|[\s{;])([a-z-]*(?:left|right)[a-z-]*)\s*:/gm),
+    ).map((match) => match[1]);
+    expect(physicalProperties).toEqual([]);
+    expect(css).not.toMatch(/:\s*(left|right)\s*;/);
+  });
+
+  /**
+   * G9 — `link.js` carries no `"use client"` directive: `Link` has no client-only hooks, state,
+   * or browser APIs, so it stays a Server Component-safe leaf. Built
+   * with `preserveDirectivesPlugin` active (see this build's `beforeAll`), so
+   * this is not vacuous.
+   *
+   * Mutation-tested: adding `'use client';` as the first line of Link.tsx
+   * made this fail (`link.js` then opened with the directive), then reverted.
+   */
+  it('link.js carries no "use client" directive (Link stays RSC-safe — no client-only hooks or browser APIs) (G9)', () => {
+    const js = readFileSync(join(outDir, 'link.js'), 'utf-8');
     expect(js).not.toMatch(/^["']use client["']/);
   });
 });

@@ -79,6 +79,27 @@ describe('@panux-ui/tokens', () => {
     });
   });
 
+  // --- Phase 2 Typography `Link` pass addition — `font.underlineOffset`
+  // (nested under `font`, sibling of letterSpacing, NOT top-level like
+  // borderWidth/measure: it is a property of the text itself). ---
+
+  it('exposes font.underlineOffset.normal as a CSS var reference (nested under font, not top-level)', () => {
+    const value = staticVars.font.underlineOffset.normal;
+    expect(typeof value).toBe('string');
+    expect(value).toContain('var(');
+    expect((staticVars as Record<string, unknown>).underlineOffset).toBeUndefined();
+  });
+
+  it('emits font.underlineOffset.normal as exactly var(--panux-font-underlineoffset-normal)', () => {
+    // Pinned as a fact because `Link.css.ts`'s real-build guard and
+    // consumers' `className` snippets both reference this literal name.
+    expect(staticVars.font.underlineOffset.normal).toBe('var(--panux-font-underlineoffset-normal)');
+  });
+
+  it('pins the underlineOffset primitive value (em-based so it scales with the font size)', () => {
+    expect(primitiveScale.underlineOffset).toEqual({ normal: '0.15em' });
+  });
+
   // Regression pin — the *raw primitive* values (not the generated var()
   // references) for every pre-existing fontSize/lineHeight step, so a future
   // edit can't silently revalue one while adding something new nearby.
@@ -147,5 +168,15 @@ describe('@panux-ui/tokens — cross-contract CSS variable name uniqueness', () 
     const collisions = staticVarNames.filter((name) => seen.has(name));
 
     expect(collisions).toEqual([]);
+  });
+
+  // Names the `font.underlineOffset` addition specifically (Phase 2
+  // Typography `Link` pass): its generated name must appear in the
+  // staticVars walk (so the generic guard above really covers it) and in no
+  // colorVars name.
+  it('covers --panux-font-underlineoffset-normal in the walk and finds it in no colorVars name', () => {
+    const name = '--panux-font-underlineoffset-normal';
+    expect(collectVarNames(staticVars)).toContain(name);
+    expect(collectVarNames(colorVars)).not.toContain(name);
   });
 });

@@ -14,6 +14,7 @@ import {
   radii,
   shadows,
   space,
+  underlineOffset,
   zIndex,
 } from '../primitives/scale';
 
@@ -21,8 +22,9 @@ import {
  * Mode-independent tokens (same in light/dark/contrast) — applied once to
  * `.panux-ui-theme` rather than per `data-theme`, unlike colorVars.css.ts.
  *
- * `font.letterSpacing` nests under `font` — sibling of `size`/`weight`/
- * `lineHeight` — since it's a font property.
+ * `font.letterSpacing` and `font.underlineOffset` nest under `font` —
+ * siblings of `size`/`weight`/`lineHeight` — since both are properties of
+ * the text itself.
  *
  * `measure` is top-level, deliberately NOT nested under `font` — it's a
  * layout max-width (readable line length), not a font property, even though
@@ -41,8 +43,7 @@ import {
  * `borderWidth` is also top-level, deliberately NOT nested under `font`,
  * same split as `measure` above — a border/underline width is geometry, not
  * a font property. See `primitives/scale.ts`'s comment on `borderWidth` for
- * why it was added (closing two self-flagged placeholders in
- * `packages/react/src/styles/typography.css.ts`).
+ * why it was added and which consumers read it.
  */
 export const staticVars = createGlobalTheme('.panux-ui-theme', {
   space,
@@ -57,6 +58,7 @@ export const staticVars = createGlobalTheme('.panux-ui-theme', {
     weight: fontWeight,
     lineHeight,
     letterSpacing,
+    underlineOffset,
   },
   measure,
   focusRing,
