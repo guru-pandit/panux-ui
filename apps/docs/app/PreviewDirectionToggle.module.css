@@ -1,0 +1,55 @@
+/*
+ * Docs "RTL previews" toggle — one native <button aria-pressed>. The pressed
+ * state is signalled by more than colour (WCAG 1.4.1): a leading check glyph
+ * and a heavier border. Both are shape, not colour, so they survive
+ * forced-colors mode, where the author backgrounds below are replaced by
+ * system colours (the `forced-colors` block re-asserts the pressed cue with
+ * Highlight/HighlightText so it stays distinguishable there too).
+ *
+ * Self-contained opaque background and an explicit foreground: this renders
+ * in Fumadocs' sidebar footer, whose own surface is themed by Fumadocs'
+ * `--color-fd-*` palette, not `--panux-*`. `--panux-fg-default` is
+ * contrast-proven only against the `--panux-bg-*` family, so the button
+ * supplies its own `--panux-bg-subtle` rather than trusting the surface
+ * behind it.
+ */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--panux-space-1);
+  min-height: 28px;
+  padding: 0 var(--panux-space-2);
+  font-size: var(--panux-font-size-xs);
+  font-weight: var(--panux-font-weight-medium);
+  line-height: 1;
+  color: var(--panux-fg-default);
+  background-color: var(--panux-bg-subtle);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+  cursor: pointer;
+}
+
+.toggle[aria-pressed='true'] {
+  /* 2px total width swap done via box-shadow so the layout does not shift. */
+  box-shadow: inset 0 0 0 1px currentColor;
+  border-color: currentColor;
+  background-color: var(--panux-accent-bg);
+  color: var(--panux-accent-text);
+}
+
+.toggle[aria-pressed='true']::before {
+  content: '\2713';
+}
+
+.toggle:focus-visible {
+  outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  outline-offset: var(--panux-focusring-offset);
+}
+
+@media (forced-colors: active) {
+  .toggle[aria-pressed='true'] {
+    background-color: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

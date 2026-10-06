@@ -2,7 +2,9 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { highlightCode, type HighlightLang } from '../../lib/highlight';
+import { usePreviewDirection } from '../previewDirection';
 import { useDemoSource } from './DemoSourceProvider';
+import styles from './Example.module.css';
 
 const tabButtonStyle = (active: boolean): CSSProperties => ({
   padding: '8px 14px',
@@ -27,6 +29,13 @@ const tabButtonStyle = (active: boolean): CSSProperties => ({
  * delivered via `DemoSourceProvider`/`useDemoSource()`, so it is
  * structurally impossible for the Code tab to drift from what the Preview
  * tab renders. See `.claude/context/docs-page-pattern.md` §4.
+ *
+ * The preview pane follows the docs "RTL preview" toggle (`dir` from
+ * `usePreviewDirection()`, plus `data-docs-preview-pane` for the pre-hydration
+ * CSS bridge). The toolbar and the Code panel are SIBLINGS of the pane, never
+ * descendants, and carry an explicit `dir="ltr"`: source code and the tab
+ * controls never flip. The root sets the Panux foreground so previews inherit
+ * a colour that is contrast-proven against `--panux-bg-canvas`.
  */
 export function Example({
   lang = 'tsx',
@@ -37,6 +46,7 @@ export function Example({
   children: ReactNode;
 }) {
   const source = useDemoSource();
+  const direction = usePreviewDirection();
   const [tab, setTab] = useState<'preview' | 'code'>('preview');
   const [copied, setCopied] = useState(false);
   const [html, setHtml] = useState<string | null>(null);
@@ -73,7 +83,7 @@ export function Example({
       // every Heading/Text recipe variant (size/weight/color) rendered
       // inside a doc page's live preview — every value looked identical
       // regardless of which variant was passed.
-      className="not-prose"
+      className={`not-prose ${styles.root}`}
       style={{
         border: '1px solid var(--panux-border-default)',
         borderRadius: 'var(--panux-radius-md)',
@@ -83,6 +93,7 @@ export function Example({
       }}
     >
       <div
+        dir="ltr"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -119,6 +130,8 @@ export function Example({
       </div>
       {tab === 'preview' ? (
         <div
+          dir={direction}
+          data-docs-preview-pane=""
           style={{
             padding: 24,
             display: 'flex',
@@ -135,7 +148,7 @@ export function Example({
         // should only happen if a demo's build-time extraction was skipped
         // (see scripts/generate-demo-source.mjs), which the generator itself
         // treats as a hard build error — this is the runtime backstop.
-        <p role="alert" style={{ margin: 0, padding: 16, fontSize: 13, color: 'var(--panux-danger-text)' }}>
+        <p role="alert" dir="ltr" style={{ margin: 0, padding: 16, fontSize: 13, color: 'var(--panux-danger-text)' }}>
           No source available for this example. Run{' '}
           <code>node scripts/generate-demo-source.mjs</code> from <code>apps/docs</code>.
         </p>
@@ -143,12 +156,25 @@ export function Example({
         // `html` is Shiki's own sanitized output for a build-time-extracted
         // source string (see scripts/generate-demo-source.mjs) — never
         // consumer/user input. See .claude/context/security-baseline.md.
+        // Scrollable, so it must be keyboard-reachable (axe
+        // `scrollable-region-focusable`); a labelled group, not a landmark,
+        // since every Example on a page would otherwise need a unique name.
         <div
+          dir="ltr"
+          tabIndex={0}
+          role="group"
+          aria-label="Source code"
+          className={styles.code}
           style={{ margin: 0, padding: 16, overflow: 'auto', fontSize: 13 }}
           dangerouslySetInnerHTML={{ __html: html }}
         />
       ) : (
         <pre
+          dir="ltr"
+          tabIndex={0}
+          role="group"
+          aria-label="Source code"
+          className={styles.code}
           style={{
             margin: 0,
             padding: 16,

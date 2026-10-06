@@ -23,6 +23,8 @@
 
 The no-FOUC theme switch is handled by a small Server Component that renders a synchronous inline `<script>` tag (not a client component) setting `data-theme` on `<html>` before paint, reading `localStorage` and `prefers-color-scheme`. Because vanilla-extract's output is static CSS linked via `<link>`/inlined at build time — not JS-applied styles — style application itself requires zero client JavaScript. Only *interactive* component state (open/closed, focus, selection) requires a client boundary, never style application.
 
+> **Note (2026-10-04, as built):** the script is the exported `ThemeScript` from `@panux-ui/react`; it sets `data-theme` on its **parent element** (the `ThemeProvider` wrapper, via `document.currentScript.parentElement`), not on `<html>` as written above. The docs site (`apps/docs`) additionally runs `next-themes` through Fumadocs' `RootProvider`, sharing the same `panux-ui-theme` storage key and OS-preference fallback (`apps/docs/app/docsTheme.ts`), so both pre-paint scripts agree for valid, missing and `system` values (a tampered value is the exception; `docsTheme.ts` records the difference); the docs `<html>` carries the mode as a class (`light | dark | contrast`) for Fumadocs' chrome.
+
 ## 3. Theming Approach
 
 **Decision:** `data-theme="light | dark | contrast"` on the `.panux-ui-theme` root class. Each mode is a vanilla-extract `createTheme()` class layered with `globalStyle` selectors keyed off the attribute (e.g. `:root[data-theme="dark"] &`), so the three themes coexist in one stylesheet and switching is a single attribute write with no re-render, re-fetch, or class-list rewrite of every element.

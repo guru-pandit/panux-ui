@@ -1244,10 +1244,10 @@ export function HighlightAsAnotherElementExample() {
             Highlight itself renders (its own `as="p"`) — Highlight paints no
             color of its own by design (every pixel comes from the Mark
             elements it generates), so without a token-bearing ancestor this
-            line would fall back to the raw HTML default text color, which
-            reads fine in light mode but is nearly invisible against the
-            dark-theme demo frame. Nesting a plain `<Text as="p">` around it
-            isn't an option here — that would double-nest two `<p>` elements. */}
+            line would only get whatever foreground `Example` supplies, not
+            Text's own size/colour tokens. Nesting a plain `<Text as="p">`
+            around it isn't an option here — that would double-nest two
+            `<p>` elements. */}
         <Text asChild size="sm">
           <Highlight as="p" query="container">
             Rendered with as=&quot;p&quot;: Panux is the container for your interface.
@@ -1366,12 +1366,10 @@ function ContainerSwatch({ children }: { children: React.ReactNode }) {
       style={{
         background: 'var(--panux-accent-bg)',
         // Explicit pairing for `--panux-accent-bg` (status.accent[2]) rather
-        // than inheriting ambient text color — the accent/text pair is the
-        // one packages/tokens actually designed together (see
-        // colorVars.css.ts's `accent.text: status.accent[10]`, also used by
-        // PageHeaderControls' beta badge). Without this, the swatch inherits
-        // whatever unsynced color sits above it in the DOM (see
-        // app/layout.tsx's "Two theme systems" comment).
+        // than inheriting the ambient text color — `accent.bg` is only
+        // contrast-proven against `accent.text` (status.accent[10], also used
+        // by PageHeaderControls' beta badge), not against the `--panux-fg-*`
+        // family that `Example` supplies to previews.
         color: 'var(--panux-accent-text)',
         border: '1px dashed var(--panux-accent-border)',
         padding: 12,
@@ -1414,8 +1412,8 @@ export function ContainerGuttersExample() {
         <Stack gap="sm">
           {/* Same explicit accent-bg/accent-text pairing as ContainerSwatch
               above — see that function's comment; this is a separate inline
-              swatch, not a ContainerSwatch instance, so it needs the same
-              fix applied directly rather than inherited. */}
+              swatch, not a ContainerSwatch instance, so it carries the pair
+              itself. */}
           <div style={{ background: 'var(--panux-accent-bg)', color: 'var(--panux-accent-text)', padding: 8, fontSize: 13 }}>
             Regular content sits inside the gutter (space.4 inline padding).
           </div>
@@ -1475,7 +1473,7 @@ export function ContainerStylingExample() {
 export function ContainerCompositionExample() {
   return (
     <Example>
-      <Box as="main" style={{ width: '100%', background: 'var(--panux-bg-subtle)' }}>
+      <Box as="section" style={{ width: '100%', background: 'var(--panux-bg-subtle)' }}>
         <Container size="sm" style={{ paddingTop: 16, paddingBottom: 16 }}>
           <Stack gap="sm">
             <Heading level={2} size="md">

@@ -1,8 +1,9 @@
 'use client';
 
 import { useTheme } from '@panux-ui/react';
-import { colorVars } from '@panux-ui/tokens';
 import type { ThemeMode } from '@panux-ui/tokens';
+import { useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
+import styles from './ThemeSwitcher.module.css';
 
 const MODES: { value: ThemeMode; label: string; icon: string }[] = [
   { value: 'light', label: 'Light', icon: '☀' },
@@ -10,61 +11,83 @@ const MODES: { value: ThemeMode; label: string; icon: string }[] = [
   { value: 'contrast', label: 'Contrast', icon: '◐' },
 ];
 
+const subscribeNever = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 /**
- * PROMPT.md's "one theme switcher re-themes all examples in place" — this
- * drives `@panux-ui/react`'s `ThemeProvider` directly (the actual
- * `--panux-*` tokens every component example/playground on the page
- * reads). Fumadocs' own chrome (sidebar/nav background) is intentionally
- * NOT wired to this — its `themeSwitch` is disabled in app/docs/layout.tsx
- * to avoid a second, unrelated toggle. Full unification is tracked as
- * follow-up — see app/layout.tsx's comment.
+ * The docs site's one theme switcher. `useTheme()` here is Panux's, but the
+ * `ThemeProvider` behind it is controlled from `next-themes` by
+ * `DocsThemeBridge`, so `setTheme` re-themes the docs chrome and every
+ * example in place, and persists under the shared `panux-ui-theme` key.
  *
- * Self-contained opaque background (not transparent) is deliberate: this
- * renders inside Fumadocs' nav, whose background color is independent of
- * `--panux-*` (the two theme systems aren't unified yet) — a transparent
- * background here previously made unselected buttons invisible whenever
- * Fumadocs' chrome happened to be dark.
+ * Implements the WAI-ARIA APG radio group: roving tabindex (only the checked
+ * radio is a tab stop), Arrow keys move focus and select, Home/End jump to
+ * the first/last. Pass it through `DocsLayout`'s `themeSwitch.component`
+ * (it is also rendered directly on the home page, `app/page.tsx`).
+ *
+ * Hydration: the server cannot know the stored mode, so the server render and
+ * the hydration render both show nothing checked (a `useSyncExternalStore`
+ * flag flips after hydration), then it re-renders with the real value. This
+ * keeps `aria-checked` identical across the two renders.
  */
 export function ThemeSwitcher() {
   const { theme, setTheme } = useTheme();
+  const hydrated = useSyncExternalStore(subscribeNever, getClientSnapshot, getServerSnapshot);
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const checkedIndex = hydrated ? MODES.findIndex((mode) => mode.value === theme) : -1;
+  // Roving tabindex: the checked radio, or the first one when none is checked.
+  const tabStop = checkedIndex === -1 ? 0 : checkedIndex;
+
+  const select = (index: number) => {
+    const next = (index + MODES.length) % MODES.length;
+    const mode = MODES[next];
+    if (!mode) return;
+    refs.current[next]?.focus();
+    setTheme(mode.value);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        event.preventDefault();
+        select(index + 1);
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        event.preventDefault();
+        select(index - 1);
+        break;
+      case 'Home':
+        event.preventDefault();
+        select(0);
+        break;
+      case 'End':
+        event.preventDefault();
+        select(MODES.length - 1);
+        break;
+    }
+  };
 
   return (
-    <div
-      role="radiogroup"
-      aria-label="Theme"
-      style={{
-        display: 'inline-flex',
-        gap: 2,
-        padding: 2,
-        borderRadius: 8,
-        background: 'var(--panux-bg-subtle)',
-        border: '1px solid var(--panux-border-default)',
-        marginRight: 4,
-      }}
-    >
-      {MODES.map(({ value, label, icon }) => (
+    <div role="radiogroup" aria-label="Theme" className={styles.group}>
+      {MODES.map(({ value, label, icon }, index) => (
         <button
           key={value}
+          ref={(node) => {
+            refs.current[index] = node;
+          }}
           type="button"
           role="radio"
-          aria-checked={theme === value}
+          className={styles.radio}
+          aria-checked={checkedIndex === index}
           aria-label={label}
           title={label}
+          tabIndex={tabStop === index ? 0 : -1}
           onClick={() => setTheme(value)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 28,
-            height: 28,
-            borderRadius: 6,
-            border: 'none',
-            background: theme === value ? 'var(--panux-accent-solid)' : 'transparent',
-            color: theme === value ? colorVars.fg.onAccent : 'var(--panux-fg-default)',
-            cursor: 'pointer',
-            fontSize: 14,
-            lineHeight: 1,
-          }}
+          onKeyDown={(event) => onKeyDown(event, index)}
         >
           <span aria-hidden="true">{icon}</span>
         </button>

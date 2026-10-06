@@ -1,0 +1,15 @@
+/*
+ * Pre-hydration bridge for the docs "RTL preview" toggle. The inline script
+ * in PreviewDirectionScript.tsx sets html[data-docs-preview-dir=rtl] before
+ * paint when the stored choice is RTL; until React hydrates and
+ * `usePreviewDirection()` puts `dir="rtl"` on the pane itself, this rule is
+ * what makes the Example preview panes right-to-left (a CSS `direction`
+ * declaration wins over the `dir` presentational hint the server rendered).
+ *
+ * Scoped to `[data-docs-preview-pane]` only — never the docs chrome, never
+ * `<html dir>`, and never an Example's Code panel (a sibling of the pane,
+ * not a descendant, which also carries an explicit `dir="ltr"`).
+ */
+html[data-docs-preview-dir='rtl'] [data-docs-preview-pane] {
+  direction: rtl;
+}

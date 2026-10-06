@@ -1,6 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setPreviewDirection } from '../previewDirection';
 import { highlightCode } from '../../lib/highlight';
 import { DemoSourceProvider } from './DemoSourceProvider';
 import { Example } from './Example';
@@ -119,5 +122,145 @@ describe('Example', () => {
       </Example>,
     );
     expect(screen.getByRole('button', { name: 'Copy' })).toBeDisabled();
+  });
+
+  describe('RTL preview toggle', () => {
+    afterEach(() => {
+      setPreviewDirection('ltr');
+      window.localStorage.clear();
+    });
+
+    const paneOf = (container: HTMLElement) =>
+      container.querySelector<HTMLElement>('[data-docs-preview-pane]');
+
+    it('renders the preview pane left-to-right by default', () => {
+      const { container } = render(
+        <DemoSourceProvider source="x">
+          <Example>
+            <span>live</span>
+          </Example>
+        </DemoSourceProvider>,
+      );
+      expect(paneOf(container)).toHaveAttribute('dir', 'ltr');
+    });
+
+    it('puts dir="rtl" on the preview pane only when the toggle store is rtl, and the toolbar stays ltr', () => {
+      setPreviewDirection('rtl');
+      const { container } = render(
+        <DemoSourceProvider source="x">
+          <Example>
+            <span>live</span>
+          </Example>
+        </DemoSourceProvider>,
+      );
+      const pane = paneOf(container)!;
+      expect(pane).toHaveAttribute('dir', 'rtl');
+      expect(within(pane).getByText('live')).toBeInTheDocument();
+      const toolbar = screen.getByRole('button', { name: 'Preview' }).closest('[dir]')!;
+      expect(toolbar).toHaveAttribute('dir', 'ltr');
+      expect(pane.contains(toolbar)).toBe(false);
+    });
+
+    it('never puts dir on the Example root: only the pane follows the toggle', () => {
+      setPreviewDirection('rtl');
+      const { container } = render(
+        <DemoSourceProvider source="x">
+          <Example>
+            <span>live</span>
+          </Example>
+        </DemoSourceProvider>,
+      );
+      const root = container.firstElementChild!;
+      expect(root).not.toHaveAttribute('dir');
+      // exactly one element in the whole block is right-to-left: the pane
+      expect(container.querySelectorAll('[dir="rtl"]')).toHaveLength(1);
+      expect(paneOf(container)).toHaveAttribute('dir', 'rtl');
+    });
+
+    it('keeps the "No source available" alert left-to-right when the toggle is rtl', async () => {
+      setPreviewDirection('rtl');
+      const user = userEvent.setup();
+      render(
+        <Example>
+          <span>live</span>
+        </Example>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Code' }));
+      expect(screen.getByRole('alert')).toHaveAttribute('dir', 'ltr');
+    });
+
+    it('updates a mounted pane when the direction changes', () => {
+      const { container } = render(
+        <DemoSourceProvider source="x">
+          <Example>
+            <span>live</span>
+          </Example>
+        </DemoSourceProvider>,
+      );
+      act(() => setPreviewDirection('rtl'));
+      expect(paneOf(container)).toHaveAttribute('dir', 'rtl');
+    });
+
+    it('keeps the Code panel left-to-right, outside the pane, even when the toggle is rtl', async () => {
+      setPreviewDirection('rtl');
+      const user = userEvent.setup();
+      const { container } = render(
+        <DemoSourceProvider source="<b>code</b>">
+          <Example>
+            <span>live</span>
+          </Example>
+        </DemoSourceProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Code' }));
+      await waitFor(() => {
+        expect(screen.getByText('<b>code</b>')).toBeInTheDocument();
+      });
+      expect(paneOf(container)).toBeNull();
+      const panel = screen.getByRole('group', { name: 'Source code' });
+      expect(panel).toHaveAttribute('dir', 'ltr');
+      expect(panel).toHaveAttribute('tabindex', '0');
+    });
+
+    it('keeps the fallback <pre> left-to-right and keyboard-reachable', async () => {
+      setPreviewDirection('rtl');
+      vi.mocked(highlightCode).mockImplementationOnce(() => new Promise(() => {}));
+      const user = userEvent.setup();
+      render(
+        <DemoSourceProvider source="<i>raw</i>">
+          <Example>
+            <span>live</span>
+          </Example>
+        </DemoSourceProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Code' }));
+      const pre = screen.getByText('<i>raw</i>').closest('pre')!;
+      expect(pre).toHaveAttribute('dir', 'ltr');
+      expect(pre).toHaveAttribute('tabindex', '0');
+    });
+
+    it('hydrates an rtl-stored preference without a hydration error (server renders ltr, then re-renders rtl)', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      window.localStorage.setItem('panux-docs-preview-dir', 'rtl');
+      setPreviewDirection('rtl');
+      const tree = (
+        <DemoSourceProvider source="x">
+          <Example>
+            <span>live</span>
+          </Example>
+        </DemoSourceProvider>
+      );
+      const html = renderToString(tree);
+      expect(html).toContain('dir="ltr"');
+      const host = document.createElement('div');
+      host.innerHTML = html;
+      document.body.appendChild(host);
+      await act(async () => {
+        hydrateRoot(host, tree);
+      });
+      expect(error).not.toHaveBeenCalled();
+      expect(paneOf(host)).toHaveAttribute('dir', 'rtl');
+      host.remove();
+      error.mockRestore();
+    });
   });
 });

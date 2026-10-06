@@ -265,9 +265,11 @@ export function LinkRightToLeftExample() {
   return (
     <Example>
       <Stack gap="md" style={{ width: '100%' }}>
-        <Text as="p" size="sm">
-          Left to right: read the <Link href="/docs/components/link">migration guide</Link> first.
-        </Text>
+        <div dir="ltr" lang="en">
+          <Text as="p" size="sm">
+            Left to right: read the <Link href="/docs/components/link">migration guide</Link> first.
+          </Text>
+        </div>
         <div dir="rtl" lang="ar">
           <Text as="p" size="sm">
             من اليمين إلى اليسار: اقرأ <Link href="/docs/components/link">دليل الترحيل</Link> أولاً.

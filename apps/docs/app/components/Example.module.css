@@ -1,0 +1,20 @@
+/*
+ * `Example` block (see Example.tsx).
+ *
+ * `.root` sets the Panux foreground so live previews inherit a colour that is
+ * contrast-proven against the block's own `--panux-bg-canvas` surface, rather
+ * than the surrounding Fumadocs article colour (the theme sync aligns the mode
+ * of Fumadocs and Panux, not their palettes).
+ *
+ * `.code` is the keyboard-reachable scroller around the source (the Code
+ * panel's highlighted markup and its fallback <pre>): it needs a visible
+ * focus indicator, which inline styles cannot express.
+ */
+.root {
+  color: var(--panux-fg-default);
+}
+
+.code:focus-visible {
+  outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  outline-offset: calc(var(--panux-focusring-width) * -1);
+}

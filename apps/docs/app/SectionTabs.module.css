@@ -1,0 +1,70 @@
+/*
+ * Docs section tabs (see SectionTabs.tsx). Placed in the DocsLayout grid's
+ * `main` area, the same cell the article occupies, so it keeps its natural
+ * height at the top (`align-self: start`) while `fumadocs-theme.css` reserves
+ * that height at the top of the article. Colours come from Fumadocs'
+ * `--color-fd-*` palette because the row sits on Fumadocs' page surface; the
+ * active tab is marked by a 2px underline AND the primary colour (not colour
+ * alone), and `aria-current="page"` carries it for assistive tech.
+ */
+.nav {
+  grid-area: main;
+  align-self: start;
+  z-index: 10;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 1.5rem;
+  overflow: auto;
+  padding: 0.75rem 1.5rem 0;
+  background-color: var(--color-fd-background);
+  border-bottom: 1px solid var(--color-fd-border);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--color-fd-muted-foreground);
+  border-bottom: 2px solid transparent;
+  transition: color 150ms;
+}
+
+.tab:hover {
+  color: var(--color-fd-accent-foreground);
+}
+
+.tab[aria-current='page'] {
+  color: var(--color-fd-primary);
+  border-bottom-color: var(--color-fd-primary);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1280px) {
+  .nav {
+    padding-inline: 2rem;
+  }
+}
+
+/* Below md Fumadocs shows no tab strip either (the sidebar drawer carries navigation). */
+@media (max-width: 767px) {
+  .nav {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}

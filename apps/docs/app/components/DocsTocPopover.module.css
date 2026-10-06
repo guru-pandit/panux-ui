@@ -1,0 +1,17 @@
+/*
+ * Layout-neutral wrapper (see DocsTocPopover.tsx): `display: contents` removes
+ * the nav's own box, so the Fumadocs popover keeps being the grid item in the
+ * `toc-popover` area and keeps its own sticky positioning. The landmark
+ * semantics stay on the element. Fumadocs hides the popover from `xl` up (the
+ * desktop rail takes over); the wrapper is hidden at the same breakpoint so the
+ * two "On this page" navigation landmarks are never both exposed.
+ */
+.nav {
+  display: contents;
+}
+
+@media (min-width: 1280px) {
+  .nav {
+    display: none;
+  }
+}

@@ -78,7 +78,7 @@ The same inheritance holds inside [`Heading`](/docs/components/heading). `level`
 
 ### Right-to-Left
 
-`Link`'s CSS declares no physical (`left`/`right`) properties, so nothing in it needs to flip. The underline and focus ring follow the text under `dir="rtl"`. The second row sets `dir="rtl"` on a local wrapper.
+`Link`'s CSS declares no physical (`left`/`right`) properties, so nothing in it needs to flip. The underline and focus ring follow the text under `dir="rtl"`. Both rows pin their own direction (`dir="ltr"` and `dir="rtl"` on local wrappers), so this demo reads the same whichever way the page's **RTL** preview toggle is set. Use that toggle to see every other example in this page's previews flip to right-to-left.
 
 <LinkRightToLeftExample />
 

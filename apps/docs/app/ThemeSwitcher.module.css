@@ -1,0 +1,56 @@
+/*
+ * Docs theme switcher (a radiogroup of three native buttons). Self-contained
+ * opaque background and an explicit foreground: it renders in Fumadocs'
+ * sidebar footer / drawer header, whose own surface is Fumadocs' palette, not
+ * `--panux-*`. The theme sync (DocsThemeBridge) aligns the MODE of both, not
+ * their palettes, and `--panux-fg-*` is contrast-proven only against the
+ * `--panux-bg-*` family, so the group supplies its own `--panux-bg-subtle`.
+ *
+ * The selected radio is signalled by more than colour (WCAG 1.4.1): a solid
+ * accent fill plus an inset ring, and in forced-colors mode
+ * Highlight/HighlightText.
+ */
+.group {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  margin-inline-end: 4px;
+  border-radius: var(--panux-radius-md);
+  background: var(--panux-bg-subtle);
+  border: 1px solid var(--panux-border-default);
+}
+
+.radio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--panux-radius-sm);
+  background: transparent;
+  color: var(--panux-fg-default);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.radio[aria-checked='true'] {
+  background: var(--panux-accent-solid);
+  color: var(--panux-fg-onaccent);
+  box-shadow: inset 0 0 0 1px var(--panux-fg-onaccent);
+}
+
+.radio:focus-visible {
+  outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  outline-offset: var(--panux-focusring-offset);
+}
+
+@media (forced-colors: active) {
+  .radio[aria-checked='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

@@ -4,7 +4,9 @@ import { findNeighbour } from 'fumadocs-core/page-tree';
 import { notFound } from 'next/navigation';
 import { demoComponents } from '../../../.generated/demo-components';
 import { ComponentsIndex } from '../../components/ComponentsIndex';
+import { DocsTocPopover } from '../../components/DocsTocPopover';
 import { PageHeaderControls } from '../../components/PageHeaderControls';
+import { DocsTable, createDocsPre } from '../../components/mdxElements';
 import { PropsTable } from '../../components/PropsTable';
 import { source } from '../../../lib/source';
 
@@ -15,8 +17,10 @@ import { source } from '../../../lib/source';
 // from its own real JSX at build time instead, so there's no longer a
 // second place that can drift from ComponentDemos.tsx as new demos are
 // added — see .claude/context/docs-page-pattern.md §4.
-const mdxComponents = {
+const staticMdxComponents = {
   ...defaultMdxComponents,
+  // Keyboard-reachable table scroller — see components/mdxElements.tsx.
+  table: DocsTable,
   PropsTable,
   ComponentsIndex,
   ...demoComponents,
@@ -32,10 +36,27 @@ export default async function Page({ params }: PageProps) {
   if (!page) notFound();
 
   const MDXContent = page.data.body;
+  // Per-render mapping: `pre` numbers this page's code blocks from 1 so each
+  // scrollable code region gets a unique accessible name (mdxElements.tsx).
+  const mdxComponents = { ...staticMdxComponents, pre: createDocsPre() };
   const { previous, next } = findNeighbour(source.pageTree, page.url);
 
   return (
-    <DocsPage toc={page.data.toc} footer={{ items: { previous, next } }}>
+    <DocsPage
+      toc={page.data.toc}
+      footer={{ items: { previous, next } }}
+      // Landmarks (docs-page-pattern.md §1): the article is the page's one
+      // `main` (the default container is an <article> with no <main> above
+      // it). The desktop TOC rail is a navigation landmark named by its own
+      // visible "On this page" heading (`id="toc-title"`). The mobile popover
+      // is wrapped in a real <nav> (components/DocsTocPopover.tsx) so its
+      // <header> stops being a banner; a `role="navigation"` on Fumadocs'
+      // popover container does not do that. app/fumadocsContract.test.ts
+      // guards each hook.
+      role="main"
+      tableOfContent={{ container: { role: 'navigation', 'aria-labelledby': 'toc-title' } }}
+      tableOfContentPopover={{ component: <DocsTocPopover /> }}
+    >
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <PageHeaderControls

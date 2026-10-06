@@ -125,19 +125,14 @@
   color: var(--panux-fg-muted);
   font-size: var(--panux-font-size-sm);
   padding: var(--panux-space-6) 0;
-  /* Explicit background rather than inheriting the ambient container's —
-     this element renders directly inside Fumadocs' DocsPage, whose own
-     `bg-fd-background` is not wired to this project's ThemeProvider (see
-     app/layout.tsx's "Two theme systems" comment). `--panux-fg-muted` is
-     only contrast-verified against `--panux-bg-canvas` (see
-     packages/tokens/src/primitives/colors.test.ts), so this element must
-     supply that exact background itself instead of trusting Fumadocs'
-     unsynced one underneath it. Same fix as PageHeaderControls.module.css's
-     `.link` — this is the third symptom location of the same structural gap
-     (PageHeaderControls, ContainerSwatch/ContainerGuttersExample, and now
-     this dark+empty-search state); deliberately scoped to this component,
-     not a fix to the ambient theme wiring — see .claude/PROGRESS.md's
-     carried open items. */
+  /* Explicit background, kept on purpose: the theme sync (DocsThemeBridge)
+     aligns the MODE of Fumadocs' chrome and Panux's tokens, not their
+     palettes — the page surface behind this element is still Fumadocs'
+     `bg-fd-background`, not `--panux-bg-canvas`. `--panux-fg-muted` is only
+     contrast-proven against the `--panux-bg-*` family (see
+     packages/tokens/src/primitives/colors.test.ts), so this element supplies
+     that exact background itself. Same reason as PageHeaderControls'
+     `.link` and ComponentDemos' ContainerSwatch/ContainerGuttersExample. */
   background-color: var(--panux-bg-canvas);
 }
 

@@ -1,6 +1,8 @@
 import { DocsLayout } from 'fumadocs-ui/layouts/docs';
 import type { ReactNode } from 'react';
 import { source } from '../../lib/source';
+import { PreviewDirectionToggle } from '../PreviewDirectionToggle';
+import { SectionTabs } from '../SectionTabs';
 import { ThemeSwitcher } from '../ThemeSwitcher';
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -8,10 +10,21 @@ export default function Layout({ children }: { children: ReactNode }) {
     <DocsLayout
       tree={source.pageTree}
       nav={{ title: <span style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>Panux UI</span> }}
-      // Swaps Fumadocs' own theme switch (next-themes, unrelated to
-      // @panux-ui/react's ThemeProvider) for ours, in the same top-right
-      // navbar slot — see app/ThemeSwitcher.tsx.
-      themeSwitch={{ component: <ThemeSwitcher /> }}
+      // Replaces Fumadocs' own theme switch, which is never rendered, with ours
+      // (see app/ThemeSwitcher.tsx). Ours writes the same next-themes state
+      // (see app/DocsThemeBridge.tsx), and offers no "system" option.
+      // DocsLayout's own header is `md:hidden`, so this slot renders in the
+      // sidebar footer on desktop and the drawer header on mobile — there is
+      // no top-right navbar. The RTL toggle sits beside the switcher: it flips
+      // only the Example preview panes (see app/PreviewDirectionToggle.tsx).
+      themeSwitch={{
+        component: (
+          <>
+            <ThemeSwitcher />
+            <PreviewDirectionToggle />
+          </>
+        ),
+      }}
       // Tab row (Get Started · Components · Styling · Theming) intentionally
       // NOT hardcoded here — `tabs` is left unset so DocsLayout falls back to
       // its own `getLayoutTabs(tree)` derivation (verified by reading
@@ -23,15 +36,17 @@ export default function Layout({ children }: { children: ReactNode }) {
       // .claude/context/architecture.md. Don't hand-list tabs here; add a
       // new tab by adding a new `root: true` folder instead.
       //
-      // tabMode MUST be explicit: fumadocs-ui's DocsLayout only renders the
-      // horizontal LayoutTabs strip when tabMode === 'top' (verified by
-      // reading dist/layouts/docs/client.js:
-      // `tabMode === "top" && tabs.length > 0 && jsx(LayoutTabs, ...)`).
-      // The default is 'auto', which discards the computed tabs and shows
-      // them only as a sidebar dropdown — never as the top nav row that
-      // docs-page-pattern.md §1 requires.
+      // tabMode is kept explicit as 'top'. `useDocsLayout().props.tabs` is
+      // filled whenever `tabs !== false`, whatever the mode (verified by
+      // reading fumadocs-ui's dist/layouts/docs/index.js and client.js), so
+      // the mode is not what feeds <SectionTabs />. What it decides is the
+      // rendering: 'top' renders Fumadocs' own LayoutTabs strip (un-landmarked,
+      // hidden in app/fumadocs-theme.css and replaced by <SectionTabs />, a
+      // labelled <nav> over the same tabs), while the default 'auto' would
+      // instead add a second tab switcher as a dropdown in the desktop sidebar.
       tabMode="top"
     >
+      <SectionTabs />
       {children}
     </DocsLayout>
   );

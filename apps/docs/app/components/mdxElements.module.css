@@ -1,0 +1,9 @@
+/*
+ * Focus ring for the keyboard-reachable table scroller (see mdxElements.tsx).
+ * Fumadocs' stylesheet is precompiled, so its own focus-ring utilities are
+ * not available to this app's classes.
+ */
+.scroller:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: -2px;
+}

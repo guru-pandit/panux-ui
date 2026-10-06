@@ -1,4 +1,3 @@
-import { ThemeProvider } from '@panux-ui/react';
 import '@panux-ui/tokens/styles.css';
 // @panux-ui/react's own compiled recipe CSS (Box/Center/Container/Stack/
 // Heading/Text/AspectRatio's .css.ts variants) — package.json never exposed
@@ -12,7 +11,11 @@ import type { Metadata } from 'next';
 import { RootProvider } from 'fumadocs-ui/provider/next';
 import 'fumadocs-ui/style.css';
 import type { ReactNode } from 'react';
+import { DocsThemeBridge } from './DocsThemeBridge';
+import { rootProviderTheme } from './docsTheme';
 import './fumadocs-theme.css';
+import './preview-direction.css';
+import { PreviewDirectionScript } from './PreviewDirectionScript';
 import './shiki.css';
 
 export const metadata: Metadata = {
@@ -21,21 +24,29 @@ export const metadata: Metadata = {
 };
 
 /**
- * Two theme systems currently run side by side, not yet unified — a known
- * Phase 4 gap, not an oversight: `ThemeProvider`/`useTheme` (@panux-ui/react)
- * themes the actual component examples via `--panux-*` tokens;
- * Fumadocs' `RootProvider` independently themes its own docs-site chrome
- * (sidebar, nav, search) via next-themes/`.dark`. PROMPT.md's "one theme
- * switcher re-themes everything in place" requirement means these need to
- * be driven from a single source — tracked as follow-up, see apps/docs/README.md.
+ * One theme, two consumers. `next-themes` (active through Fumadocs'
+ * `RootProvider`) is the single source of truth: it stores the mode under
+ * `panux-ui-theme` and puts it on `<html>` as a class (`light | dark |
+ * contrast`) for Fumadocs' chrome. `DocsThemeBridge` then drives
+ * `@panux-ui/react`'s `ThemeProvider` controlled from it, so the `--panux-*`
+ * tokens every example reads follow the same value. Both inline pre-paint
+ * scripts read that one key with the same OS-preference fallback for valid,
+ * missing and `system` values (`docsTheme.ts` records where they differ). See docs/adr/0001-styling-engine-and-rsc-strategy.md §2.
+ *
+ * The docs-only RTL preview toggle is separate state (`previewDirection.ts`):
+ * it flips the Example preview panes and nothing else. Its pre-paint script
+ * sits in `<head>`, ahead of first paint.
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <PreviewDirectionScript />
+      </head>
       <body>
-        <ThemeProvider>
-          <RootProvider>{children}</RootProvider>
-        </ThemeProvider>
+        <RootProvider theme={rootProviderTheme}>
+          <DocsThemeBridge>{children}</DocsThemeBridge>
+        </RootProvider>
       </body>
     </html>
   );

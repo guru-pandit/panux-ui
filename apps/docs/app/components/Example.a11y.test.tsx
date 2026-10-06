@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setPreviewDirection } from '../previewDirection';
 import { DemoSourceProvider } from './DemoSourceProvider';
 import { Example } from './Example';
 
@@ -49,5 +50,38 @@ describe('Example a11y', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Code' }));
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  describe('RTL preview', () => {
+    afterEach(() => {
+      setPreviewDirection('ltr');
+      window.localStorage.clear();
+    });
+
+    it('has zero axe violations in the Preview state with the RTL toggle on', async () => {
+      setPreviewDirection('rtl');
+      const { container } = render(
+        <DemoSourceProvider source="<div>hi</div>">
+          <Example>
+            <button type="button">Click me</button>
+          </Example>
+        </DemoSourceProvider>,
+      );
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('has zero axe violations in the Code state with the RTL toggle on', async () => {
+      setPreviewDirection('rtl');
+      const user = userEvent.setup();
+      const { container } = render(
+        <DemoSourceProvider source="<button>Click me</button>">
+          <Example>
+            <button type="button">Click me</button>
+          </Example>
+        </DemoSourceProvider>,
+      );
+      await user.click(screen.getByRole('button', { name: 'Code' }));
+      expect(await axe(container)).toHaveNoViolations();
+    });
   });
 });
