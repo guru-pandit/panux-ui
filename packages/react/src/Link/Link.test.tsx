@@ -611,8 +611,8 @@ describe('Link — rejected props (compile-time only)', () => {
 
 // Gap tests added by the Phase 3 test review of Link.
 describe('Link — gap tests (test review)', () => {
-  // Regression: Slot's mergeProps lets a child's explicit `rel={undefined}` win over
-  // Link's rel, so Link clones the child with the rel value instead.
+  // Regression: Slot's mergeProps treats a child's explicit `rel={undefined}` as
+  // unset (no clone in Link any more), so Slot keeps the rel Link adds (or Link's own rel).
   it('asChild: a child that declares `rel={undefined}` alongside target="_blank" still ends up with rel="noopener noreferrer"', () => {
     render(
       <Link asChild>
@@ -651,7 +651,7 @@ describe('Link — gap tests (test review)', () => {
     expect(screen.getByTestId('nokey')).toHaveAttribute('rel', 'nofollow');
   });
 
-  it('asChild: the rel clone keeps data-*, onClick, and both the Link ref and the child ref', async () => {
+  it('asChild: a child rel={undefined} keeps data-*, onClick, and both the Link ref and the child ref', async () => {
     const linkRef = createRef<HTMLAnchorElement>();
     const childRef = createRef<HTMLAnchorElement>();
     const onClick = vi.fn();
@@ -676,6 +676,74 @@ describe('Link — gap tests (test review)', () => {
     expect(childRef.current).toBe(el);
     await userEvent.click(el);
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('asChild: a child target={undefined} keeps the Link target, which still infers external and adds rel', () => {
+    render(
+      <Link asChild target="_blank">
+        <a href="/x" target={undefined} data-testid="l">
+          x
+        </a>
+      </Link>,
+    );
+    const el = screen.getByTestId('l');
+    expect(el).toHaveAttribute('target', '_blank');
+    expect(el).toHaveAttribute('data-external', '');
+    expect(el).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('asChild: a child target={null} keeps the Link target, which still infers external and adds rel', () => {
+    const childProps = { href: '/x', target: null, 'data-testid': 'l' } as Record<string, unknown>;
+    render(
+      <Link asChild target="_blank">
+        <a {...childProps}>x</a>
+      </Link>,
+    );
+    const el = screen.getByTestId('l');
+    expect(el).toHaveAttribute('target', '_blank');
+    expect(el).toHaveAttribute('data-external', '');
+    expect(el).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('asChild: a child rel={null} counts as not set', () => {
+    const childProps = { href: '/x', target: '_blank', rel: null, 'data-testid': 'l' } as Record<
+      string,
+      unknown
+    >;
+    render(
+      <Link asChild>
+        <a {...childProps}>x</a>
+      </Link>,
+    );
+    expect(screen.getByTestId('l')).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('a rel={null} on Link itself counts as not supplied, so an external link still gets rel (plain, as, and asChild)', () => {
+    const RouterLink = forwardRef<HTMLAnchorElement, ComponentPropsWithoutRef<'a'>>(
+      function RouterLink(props, ref) {
+        return <a ref={ref} {...props} />;
+      },
+    );
+    const nullRel = null as unknown as string;
+    render(
+      <>
+        <Link href="/a" target="_blank" rel={nullRel} data-testid="plain">
+          a
+        </Link>
+        <Link as={RouterLink} href="/b" target="_blank" rel={nullRel} data-testid="as">
+          b
+        </Link>
+        <Link asChild target="_blank" rel={nullRel}>
+          <a href="/c" rel={undefined} data-testid="child">
+            c
+          </a>
+        </Link>
+      </>,
+    );
+    for (const id of ['plain', 'as', 'child']) {
+      expect(screen.getByTestId(id), id).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(screen.getByTestId(id), id).toHaveAttribute('data-external', '');
+    }
   });
 
   it('asChild: child and Link onClick handlers both fire (child first)', async () => {

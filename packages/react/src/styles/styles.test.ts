@@ -7,7 +7,7 @@ import * as typography from './typography.css';
  * Smoke tests for packages/react/src/styles/ — these are plain style-rule
  * objects (not components), so there's no render/DOM behavior to test; what
  * matters is the shape contract every recipe (and, later, Prose's
- * `globalStyle`) depends on: plain serializable objects, token references
+ * descendant rules) depends on: plain serializable objects, token references
  * only (never literal colors/px), and the specific `:focus-visible` +
  * forced-colors behavior focusRing.css.ts documents.
  */
@@ -104,6 +104,77 @@ describe('styles/typography.css', () => {
   it.each(roles)('%s has zero literal colors/px — token references only', (name, rule) => {
     walk(rule, name, (value, path) => assertNoLiteralColorOrPx(value, path));
   });
+
+  // D8: physical-direction keys break under dir="rtl". Every export in the
+  // file is swept, nested pseudo objects (':hover' and friends) included; no
+  // role legitimately needs a Left/Right key, so there are no exclusions.
+  it.each(roles)(
+    '%s has no Left/Right (physical-direction) key, nested keys included',
+    (name, rule) => {
+      const offenders: string[] = [];
+      walk(rule, name, (value, path) => {
+        if (value && typeof value === 'object') {
+          for (const key of Object.keys(value)) {
+            if (/Left|Right/.test(key)) offenders.push(`${path}.${key}`);
+          }
+        }
+      });
+      expect(offenders).toEqual([]);
+    },
+  );
+});
+
+/**
+ * `blockquote` shape/drift guard — added in the R2 shared-foundations pass,
+ * which moved the object to logical properties (`borderInlineStart*`,
+ * `paddingInlineStart`) and dropped its block margins (`textBase`'s
+ * `margin: 0` stays). The key set is pinned exactly so a physical key or a
+ * margin cannot come back unnoticed.
+ */
+describe('styles/typography.css — blockquote (shape/drift guard)', () => {
+  it('has exactly the textBase keys plus color, borderInlineStartWidth/Style/Color, and paddingInlineStart', () => {
+    expect(Object.keys(typography.blockquote).sort()).toEqual(
+      [
+        ...Object.keys(typography.textBase),
+        'color',
+        'borderInlineStartWidth',
+        'borderInlineStartStyle',
+        'borderInlineStartColor',
+        'paddingInlineStart',
+      ]
+        .filter((key, index, all) => all.indexOf(key) === index)
+        .sort(),
+    );
+  });
+
+  it.each([
+    'borderLeftWidth',
+    'borderLeftStyle',
+    'borderLeftColor',
+    'borderRightWidth',
+    'borderRightStyle',
+    'borderRightColor',
+    'paddingLeft',
+    'paddingRight',
+    'marginLeft',
+    'marginRight',
+    'marginTop',
+    'marginBottom',
+  ])('has no %s key', (key) => {
+    expect(typography.blockquote).not.toHaveProperty(key);
+  });
+
+  it("keeps textBase's margin: 0", () => {
+    expect(typography.blockquote.margin).toBe(0);
+  });
+
+  it('borderInlineStartWidth stays on staticVars.borderWidth.thick', () => {
+    expect(typography.blockquote.borderInlineStartWidth).toBe(staticVars.borderWidth.thick);
+  });
+
+  it('color stays on colorVars.fg.muted', () => {
+    expect(typography.blockquote.color).toBe(colorVars.fg.muted);
+  });
 });
 
 /**
@@ -141,9 +212,10 @@ describe('styles/typography.css — em (zero-inheritance shape)', () => {
  * a drift between the two would be a real, silent visual regression, not
  * just a stale comment. `paddingLeft`/`paddingRight` must be genuinely gone
  * (replaced by the logical `paddingInline` shorthand, see the `mark` export
- * comment), and `mark.background` must stay in sync with the `warning`
- * colorScheme step `Mark.css.ts`'s recipe ships as its default (D2 in the
- * approved Mark plan) — if either drifts, this fails loudly instead of
+ * comment), `background` (the shorthand) must be gone in favour of the
+ * `backgroundColor` longhand (R2), and `mark.backgroundColor` must stay in
+ * sync with the `warning` colorScheme step `Mark.css.ts`'s recipe ships as
+ * its default (D2 in the approved Mark plan) — if any of these drifts, this fails loudly instead of
  * silently. `mark.color` gets the same drift pin — it's the more
  * load-bearing of the two syncs, since every one of `colors.test.ts`'s 10
  * new Mark contrast rows is predicated on the foreground actually being
@@ -151,9 +223,9 @@ describe('styles/typography.css — em (zero-inheritance shape)', () => {
  * existing test green while invalidating Mark's stated contrast guarantee.
  */
 describe('styles/typography.css — mark (shape/drift guard)', () => {
-  it('has exactly the four keys: background, color, borderRadius, paddingInline', () => {
+  it('has exactly the four keys: backgroundColor, color, borderRadius, paddingInline', () => {
     expect(Object.keys(typography.mark).sort()).toEqual(
-      ['background', 'borderRadius', 'color', 'paddingInline'].sort(),
+      ['backgroundColor', 'borderRadius', 'color', 'paddingInline'].sort(),
     );
   });
 
@@ -162,8 +234,12 @@ describe('styles/typography.css — mark (shape/drift guard)', () => {
     expect(typography.mark).not.toHaveProperty('paddingRight');
   });
 
-  it("mark.background stays in sync with colorVars.warning.bg (Mark.css.ts's default colorScheme step)", () => {
-    expect(typography.mark.background).toBe(colorVars.warning.bg);
+  it('has no background key (shorthand replaced by the backgroundColor longhand)', () => {
+    expect(typography.mark).not.toHaveProperty('background');
+  });
+
+  it("mark.backgroundColor stays in sync with colorVars.warning.bg (Mark.css.ts's default colorScheme step)", () => {
+    expect(typography.mark.backgroundColor).toBe(colorVars.warning.bg);
   });
 
   it("mark.color stays in sync with colorVars.fg.default (the forced foreground every colorScheme step relies on — see colors.test.ts's fg.default-on-*.bg rows)", () => {

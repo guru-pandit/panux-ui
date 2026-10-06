@@ -1,12 +1,5 @@
 import { Slot, warnOnce } from '@panux-ui/core';
-import {
-  cloneElement,
-  forwardRef,
-  isValidElement,
-  type ComponentPropsWithoutRef,
-  type ElementType,
-  type ReactElement,
-} from 'react';
+import { forwardRef, isValidElement, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { linkRecipe } from './Link.css';
 
 export type LinkProps = ComponentPropsWithoutRef<'a'> & {
@@ -35,11 +28,13 @@ export type LinkProps = ComponentPropsWithoutRef<'a'> & {
    * inferred from target alone (a case-insensitive "_blank"), never from the
    * href, since comparing origins would need a window read and break server
    * rendering. Under asChild the child element's own target and rel props are
-   * read too, and a child rel that is undefined counts as not set, so a rel on
-   * Link itself still applies. A rel counts as supplied even when it is an
-   * empty string, and an existing rel value is never modified. Link never sets target itself,
-   * and it does not announce that a link opens in a new tab: compose that
-   * yourself with VisuallyHidden inside the link.
+   * read too, and a child target or rel that is undefined or null counts as
+   * not set, so a target or rel on Link itself still applies. A rel that is
+   * undefined or null, on Link or on an asChild child, counts as not supplied,
+   * while a rel that is an empty string counts as supplied. An existing rel
+   * value is never modified. Link never sets target itself, and it does not announce
+   * that a link opens in a new tab: compose that yourself with VisuallyHidden
+   * inside the link.
    */
   external?: boolean;
   /** Render onto the single child instead of Link's own element. Takes priority over as. */
@@ -94,37 +89,28 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
   }
 
   // Under `asChild`, the Slot merges the child's own props over Link's (see
-  // `mergeProps` in @panux-ui/core: the child wins for anything that is not
-  // a handler, className, or style). So `target`/`rel` are read the way they
-  // will actually render: the child's value if the child declares the key at
-  // all, otherwise Link's own. A pure prop read, no DOM access.
+  // `mergeProps` in @panux-ui/core): a defined child value wins, while a child
+  // value of undefined or null counts as unset and leaves Link's value in
+  // place. So `target` and `rel` are read the way they will actually render:
+  // the child's value when it is set, otherwise Link's own. A pure prop read,
+  // no DOM access.
   const childProps =
     asChild && isValidElement(children)
-      ? (children.props as { target?: string; rel?: string })
+      ? (children.props as { target?: string | null; rel?: string | null })
       : undefined;
-  const effectiveTarget = childProps && 'target' in childProps ? childProps.target : props.target;
-  // A child's explicit `rel={undefined}` (or null, from untyped callers) counts
-  // as "not set", so Link's own `rel` still applies; `??` keeps an empty string
-  // as supplied.
+  // `??` keeps an empty string as supplied, and a child `undefined` or `null`
+  // falls through to Link's own value. The `target` read matters for security:
+  // were it to count a child `target={undefined}` as set, a Link `target` of
+  // "_blank" would ship without the noopener `rel`.
+  const effectiveTarget = childProps?.target ?? props.target;
   const effectiveRel = childProps?.rel ?? props.rel;
 
   const isExternal =
     external ?? (typeof effectiveTarget === 'string' && effectiveTarget.toLowerCase() === '_blank');
-  // `rel` supplied at all, even as an empty string, is left exactly as given.
-  const addRel = isExternal && effectiveRel === undefined;
-
-  // A child that declares the `rel` key as `undefined` still wins Slot's
-  // merge over Link's `rel`, and would erase both the added external `rel` and
-  // a `rel` set on Link itself. Setting the value on the child is the only way
-  // it survives, so that case clones the child with the intended value.
-  const childDeclaresUndefinedRel =
-    childProps !== undefined && 'rel' in childProps && childProps.rel == null;
-  const renderedChildren =
-    childDeclaresUndefinedRel && (addRel || props.rel !== undefined) && isValidElement(children)
-      ? cloneElement(children as ReactElement<{ rel?: string }>, {
-          rel: addRel ? EXTERNAL_REL : props.rel,
-        })
-      : children;
+  // A `rel` supplied at all, even as an empty string, is left exactly as given;
+  // `undefined` and `null` (from untyped callers) both count as not supplied,
+  // on Link and on an `asChild` child alike.
+  const addRel = isExternal && effectiveRel == null;
 
   const Comp = asChild ? Slot : As;
   const recipeClassName = linkRecipe({ variant, colorScheme });
@@ -135,11 +121,11 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
       data-external={isExternal ? '' : undefined}
       {...props}
       // After the consumer spread on purpose: `addRel` is only true when no
-      // `rel` value was supplied, and a spread `rel={undefined}` key must not
-      // erase it.
+      // `rel` value was supplied, and a spread `rel={undefined}` or `rel={null}`
+      // key must not erase it.
       {...(addRel ? { rel: EXTERNAL_REL } : null)}
     >
-      {renderedChildren}
+      {children}
     </Comp>
   );
 });

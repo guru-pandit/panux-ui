@@ -33,14 +33,19 @@ import type { StyleRule } from '@vanilla-extract/css';
  * `--panux-link-decoration-thickness-hover`/`--panux-link-underline-offset`
  * defaults (via `base.vars`, the same "reads, doesn't spread" relationship
  * `Mark.css.ts` has with `mark` and `Code.css.ts` with `inlineCode`). The
- * rest of the Typography category (`Blockquote`, `Prose`) still define their
- * own inline recipe values today; they'll be rebuilt onto these shared
- * objects in their own `/component` runs later this phase.
- * The shape is settled once, here,
- * because `Prose` (built last in the Typography category) styles descendant
- * `h1`–`h6`/`p`/`code`/`blockquote`/`a`/`mark`/`em` elements via
- * `globalStyle`, and needs to pass these exact same objects into a
- * descendant selector rather than a second, drifted copy.
+ * rest of the Typography category (`Blockquote`, `Prose`) does not exist yet;
+ * the `blockquote` export below is the shared object `Blockquote`'s `/component` run
+ * will build on, and `Prose` will consume the same objects.
+ * The shape is settled once, here, because `Prose` (built last in the
+ * Typography category) styles descendant `h1`-`h6`/`p`/`code`/`blockquote`/
+ * `a`/`mark`/`em` elements via `globalStyle` and wants to reuse these exact
+ * objects rather than a second, drifted copy. One caveat on how: vanilla-extract 1.21.1's
+ * `GlobalStyleRule` (`WithQueries<CSSPropertiesWithVars>`) has no pseudo keys
+ * and no `selectors`, while these shared objects are typed `StyleRule`, so
+ * TypeScript will NOT catch a pseudo key (such as `link[':hover']`) being
+ * passed straight into `globalStyle`. `Prose`'s own pass must build and verify
+ * a pseudo-splitting helper; nothing here asserts how `globalStyle` behaves
+ * at runtime for such a key.
  *
  * CANONICAL RULE — `truncate`'s shape depends on the component's default
  * display, not on a per-component judgment call. Read this before writing
@@ -114,8 +119,11 @@ import type { StyleRule } from '@vanilla-extract/css';
  *     only the three clipping properties, with NO `display` override —
  *     adding `inline-block` to an already-block element makes it
  *     shrink-to-fit, which visibly breaks `align` on the same instance. See
- *     `Heading.css.ts`'s `truncate` variant comment. Applies to:
- *     `Blockquote`, `Prose`.
+ *     `Heading.css.ts`'s `truncate` variant comment. Applies to: `Heading`.
+ *     `Blockquote` and `Prose` are NOT consumers of this bullet. `Blockquote`
+ *     ships no `truncate`, `align`, or `lineClamp` axis (truncating a
+ *     quotation misquotes it), and `Prose` is a container of flow content,
+ *     not a text run, so there is no single line of text to clip.
  * Verify the choice against real compiled CSS (`verify-css-scoping.test.ts`
  * pattern), not just by reasoning about it — this exact defect class caused
  * `Text`'s `/checkpoint` NO-GO.
@@ -196,9 +204,10 @@ export const heading6: StyleRule = {
  * `Code.css.ts`, but as a plain literal property, not through the
  * `--panux-code-*` var contract (see Code.css.ts's header comment for why).
  *
- * Reshaped in the `Code` pass (D8) — three changes, each with the same
- * rationale `Mark`'s own pass already established for the sibling `mark`
- * export below:
+ * Reshaped in the `Code` pass (D8) — three changes. The `Mark` pass
+ * established the logical `paddingInline` change (2) and the dropped block
+ * padding (3) for the sibling `mark` export below, and the R2 pass later gave
+ * `mark` the `backgroundColor` longhand (1) as well:
  * 1. `background` (shorthand) → `backgroundColor` (longhand) — the
  *    shorthand resets `background-image`/`-clip`/`-origin`/`-position`,
  *    fighting a consumer who layers a gradient via `className`.
@@ -223,9 +232,12 @@ export const inlineCode: StyleRule = {
 };
 
 /**
- * Blockquote — a muted left border and indent, no literal px.
+ * Blockquote — a muted inline-start rule and indent, no literal px. Logical
+ * properties only, so the rule and indent flip under `dir="rtl"`. No block
+ * margin: `textBase`'s `margin: 0` stays, and spacing around a quotation is
+ * the consumer's or `Prose`'s to set.
  *
- * `borderLeftWidth` reads the real `borderWidth` primitive scale (`thick`,
+ * `borderInlineStartWidth` reads the real `borderWidth` primitive scale (`thick`,
  * closest to the previous `space['1']`/4px placeholder value) — see
  * .claude/context/architecture.md §Design Token System and
  * `packages/tokens/src/primitives/scale.ts`'s `borderWidth` comment for why
@@ -234,12 +246,10 @@ export const inlineCode: StyleRule = {
 export const blockquote: StyleRule = {
   ...textBase,
   color: colorVars.fg.muted,
-  borderLeftWidth: staticVars.borderWidth.thick,
-  borderLeftStyle: 'solid',
-  borderLeftColor: colorVars.border.default,
-  paddingLeft: staticVars.space['4'],
-  marginTop: staticVars.space['4'],
-  marginBottom: staticVars.space['4'],
+  borderInlineStartWidth: staticVars.borderWidth.thick,
+  borderInlineStartStyle: 'solid',
+  borderInlineStartColor: colorVars.border.default,
+  paddingInlineStart: staticVars.space['4'],
 };
 
 /**
@@ -294,17 +304,20 @@ export const link: StyleRule = {
  * `heading1`–`6` above, which their consuming recipes don't spread either,
  * for the same "Conflict A/B" reason documented in `Text.css.ts`) — this
  * object stays load-bearing as the one place the literal default values are
- * written down, not a dead duplicate. `background` is deliberately excluded
- * from what `base.vars` seeds: `Mark`'s `colorScheme` variant steps are the
- * ONLY thing that ever assigns `markVars.background` (see `Mark.css.ts`),
- * since `defaultVariants` guarantees a `colorScheme` step always applies.
+ * written down, not a dead duplicate. `backgroundColor` is deliberately
+ * excluded from what `base.vars` seeds: `Mark`'s `colorScheme` variant steps
+ * are the ONLY thing that ever assigns `markVars.background` (see
+ * `Mark.css.ts`), since `defaultVariants` guarantees a `colorScheme` step
+ * always applies. The `backgroundColor` longhand (not the `background`
+ * shorthand) is used so a consumer can layer a gradient via `className`
+ * without the shorthand resetting `background-image` and friends.
  *
  * `paddingInline` (a single logical shorthand) replaces the previous
  * `paddingLeft`/`paddingRight` physical-property pair — logical properties
  * flip correctly under `dir="rtl"`, physical ones don't.
  */
 export const mark: StyleRule = {
-  background: colorVars.warning.bg,
+  backgroundColor: colorVars.warning.bg,
   color: colorVars.fg.default,
   borderRadius: staticVars.radius.sm,
   paddingInline: staticVars.space['1'],
@@ -350,8 +363,8 @@ export const em: StyleRule = { fontStyle: 'italic' };
  * `color` declaration) — see Text.css.ts's "Conflict A/B" comments for the
  * full resolution. Do NOT reshape `body`/`heading1`–`6` themselves to drop
  * `fontWeight`/`color` — `Prose` (built last in this category) still needs
- * the whole role object, unmodified, to pass into a `globalStyle` descendant
- * selector.
+ * the whole role objects, unmodified, to reuse for its descendant rules (see
+ * the header comment for the `globalStyle` typing caveat).
  *
  * Deliberately plain object literals (not derived via property access off
  * `body`/`heading1`–`6`) — every `.css.ts` export vanilla-extract processes

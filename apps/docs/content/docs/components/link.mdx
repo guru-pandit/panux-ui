@@ -48,7 +48,7 @@ Use the `colorScheme` prop to change the link color. Every value reads a semanti
 | `target="_blank"` with `rel="noopener nofollow"` | `""` | `noopener nofollow`, unchanged |
 | `asChild`, child has `target="_blank"` and `rel="noopener"` | `""` | `noopener`, the child's own |
 
-Under `asChild` the child's own `target` and `rel` are read too. A child `rel={undefined}` counts as not set, so a `rel` on `Link` itself still applies. A `rel` counts as supplied even when it is an empty string, and `Link` never modifies an existing `rel` value.
+Under `asChild` the child's own `target` and `rel` are read too. A child `target` or `rel` set to `undefined` or `null` counts as not set, so a `target` or `rel` on `Link` itself still applies. A `rel` of `undefined` or `null`, on `Link` or on an `asChild` child, counts as not supplied, while a `rel` that is an empty string counts as supplied, and `Link` never modifies an existing `rel` value.
 
 <LinkExternalExample />
 
@@ -233,7 +233,7 @@ This table matches `Link.test.tsx`'s "Tab focuses the link and Shift+Tab leaves 
 - React 19 blocks `javascript:` URLs at render, but that is a framework guard, not a substitute for validating input.
 - Named targets (for example `target="docs"`) are not inferred as external. Pass `external`, or your own `rel`.
 - A custom `rel` on a new-tab link replaces the added `noopener noreferrer` entirely; `Link` never merges into it. Include `noopener` yourself.
-- Under `asChild`, a child `rel={undefined}` counts as not set.
+- Under `asChild`, a child `target` or `rel` set to `undefined` or `null` counts as not set.
 
 ## Composition
 

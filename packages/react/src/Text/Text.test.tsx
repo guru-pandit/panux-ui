@@ -153,4 +153,33 @@ describe('Text', () => {
     expect(warnSpy).not.toHaveBeenCalled();
     warnSpy.mockRestore();
   });
+
+  it('className merge order: recipe class first, consumer className second', () => {
+    render(
+      <>
+        <Text data-testid="a">content</Text>
+        <Text className="consumer-class" data-testid="b">
+          content
+        </Text>
+      </>,
+    );
+    const bare = screen.getByTestId('a').className;
+    expect(bare).not.toBe('');
+    expect(screen.getByTestId('b').className).toBe(`${bare} consumer-class`);
+  });
+
+  it('asChild: className order is recipe, then consumer, then child', () => {
+    render(
+      <>
+        <Text data-testid="a">content</Text>
+        <Text asChild className="consumer-class">
+          <span className="child-class" data-testid="b">
+            content
+          </span>
+        </Text>
+      </>,
+    );
+    const bare = screen.getByTestId('a').className;
+    expect(screen.getByTestId('b').className).toBe(`${bare} consumer-class child-class`);
+  });
 });

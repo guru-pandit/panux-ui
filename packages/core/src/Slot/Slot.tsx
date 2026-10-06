@@ -19,7 +19,9 @@ export interface SlotProps extends HTMLAttributes<HTMLElement> {
  * The shared primitive behind every component's `asChild` prop — merges
  * Slot's resolved props/ref onto its single child element instead of
  * rendering its own DOM node. See .claude/context/react-patterns.md §asChild
- * — the Radix Slot pattern is not reimplemented ad hoc per component.
+ * — the Radix Slot pattern is not reimplemented ad hoc per component. The
+ * props merge rule, including how a child prop that is undefined or null is
+ * treated as unset, is documented on mergeProps.
  */
 export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot({ children, ...slotProps }, ref) {
   if (!isValidElement(children)) {

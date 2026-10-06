@@ -27,6 +27,22 @@ describe('VisuallyHidden', () => {
     expect(el).toHaveStyle({ position: 'absolute' });
   });
 
+  it('stays visually hidden under asChild when the child declares style={undefined}', () => {
+    render(
+      <VisuallyHidden asChild>
+        <label htmlFor="x" style={undefined}>
+          label text
+        </label>
+      </VisuallyHidden>,
+    );
+    expect(screen.getByText('label text')).toHaveStyle({
+      position: 'absolute',
+      overflow: 'hidden',
+      width: '1px',
+      height: '1px',
+    });
+  });
+
   it('lets consumer style override the technique where explicitly set', () => {
     // Longhand, not the `border` shorthand — jsdom's cssstyle doesn't
     // reliably expand shorthand properties, which makes toHaveStyle flaky
