@@ -1,3 +1,5 @@
+import Image from 'next/image';
+import logoMark from '../../public/brand/logo-mark.png';
 import { DocsLayout } from 'fumadocs-ui/layouts/docs';
 import type { ReactNode } from 'react';
 import { source } from '../../lib/source';
@@ -9,7 +11,23 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <DocsLayout
       tree={source.pageTree}
-      nav={{ title: <span style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>Panux UI</span> }}
+      nav={{
+        title: (
+          // The mark is decorative: the visible "Panux UI" text beside it is the link's name.
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              whiteSpace: 'nowrap',
+              fontWeight: 600,
+            }}
+          >
+            <Image src={logoMark} alt="" width={24} height={24} />
+            Panux UI
+          </span>
+        ),
+      }}
       // Replaces Fumadocs' own theme switch, which is never rendered, with ours
       // (see app/ThemeSwitcher.tsx). Ours writes the same next-themes state
       // (see app/DocsThemeBridge.tsx), and offers no "system" option.
