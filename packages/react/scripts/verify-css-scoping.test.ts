@@ -12,6 +12,7 @@ import { vanillaExtractPlugin } from '@vanilla-extract/esbuild-plugin';
 import { build } from 'tsup';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { preserveDirectivesPlugin } from '../preserve-directives-plugin';
+import { blockquote as sharedBlockquote } from '../src/styles/typography.css';
 import { panuxUiIdentifiers } from '../vanilla-extract-identifiers';
 
 /**
@@ -1002,9 +1003,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       expect(match[1]).not.toMatch(/--panux-code-border-radius\s*:/);
     }
 
-    const borderRadiusVarDeclarations = Array.from(
-      css.matchAll(/--panux-code-border-radius\s*:/g),
-    );
+    const borderRadiusVarDeclarations = Array.from(css.matchAll(/--panux-code-border-radius\s*:/g));
     expect(borderRadiusVarDeclarations.length).toBe(1);
   });
 
@@ -1351,9 +1350,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     expect(css).toMatch(
       /(?<![-a-z])text-decoration-thickness:\s*var\(--panux-link-decoration-thickness-hover\)/,
     );
-    expect(css).toMatch(
-      /(?<![-a-z])text-underline-offset:\s*var\(--panux-link-underline-offset\)/,
-    );
+    expect(css).toMatch(/(?<![-a-z])text-underline-offset:\s*var\(--panux-link-underline-offset\)/);
 
     // Defaults come from the shared tokens (D4 ("font.underlineOffset.normal token") and D7 ("reshape the shared link object")), not literals.
     expect(css).toMatch(
@@ -1621,5 +1618,620 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   it('link.js carries no "use client" directive (Link stays RSC-safe — no client-only hooks or browser APIs) (G9)', () => {
     const js = readFileSync(join(outDir, 'link.js'), 'utf-8');
     expect(js).not.toMatch(/^["']use client["']/);
+  });
+
+  // =========================================================================
+  // Blockquote (Phase 2 Typography component 8 of 9) — real-build guards G1
+  // through G14 plus one layout guard (plan item D7, a grid layout that works
+  // with the caption first or last), from the approved Blockquote plan's test
+  // strategy, every one mutation-tested when written (G11 through G14 were
+  // added and mutation-tested during `/review-implementation`); each guard's
+  // docblock records its own mutation. They read the real compiled
+  // `blockquote.css` / `blockquote.js`.
+  //
+  // The three parts' base rules and the Root variant-step rules are found by
+  // class name, and those class names are read out of the built `blockquote.js`
+  // (`blockquoteBuiltRecipe`), the same output as the CSS, so the lookup never
+  // depends on the vitest and tsup pipelines hashing identically.
+  // =========================================================================
+
+  const BLOCKQUOTE_VARS = [
+    '--panux-blockquote-background',
+    '--panux-blockquote-caption-color',
+    '--panux-blockquote-caption-font-size',
+    '--panux-blockquote-color',
+    '--panux-blockquote-font-size',
+    '--panux-blockquote-gap',
+    '--panux-blockquote-indent',
+    '--panux-blockquote-line-height',
+    '--panux-blockquote-padding',
+    '--panux-blockquote-radius',
+    '--panux-blockquote-rule-color',
+    '--panux-blockquote-rule-width',
+  ];
+
+  function blockquoteCss(): string {
+    return readFileSync(join(outDir, 'blockquote.css'), 'utf-8');
+  }
+
+  type BlockquotePart = 'Root' | 'Content' | 'Caption';
+  type BuiltRecipe = { base: string; variants: Record<string, Record<string, string>> };
+
+  /**
+   * Each recipe's class names, read from the REAL build output (`blockquote.js`
+   * carries `var blockquote<Part>Recipe = createRuntimeFn({ defaultClassName: ...,
+   * variantClassNames: ... })`), not by calling the recipes under vitest. The
+   * lookup therefore depends only on the tsup build above, never on vitest and
+   * tsup hashing identically, so a clean rebuild, a different cwd or `pnpm test`
+   * under turbo cannot desynchronise it. A named error, not an empty match,
+   * says so if the build output stops having this shape.
+   */
+  function blockquoteBuiltRecipe(part: BlockquotePart): BuiltRecipe {
+    const js = readFileSync(join(outDir, 'blockquote.js'), 'utf-8');
+    const head = new RegExp(
+      String.raw`var blockquote${part}Recipe\d*\s*=\s*\w+\(\{\s*defaultClassName:\s*"([^"]+)",\s*variantClassNames:\s*(\{[\s\S]*?\}),\s*defaultVariants`,
+    ).exec(js);
+    if (!head) throw new Error(`blockquote.js has no blockquote${part}Recipe createRuntimeFn call`);
+    const variants = JSON.parse(
+      (head[2] ?? '{}').replace(/([{,]\s*)([A-Za-z]+):/g, '$1"$2":'),
+    ) as Record<string, Record<string, string>>;
+    return { base: head[1] ?? '', variants };
+  }
+
+  /** The body of the rule for `className` in `css`, or `null` when no such rule was emitted. */
+  function blockquoteRuleBody(css: string, className: string): string | null {
+    const match = new RegExp(String.raw`^\.${className}\s*\{([^}]*)\}`, 'm').exec(css);
+    return match ? (match[1] ?? '') : null;
+  }
+
+  /** The body of `part`'s base rule, which must exist in `css`. */
+  function blockquoteBaseRule(css: string, part: BlockquotePart): string {
+    const { base } = blockquoteBuiltRecipe(part);
+    const body = blockquoteRuleBody(css, base);
+    if (body === null) throw new Error(`no .${base} rule in blockquote.css (${part} base)`);
+    return body;
+  }
+
+  /** Every custom property DECLARED in `body` (left side of a colon), not merely read. */
+  function declaredVars(body: string): string[] {
+    return Array.from(body.matchAll(/(?:^|[\s{;])(--[a-zA-Z0-9-]+)\s*:/gm)).map((m) => m[1] ?? '');
+  }
+
+  /**
+   * The body of the compiled rule for one Root variant step, e.g.
+   * `colorScheme`/`danger`, or `null` when the step emitted no rule (an
+   * intentionally empty step such as `variant.rule` or `size.md`).
+   */
+  function blockquoteStepRuleOrNull(css: string, axis: string, value: string): string | null {
+    const className = blockquoteBuiltRecipe('Root').variants[axis]?.[value];
+    if (!className) throw new Error(`no ${axis}/${value} class in the built Root recipe`);
+    return blockquoteRuleBody(css, className);
+  }
+
+  /** Like `blockquoteStepRuleOrNull`, but the step must have a rule. */
+  function blockquoteStepRule(css: string, axis: string, value: string): string {
+    const body = blockquoteStepRuleOrNull(css, axis, value);
+    if (body === null) throw new Error(`no rule emitted for ${axis}/${value} in blockquote.css`);
+    return body;
+  }
+
+  const escapeParens = (value: string): string => value.replace(/[()]/g, '\\$&');
+
+  // The values `Root` seeds, as the compiled stylesheet spells them. Three come
+  // from the shared `blockquote` object (G1 compares them with its values).
+  const BLOCKQUOTE_SEEDS: Record<string, string> = {
+    '--panux-blockquote-rule-color': String(sharedBlockquote.borderInlineStartColor),
+    '--panux-blockquote-rule-width': String(sharedBlockquote.borderInlineStartWidth),
+    '--panux-blockquote-indent': String(sharedBlockquote.paddingInlineStart),
+    '--panux-blockquote-color': 'var(--panux-fg-default)',
+    '--panux-blockquote-caption-color': 'var(--panux-fg-muted)',
+    '--panux-blockquote-gap': 'var(--panux-space-2)',
+    '--panux-blockquote-background': 'transparent',
+    '--panux-blockquote-padding': '0',
+    '--panux-blockquote-radius': 'var(--panux-radius-md)',
+    '--panux-blockquote-font-size': 'var(--panux-font-size-md)',
+    '--panux-blockquote-line-height': 'var(--panux-font-lineheight-normal)',
+    '--panux-blockquote-caption-font-size': 'var(--panux-font-size-sm)',
+  };
+
+  /**
+   * G1 — Blockquote's twelve-token component-tier contract, against real
+   * output: exactly the twelve approved `--panux-blockquote-*` custom
+   * properties are declared, hash-free; every one is declared in Root's own
+   * base rule (so a nested Root resets all of them) with the approved seed
+   * value, three of which must equal the shared `blockquote` object's values;
+   * and every one is READ by a real (non-custom-property) declaration, since a
+   * declared-but-unread variable would be dead contract.
+   *
+   * Mutation-tested: deleting one entry (`[blockquoteVars.gap]`) from Root's
+   * `base.vars` changed the declared set and failed the `toEqual` on the var
+   * list and the Root-base-rule assertion.
+   */
+  it("Blockquote's built CSS declares exactly the 12 approved --panux-blockquote-* custom properties, hash-free, all in Root's base rule, each read by a real declaration (G1)", () => {
+    const css = blockquoteCss();
+
+    expect(Array.from(new Set(declaredVars(css))).sort()).toEqual(BLOCKQUOTE_VARS);
+
+    const rootBase = blockquoteBaseRule(css, 'Root');
+    expect(declaredVars(rootBase).sort()).toEqual(BLOCKQUOTE_VARS);
+    for (const [name, value] of Object.entries(BLOCKQUOTE_SEEDS)) {
+      expect(rootBase, `${name} seed`).toMatch(
+        new RegExp(`(?:^|\\s)${name}:\\s*${escapeParens(value)};`),
+      );
+    }
+
+    const readLines = css
+      .split('\n')
+      .filter((line) => /^\s*[a-z]/.test(line) && !/^\s*--/.test(line));
+    for (const name of BLOCKQUOTE_VARS) {
+      expect(
+        readLines.some((line) => line.includes(`var(${name}`)),
+        `${name} is never read by a real declaration`,
+      ).toBe(true);
+    }
+  });
+
+  /**
+   * G2 — Content and Caption only READ the variables, and every read has a
+   * fallback. Neither part's base rule declares any `--panux-blockquote-*`
+   * custom property (a part that declared one would stop following Root's
+   * assignment), and every `var(--panux-blockquote-…)` inside them carries a
+   * fallback (`var(--name, <default>)`), so a part rendered outside a Root
+   * degrades to the default look. Also pins what each part reads, and that the
+   * caption's inline-start padding is the rule width plus the indent.
+   *
+   * Mutation-tested: (1) adding `vars: { [blockquoteVars.gap]: ... }` to
+   * Content's recipe failed the no-declaration assertion; (2) replacing one
+   * `fallbackVar(blockquoteVars.indent, ...)` with the bare
+   * `blockquoteVars.indent` in Caption failed the every-read-has-a-fallback
+   * assertion.
+   */
+  it("Blockquote's Content and Caption rules declare no --panux-blockquote-* custom property, and every blockquote variable they read has a fallback (G2)", () => {
+    const css = blockquoteCss();
+    const expectedReads: Array<['Content' | 'Caption', string[]]> = [
+      [
+        'Content',
+        [
+          '--panux-blockquote-color',
+          '--panux-blockquote-font-size',
+          '--panux-blockquote-indent',
+          '--panux-blockquote-line-height',
+          '--panux-blockquote-rule-color',
+          '--panux-blockquote-rule-width',
+        ],
+      ],
+      [
+        'Caption',
+        [
+          '--panux-blockquote-caption-color',
+          '--panux-blockquote-caption-font-size',
+          '--panux-blockquote-indent',
+          '--panux-blockquote-line-height',
+          '--panux-blockquote-rule-width',
+        ],
+      ],
+    ];
+    for (const [part, reads] of expectedReads) {
+      const body = blockquoteBaseRule(css, part);
+      expect(declaredVars(body), `${part} declares a custom property`).toEqual([]);
+
+      const found = Array.from(body.matchAll(/var\((--panux-blockquote-[a-z-]+)\s*([,)])/g));
+      expect(Array.from(new Set(found.map((m) => m[1]))).sort(), `${part} reads`).toEqual(reads);
+      for (const m of found) {
+        expect(m[2], `${part} reads ${m[1]} with no fallback`).toBe(',');
+      }
+    }
+
+    const caption = blockquoteBaseRule(css, 'Caption');
+    expect(caption).toMatch(
+      /padding-inline-start:\s*calc\(var\(--panux-blockquote-rule-width,.*\)\s\+\svar\(--panux-blockquote-indent,.*\)\);/,
+    );
+  });
+
+  /**
+   * G3 — logical-only: no physical `left`/`right` property or value anywhere in
+   * the compiled stylesheet. The rule, the indent and the caption alignment
+   * must flip under `dir="rtl"`; this catches an accidental `padding-left`/
+   * `border-left`/`float: left`.
+   *
+   * Mutation-tested: adding `paddingLeft: '4px'` to Content's recipe failed the
+   * property assertion; adding `float: 'left'` failed the value assertion.
+   */
+  it("Blockquote's built CSS declares no physical left/right property or value (G3: RTL-safe by construction)", () => {
+    const css = blockquoteCss();
+    const physicalProperties = Array.from(
+      css.matchAll(/(?:^|[\s{;])([a-z-]*(?:left|right)[a-z-]*)\s*:/gm),
+    ).map((match) => match[1]);
+    expect(physicalProperties).toEqual([]);
+    expect(css).not.toMatch(/:\s*(left|right)\s*;/);
+  });
+
+  /**
+   * G4 — the UA margin resets. A `<figure>` and a `<blockquote>` both carry UA
+   * margins in every browser, which a Tailwind preflight hides on the docs
+   * site; the Root and Content base rules must each declare `margin: 0`
+   * themselves and neither may set a block margin (spacing around a quotation
+   * is the consumer's). Caption gets the same reset from the same `textBase`
+   * spread and is checked alongside.
+   *
+   * Mutation-tested: (1) removing `textBase` from Content's `base` array failed
+   * the Content assertion; (2) removing `margin: 0` from Root's base failed the
+   * Root assertion.
+   */
+  it("Blockquote's Root, Content and Caption base rules each declare margin: 0 and no margin-top or margin-bottom (G4: UA margin reset)", () => {
+    const css = blockquoteCss();
+    for (const part of ['Root', 'Content', 'Caption'] as const) {
+      const body = blockquoteBaseRule(css, part);
+      expect(body, `${part} margin reset`).toMatch(/(?:^|[\s;])margin:\s*0\s*;/);
+      expect(body, `${part} block margin`).not.toMatch(/margin-(top|bottom|block)/);
+    }
+  });
+
+  /**
+   * G5 — the rule is a real solid `border-inline-start` on Content, reading
+   * the variables (so `plain`, which sets the width to 0, paints nothing), and
+   * nothing else paints it: no `box-shadow`, no `::before`/`::after`, no
+   * `forced-color-adjust`, and no `@media` block at all. A real border maps to
+   * the system text colour under forced-colors on its own (plan item D10, no forced-colors block), which is why
+   * there is no forced-colors branch.
+   *
+   * Mutation-tested: replacing Content's `borderInlineStart*` declarations with
+   * a `boxShadow` failed the border assertions and the no-box-shadow assertion.
+   */
+  it('Blockquote paints its rule as a solid border-inline-start reading variables, with no box-shadow, pseudo-element, forced-color-adjust or media block (G5)', () => {
+    const css = blockquoteCss();
+    const content = blockquoteBaseRule(css, 'Content');
+    expect(content).toMatch(/border-inline-start-style:\s*solid\s*;/);
+    expect(content).toMatch(
+      /border-inline-start-width:\s*var\(--panux-blockquote-rule-width,[^;]*\);/,
+    );
+    expect(content).toMatch(
+      /border-inline-start-color:\s*var\(--panux-blockquote-rule-color,[^;]*\);/,
+    );
+
+    expect(css).not.toMatch(/box-shadow/);
+    expect(css).not.toMatch(/::?(before|after)/);
+    expect(css).not.toMatch(/forced-color-adjust/);
+    expect(css).not.toMatch(/@media/);
+  });
+
+  /**
+   * Root's layout (plan item D7, a grid layout that works with the caption first or last): a one-column grid with a gap, and no `:first-child` or
+   * `:last-child` selector, so the caption can come first or last and the
+   * spacing is identical.
+   *
+   * Mutation-tested: adding a `selectors: { '&:last-child': ... }` entry to
+   * Content's recipe failed the no-structural-pseudo assertion.
+   */
+  it("Blockquote's Root lays out as a one-column grid with a gap, and no rule uses :first-child or :last-child (D7)", () => {
+    const css = blockquoteCss();
+    const root = blockquoteBaseRule(css, 'Root');
+    expect(root).toMatch(/display:\s*grid\s*;/);
+    expect(root).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\)\s*;/);
+    expect(root).toMatch(/gap:\s*var\(--panux-blockquote-gap\)\s*;/);
+    expect(css).not.toMatch(/:(first|last)-(child|of-type)/);
+  });
+
+  /**
+   * G6 — no truncation, clamp, alignment or font-style shape. Truncating a
+   * quotation misquotes it, so none of these properties may appear. `overflow-
+   * wrap: break-word` (plan item D11, wrap instead of clip) is the one overflow-related property it DOES
+   * declare, on Content and Caption; the patterns below are written so they do
+   * not false-match it, and the positive assertions at the end prove that.
+   *
+   * Mutation-tested: adding `whiteSpace: 'nowrap'` to Content's recipe failed
+   * the white-space assertion.
+   */
+  it("Blockquote's built CSS declares no white-space, text-overflow, overflow, line-clamp, text-align, font-style or font-weight, only overflow-wrap (G6: no truncate/align/lineClamp shape)", () => {
+    const css = blockquoteCss();
+    for (const forbidden of [
+      /(?<![-a-z])white-space\s*:/,
+      /(?<![-a-z])text-overflow\s*:/,
+      /(?<![-a-z])overflow(-[xy])?\s*:/,
+      /-webkit-line-clamp/,
+      /-webkit-box/,
+      /(?<![-a-z])text-align(-last)?\s*:/,
+      /(?<![-a-z])font-style\s*:/,
+      /(?<![-a-z])font-weight\s*:/,
+    ]) {
+      expect(css, String(forbidden)).not.toMatch(forbidden);
+    }
+
+    expect(blockquoteBaseRule(css, 'Content')).toMatch(/overflow-wrap:\s*break-word\s*;/);
+    expect(blockquoteBaseRule(css, 'Caption')).toMatch(/overflow-wrap:\s*break-word\s*;/);
+  });
+
+  /**
+   * G7 — no generated quotation marks or dashes: no `quotes:` and no `content:`
+   * anywhere. A consumer writes any marks they want in the text.
+   *
+   * Mutation-tested: adding a `quotes` declaration to Content's recipe failed
+   * the quotes assertion.
+   */
+  it("Blockquote's built CSS generates no quotation marks or dashes: no quotes: and no content: (G7)", () => {
+    const css = blockquoteCss();
+    expect(css).not.toMatch(/(?<![-a-z])quotes\s*:/);
+    expect(css).not.toMatch(/(?<![-a-z])content\s*:/);
+  });
+
+  /**
+   * G8 — the colour axis changes the RULE only. Each `colorScheme` step is a
+   * rule that assigns exactly one custom property, `--panux-blockquote-rule-color`,
+   * to the approved semantic token (neutral `border.default`, muted
+   * `border.subtle`, the four statuses `<scheme>.solid`), and never reassigns
+   * `--panux-blockquote-color` or `--panux-blockquote-caption-color`.
+   *
+   * Mutation-tested: pointing `accent` at `colorVars.fg.default` failed the
+   * accent token assertion.
+   */
+  it("Blockquote's built CSS maps each colorScheme step to its approved rule token and reassigns neither the text colour nor the caption colour (G8)", () => {
+    const css = blockquoteCss();
+    const expected: Record<string, string> = {
+      neutral: 'var(--panux-border-default)',
+      muted: 'var(--panux-border-subtle)',
+      accent: 'var(--panux-accent-solid)',
+      danger: 'var(--panux-danger-solid)',
+      success: 'var(--panux-success-solid)',
+      warning: 'var(--panux-warning-solid)',
+    };
+    for (const [scheme, token] of Object.entries(expected)) {
+      const body = blockquoteStepRule(css, 'colorScheme', scheme);
+      expect(declaredVars(body), scheme).toEqual(['--panux-blockquote-rule-color']);
+      expect(body, scheme).toMatch(
+        new RegExp(`--panux-blockquote-rule-color:\\s*${escapeParens(token)};`),
+      );
+      expect(body, scheme).not.toMatch(/--panux-blockquote-(caption-)?color\s*:/);
+    }
+  });
+
+  /**
+   * G9 — the size axis. `sm` and `lg` each assign `font-size` and
+   * `caption-font-size`, and the caption is exactly one step smaller on the font
+   * scale at every size, the `md` default included (read from Root's seeds).
+   * Steps are ordered `xs < sm < md < lg`.
+   *
+   * Mutation-tested: giving `size.lg` the same caption token as its font size
+   * failed the one-step-apart assertion.
+   */
+  it("Blockquote's built CSS steps the size axis: caption font-size is one scale step below the quotation at sm, md and lg (G9)", () => {
+    const css = blockquoteCss();
+    const scale = ['xs', 'sm', 'md', 'lg'];
+    const token = (body: string, name: string): string => {
+      const match = new RegExp(`${name}:\\s*var\\(--panux-font-size-([a-z0-9]+)\\);`).exec(body);
+      if (!match) throw new Error(`no ${name} font-size token in: ${body}`);
+      return match[1] ?? '';
+    };
+    const sizes: Record<string, string> = {
+      sm: blockquoteStepRule(css, 'size', 'sm'),
+      md: blockquoteBaseRule(css, 'Root'),
+      lg: blockquoteStepRule(css, 'size', 'lg'),
+    };
+    for (const [size, body] of Object.entries(sizes)) {
+      const font = token(body, '--panux-blockquote-font-size');
+      const caption = token(body, '--panux-blockquote-caption-font-size');
+      expect(font, `${size} font-size`).toBe(size);
+      expect(scale.indexOf(font) - scale.indexOf(caption), `${size} caption step`).toBe(1);
+    }
+  });
+
+  /**
+   * G10 — `blockquote.js` carries no `"use client"` directive: the parts have no
+   * context, no hooks and no browser APIs of their own, so no part needs a
+   * client directive. This proves only that the directive is absent from
+   * `blockquote.js`; it does not make a direct Server Component import work,
+   * because `blockquote.js` imports `Slot` from the `@panux-ui/core` barrel
+   * (a known core issue, see BQ-8 in the project progress log). This is the
+   * real-build half of the presentational-compound exception
+   * (api-conventions.md); built with `preserveDirectivesPlugin` active
+   * (see this build's `beforeAll`), so it is not vacuous.
+   *
+   * Mutation-tested: adding `'use client';` as the first line of Blockquote.tsx
+   * made this fail (`blockquote.js` then opened with the directive).
+   */
+  it('blockquote.js carries no "use client" directive (no context, no hooks, no client-only API of its own) (G10)', () => {
+    const js = readFileSync(join(outDir, 'blockquote.js'), 'utf-8');
+    expect(js).not.toMatch(/^["']use client["']/);
+  });
+
+  /** Every `--name: value;` assignment in `body`, as a map. */
+  function customPropertyAssignments(body: string): Record<string, string> {
+    return Object.fromEntries(
+      Array.from(body.matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)).map((m) => [
+        m[1],
+        (m[2] ?? '').trim(),
+      ]),
+    );
+  }
+
+  /**
+   * Every `var(--panux-blockquote-<name>, <fallback>)` read in `body`, with the
+   * fallback text taken up to its balanced closing parenthesis (a fallback can
+   * itself be a `var(...)`), or `null` for a read with no fallback.
+   */
+  function blockquoteReads(body: string): Array<{ name: string; fallback: string | null }> {
+    const reads: Array<{ name: string; fallback: string | null }> = [];
+    for (const match of body.matchAll(/var\((--panux-blockquote-[a-z-]+)/g)) {
+      const start = (match.index ?? 0) + match[0].length;
+      if (body[start] !== ',') {
+        reads.push({ name: match[1] ?? '', fallback: null });
+        continue;
+      }
+      let depth = 1;
+      let end = start + 1;
+      for (; end < body.length && depth > 0; end += 1) {
+        if (body[end] === '(') depth += 1;
+        if (body[end] === ')') depth -= 1;
+      }
+      reads.push({ name: match[1] ?? '', fallback: body.slice(start + 1, end - 1).trim() });
+    }
+    return reads;
+  }
+
+  /**
+   * G11 — every Root variant step assigns exactly its approved custom
+   * properties, with the approved VALUES, and nothing else; the two steps that
+   * are the defaults (`variant.rule`, `size.md`) emit no rule at all. This is
+   * what makes `subtle` a filled padded surface, `plain` a rule-less and
+   * indent-less quotation, and each size a font-size pair, against real output.
+   * `plain` pins the LITERAL `0px` (not a unitless `0`): Caption sums the rule
+   * width and the indent inside `calc()`, where a unitless zero would make the
+   * whole declaration invalid.
+   *
+   * Mutation-tested (each previously SURVIVED the suite): removing or changing
+   * either `subtle` variable, `plain`'s `ZERO_LENGTH` becoming `'0'`, dropping
+   * one of `plain`'s two variables or setting its width to `1px`, giving
+   * `variant.rule` or `size.md` a variable, and adding a `line-height`
+   * assignment to a size step.
+   */
+  it("Blockquote's built CSS gives every Root variant, colorScheme and size step exactly its approved custom-property assignments, and no rule for the default rule and md steps (G11)", () => {
+    const css = blockquoteCss();
+    const expected: Record<string, Record<string, Record<string, string> | null>> = {
+      variant: {
+        rule: null,
+        subtle: {
+          '--panux-blockquote-background': 'var(--panux-bg-subtle)',
+          '--panux-blockquote-padding': 'var(--panux-space-4)',
+        },
+        plain: {
+          '--panux-blockquote-rule-width': '0px',
+          '--panux-blockquote-indent': '0px',
+        },
+      },
+      colorScheme: {
+        neutral: { '--panux-blockquote-rule-color': 'var(--panux-border-default)' },
+        muted: { '--panux-blockquote-rule-color': 'var(--panux-border-subtle)' },
+        accent: { '--panux-blockquote-rule-color': 'var(--panux-accent-solid)' },
+        danger: { '--panux-blockquote-rule-color': 'var(--panux-danger-solid)' },
+        success: { '--panux-blockquote-rule-color': 'var(--panux-success-solid)' },
+        warning: { '--panux-blockquote-rule-color': 'var(--panux-warning-solid)' },
+      },
+      size: {
+        sm: {
+          '--panux-blockquote-font-size': 'var(--panux-font-size-sm)',
+          '--panux-blockquote-caption-font-size': 'var(--panux-font-size-xs)',
+        },
+        md: null,
+        lg: {
+          '--panux-blockquote-font-size': 'var(--panux-font-size-lg)',
+          '--panux-blockquote-caption-font-size': 'var(--panux-font-size-md)',
+        },
+      },
+    };
+
+    const built = blockquoteBuiltRecipe('Root').variants;
+    expect(Object.keys(built).sort()).toEqual(Object.keys(expected).sort());
+    for (const [axis, steps] of Object.entries(expected)) {
+      expect(Object.keys(built[axis] ?? {}).sort(), `${axis} steps`).toEqual(
+        Object.keys(steps).sort(),
+      );
+      for (const [value, assignments] of Object.entries(steps)) {
+        const body = blockquoteStepRuleOrNull(css, axis, value);
+        if (assignments === null) {
+          expect(body, `${axis}/${value} must emit no rule`).toBeNull();
+          continue;
+        }
+        expect(body, `${axis}/${value} must emit a rule`).not.toBeNull();
+        expect(customPropertyAssignments(body ?? ''), `${axis}/${value} assignments`).toEqual(
+          assignments,
+        );
+        // Only custom-property assignments: a step never declares a real property.
+        expect(
+          (body ?? '').replace(/--[a-z0-9-]+:\s*[^;]+;/g, '').trim(),
+          `${axis}/${value} extras`,
+        ).toBe('');
+      }
+    }
+  });
+
+  /**
+   * G12 — a part rendered outside a `Root` must look like the default. Every
+   * `var(--panux-blockquote-*, <fallback>)` read in Content and Caption carries a
+   * fallback EQUAL to the value Root seeds for that variable, including the one
+   * inside Caption's `calc()`. G2 only proves a fallback is present; this proves
+   * it is the right one, which is what keeps `Blockquote.Content` alone (the
+   * silent misuse this exception cannot detect at runtime) rendering the
+   * default look instead of a subtly different one.
+   *
+   * Mutation-tested (each previously SURVIVED the suite): changing Content's
+   * rule-width, rule-colour, colour or font-size fallback, Caption's colour,
+   * font-size or indent fallback, and pointing Content's colour fallback at the
+   * shared `blockquote` object's muted `color`.
+   */
+  it("Blockquote's Content and Caption fallbacks each equal the value Root seeds for that variable, so a part outside a Root renders the default look (G12)", () => {
+    const css = blockquoteCss();
+    const expectedCount = { Content: 6, Caption: 5 } as const;
+    for (const part of ['Content', 'Caption'] as const) {
+      const reads = blockquoteReads(blockquoteBaseRule(css, part));
+      expect(reads.length, `${part} read count`).toBe(expectedCount[part]);
+      for (const { name, fallback } of reads) {
+        expect(fallback, `${part} fallback for ${name}`).toBe(BLOCKQUOTE_SEEDS[name]);
+      }
+    }
+  });
+
+  /**
+   * G13 — who owns which declaration. Root owns the surface (display grid, gap,
+   * background-color, padding, border-radius) and declares NO border at all
+   * beyond `border-radius`; Content alone paints the rule and owns nothing of
+   * the surface; Caption owns neither. `background-color` is the longhand, never
+   * the `background` shorthand, which would reset a consumer's `background-image`.
+   *
+   * Mutation-tested (each previously SURVIVED the suite): painting the rule on
+   * Root as well, and switching Root's `background-color` to `background`.
+   */
+  it("Blockquote's Root owns only the surface (background-color longhand, no border but radius), Content alone paints the rule, and Caption paints neither (G13)", () => {
+    const css = blockquoteCss();
+    const root = blockquoteBaseRule(css, 'Root');
+    const content = blockquoteBaseRule(css, 'Content');
+    const caption = blockquoteBaseRule(css, 'Caption');
+
+    expect(root).toMatch(/(?<![-a-z])background-color:\s*var\(--panux-blockquote-background\)\s*;/);
+    expect(root).not.toMatch(/(?<![-a-z])background\s*:/);
+    expect(root).toMatch(/(?<![-a-z])padding:\s*var\(--panux-blockquote-padding\)\s*;/);
+    expect(root).toMatch(/(?<![-a-z])border-radius:\s*var\(--panux-blockquote-radius\)\s*;/);
+    expect(root).not.toMatch(/(?<![-a-z])border-(?!radius)/);
+    expect(root).not.toMatch(/(?<![-a-z])padding-/);
+
+    for (const [part, body] of [
+      ['Content', content],
+      ['Caption', caption],
+    ] as const) {
+      expect(body, `${part} surface`).not.toMatch(
+        /(?<![-a-z])(background|background-color|border-radius|display|gap|padding)\s*:/,
+      );
+    }
+    expect(caption, 'Caption rule').not.toMatch(/(?<![-a-z])border-/);
+    expect(content, 'Content padding').toMatch(
+      /(?<![-a-z])padding-inline-start:\s*var\(--panux-blockquote-indent,[^;]*\);/,
+    );
+  });
+
+  /**
+   * G14 — the `./blockquote` subpath's built entry exports exactly the
+   * namespace and the three named parts (`Blockquote`, `BlockquoteCaption`,
+   * `BlockquoteContent`, `BlockquoteRoot`), so `import { BlockquoteRoot } from
+   * '@panux-ui/react/blockquote'` and the docs generator's per-part keys have
+   * something to bind to. The recipes and CSS contract stay internal.
+   *
+   * Mutation-tested: dropping `Blockquote.Caption` from the namespace and
+   * un-exporting a part from `Blockquote.tsx` both change this list.
+   */
+  it('blockquote.js exports the namespace and the three named parts, and nothing else (G14)', () => {
+    const js = readFileSync(join(outDir, 'blockquote.js'), 'utf-8');
+    const block = /\nexport \{([^}]*)\};?\s*$/.exec(
+      js.replace(/\/\/# sourceMappingURL=.*$/m, '').trimEnd(),
+    );
+    expect(block, 'blockquote.js has a trailing export { ... } list').not.toBeNull();
+    const names = (block?.[1] ?? '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .sort();
+    expect(names).toEqual([
+      'Blockquote',
+      'BlockquoteCaption',
+      'BlockquoteContent',
+      'BlockquoteRoot',
+    ]);
   });
 });

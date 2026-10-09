@@ -1,0 +1,14 @@
+/*
+ * Backing stylesheet for `BlockquoteClassNameStylingExample` (BlockquoteDemos.tsx),
+ * a real consumer stylesheet applying a `className` override to
+ * `Blockquote.Content`, demonstrating blockquote.mdx's "className" Styling
+ * bullet, matching Link/Text/Em/Code's own `*ClassNameStylingExample` pattern.
+ *
+ * `font-style` is a property Blockquote's recipes never set (see
+ * Blockquote.css.ts: font-family, line-height, color, font-size, the
+ * inline-start border, padding-inline-start and overflow-wrap only), so the
+ * override lands without out-specificity-ing anything the recipe declares.
+ */
+.italic {
+  font-style: italic;
+}

@@ -141,10 +141,12 @@ export const measure = {
 // e.g. `colorVars.border.default`). Added in Phase 2 Typography's `Text`
 // pass (the component-token template pass) to close two self-flagged
 // `staticVars.space['1']` placeholders in
-// packages/react/src/styles/typography.css.ts (`blockquote.borderLeftWidth`
+// packages/react/src/styles/typography.css.ts (`blockquote.borderLeftWidth` (now `borderInlineStartWidth`)
 // and `link.textUnderlineOffset`). Later passes added consumers: `Code`
 // reads `hairline` as its border width, and `Link` reads `hairline`/`thin`
-// as its text-decoration thickness. `link.textUnderlineOffset` itself no
+// as its text-decoration thickness, and `Blockquote` reads `thick` as the
+// width of its inline-start rule (seeded into `--panux-blockquote-rule-width`
+// from the shared `blockquote` object). `link.textUnderlineOffset` itself no
 // longer reads this scale: it moved to the dedicated `underlineOffset`
 // scale above in the `Link` pass. Top-level in staticVars.css.ts (NOT nested under `font`), same
 // reasoning as `measure` above: a border width is geometry, not a font

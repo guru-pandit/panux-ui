@@ -25,6 +25,11 @@
       "import": "./dist/bleed.js",
       "require": "./dist/bleed.cjs"
     },
+    "./blockquote": {
+      "types": "./dist/blockquote.d.ts",
+      "import": "./dist/blockquote.js",
+      "require": "./dist/blockquote.cjs"
+    },
     "./box": {
       "types": "./dist/box.d.ts",
       "import": "./dist/box.js",

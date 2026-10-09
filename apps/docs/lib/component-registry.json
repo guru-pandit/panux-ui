@@ -72,6 +72,12 @@
     "description": "A flex container that always wraps — the standard layout for tag/chip lists."
   },
   {
+    "slug": "blockquote",
+    "name": "Blockquote",
+    "category": "Typography",
+    "description": "A presentational compound for quotations, grouping a blockquote and its caption in a figure, with variant, colorScheme, and size axes."
+  },
+  {
     "slug": "code",
     "name": "Code",
     "category": "Typography",

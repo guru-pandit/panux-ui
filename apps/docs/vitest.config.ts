@@ -20,5 +20,13 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     include: ['app/**/*.test.{ts,tsx}', 'app/**/*.a11y.test.{ts,tsx}'],
+    // Vitest's 5s default is too tight for how this suite runs in the gate.
+    // The two heaviest tests render the whole components index (about 20 live
+    // component thumbnails) in jsdom, and the a11y one runs axe over it: they
+    // take roughly 1.4s and 2.2s alone, but `pnpm test` runs this package in
+    // parallel with the 1000+ react tests under turbo, and CPU contention has
+    // pushed both past 5s in two separate forced runs (they passed alone each
+    // time). 30s keeps a real hang visible without turning load into failures.
+    testTimeout: 30_000,
   },
 });

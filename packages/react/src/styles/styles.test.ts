@@ -1,5 +1,6 @@
 import { colorVars, staticVars } from '@panux-ui/tokens';
 import { describe, expect, it } from 'vitest';
+import { blockquoteSeeds } from '../Blockquote/Blockquote.css';
 import { focusRingStyle } from './focusRing.css';
 import * as typography from './typography.css';
 
@@ -174,6 +175,28 @@ describe('styles/typography.css — blockquote (shape/drift guard)', () => {
 
   it('color stays on colorVars.fg.muted', () => {
     expect(typography.blockquote.color).toBe(colorVars.fg.muted);
+  });
+});
+
+/**
+ * Seed-sync guard, same idea as the `bodyMetrics` value-equality guard below:
+ * `Blockquote.css.ts` READS three values from the shared `blockquote` object
+ * as the defaults it seeds into its `--panux-blockquote-*` variables, so an
+ * edit to the shared object must reach the component (or fail here) instead of
+ * silently diverging. The real-build half, which checks the compiled root rule,
+ * is "Blockquote's built CSS declares exactly the 12 approved --panux-blockquote-* custom properties, hash-free, all in Root's base rule, each read by a real declaration (G1)"
+ * in `../../scripts/verify-css-scoping.test.ts`.
+ */
+describe('styles/typography.css — blockquote seeds', () => {
+  it('Blockquote.css seeds its rule width, indent and neutral rule colour from the shared blockquote object', () => {
+    expect(blockquoteSeeds.ruleWidth).toBe(typography.blockquote.borderInlineStartWidth);
+    expect(blockquoteSeeds.indent).toBe(typography.blockquote.paddingInlineStart);
+    expect(blockquoteSeeds.ruleColor).toBe(typography.blockquote.borderInlineStartColor);
+  });
+
+  it('the shared blockquote object seeds the neutral rule from border.default and the rule width from borderWidth.thick', () => {
+    expect(typography.blockquote.borderInlineStartColor).toBe(colorVars.border.default);
+    expect(typography.blockquote.borderInlineStartWidth).toBe(staticVars.borderWidth.thick);
   });
 });
 

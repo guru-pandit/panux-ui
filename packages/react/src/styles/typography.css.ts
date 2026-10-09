@@ -32,10 +32,15 @@ import type { StyleRule } from '@vanilla-extract/css';
  * below as the source of its `--panux-link-decoration-thickness`/
  * `--panux-link-decoration-thickness-hover`/`--panux-link-underline-offset`
  * defaults (via `base.vars`, the same "reads, doesn't spread" relationship
- * `Mark.css.ts` has with `mark` and `Code.css.ts` with `inlineCode`). The
- * rest of the Typography category (`Blockquote`, `Prose`) does not exist yet;
- * the `blockquote` export below is the shared object `Blockquote`'s `/component` run
- * will build on, and `Prose` will consume the same objects.
+ * `Mark.css.ts` has with `mark` and `Code.css.ts` with `inlineCode`).
+ * `Blockquote.css.ts` (Phase 2 Typography component 8 of 9) reads the
+ * `blockquote` export below the same way: its `base.vars` seeds
+ * `--panux-blockquote-rule-width`, `--panux-blockquote-indent` and the
+ * neutral `--panux-blockquote-rule-color` from `blockquote`'s
+ * `borderInlineStartWidth`, `paddingInlineStart` and
+ * `borderInlineStartColor`. It does not read `blockquote.color` (the
+ * quotation text stays `fg.default`) and does not spread the object. `Prose`
+ * (built last) does not exist yet and will consume the same objects.
  * The shape is settled once, here, because `Prose` (built last in the
  * Typography category) styles descendant `h1`-`h6`/`p`/`code`/`blockquote`/
  * `a`/`mark`/`em` elements via `globalStyle` and wants to reuse these exact
@@ -236,6 +241,17 @@ export const inlineCode: StyleRule = {
  * properties only, so the rule and indent flip under `dir="rtl"`. No block
  * margin: `textBase`'s `margin: 0` stays, and spacing around a quotation is
  * the consumer's or `Prose`'s to set.
+ *
+ * `Blockquote.css.ts` (the standalone `Blockquote` component's recipe) reads
+ * three values from this object as the SOURCE OF DEFAULT VAR VALUES for its
+ * `--panux-blockquote-*` contract: `borderInlineStartWidth`
+ * (`--panux-blockquote-rule-width`), `paddingInlineStart`
+ * (`--panux-blockquote-indent`) and `borderInlineStartColor` (the neutral
+ * `--panux-blockquote-rule-color`). It does NOT spread the object and does
+ * NOT read `color`: the component's quotation text stays `fg.default`, and
+ * this object's `fg.muted` is `Prose`'s alone. Pinned by the sync test
+ * "Blockquote.css seeds its rule width, indent and neutral rule colour from the shared blockquote object" in
+ * `./styles.test.ts`.
  *
  * `borderInlineStartWidth` reads the real `borderWidth` primitive scale (`thick`,
  * closest to the previous `space['1']`/4px placeholder value) — see

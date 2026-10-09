@@ -1,0 +1,326 @@
+---
+title: Blockquote
+description: A presentational compound for quotations, grouping a blockquote and its caption in a figure, with variant, colorScheme, and size axes.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Blockquote/Blockquote.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Blockquote/Blockquote.css.ts
+---
+
+```tsx
+import { Blockquote } from '@panux-ui/react';
+```
+
+Each part is also a named export (`BlockquoteRoot`, `BlockquoteContent`, `BlockquoteCaption`), and the whole component has its own subpath, `@panux-ui/react/blockquote`.
+
+> **Status: beta.** `Blockquote` is the first presentational compound in the library: it has no context and no state, so nothing stops a part from rendering outside `Blockquote.Root`. Until the planned `@panux-ui/eslint-plugin` rule exists, that misuse is silent (see [Accessibility](#accessibility)).
+
+## Usage
+
+`Blockquote` is a compound component with three parts. `Blockquote.Root` renders a `<figure>`, owns every style axis, and groups the quotation with its attribution. `Blockquote.Content` renders the `<blockquote>`. `Blockquote.Caption` renders a `<figcaption>` for the source. The caption may come before or after the content in the DOM.
+
+```tsx
+<Blockquote.Root>
+  <Blockquote.Content cite="https://example.com/field-notes/12">
+    <p>The quoted text goes here, as flow content.</p>
+  </Blockquote.Content>
+  <Blockquote.Caption>
+    Example Author, <cite>The Field Notes</cite>
+  </Blockquote.Caption>
+</Blockquote.Root>
+```
+
+`Blockquote` has no context and no state, so no part needs the client, and the built `blockquote.js` carries no `"use client"` directive (`verify-css-scoping.test.ts`: "blockquote.js carries no \"use client\" directive (no context, no hooks, no client-only API of its own) (G10)"). The parts import `Slot` from `@panux-ui/core`, whose barrel is not yet marked as a client boundary, so a Next 16 build rejects `@panux-ui/react/blockquote` imported from a server module with a `useEffect` error from that barrel. This page's demos are therefore a client module (`BlockquoteDemos.tsx`); this is tracked in the project's progress log, not a property of `Blockquote` itself.
+
+<BlockquoteUsageExample />
+
+## Examples
+
+### Sizes
+
+Use the `size` prop on `Blockquote.Root` to change the font size of the quotation. The caption renders one step smaller on the font scale (`xs`, `sm`, `md` for the three quotation sizes), and the line height is the same at every size.
+
+<BlockquoteSizesExample />
+
+### Variants
+
+Use the `variant` prop on `Blockquote.Root` to choose how the quotation is set off. `rule` (default) draws a rule along the inline-start edge of the quotation over a transparent surface. `subtle` adds a filled surface with padding and rounded corners behind the whole figure, caption included, and keeps the rule. `plain` has no rule and no indent, so the quotation is set off by its element and its typography alone.
+
+<BlockquoteVariantsExample />
+
+### Colors
+
+Use the `colorScheme` prop on `Blockquote.Root` to change the color of the rule. It changes the rule only: the quotation and caption text colors do not change, and the color carries no meaning for assistive technology. Every value reads a semantic token, so it follows the active theme (`light`/`dark`/`contrast`). The grid below is `variant` by `colorScheme`. The `plain` group draws no rule, so `colorScheme` has no visible effect there.
+
+<BlockquoteColorsExample />
+
+### With Caption
+
+`Blockquote.Caption` is optional and takes no axis props. The first figure below has no caption, the second has the caption last, and the third has it first. The spacing between the parts is a grid gap on `Blockquote.Root`, so it is the same whichever order the parts are in. The caption's text lines up with the quotation's text because it is padded by the rule width plus the indent.
+
+<BlockquoteWithCaptionExample />
+
+### With Citation
+
+The `cite` attribute on `Blockquote.Content` is a machine-readable URL for the source. Browsers do not show it, and it is not exposed to assistive technology, so the visible source belongs in `Blockquote.Caption`. Wrap the title of a work in a `<cite>` element inside the caption. A `<cite>` is for the title of a work, not for a person's name. When the quotation is in a different language from the page, set `lang` on `Blockquote.Content`, as in the second figure.
+
+`Blockquote` generates no quotation marks or dashes, so write any you want, as the literal dash in the first caption. See the security note on `cite` under [Accessibility](#accessibility).
+
+<BlockquoteWithCitationExample />
+
+### Right-to-Left
+
+`Blockquote`'s CSS declares no physical (`left`/`right`) property: the rule is `border-inline-start-*` and the indent is `padding-inline-start`, so both follow `dir`. Both figures pin their own direction (`dir="ltr" lang="en"` and `dir="rtl" lang="ar"` on the figures themselves), so this demo reads the same whichever way the page's **RTL** preview toggle is set. Use that toggle to see every other example in this page's previews flip to right-to-left.
+
+<BlockquoteRightToLeftExample />
+
+### As Another Element
+
+Use `asChild` on any part to render its styling onto a single child instead of its own element. The part's recipe class, ref, and props merge with the child's own (`Blockquote.test.tsx`: "Root renders onto the child with no wrapper, class order recipe then consumer then child, ref merged", and the same for Content and Caption). Here the child supplies its own `id` and `cite`.
+
+`Blockquote` has no `as` prop, and it does not check which tag the child is. Keep the semantics: a `<figure>` for the root, a `<blockquote>` for the content, a `<figcaption>` for the caption. A caption rendered onto anything other than a `<figcaption>` no longer names the figure.
+
+<BlockquoteAsAnotherElementExample />
+
+### Ref
+
+Each part forwards its ref to its DOM node: `HTMLElement` for `Blockquote.Root` (the `<figure>`), `HTMLQuoteElement` for `Blockquote.Content` (the `<blockquote>`), and `HTMLElement` for `Blockquote.Caption` (the `<figcaption>`), or whatever element `asChild` renders.
+
+```tsx
+const rootRef = useRef<HTMLElement>(null);
+const contentRef = useRef<HTMLQuoteElement>(null);
+const captionRef = useRef<HTMLElement>(null);
+
+<Blockquote.Root ref={rootRef}>
+  <Blockquote.Content ref={contentRef}>Quoted text.</Blockquote.Content>
+  <Blockquote.Caption ref={captionRef}>Source</Blockquote.Caption>
+</Blockquote.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet. It lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add blockquote` command today.
+
+```bash
+npx panux add blockquote
+```
+
+`Blockquote.css.ts` exports three recipes: `blockquoteRootRecipe` (all three axes), and `blockquoteContentRecipe` and `blockquoteCaptionRecipe` (no axes). Every variant step only reassigns `--panux-blockquote-*` variables through `vars`; the properties that read them are declared once, in the base rules. A new step therefore needs only the variables it changes, plus any property no variable controls.
+
+The public unions in `Blockquote.tsx` (`variant`, `colorScheme`, `size`) are hand-declared, not derived from the recipe, so a new step must also be added to them by hand.
+
+### Adding a new variant
+
+A new step is a new key under `variants.variant`. This `outline` variant is a panel with a hairline border on all sides and no inner rule. It borrows the rule color for the border, so `colorScheme` still colors it. Because `plain` and `outline` zero the rule width and the indent, they use the literal `0px`, not a bare `0`: the caption adds those two values inside `calc()`, where a unitless `0` is a number rather than a length.
+
+```ts
+// Blockquote.css.ts
+export const blockquoteRootRecipe = recipe({
+  base: {
+    // ...existing base
+  },
+  variants: {
+    variant: {
+      // ...existing rule/subtle/plain steps
+      outline: {
+        borderWidth: staticVars.borderWidth.hairline,
+        borderStyle: 'solid',
+        borderColor: blockquoteVars.ruleColor,
+        vars: {
+          [blockquoteVars.ruleWidth]: '0px',
+          [blockquoteVars.indent]: '0px',
+          [blockquoteVars.padding]: staticVars.space['4'],
+        },
+      },
+    },
+    // ...existing colorScheme and size axes
+  },
+  defaultVariants: {
+    variant: 'rule',
+    colorScheme: 'neutral',
+    size: 'md',
+  },
+});
+```
+
+Then extend the union by hand:
+
+```tsx
+// Blockquote.tsx
+variant?: 'rule' | 'subtle' | 'plain' | 'outline';
+```
+
+```tsx
+{/* Illustrative: `outline` is not a shipped Blockquote variant today. */}
+<Blockquote.Root variant="outline" colorScheme="accent">
+  <Blockquote.Content>Quoted text.</Blockquote.Content>
+  <Blockquote.Caption>Source</Blockquote.Caption>
+</Blockquote.Root>
+```
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. It sets the quotation's font size and the caption's font size, which sits one step below on the scale:
+
+```ts
+// Blockquote.css.ts
+variants: {
+  // ...existing variant and colorScheme axes
+  size: {
+    // ...existing sm/md/lg steps
+    xl: {
+      vars: {
+        [blockquoteVars.fontSize]: staticVars.font.size.xl,
+        [blockquoteVars.captionFontSize]: staticVars.font.size.lg,
+      },
+    },
+  },
+},
+```
+
+```tsx
+// Blockquote.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Blockquote size today. */}
+<Blockquote.Root size="xl">
+  <Blockquote.Content>Quoted text.</Blockquote.Content>
+  <Blockquote.Caption>Source</Blockquote.Caption>
+</Blockquote.Root>
+```
+
+### Changing the default size
+
+Set `defaultVariants.size` in the recipe, never a prop default in `Blockquote.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// Blockquote.css.ts
+defaultVariants: {
+  variant: 'rule',
+  colorScheme: 'neutral',
+  size: 'lg', // was 'md'
+},
+```
+
+```tsx
+<Blockquote.Root>{/* now renders at size="lg" by default */}</Blockquote.Root>
+```
+
+The props table reads each axis's default from the `@default` JSDoc tag in `Blockquote.tsx`, so update that tag (`@default 'lg'`) by hand too.
+
+### Changing the default variant
+
+Same mechanism, through `defaultVariants.variant` (and `defaultVariants.colorScheme` for the rule color):
+
+```ts
+// Blockquote.css.ts
+defaultVariants: {
+  variant: 'subtle', // was 'rule'
+  colorScheme: 'neutral',
+  size: 'md',
+},
+```
+
+```tsx
+<Blockquote.Root>{/* now renders the filled surface by default */}</Blockquote.Root>
+```
+
+Update the matching `@default` JSDoc tag in `Blockquote.tsx` as well.
+
+## Props
+
+Each part has its own table, generated from its named export.
+
+### Blockquote.Root
+
+<PropsTable component="BlockquoteRoot" />
+
+### Blockquote.Content
+
+<PropsTable component="BlockquoteContent" />
+
+### Blockquote.Caption
+
+<PropsTable component="BlockquoteCaption" />
+
+`variant`, `colorScheme`, and `size` show a real default above because `Blockquote.tsx` documents each with a `@default` JSDoc tag. The actual default lives in `Blockquote.css.ts`'s `defaultVariants`, never a prop default in the component itself (see [Customization](#customization) above). `asChild` has no default; it is `undefined` (off) until set.
+
+`Blockquote` has no `radius` prop (set `--panux-blockquote-radius` instead), no `truncate`, `align`, or `lineClamp` (a truncated quotation misquotes its source), and no `as` prop. `Blockquote.Content` and `Blockquote.Caption` take no axis props: every visual choice is made on `Blockquote.Root`.
+
+## Data Attributes
+
+None. `Blockquote` emits no `data-*` attribute on any part (`Blockquote.test.tsx`: "emits no data-* attribute of its own on any part"). It has no state to express: every visual choice is a recipe class, and the parts do not interact. Any `data-*` attribute you pass is forwarded to the element as given.
+
+## CSS Variables
+
+`Blockquote` ships twelve component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below). `Blockquote.Root` seeds all twelve in its own base rule, so a nested `Blockquote.Root` always resets every one of them and never inherits its parent's filled surface or rule color. `Blockquote.Content` and `Blockquote.Caption` never declare one; they only read them, with a fallback equal to the value `Root` seeds. A part rendered outside a `Root` therefore renders the default look instead of breaking.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the real built `packages/react/dist/blockquote.css`. Copy it directly into your own CSS or `style` override. The TypeScript accessor that produces it is noted in parentheses for contributors reading the recipe source; it is never itself a valid CSS value.
+
+| Token | Default | Read by | Reassigned by |
+|---|---|---|---|
+| `--panux-blockquote-rule-color` | `var(--panux-border-default)` (`colorVars.border.default` in source) | `Content`, as `border-inline-start-color` | Every `colorScheme` step |
+| `--panux-blockquote-rule-width` | `var(--panux-borderwidth-thick)` (`staticVars.borderWidth.thick` in source, `4px`, via the shared `blockquote` object) | `Content`, as `border-inline-start-width`; `Caption`, inside the `calc()` for its inline-start padding | `variant="plain"` (`0px`) |
+| `--panux-blockquote-indent` | `var(--panux-space-4)` (`staticVars.space['4']` in source, via the shared `blockquote` object) | `Content`, as `padding-inline-start`; `Caption`, inside the same `calc()` | `variant="plain"` (`0px`) |
+| `--panux-blockquote-color` | `var(--panux-fg-default)` (`colorVars.fg.default` in source) | `Content`, as `color` | No axis |
+| `--panux-blockquote-caption-color` | `var(--panux-fg-muted)` (`colorVars.fg.muted` in source) | `Caption`, as `color` | No axis |
+| `--panux-blockquote-gap` | `var(--panux-space-2)` (`staticVars.space['2']` in source) | `Root`, as the grid `gap` between the parts | No axis |
+| `--panux-blockquote-background` | `transparent` | `Root`, as `background-color` | `variant="subtle"` (`var(--panux-bg-subtle)`) |
+| `--panux-blockquote-padding` | `0` | `Root`, as `padding` | `variant="subtle"` (`var(--panux-space-4)`) |
+| `--panux-blockquote-radius` | `var(--panux-radius-md)` (`staticVars.radius.md` in source) | `Root`, as `border-radius` | No axis: there is no `radius` prop, this variable is the escape hatch |
+| `--panux-blockquote-font-size` | `var(--panux-font-size-md)` (`staticVars.font.size.md` in source, via `bodyMetrics`) | `Content`, as `font-size` | `size="sm"` (`var(--panux-font-size-sm)`), `size="lg"` (`var(--panux-font-size-lg)`) |
+| `--panux-blockquote-line-height` | `var(--panux-font-lineheight-normal)` (`staticVars.font.lineHeight.normal` in source, via `bodyMetrics`) | `Content` and `Caption`, as `line-height` | No axis |
+| `--panux-blockquote-caption-font-size` | `var(--panux-font-size-sm)` (`staticVars.font.size.sm` in source) | `Caption`, as `font-size` | `size="sm"` (`var(--panux-font-size-xs)`), `size="lg"` (`var(--panux-font-size-md)`) |
+
+## Keyboard Interactions
+
+N/A. `Blockquote` renders no focusable or interactive element of its own, so it has no keys; any link you place in a caption keeps its native behavior.
+
+## Accessibility
+
+- **Roles and name.** `Blockquote.Root` renders a `<figure>` (implicit `figure` role), `Blockquote.Content` a `<blockquote>` (implicit `blockquote` role), and `Blockquote.Caption` a `<figcaption>`. Per the HTML accessible-name rules, a `<figcaption>` that is a direct child of a `<figure>` names it, so the caption is both the visible source and the figure's name. `Blockquote.test.tsx` asserts the structure ("places the figcaption directly inside the figure it captions (structural; jsdom does not compute the figure name)"), not the computed name: jsdom does not compute it. `Blockquote.a11y.test.tsx` asserts zero axe violations for every variant and colorScheme combination, every size, a caption placed first, a `cite` URL with a `<cite>` element, a quotation in another language, a right-to-left quotation, a nested `Blockquote`, and `asChild` on every part.
+- **Put the visible source in the caption.** The `cite` attribute is not exposed to assistive technology and browsers do not show it. Use `Blockquote.Caption` for the source a reader should see and hear.
+- **`<cite>` is for the title of a work.** Use it for a book, article, or talk title, not for a person's name.
+- **Set `lang` for foreign-language quotations.** Put `lang` on `Blockquote.Content` when the quotation is in a different language from the page, so screen readers pronounce it correctly.
+- **No quotation marks or dashes are generated.** The built CSS declares no `quotes:` and no `content:`. If you want marks, write them, or wrap inline quotations in `<q>`.
+- **The rule is decorative.** The rule's color (`colorScheme`) carries no meaning for assistive technology, and the rule is not held to the WCAG 1.4.11 non-text contrast minimum, so the default neutral rule is deliberately quiet. Do not use `colorScheme="danger"` to convey that a quotation is an error: say so in the text. The quotation and caption text are `fg.default` and `fg.muted`, including on the `subtle` surface (`bg.subtle`), where both pairings are contrast-gated rows in `@panux-ui/tokens`.
+- **Forced-colors mode.** `Blockquote` declares no `forced-colors` block (`verify-css-scoping.test.ts` asserts the rule is a solid `border-inline-start` with no `forced-color-adjust` or media block, G5). It relies on the browser mapping its real border to a system colour. In an emulated `forced-colors: active` pass in Chromium (the `/e2e-qa` of 2026-10-09) the rule rendered as a 4px solid `CanvasText` line and stayed visible; the `subtle` fill was replaced by the `Canvas` colour, so the panel is no longer distinguishable from the page while its padding and layout are kept; and a `plain` quotation, whose rule width is 0, painted nothing. Other browsers were not tested.
+- **Right-to-left.** `Blockquote`'s CSS contains no physical properties (`verify-css-scoping.test.ts`: "Blockquote's built CSS declares no physical left/right property or value (G3: RTL-safe by construction)"), so the rule and the indent flip under `dir="rtl"`.
+- **Misuse is silent.** `Blockquote` has no context, so a part rendered outside a `Blockquote.Root` does not throw: `Blockquote.Content` falls back to the default look, and `Blockquote.Caption` becomes a `<figcaption>` outside a `<figure>`, which is invalid HTML. This page does not demonstrate that case for that reason. A lint rule in `@panux-ui/eslint-plugin` is planned to catch it; until it exists, nothing catches it at build or run time.
+
+### Security notes
+
+- **`cite` is passed to the element unsanitized.** `Blockquote.Content` forwards `cite` as given and never transforms it. React 19 sanitizes only `src`, `href`, `action`, `formAction`, and `xlink:href`, so a `cite` value is not covered. Do not pass an untrusted URL as `cite`.
+- **Check the scheme before showing `cite` as a link.** If your own code reads the `cite` value and renders it as a link (to build a "source" link from it, say), validate the scheme first and allow `http:` and `https:` only. A `javascript:` or `data:` URL in a link you build from it is yours to prevent.
+
+## Composition
+
+A testimonial card: a `subtle` quotation whose caption holds a bold `Text` for the name and a `Link` for the organization. The link uses the default `inline` variant, which is underlined, so it stays distinguishable from the caption text.
+
+<BlockquoteCompositionExample />
+
+A pull quote between paragraphs: a large `Blockquote` that repeats a line from the article, set off from the surrounding `Text` paragraphs by its rule and size.
+
+<BlockquotePullQuoteCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class, so yours wins on any property it also sets:
+
+<BlockquoteClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`BlockquoteClassNameDemo.module.css`) via `className={blockquoteClassNameStyles.italic}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.italic {
+  font-style: italic;
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add blockquote` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the twelve tokens (see [CSS Variables](#css-variables) above) through a React `style` object on a single `Blockquote.Root`, no recipe ejection needed. The variables are inherited, so `Blockquote.Content` and `Blockquote.Caption` read the values set on the root. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<BlockquoteStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

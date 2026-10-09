@@ -66,4 +66,18 @@ describe('Text demo surfaces flagged by code review', () => {
     expect(text.className).not.toBe('undefined');
     expect(text.className.length).toBeGreaterThan(0);
   });
+
+  it('BlockquoteClassNameStylingExample applies the real CSS-module class, not a placeholder', () => {
+    render(<demoComponents.BlockquoteClassNameStylingExample />);
+    const content = screen.getByText(/italic through a className/i).closest('blockquote');
+    expect(content).not.toBeNull();
+    expect(content?.className).toMatch(/italic/);
+    expect(content?.className).not.toBe('undefined');
+  });
+
+  it('BlockquoteRightToLeftExample pins an explicit dir on each figure so the RTL toggle cannot flip them', () => {
+    render(<demoComponents.BlockquoteRightToLeftExample />);
+    const figures = screen.getAllByRole('figure');
+    expect(figures.map((figure) => figure.getAttribute('dir'))).toEqual(['ltr', 'rtl']);
+  });
 });

@@ -6,6 +6,7 @@ import { createRef, type ComponentType, type CSSProperties } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { AspectRatio } from './AspectRatio/AspectRatio';
 import { Bleed } from './Bleed/Bleed';
+import { BlockquoteCaption, BlockquoteContent, BlockquoteRoot } from './Blockquote/Blockquote';
 import { Box } from './Box/Box';
 import { Center } from './Center/Center';
 import { Code } from './Code/Code';
@@ -60,6 +61,14 @@ const table: Record<string, Row> = {
   Mark: { C: Mark as unknown as AnyComponent, props: {} },
   Code: { C: Code as unknown as AnyComponent, props: {} },
   Link: { C: Link as unknown as AnyComponent, props: { href: '/x', external: true } },
+  // Blockquote is a compound: one row per part, since each part has its own
+  // `asChild ? Slot` occurrence (the completeness guard below counts them).
+  'Blockquote (Root)': { C: BlockquoteRoot as unknown as AnyComponent, props: {} },
+  'Blockquote (Content)': {
+    C: BlockquoteContent as unknown as AnyComponent,
+    props: { cite: 'https://example.com/source' },
+  },
+  'Blockquote (Caption)': { C: BlockquoteCaption as unknown as AnyComponent, props: {} },
 };
 
 const probeStyle = { '--probe': '1' } as CSSProperties;
@@ -247,6 +256,10 @@ describe('asChild contract matrix: rows carry their own component output', () =>
       expect(el).toHaveAttribute('data-external', '');
       expect(el).toHaveAttribute('rel', 'noopener noreferrer');
     },
+    // Content's own prop must survive under asChild; Root and Caption carry
+    // only a recipe class (the "has a recipe className to lose" test below).
+    'Blockquote (Content)': (el) =>
+      expect(el).toHaveAttribute('cite', 'https://example.com/source'),
   };
 
   it.each(Object.entries(rowOutput))(
@@ -277,21 +290,31 @@ describe('asChild contract matrix: rows carry their own component output', () =>
 });
 
 describe('asChild contract matrix: completeness guard', () => {
-  it('has a row for every src/<Component>/<Component>.tsx that renders `asChild ? Slot`', () => {
+  it('has at least one row per `asChild ? Slot` occurrence in every src/<Component>/<Component>.tsx, keyed by directory name, and no row for a directory without one', () => {
     const srcDir = resolve(__dirname);
-    const withAsChild = readdirSync(srcDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .flatMap((dir) =>
-        readdirSync(resolve(srcDir, dir.name))
-          .filter(
-            (file) => file.endsWith('.tsx') && !/\.(test|stories|a11y\.test)\.tsx$/.test(file),
-          )
-          .filter((file) =>
-            readFileSync(resolve(srcDir, dir.name, file), 'utf8').includes('asChild ? Slot'),
-          )
-          .map(() => dir.name),
+    // Occurrences of `asChild ? Slot` per component directory. A compound
+    // component renders one per part, so it needs one row per part; a
+    // single-element component with two documented modes (Text, Heading) may
+    // have more rows than occurrences, never fewer.
+    const occurrences = new Map<string, number>();
+    for (const dir of readdirSync(srcDir, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+      for (const file of readdirSync(resolve(srcDir, dir.name))) {
+        if (!file.endsWith('.tsx') || /\.(test|stories|a11y\.test)\.tsx$/.test(file)) continue;
+        const source = readFileSync(resolve(srcDir, dir.name, file), 'utf8');
+        const count = source.split('asChild ? Slot').length - 1;
+        if (count > 0) occurrences.set(dir.name, (occurrences.get(dir.name) ?? 0) + count);
+      }
+    }
+    const rowsByDir = new Map<string, number>();
+    for (const key of Object.keys(table)) {
+      const dir = key.replace(/ \(.*\)$/, '');
+      rowsByDir.set(dir, (rowsByDir.get(dir) ?? 0) + 1);
+    }
+    expect([...rowsByDir.keys()].sort()).toEqual([...occurrences.keys()].sort());
+    for (const [dir, count] of occurrences) {
+      expect(rowsByDir.get(dir), `${dir} renders ${count} asChild Slot(s)`).toBeGreaterThanOrEqual(
+        count,
       );
-    const covered = new Set(Object.keys(table).map((key) => key.replace(/ \(.*\)$/, '')));
-    expect([...new Set(withAsChild)].sort()).toEqual([...covered].sort());
+    }
   });
 });

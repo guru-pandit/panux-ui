@@ -126,4 +126,19 @@ describe('ComponentsIndex', () => {
       expect(thumbnail?.querySelectorAll('[tabindex]')).toHaveLength(0);
     }
   });
+
+  it('renders the blockquote thumbnail from the real component, inside a not-prose wrapper, with no anchors', () => {
+    render(<ComponentsIndex />);
+    const card = screen
+      .getAllByRole('link')
+      .find((el) => el.getAttribute('href') === '/docs/components/blockquote');
+    expect(card).toBeTruthy();
+    const figure = card?.querySelector('figure');
+    expect(figure).not.toBeNull();
+    expect(figure?.querySelector('blockquote')).not.toBeNull();
+    expect(figure?.querySelector('figcaption')).not.toBeNull();
+    // The prose typography on the MDX page styles blockquote and figure; the
+    // thumbnail must opt out, as Example does.
+    expect(figure?.closest('.not-prose')).not.toBeNull();
+  });
 });

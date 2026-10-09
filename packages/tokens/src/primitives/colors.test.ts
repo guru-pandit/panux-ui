@@ -240,4 +240,29 @@ describe('primitive color scales', () => {
   //    pass removed the tint: the underline now takes `currentColor` (the
   //    link's own `accent.text`, 5.89:1 on canvas in light), so the underline
   //    always meets at least the text contrast of the link itself.
+
+  // Phase 2 Typography `Blockquote` pass (component 8 of 9) — no new gated
+  // rows. Its text pairings are all ALREADY gated above, cited rather than
+  // duplicated: the quotation is `fg.default` and the caption is `fg.muted`,
+  // each on `bg.canvas` (the `'light fg.default on bg.canvas'` /
+  // `'light fg.muted on bg.canvas'` rows and their dark twins in the first
+  // `it.each` block); `fg.default` on `bg.subtle` for the `subtle` variant's
+  // fill (the `'light fg.default on bg.subtle (Code subtle variant)'` /
+  // `'dark fg.default on bg.subtle (Code subtle variant)'` rows); and
+  // `fg.muted` on `bg.subtle` for the caption inside that fill (the
+  // `'light fg.muted on bg.subtle'`, `'dark fg.muted on bg.subtle'` and
+  // `'contrast fg.muted on bg.subtle'` rows, the light one ~4.97:1).
+  //
+  // The rule (`border-inline-start`) is DECORATIVE, so WCAG 1.4.11 does not
+  // apply: the quotation is identified by its element, its content, and any
+  // visible attribution, and the rule's colour carries no meaning (`colorScheme`
+  // is a styling choice, not a status). Recorded as facts, deliberately NOT
+  // gated, same treatment as `Code`'s decorative border above. Computed with
+  // this file's own `contrastRatio` helper against `bg.canvas`:
+  //   light border.default 1.70, border.subtle 1.42, accent.solid 5.33,
+  //   danger.solid 4.71, success.solid 4.89, warning.solid 3.11
+  //   dark  border.default 2.06, border.subtle 1.66, accent.solid 10.14,
+  //   danger.solid 6.83, success.solid 10.84, warning.solid 11.31
+  // The neutral and muted rules (the default look) are therefore well below 3:1
+  // by design. Contrast mode is not tabulated here.
 });

@@ -7,6 +7,15 @@ export { ThemeProvider, useTheme, type ThemeProviderProps, ThemeScript } from '.
 
 export { AspectRatio, type AspectRatioProps } from './AspectRatio/AspectRatio';
 export { Bleed, type BleedProps } from './Bleed/Bleed';
+export {
+  Blockquote,
+  BlockquoteCaption,
+  BlockquoteContent,
+  BlockquoteRoot,
+  type BlockquoteCaptionProps,
+  type BlockquoteContentProps,
+  type BlockquoteRootProps,
+} from './Blockquote/Blockquote';
 export { Box, type BoxProps } from './Box/Box';
 export { Stack, type StackProps } from './Stack/Stack';
 export { Container, type ContainerProps } from './Container/Container';

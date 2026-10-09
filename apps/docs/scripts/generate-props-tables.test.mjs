@@ -147,3 +147,87 @@ describe('generate-props-tables.mjs — union ("enum") type rendering', () => {
     assert.equal(table.Widget.props.disabled.type, 'boolean');
   });
 });
+
+// Compound components (first case: Blockquote) export each part as its own
+// named forwardRef component plus a namespace object. The table is keyed by
+// displayName, so the generator must produce exactly one key per part and none
+// for the namespace object, and must refuse two components with the same name.
+const compoundSource = [
+  `import { forwardRef, type ComponentPropsWithoutRef } from 'react';`,
+  ``,
+  `export type PartRootProps = ComponentPropsWithoutRef<'figure'> & {`,
+  `  /** Visual style. */`,
+  `  variant?: 'a' | 'b';`,
+  `};`,
+  `export type PartContentProps = ComponentPropsWithoutRef<'blockquote'> & {`,
+  `  /** Render onto the child. */`,
+  `  asChild?: boolean;`,
+  `};`,
+  `export type PartCaptionProps = ComponentPropsWithoutRef<'figcaption'> & {`,
+  `  /** Render onto the child. */`,
+  `  asChild?: boolean;`,
+  `};`,
+  ``,
+  `export const PartRoot = forwardRef<HTMLElement, PartRootProps>(function PartRoot({ variant, ...props }, ref) {`,
+  `  return <figure ref={ref} {...props} />;`,
+  `});`,
+  `export const PartContent = forwardRef<HTMLQuoteElement, PartContentProps>(function PartContent({ asChild, ...props }, ref) {`,
+  `  return <blockquote ref={ref} {...props} />;`,
+  `});`,
+  `export const PartCaption = forwardRef<HTMLElement, PartCaptionProps>(function PartCaption({ asChild, ...props }, ref) {`,
+  `  return <figcaption ref={ref} {...props} />;`,
+  `});`,
+  ``,
+  `export const Part = { Root: PartRoot, Content: PartContent, Caption: PartCaption };`,
+  ``,
+].join('\n');
+
+describe('generate-props-tables.mjs — compound components and duplicate names', () => {
+  it('yields exactly one key per named part and none for the namespace object', () => {
+    const { scriptPath, outputPath } = makeFixture({ Part: compoundSource });
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+
+    const table = JSON.parse(readFileSync(outputPath, 'utf8'));
+    assert.deepEqual(Object.keys(table).sort(), ['PartCaption', 'PartContent', 'PartRoot']);
+    assert.equal(table.Part, undefined, 'the namespace object must not get a table');
+    assert.ok(table.PartRoot.props.variant, 'PartRoot keeps its own variant prop');
+    assert.equal(table.PartContent.props.variant, undefined, 'a part table holds only its own props');
+  });
+
+  // Why Blockquote.tsx documents its namespace object with a line comment, not
+  // a JSDoc block: docgen emits an (empty) entry for a JSDoc'd namespace object,
+  // which would put a bogus "Blockquote" table next to the three part tables.
+  it('emits a stray empty entry for a namespace object that carries a JSDoc block (so the namespace object must use a line comment)', () => {
+    const documented = compoundSource.replace(
+      'export const Part =',
+      '/** The namespace. */\nexport const Part =',
+    );
+    const { scriptPath, outputPath } = makeFixture({ Part: documented });
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+
+    const table = JSON.parse(readFileSync(outputPath, 'utf8'));
+    assert.deepEqual(Object.keys(table).sort(), ['Part', 'PartCaption', 'PartContent', 'PartRoot']);
+    assert.deepEqual(table.Part.props, {});
+  });
+
+  it('exits non-zero when two components produce the same displayName, naming both files', () => {
+    const twin = (name) =>
+      widgetSource.replace(/Widget/g, 'Twin') + `\n// ${name}\n`;
+    const { scriptPath } = makeFixture({ TwinA: twin('a'), TwinB: twin('b') });
+    const result = run(scriptPath);
+    assert.notEqual(result.status, 0, 'a duplicate displayName must fail the generator');
+    assert.match(result.stderr, /"Twin"/);
+    assert.match(result.stderr, /TwinA/);
+    assert.match(result.stderr, /TwinB/);
+  });
+
+  it('does not write props-tables.json when it fails on a duplicate', () => {
+    const twin = widgetSource.replace(/Widget/g, 'Twin');
+    const { scriptPath, outputPath } = makeFixture({ TwinA: twin, TwinB: twin });
+    const result = run(scriptPath);
+    assert.notEqual(result.status, 0);
+    assert.throws(() => readFileSync(outputPath, 'utf8'));
+  });
+});

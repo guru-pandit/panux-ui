@@ -3,6 +3,7 @@
 import {
   AspectRatio,
   Bleed,
+  Blockquote,
   Box,
   Center,
   Code,
@@ -267,9 +268,24 @@ function LinkThumbnail() {
   );
 }
 
+function BlockquoteThumbnail() {
+  // Plain-text caption and no anchors: the card is already one link. The
+  // `not-prose` wrapper keeps the MDX page's prose typography (which styles
+  // blockquote and figure) off the real component, as `Example` does.
+  return (
+    <div className="not-prose" style={wrapperStyle}>
+      <Blockquote.Root size="sm" style={{ maxWidth: '80%' }}>
+        <Blockquote.Content>Quote the source, not the summary.</Blockquote.Content>
+        <Blockquote.Caption>Example Author</Blockquote.Caption>
+      </Blockquote.Root>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
+  blockquote: BlockquoteThumbnail,
   box: BoxThumbnail,
   center: CenterThumbnail,
   container: ContainerThumbnail,

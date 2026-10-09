@@ -41,6 +41,13 @@ const parser = withCustomConfig(tsconfigPath, {
 
 const sourceFiles = findComponentFiles(srcDir);
 const table = {};
+// The table is keyed by each component's `displayName` (its function name), so
+// two components with the same name would silently overwrite one another's
+// props table. A compound component therefore exports each part as its own
+// named component (`BlockquoteRoot`, `BlockquoteContent`, ...) rather than
+// reusing one name. Collisions are collected here and fail the run below.
+const sourceByName = new Map();
+const duplicateNames = [];
 
 // `react-docgen-typescript` collapses any union type to the bare literal
 // name "enum" on `prop.type.name`, putting the actual expanded union (e.g.
@@ -72,6 +79,12 @@ for (const file of sourceFiles) {
         },
       ]),
     );
+    if (sourceByName.has(doc.displayName)) {
+      duplicateNames.push(
+        `"${doc.displayName}" is produced by both ${sourceByName.get(doc.displayName)} and ${file}`,
+      );
+    }
+    sourceByName.set(doc.displayName, file);
     table[doc.displayName] = {
       props,
       description: doc.description || null,
@@ -82,6 +95,15 @@ for (const file of sourceFiles) {
       extendsDomProps: true,
     };
   }
+}
+
+if (duplicateNames.length > 0) {
+  const lines = duplicateNames.map((d) => `  - ${d}`).join('\n');
+  console.error(
+    `[props-tables] ${duplicateNames.length} duplicate component name(s); each would overwrite the other's props table:\n\n${lines}\n\n` +
+      'Give each compound part its own named export (for example BlockquoteRoot), never the same function name twice.',
+  );
+  process.exit(1);
 }
 
 const outDir = resolve(__dirname, '../.generated');
