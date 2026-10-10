@@ -1,18 +1,17 @@
-'use client';
-
-// Live demos for blockquote.mdx. The plan (D12) asked for a SERVER module with
-// no "use client", importing the parts from `@panux-ui/react/blockquote`, as
-// the first live proof inside a Next build that the parts are Server-Component
-// safe. Next 16 (Turbopack) rejected that on 2026-10-07: `dist/blockquote.js`
-// (like `text.js`, `stack.js`, `link.js`, ...) imports `Slot` from the
-// `@panux-ui/core` barrel, and that barrel also exports Portal and
-// useDismissable, which call `useEffect` and carry no "use client" directive,
-// so the build fails with "You're importing a module that depends on
-// `useEffect` into a React Server Component module". The documented fallback
-// applies: this file is a client module, like LinkDemos.tsx. The demo-source
-// generator globs `app/components/*Demos.tsx`, so this file needs no extra
-// registration (see scripts/generate-demo-source.mjs). See .claude/PROGRESS.md
-// (Blockquote, BQ-8).
+// Live demos for blockquote.mdx. This is deliberately a SERVER module (no
+// "use client"): it is the D12 proof, inside a real Next build, that
+// `@panux-ui/react/blockquote` (and `heading`, `link`, `stack`, `text`, which
+// all use `asChild` through `@panux-ui/core/slot`) can be imported into a
+// Server Component and rendered there. `next build` (`pnpm build`) therefore
+// proves both the import graph and the prerender: a hook import in a core
+// subpath, or a non-null `ref` that `Slot` attaches on the server, fails the
+// build. The pin test `serverDemos.test.ts` fails if a directive is added
+// back, so the proof cannot be silenced by turning this file into a client
+// module. Only `Example` (the preview chrome) is a client component, and only
+// serialisable props cross to it. The demo-source generator globs
+// `app/components/*Demos.tsx`, so this file needs no extra registration (see
+// scripts/generate-demo-source.mjs). See .claude/PROGRESS.md (Blockquote,
+// BQ-8).
 //
 // Every gallery sits inside one full-width `Stack`/grid: `Blockquote.Root` is a
 // block-level `<figure>` with `display: grid`, and `Example`'s preview pane is

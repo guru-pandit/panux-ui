@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Direct coverage for `warnOnce`/`invariant` (packages/core/src/warn.ts) —
+ * Direct coverage for `warnOnce`/`invariant` (packages/core/src/warn/warn.ts) —
  * previously only exercised indirectly through consuming components
  * (Text.tsx's stale-`color`-prop warning, Mark.tsx's
  * `announce`+`asChild` warning, useControllableState's controlled/

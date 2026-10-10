@@ -75,9 +75,9 @@ function escapeRegExp(term: string): string {
  * Splits `text` into an ordered, flat list of runs — matched (`isMatch:
  * true`) and non-matched (`isMatch: false`) — against `query`. Pure,
  * synchronous, side-effect-free; safe to call on every render (see
- * `Highlight.tsx`'s "no hooks at all" constraint — this function is cheap
+ * `Highlight.tsx`'s "no hooks, by choice" note — this function is cheap
  * enough — one regex compile plus one linear scan — that memoizing it would
- * cost a hook (and the RSC-safety it buys) for no measurable win).
+ * add a cache and a stale-result risk for no measurable win).
  *
  * Overlap/adjacency semantics (D6, approved as-is — exact behavior, not
  * incidental):

@@ -7,8 +7,8 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { useMergedRefs } from '../useMergedRefs/useMergedRefs';
-import { warnOnce } from '../warn';
+import { warnOnce } from '../warn/warn';
+import { composeRefs } from './composeRefs';
 import { mergeProps } from './mergeProps';
 
 export interface SlotProps extends HTMLAttributes<HTMLElement> {
@@ -22,6 +22,18 @@ export interface SlotProps extends HTMLAttributes<HTMLElement> {
  * — the Radix Slot pattern is not reimplemented ad hoc per component. The
  * props merge rule, including how a child prop that is undefined or null is
  * treated as unset, is documented on mergeProps.
+ *
+ * Slot calls no hooks, deliberately: it is imported by components that render
+ * inside Server Components, where React's server build exports no `useState`,
+ * `useEffect` or `useRef`, and a hook placed after the early return for a
+ * non-element child would be a conditional hook call (a Rules of Hooks
+ * violation, though React 19.2 tolerates the flip at runtime). For the same Server Component reason
+ * it attaches no ref at all when neither a forwarded ref nor the child's own
+ * ref exists (Next's Flight renderer throws for any non-null `ref` on an
+ * element rendered on the server). With exactly one of the two refs set, that
+ * ref is passed through unchanged, so its identity stays stable. With both set
+ * they are composed into one callback ref, which has a new identity every
+ * render, so a callback ref sees null then the node on each commit.
  */
 export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot({ children, ...slotProps }, ref) {
   if (!isValidElement(children)) {
@@ -38,7 +50,8 @@ export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot({ children,
   // React 19 exposes ref via props, not a separate element field — see
   // https://react.dev (element.props.ref is the supported access path).
   const childRef = child.props.ref;
-  const mergedRef = useMergedRefs<HTMLElement>(ref, childRef);
+  // `undefined` makes React 19's cloneElement keep the child's own ref.
+  const mergedRef = ref && childRef ? composeRefs<HTMLElement>(ref, childRef) : (ref ?? childRef ?? undefined);
 
   return cloneElement(child, {
     ...mergeProps(slotProps as Record<string, unknown>, child.props ?? {}),

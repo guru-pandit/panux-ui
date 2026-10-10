@@ -1,4 +1,4 @@
-import { VisuallyHidden } from '@panux-ui/core';
+import { VisuallyHidden } from '@panux-ui/core/visually-hidden';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import { Heading } from '../Heading/Heading';

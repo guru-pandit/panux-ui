@@ -19,7 +19,7 @@ describe('ThemeScript', () => {
     expect(source).toContain('prefers-color-scheme: dark');
   });
 
-  it('is a plain function component with no hooks (safe as a Server Component)', () => {
+  it('is a plain function component with no hooks', () => {
     expect(ThemeScript.toString()).not.toMatch(/useState|useEffect|useContext/);
   });
 });

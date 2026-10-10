@@ -1,0 +1,35 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * G5 pin (BQ-8 guard family, .claude/context/testing-strategy.md §RSC guard
+ * family). The guard itself is the docs `next build`: it only proves the
+ * library is Server Component safe if `BlockquoteDemos.tsx` really is a server
+ * module that imports and renders an `asChild` component. Next 16 refuses a
+ * hook import in a server module at import time and Flight refuses a non-null
+ * `ref` at prerender, neither of which jsdom or react-dom/server can see. This
+ * test fails if someone silences that proof by adding a directive back (the
+ * easy "fix" for a red build) or by dropping the `asChild` demos.
+ */
+const source = readFileSync(join(__dirname, 'BlockquoteDemos.tsx'), 'utf8');
+
+/** A directive is a standalone string statement; mentions inside comments do not match. */
+const directive = /^\s*['"]use (client|server)['"];?\s*$/m;
+
+describe('BlockquoteDemos.tsx stays a server module (the BQ-8 / D12 proof)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(source).not.toMatch(directive);
+  });
+
+  it('imports an asChild-capable component subpath and renders it with asChild', () => {
+    expect(source).toMatch(/from '@panux-ui\/react\/blockquote'/);
+    expect(source).toMatch(/<Blockquote\.Root asChild>/);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(source).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(source).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(source).not.toMatch(/\sref=\{/);
+  });
+});

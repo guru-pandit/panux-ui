@@ -1,4 +1,7 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import pkg from '../package.json';
 import {
   invariant,
   Portal,
@@ -24,5 +27,66 @@ describe('@panux-ui/core barrel', () => {
     expect(typeof useId).toBe('function');
     expect(typeof invariant).toBe('function');
     expect(typeof warnOnce).toBe('function');
+  });
+});
+
+/**
+ * Bidirectional guard for the per-primitive subpath convention documented in
+ * .claude/context/api-conventions.md §Package Export Conventions: every
+ * primitive directory under src/ must have a matching `exports` subpath in
+ * package.json, and every subpath in package.json must resolve back to a real
+ * source file. Mirrors packages/react/src/index.test.ts.
+ *
+ * kebabCase is duplicated (deliberately, not imported) from tsup.config.ts's
+ * own copy: that file is a build-time script, not part of the published
+ * package, so the two can't share a module. This test independently
+ * re-derives the names and fails if the exports map drifts from src/.
+ */
+function kebabCase(name: string): string {
+  return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+}
+
+const srcDir = resolve(__dirname);
+
+describe('package.json exports <-> src/ subpath convention', () => {
+  const primitiveDirs = readdirSync(srcDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+
+  const exportsMap = (pkg as { exports: Record<string, unknown> }).exports;
+
+  it.each(primitiveDirs)('src/%s has a matching package.json exports subpath', (dir) => {
+    expect(exportsMap).toHaveProperty(`./${kebabCase(dir)}`);
+  });
+
+  const subpathEntries = Object.entries(exportsMap).filter(([key]) => key !== '.' && key !== './package.json');
+
+  it('has no subpath entries beyond the primitive directories (no orphans)', () => {
+    const expected = primitiveDirs.map((dir) => `./${kebabCase(dir)}`).sort();
+    const actual = subpathEntries.map(([key]) => key).sort();
+    expect(actual).toEqual(expected);
+  });
+
+  it.each(subpathEntries)('exports[%s] resolves to a real source file and a types/import/require triple', (subpath, value) => {
+    const dir = primitiveDirs.find((d) => `./${kebabCase(d)}` === subpath);
+    if (!dir) throw new Error(`no src/ directory maps to ${subpath}`);
+    const sourceFile = ['.tsx', '.ts'].map((ext) => resolve(srcDir, dir, `${dir}${ext}`)).find((f) => existsSync(f));
+    expect(sourceFile, `src/${dir}/${dir}.ts(x) does not exist`).toBeDefined();
+
+    const name = subpath.replace('./', '');
+    const entry = value as { types: string; import: string; require: string };
+    expect(Object.keys(entry)).toEqual(['types', 'import', 'require']);
+    expect(entry.types).toBe(`./dist/${name}.d.ts`);
+    expect(entry.import).toBe(`./dist/${name}.js`);
+    expect(entry.require).toBe(`./dist/${name}.cjs`);
+  });
+
+  it('keeps the barrel and the package.json entry in the documented shape', () => {
+    expect(exportsMap['.']).toEqual({
+      types: './dist/index.d.ts',
+      import: './dist/index.js',
+      require: './dist/index.cjs',
+    });
+    expect(exportsMap['./package.json']).toBe('./package.json');
   });
 });

@@ -1,0 +1,323 @@
+// @vitest-environment node
+//
+// This test shells out to esbuild (via tsup) to produce real build output.
+// esbuild's environment invariant check fails under jsdom (the package's
+// default test environment, set in ../vitest.config.ts), so this file needs
+// the real Node environment instead.
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { build } from 'tsup';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+/**
+ * Real-build guard for the Server Component contract of @panux-ui/core (G2 of
+ * the BQ-8 guard family, see .claude/context/testing-strategy.md §RSC guard
+ * family). Unit tests run against source and cannot see any of this:
+ *
+ * - which build entries carry "use client" and which do not (esbuild drops a
+ *   directive once its file is bundled into the middle of an output, so the
+ *   build needs `preserve-directives-plugin.ts`);
+ * - that no entry inlines another (the barrel is re-exports only, and
+ *   `VisuallyHidden` imports `./slot.js` instead of copying `Slot`);
+ * - that every entry WITHOUT the directive imports only `react` names that
+ *   React's server build exports. The set is read from the installed `react`
+ *   at test time, never hard-coded, so a React upgrade that changes it is
+ *   picked up.
+ *
+ * It builds with the package's REAL tsup.config.ts (so a change to the plugin
+ * list is exercised), only overriding the output directory and skipping `dts`
+ * and sourcemaps for speed.
+ *
+ * kebabCase is duplicated (deliberately, not imported) from ../tsup.config.ts,
+ * same precedent as src/index.test.ts.
+ */
+function kebabCase(name: string): string {
+  return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+}
+
+const packageRoot = join(__dirname, '..');
+const srcDir = join(packageRoot, 'src');
+const outDir = mkdtempSync(join(tmpdir(), 'panux-ui-core-verify-build-'));
+
+const primitiveDirs = readdirSync(srcDir, { withFileTypes: true })
+  .filter((dirent) => dirent.isDirectory())
+  .map((dirent) => dirent.name);
+const subpaths = primitiveDirs.map(kebabCase);
+const entries = ['index', ...subpaths];
+
+/** Entries whose single source file declares "use client" (they use state, effects or refs-to-DOM). */
+const CLIENT_ENTRIES = ['portal', 'use-controllable-state', 'use-dismissable', 'use-focus-trap'];
+const SERVER_SAFE_ENTRIES = ['slot', 'visually-hidden', 'use-merged-refs', 'warn', 'index'];
+
+function read(name: string, format: 'esm' | 'cjs'): string {
+  return readFileSync(join(outDir, `${name}.${format === 'esm' ? 'js' : 'cjs'}`), 'utf8');
+}
+
+function hasDirective(code: string): boolean {
+  return code.startsWith('"use client"') || code.startsWith("'use client'");
+}
+
+/** Names exported by React's server build (react-server condition), parsed from the installed package. */
+function readReactServerExports(): Set<string> {
+  const require = createRequire(join(packageRoot, 'package.json'));
+  const reactDir = dirname(require.resolve('react/package.json'));
+  const file = join(reactDir, 'cjs', 'react.react-server.production.js');
+  const source = readFileSync(file, 'utf8');
+  return new Set([...source.matchAll(/^exports\.(\w+)\s*=/gm)].map((match) => match[1] as string));
+}
+
+/** Every named import from the bare `react` specifier in a built file (ESM `import {…}` or CJS `import_react.X`). */
+function namedReactImports(code: string, format: 'esm' | 'cjs'): string[] {
+  const names = new Set<string>();
+  if (format === 'esm') {
+    for (const match of code.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["']react["']/g)) {
+      for (const part of (match[1] as string).split(',')) {
+        const name = part
+          .trim()
+          .split(/\s+as\s+/)[0]
+          ?.trim();
+        if (name) names.add(name);
+      }
+    }
+    // A default or namespace import of react cannot be checked name by name.
+    if (
+      /import\s+\*\s+as\s+\w+\s+from\s*["']react["']/.test(code) ||
+      /import\s+\w+\s+from\s*["']react["']/.test(code)
+    ) {
+      names.add('<namespace-or-default import>');
+    }
+  } else {
+    for (const match of code.matchAll(
+      /var\s+(\w+)\s*=\s*(?:__toESM\()?require\(["']react["']\)/g,
+    )) {
+      const local = match[1] as string;
+      for (const use of code.matchAll(new RegExp(`\\b${local}\\.(\\w+)`, 'g')))
+        names.add(use[1] as string);
+    }
+  }
+  return [...names];
+}
+
+/** Sibling entries a built file imports, as subpath names (`./slot.js` -> `slot`). */
+function siblingImports(code: string, format: 'esm' | 'cjs'): string[] {
+  const pattern =
+    format === 'esm'
+      ? /(?:import|export)[^;]*?from\s*["']\.\/([\w-]+)\.js["']/g
+      : /require\(["']\.\/([\w-]+)\.cjs["']\)/g;
+  return [...new Set([...code.matchAll(pattern)].map((match) => match[1] as string))].sort();
+}
+
+describe('@panux-ui/core real build output (G2)', () => {
+  // Captured rather than thrown from `beforeAll`: a throwing `beforeAll` makes
+  // vitest skip every test below with no named failure. See
+  // packages/react/scripts/verify-css-scoping.test.ts for the same pattern.
+  let buildError: unknown;
+
+  beforeAll(async () => {
+    try {
+      process.chdir(packageRoot);
+      await build({
+        config: join(packageRoot, 'tsup.config.ts'),
+        dts: false,
+        sourcemap: false,
+        clean: true,
+        outDir,
+        silent: true,
+      });
+    } catch (error) {
+      buildError = error;
+    }
+  }, 60_000);
+
+  afterAll(() => {
+    rmSync(outDir, { recursive: true, force: true });
+  });
+
+  it('the real tsup build completes (every guard below reads its output)', () => {
+    expect(buildError, `build threw: ${String(buildError)}`).toBeUndefined();
+  });
+
+  it('emits exactly one ESM and one CJS file per entry and no shared chunk', () => {
+    const files = readdirSync(outDir).sort();
+    const expected = entries.flatMap((name) => [`${name}.cjs`, `${name}.js`]).sort();
+    expect(files).toEqual(expected);
+  });
+
+  describe.each(['esm', 'cjs'] as const)('%s output', (format) => {
+    it.each(CLIENT_ENTRIES)('%s opens with "use client"', (name) => {
+      expect(hasDirective(read(name, format))).toBe(true);
+    });
+
+    it.each(SERVER_SAFE_ENTRIES)('%s has no "use client" directive', (name) => {
+      expect(hasDirective(read(name, format))).toBe(false);
+    });
+
+    it('the client / server-safe lists cover every entry', () => {
+      expect([...CLIENT_ENTRIES, ...SERVER_SAFE_ENTRIES].sort()).toEqual([...entries].sort());
+    });
+
+    it('visually-hidden imports the shared slot entry instead of inlining Slot', () => {
+      const code = read('visually-hidden', format);
+      expect(siblingImports(code, format)).toContain('slot');
+      expect(code).not.toMatch(/composeRefs|isValidElement|cloneElement|mergeProps/);
+    });
+
+    it('slot imports the shared warn entry instead of inlining warnOnce (one warned-set)', () => {
+      const code = read('slot', format);
+      expect(siblingImports(code, format)).toContain('warn');
+      expect(code).not.toMatch(/new Set\(/);
+    });
+
+    it('the barrel is re-exports only: it imports every sibling entry and inlines no primitive', () => {
+      const code = read('index', format);
+      expect(siblingImports(code, format)).toEqual(
+        subpaths.filter((name) => name !== 'index').sort(),
+      );
+      expect(code).not.toMatch(
+        /forwardRef|cloneElement|createPortal|useEffect|useState|useCallback|new Set\(/,
+      );
+      if (format === 'esm') {
+        // Nothing but import / export statements and comments.
+        const withoutStatements = code
+          .replace(/\/\/[^\n]*/g, '')
+          .replace(/import\s*\{[^}]*\}\s*from\s*["'][^"']+["'];?/g, '')
+          .replace(/export\s*\{[^}]*\};?/g, '');
+        expect(withoutStatements.trim()).toBe('');
+      }
+    });
+
+    it.each(SERVER_SAFE_ENTRIES.filter((name) => name !== 'index'))(
+      '%s does not import a client entry (a server-safe entry stays loadable in a Server Component)',
+      (name) => {
+        const clientSiblings = siblingImports(read(name, format), format).filter((s) =>
+          CLIENT_ENTRIES.includes(s),
+        );
+        expect(clientSiblings).toEqual([]);
+      },
+    );
+
+    it.each(SERVER_SAFE_ENTRIES)(
+      '%s imports only react names that React’s server build exports',
+      (name) => {
+        const serverExports = readReactServerExports();
+        // Sanity-check the parse itself so an empty set cannot make this vacuous.
+        expect(serverExports.has('cloneElement')).toBe(true);
+        expect(serverExports.has('useState')).toBe(false);
+        const notAvailable = namedReactImports(read(name, format), format).filter(
+          (n) => !serverExports.has(n),
+        );
+        expect(
+          notAvailable,
+          `${name}.${format === 'esm' ? 'js' : 'cjs'} imports ${notAvailable.join(', ')} from react`,
+        ).toEqual([]);
+      },
+    );
+  });
+
+  it('CJS mirrors ESM: same directive and the same sibling imports for every entry', () => {
+    for (const name of entries) {
+      const esm = read(name, 'esm');
+      const cjs = read(name, 'cjs');
+      expect(hasDirective(cjs), `${name} directive`).toBe(hasDirective(esm));
+      expect(siblingImports(cjs, 'cjs'), `${name} siblings`).toEqual(siblingImports(esm, 'esm'));
+    }
+  });
+
+  it('core and react ship byte-identical copies of preserve-directives-plugin.ts', () => {
+    const corePlugin = join(packageRoot, 'preserve-directives-plugin.ts');
+    const reactPlugin = join(packageRoot, '..', 'react', 'preserve-directives-plugin.ts');
+    expect(existsSync(corePlugin)).toBe(true);
+    expect(existsSync(reactPlugin)).toBe(true);
+    expect(readFileSync(corePlugin).equals(readFileSync(reactPlugin))).toBe(true);
+  });
+
+  // Gap tests (BQ-8 test review). The react-name scan above only sees static
+  // `import {…} from "react"` / `import_react.X`. It cannot see `import("react")`,
+  // `__require("react")`, or an import of `react-dom` (whose server build has no
+  // `createPortal`). Pinning the full set of external specifiers closes those.
+  describe.each(['esm', 'cjs'] as const)(
+    '%s: external specifiers of server-safe entries (gap)',
+    (format) => {
+      const ALLOWED = new Set(['react', 'react/jsx-runtime']);
+      const ext = format === 'esm' ? 'js' : 'cjs';
+
+      function allSpecifiers(code: string): string[] {
+        const found = new Set<string>();
+        const patterns =
+          format === 'esm'
+            ? [
+                /(?:import|export)[^;]*?from\s*["']([^"']+)["']/g,
+                /\bimport\s*["']([^"']+)["']/g,
+                /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
+                /\b__require\(\s*["']([^"']+)["']\s*\)/g,
+              ]
+            : [/\brequire\(\s*["']([^"']+)["']\s*\)/g, /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g];
+        for (const pattern of patterns)
+          for (const match of code.matchAll(pattern)) found.add(match[1] as string);
+        return [...found].sort();
+      }
+
+      it.each(SERVER_SAFE_ENTRIES)(
+        '%s imports nothing but react, react/jsx-runtime and its sibling entries',
+        (name) => {
+          const unexpected = allSpecifiers(read(name, format)).filter(
+            (specifier) =>
+              !ALLOWED.has(specifier) && !new RegExp(`^\\./[\\w-]+\\.${ext}$`).test(specifier),
+          );
+          expect(unexpected, `${name}.${ext} has unexpected specifiers`).toEqual([]);
+          // A dynamic import (or ESM `__require`) of an allowed name still hides which react exports are used.
+          expect(read(name, format), `${name}.${ext} uses a dynamic import`).not.toMatch(
+            /\bimport\s*\(|\b__require\(/,
+          );
+          if (format === 'cjs') {
+            // The react-name scan only follows `var x = require("react")`; an inline `require("react").useState` is invisible to it.
+            const code = read(name, format);
+            const all = [...code.matchAll(/\brequire\(["']react["']\)/g)].length;
+            const bound = [
+              ...code.matchAll(/var\s+\w+\s*=\s*(?:__toESM\()?require\(["']react["']\)/g),
+            ].length;
+            expect(all, `${name}.cjs has a require("react") the name scan cannot follow`).toBe(
+              bound,
+            );
+          }
+        },
+      );
+
+      it('the specifier scan sees a dynamic import, a require and a bare side-effect import (it is not blind)', () => {
+        const sample =
+          format === 'esm'
+            ? 'import "side";\nconst x = () => import("dyn");\nconst y = __require("req");\nexport * from "star";'
+            : 'const a = require("req");\nconst b = () => import("dyn");';
+        const seen = allSpecifiers(sample);
+        expect(seen).toContain(format === 'esm' ? 'side' : 'req');
+        expect(seen).toContain('dyn');
+      });
+    },
+  );
+
+  it('package.json keeps "sideEffects": false (the tree-shaking claim every subpath relies on)', () => {
+    const pkg = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as {
+      sideEffects?: unknown;
+    };
+    expect(pkg.sideEffects).toBe(false);
+  });
+
+  it('every import / require target in package.json exports is a file the real build emits', () => {
+    const pkg = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as {
+      exports: Record<string, string | { import?: string; require?: string }>;
+    };
+    const emitted = new Set(readdirSync(outDir));
+    const missing: string[] = [];
+    for (const [subpath, value] of Object.entries(pkg.exports)) {
+      if (typeof value === 'string') continue; // ./package.json
+      for (const condition of ['import', 'require'] as const) {
+        const target = value[condition];
+        if (!target || !emitted.has(target.replace(/^\.\/dist\//, '')))
+          missing.push(`${subpath} ${condition} -> ${target}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});

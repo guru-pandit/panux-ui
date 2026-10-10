@@ -1,4 +1,4 @@
-import { Slot } from '@panux-ui/core';
+import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';
 import {
   blockquoteCaptionRecipe,
@@ -63,10 +63,11 @@ export type BlockquoteCaptionProps = ComponentPropsWithoutRef<'figcaption'> & {
  * Blockquote.Root.
  *
  * Blockquote is presentational: it has no context and no state, so no part
- * needs a client directive of its own and none reaches the built output. (A
- * Server Component module cannot yet import the subpath directly, because the
- * Slot import pulls in the core barrel, which has hook modules and no client
- * directive; this is a known @panux-ui/core issue.) The consequence of having
+ * needs a client directive of its own and none reaches the built output, so a
+ * Server Component can import the subpath directly and render it, including
+ * with asChild, because the built entry imports only the hook-free
+ * @panux-ui/core/slot subpath. (Refs are not available in a Server Component,
+ * which is a React rule.) The consequence of having
  * no context is that misuse is silent. A Content or Caption rendered outside
  * a Root still renders, with the default look, and a Caption outside a Root is
  * a figcaption outside a figure, which is invalid HTML. A lint rule is planned

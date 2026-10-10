@@ -3,7 +3,7 @@ title: Styling
 description: Three ways to override a component's appearance — className, extending a recipe, and per-instance CSS variables.
 ---
 
-Every `@panux-ui/react` component's styling comes from a compile-time [vanilla-extract](https://vanilla-extract.style) recipe (`<Component>.css.ts`) — zero runtime CSS-in-JS, so styles work in React Server Components with zero hydration cost. There are three supported ways to override the result, in increasing order of how much you're changing.
+Every `@panux-ui/react` component's styling comes from a compile-time [vanilla-extract](https://vanilla-extract.style) recipe (`<Component>.css.ts`) — zero runtime CSS-in-JS, so applying a style needs no client JavaScript and costs no hydration, whether the component renders in a Server Component or a Client Component. There are three supported ways to override the result, in increasing order of how much you're changing.
 
 ## 1. `className`
 

@@ -76,16 +76,24 @@ for (const dir of componentDirs) {
  * dist/index.cjs (the barrel) still open with "use client" — because the
  * barrel entry (src/index.ts) re-exports theme-provider.tsx alongside every
  * other component, and a single-file entry gets a single directive verdict
- * for its whole output, not a per-export one. This is the
- * whole-barrel-is-client problem coding-standards.md §Forbidden Patterns
- * warns against, and it's real here, not just a lint nit: importing the
- * barrel (`@panux-ui/react`) pulls every consumer into the client boundary
- * even if they only use non-interactive components. There's no fix within
- * tsup's single-entry-per-file model short of dropping ThemeProvider from
- * the barrel or splitting client/server barrels, both out of scope for this
- * pass. Consumers that care about RSC should import the subpath
- * (`@panux-ui/react/container`, etc.), never the barrel — see
- * api-conventions.md §Package Export Conventions.
+ * for its whole output, not a per-export one. So importing the barrel
+ * (`@panux-ui/react`) still makes a Server Component's import a client
+ * reference, even for non-interactive components. Reduced follow-up R5
+ * (.claude/PROGRESS.md) owns that, together with `./styles.css` and the
+ * Highlight -> Mark CSS composition. The subpaths are NOT affected: a
+ * component with no client-only behaviour can be imported from
+ * `@panux-ui/react/<component>` into a Server Component and rendered there,
+ * `asChild` included (refs are unavailable in a Server Component, a React
+ * rule), because every compiled entry WITHOUT `"use client"` imports only
+ * per-primitive `@panux-ui/core` subpaths (`/slot`, `/warn`,
+ * `/visually-hidden`) that carry no hooks (the barrel and `theme-provider`
+ * entries are client boundaries and may import the client-hook subpaths) —
+ * never the bare `@panux-ui/core` barrel, which is forbidden in
+ * packages/react/src by an ESLint rule and by
+ * scripts/verify-rsc-import-graph.test.ts. `@panux-ui/core` is `external`
+ * below by name (`/^@panux-ui\/core(\/.*)?$/`) so that holds even if the
+ * dependency declaration changes: core is never bundled into a component
+ * entry. See api-conventions.md §Package Export Conventions.
  */
 export default defineConfig({
   entry,
@@ -94,7 +102,7 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   splitting: false,
-  external: ['react', 'react-dom'],
+  external: ['react', 'react-dom', /^@panux-ui\/core(\/.*)?$/],
   esbuildPlugins: [
     vanillaExtractPlugin({ identifiers: panuxUiIdentifiers }),
     preserveDirectivesPlugin(),

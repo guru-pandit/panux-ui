@@ -1,6 +1,7 @@
 'use client';
 
-import { invariant, useControllableState } from '@panux-ui/core';
+import { useControllableState } from '@panux-ui/core/use-controllable-state';
+import { invariant } from '@panux-ui/core/warn';
 import { themeClassName, type ThemeMode, type ThemeOverride } from '@panux-ui/tokens';
 import {
   createContext,

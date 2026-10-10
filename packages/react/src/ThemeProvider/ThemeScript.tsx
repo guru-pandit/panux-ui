@@ -12,10 +12,14 @@ const STORAGE_KEY = 'panux-ui-theme';
 const SCRIPT_SOURCE = `(function(){try{var e=document.currentScript.parentElement;var s=localStorage.getItem('${STORAGE_KEY}');var m=(s==='light'||s==='dark'||s==='contrast')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');e.setAttribute('data-theme',m);}catch(err){}})();`;
 
 /**
- * No `'use client'` — this is a plain Server Component (zero client JS of
- * its own) so a fully static page can opt into no-FOUC theming without
- * pulling in `ThemeProvider`'s interactive bundle. `ThemeProvider` also
- * renders this internally as its first child.
+ * No `'use client'` in this file — it is a plain function component with no
+ * hooks (zero client JS of its own), and `ThemeProvider` renders it
+ * internally as its first child. It is exported from the same source file
+ * graph as `ThemeProvider`, so it ships inside the `"use client"`
+ * `theme-provider` bundle: importing `ThemeScript` from `@panux-ui/react` or
+ * `@panux-ui/react/theme-provider` into a Server Component yields a client
+ * reference, not a server-rendered function. Its output is still a static
+ * inline script that runs before hydration.
  */
 export function ThemeScript() {
   return <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SCRIPT_SOURCE }} />;

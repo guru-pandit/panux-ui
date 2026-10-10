@@ -29,7 +29,37 @@ export default tseslint.config(
   {
     rules: {
       'no-console': ['warn', { allow: ['warn', 'error'] }],
-      '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+    },
+  },
+  {
+    // packages/react must import @panux-ui/core per-primitive subpaths
+    // (`@panux-ui/core/slot`, `/warn`, ...), never the bare barrel. This is a
+    // discipline rule, not a workaround for a build failure: with the thin
+    // barrel and per-entry directives a bare import still builds and renders
+    // (checked by flipping Stack to it and running the docs next build), but it
+    // would make each component entry's server graph depend on the bundler
+    // cutting client references out of the barrel instead of listing exactly
+    // the primitives it uses. See api-conventions.md §Package Export Conventions
+    // and packages/react/scripts/verify-rsc-import-graph.test.ts (the dist-level
+    // twin of this rule). Subpaths (`@panux-ui/core/...`) stay allowed.
+    files: ['packages/react/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@panux-ui/core',
+              message:
+                'Import the per-primitive subpath instead (for example @panux-ui/core/slot or @panux-ui/core/warn). A bare import still builds, but it makes the server graph of the entry depend on the bundler cutting client references out of the barrel instead of naming exactly the primitives it uses.',
+            },
+          ],
+        },
+      ],
     },
   },
   {

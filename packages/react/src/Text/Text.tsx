@@ -1,4 +1,5 @@
-import { Slot, warnOnce } from '@panux-ui/core';
+import { Slot } from '@panux-ui/core/slot';
+import { warnOnce } from '@panux-ui/core/warn';
 import { forwardRef, type CSSProperties, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { textLineClampVarName, textRecipe } from './Text.css';
 

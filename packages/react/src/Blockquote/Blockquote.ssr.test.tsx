@@ -4,6 +4,10 @@
 // exist, so a module-scope browser-global access in Blockquote.tsx (or its
 // recipes) could not fail them. This file runs under the real Node environment
 // with no DOM at all, the way a React Server Component render does, so it can.
+// It does NOT cover Server Component loading or refs: react-dom/server (Fizz)
+// runs hooks and ignores refs. That is pinned by the RSC guard family in
+// .claude/context/testing-strategy.md (packages/react/scripts/verify-rsc-import-graph.test.ts
+// and the docs `next build`).
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Blockquote } from './Blockquote';

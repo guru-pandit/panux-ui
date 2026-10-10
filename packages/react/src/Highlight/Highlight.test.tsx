@@ -220,11 +220,10 @@ describe('Highlight', () => {
   });
 
   // Gap test — added during /review-implementation Phase 3. This is the
-  // load-bearing regression test for Highlight.tsx's central RSC design
-  // decision ("no hooks at all, not even `useMemo` — `highlightMatches` is
-  // recomputed on every render instead", see Highlight.tsx's own header
-  // comment). Every other test in this file renders `Highlight` exactly
-  // once, which can't distinguish "correctly recomputes every render" from
+  // load-bearing regression test for Highlight.tsx's central design
+  // decision ("no hooks, by choice — `highlightMatches` is recomputed on every
+  // render instead of memoised", see Highlight.tsx's own header comment).
+  // Every other test in this file renders `Highlight` exactly once, which can't distinguish "correctly recomputes every render" from
   // "accidentally cached the first render's runs forever" (e.g. a future
   // regression that hoisted `highlightMatches` behind a module-level cache
   // keyed incorrectly, or a `useMemo` added back in without an exhaustive

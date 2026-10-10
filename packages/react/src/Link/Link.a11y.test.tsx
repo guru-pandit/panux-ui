@@ -1,4 +1,4 @@
-import { VisuallyHidden } from '@panux-ui/core';
+import { VisuallyHidden } from '@panux-ui/core/visually-hidden';
 import { render } from '@testing-library/react';
 import { axe } from 'jest-axe';
 import { forwardRef, type ComponentPropsWithoutRef } from 'react';

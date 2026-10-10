@@ -1,4 +1,6 @@
-import { Slot, VisuallyHidden, warnOnce } from '@panux-ui/core';
+import { Slot } from '@panux-ui/core/slot';
+import { VisuallyHidden } from '@panux-ui/core/visually-hidden';
+import { warnOnce } from '@panux-ui/core/warn';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { markRecipe } from './Mark.css';
 

@@ -1,9 +1,12 @@
 import { render, screen } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import userEvent from '@testing-library/user-event';
-import { createRef } from 'react';
+import { createRef, type ReactElement, type Ref, type RefCallback } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { composeRefs } from './composeRefs';
 import { mergeProps } from './mergeProps';
-import { Slot } from './Slot';
+import { Slot, type SlotProps } from './Slot';
 
 describe('Slot', () => {
   it('renders the child element itself, not a wrapper', () => {
@@ -76,6 +79,182 @@ describe('Slot', () => {
     expect(container).toBeEmptyDOMElement();
     expect(warnSpy).toHaveBeenCalled();
     warnSpy.mockRestore();
+  });
+});
+
+/**
+ * Calls the forwardRef render function directly, outside any React render.
+ * A hook-free Slot can be called this way; one that calls `useMergedRefs`
+ * would throw "Invalid hook call". It also exposes the exact `ref` Slot hands
+ * to `cloneElement`, which a DOM-level assertion cannot see.
+ */
+function renderSlot(props: SlotProps, ref: Ref<HTMLElement> | null): ReactElement<{ ref?: Ref<HTMLElement> }> {
+  const render = (
+    Slot as unknown as { render: (p: SlotProps, r: Ref<HTMLElement> | null) => ReactElement | null }
+  ).render;
+  return render(props, ref) as ReactElement<{ ref?: Ref<HTMLElement> }>;
+}
+
+describe('Slot ref handling (G1: hook-free, and no ref unless one exists)', () => {
+  it('can be called as a plain function, outside a React render (it calls no hooks)', () => {
+    expect(() => renderSlot({ children: <a href="/x">x</a> }, null)).not.toThrow();
+  });
+
+  it('attaches no ref when neither the forwarded ref nor the child ref is set', () => {
+    // A non-null ref on a host element makes Next's Flight renderer throw
+    // "Refs cannot be used in Server Components" when Slot renders there.
+    expect(renderSlot({ children: <a href="/x">x</a> }, null).props.ref == null).toBe(true);
+    expect(renderSlot({ children: <a href="/x">x</a> }, undefined as never).props.ref == null).toBe(true);
+    expect(renderSlot({ children: <a href="/x" ref={null} /> }, null).props.ref == null).toBe(true);
+  });
+
+  it('passes a lone forwarded callback ref through by identity', () => {
+    const forwarded: RefCallback<HTMLElement> = () => {};
+    expect(renderSlot({ children: <a href="/x">x</a> }, forwarded).props.ref).toBe(forwarded);
+  });
+
+  it('passes a lone forwarded object ref through by identity', () => {
+    const forwarded = createRef<HTMLElement>();
+    expect(renderSlot({ children: <a href="/x">x</a> }, forwarded).props.ref).toBe(forwarded);
+  });
+
+  it('keeps a lone child ref, by identity', () => {
+    const childRef: RefCallback<HTMLAnchorElement> = () => {};
+    const el = renderSlot({ children: <a href="/x" ref={childRef} /> }, null);
+    expect(el.props.ref).toBe(childRef);
+  });
+
+  it('composes the forwarded and child refs into one function that sets both', () => {
+    const forwarded = createRef<HTMLElement>();
+    const childRef = vi.fn();
+    const el = renderSlot({ children: <a href="/x" ref={childRef} /> }, forwarded);
+    expect(typeof el.props.ref).toBe('function');
+    const node = document.createElement('a');
+    (el.props.ref as RefCallback<HTMLElement>)(node);
+    expect(forwarded.current).toBe(node);
+    expect(childRef).toHaveBeenCalledWith(node);
+  });
+
+  it('composed refs honour cleanup functions returned by a callback ref (React 19)', () => {
+    const cleanup = vi.fn();
+    const forwarded = createRef<HTMLElement>();
+    const childRef: RefCallback<HTMLAnchorElement> = () => cleanup;
+    const el = renderSlot({ children: <a href="/x" ref={childRef} /> }, forwarded);
+    const node = document.createElement('a');
+    const detach = (el.props.ref as RefCallback<HTMLElement>)(node);
+    expect(typeof detach).toBe('function');
+    expect(forwarded.current).toBe(node);
+    (detach as () => void)();
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(forwarded.current).toBeNull();
+  });
+
+  // Probed against the old Slot (a hook after the early return) on React 19.2:
+  // going between one hook and none neither throws nor logs, in or out of
+  // StrictMode, so this behavioural flip cannot tell the old Slot from the new
+  // one. It stays as a regression pin for the user-visible behaviour; hook-
+  // freeness itself is pinned by 'can be called as a plain function, outside a
+  // React render (it calls no hooks)' and by the source pin below.
+  it('a child that alternates between an element and a non-element re-renders without throwing', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const ref = createRef<HTMLElement>();
+    const { rerender, container } = render(
+      <Slot ref={ref}>
+        <a href="/x">first</a>
+      </Slot>,
+    );
+    expect(container.querySelector('a')).not.toBeNull();
+    // element -> non-element. `null`, not text: a text child would consume warnOnce's one-shot
+    // 'Slot:invalid-child' key and make the dev-warning test above order-dependent under --sequence.shuffle.
+    expect(() => rerender(<Slot ref={ref}>{null}</Slot>)).not.toThrow();
+    expect(container).toBeEmptyDOMElement();
+    // non-element -> element.
+    expect(() =>
+      rerender(
+        <Slot ref={ref}>
+          <a href="/y">second</a>
+        </Slot>,
+      ),
+    ).not.toThrow();
+    expect(ref.current?.getAttribute('href')).toBe('/y');
+    warnSpy.mockRestore();
+  });
+
+  it('Slot.tsx and composeRefs.ts contain no hook call (source pin, comments stripped)', () => {
+    for (const file of ['Slot.tsx', 'composeRefs.ts']) {
+      const source = readFileSync(join(__dirname, file), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/[^\n]*/g, '');
+      expect(source, file + ' must stay hook-free').not.toMatch(/\buse[A-Z]\w*\s*\(/);
+      expect(source, file + ' must not import a hook module').not.toMatch(/useMergedRefs/);
+    }
+  });
+
+  it('a lone forwarded callback ref keeps its identity across re-renders (called once, not null-then-node each commit)', () => {
+    const calls: Array<HTMLElement | null> = [];
+    const forwarded: RefCallback<HTMLElement> = (node) => {
+      calls.push(node);
+    };
+    const tree = (label: string) => (
+      <Slot ref={forwarded}>
+        <a href="/x">{label}</a>
+      </Slot>
+    );
+    const { rerender } = render(tree('a'));
+    rerender(tree('b'));
+    rerender(tree('c'));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.tagName).toBe('A');
+  });
+
+  it('both refs set: each is attached on mount and cleared on unmount', () => {
+    const forwarded = createRef<HTMLElement>();
+    const childRef = createRef<HTMLAnchorElement>();
+    const { unmount } = render(
+      <Slot ref={forwarded}>
+        <a href="/x" ref={childRef}>
+          x
+        </a>
+      </Slot>,
+    );
+    expect(forwarded.current).not.toBeNull();
+    expect(childRef.current).toBe(forwarded.current);
+    unmount();
+    expect(forwarded.current).toBeNull();
+    expect(childRef.current).toBeNull();
+  });
+});
+
+describe('composeRefs', () => {
+  it('ignores undefined and null members', () => {
+    const composed = composeRefs<HTMLElement>(undefined, null);
+    expect(() => composed(document.createElement('div'))).not.toThrow();
+  });
+
+  it('with no cleanup returned, returns nothing and forwards null to every member on detach', () => {
+    const a = createRef<HTMLElement>();
+    const b = vi.fn();
+    const composed = composeRefs<HTMLElement>(a, b);
+    const node = document.createElement('div');
+    expect(composed(node)).toBeUndefined();
+    expect(a.current).toBe(node);
+    composed(null);
+    expect(a.current).toBeNull();
+    expect(b).toHaveBeenLastCalledWith(null);
+  });
+
+  it('with a cleanup returned by one member, runs it on detach and resets the others', () => {
+    const a = createRef<HTMLElement>();
+    const noCleanup = vi.fn();
+    const cleanup = vi.fn();
+    const withCleanup: RefCallback<HTMLElement> = () => cleanup;
+    const composed = composeRefs<HTMLElement>(a, noCleanup, withCleanup);
+    const node = document.createElement('div');
+    const detach = composed(node) as () => void;
+    detach();
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(a.current).toBeNull();
+    expect(noCleanup).toHaveBeenLastCalledWith(null);
   });
 });
 

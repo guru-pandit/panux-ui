@@ -59,7 +59,7 @@ Browse every available component on the [Components](/docs/components) tab, or j
 
 Panux UI is framework-agnostic React 19 — no framework-specific wiring is required beyond mounting `ThemeProvider` once near your app root.
 
-- **Next.js (App Router)** — mount `ThemeProvider` in `app/layout.tsx` as shown above. Every component is a Server Component by default (see `.claude/context/react-patterns.md`); only components that actually need interactivity (`ThemeProvider` itself, anything with state) carry `"use client"`.
+- **Next.js (App Router)** — mount `ThemeProvider` in `app/layout.tsx` as shown above. A component with no client-only behaviour (for example `Container`, `Text`, `Heading`, `Link`, `Blockquote`) can be imported from its subpath, such as `@panux-ui/react/text`, into a Server Component and rendered there, `asChild` included; refs are not available in a Server Component, which is a React rule. `ThemeProvider` carries `"use client"`, and the `@panux-ui/react` barrel is still a client boundary, so import the subpath when you want a component to stay on the server.
 - **Next.js (Pages Router)** — mount `ThemeProvider` in `pages/_app.tsx`, wrapping `<Component {...pageProps} />`.
 - **Vite** — mount `ThemeProvider` once at the root of your app (typically in `main.tsx`, wrapping `<App />`).
 

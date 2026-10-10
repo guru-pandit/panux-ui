@@ -5,7 +5,7 @@
 // default test environment, set in ../vitest.config.ts) because jsdom's
 // patched globals (e.g. TextEncoder) don't satisfy esbuild's assumptions —
 // this file needs the real Node environment instead.
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { vanillaExtractPlugin } from '@vanilla-extract/esbuild-plugin';
@@ -46,7 +46,7 @@ function kebabCase(name: string): string {
 
 const packageRoot = join(__dirname, '..');
 const srcDir = join(packageRoot, 'src');
-const outDir = join(tmpdir(), `panux-ui-react-css-scoping-${process.pid}`);
+const outDir = mkdtempSync(join(tmpdir(), 'panux-ui-react-css-scoping-'));
 
 const componentDirs = readdirSync(srcDir, { withFileTypes: true })
   .filter((dirent) => dirent.isDirectory() && dirent.name !== 'styles')
@@ -126,7 +126,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
         sourcemap: false,
         clean: true,
         splitting: false,
-        external: ['react', 'react-dom'],
+        external: ['react', 'react-dom', /^@panux-ui\/core(\/.*)?$/],
         outDir,
         silent: true,
         // `preserveDirectivesPlugin` is included here (unlike this file's
@@ -136,7 +136,8 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
         // declaring file is bundled mid-output regardless of whether the
         // entry's import graph SHOULD carry one — a build lacking this plugin
         // would report "no directive" for every entry unconditionally, even
-        // one that wrongly imported the barrel. Matches ../tsup.config.ts's
+        // one that wrongly imported the barrel. `@panux-ui/core` is external,
+        // by name, exactly as in ../tsup.config.ts. Matches ../tsup.config.ts's
         // real plugin list (minus `dts`/sourcemaps, which don't affect CSS or
         // directives and are already skipped here for speed).
         esbuildPlugins: [
@@ -1137,7 +1138,8 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   // its compiled CSS output is expected to be exactly Mark's, verbatim, and
   // its compiled JS output is expected to carry no "use client" directive
   // (it imports `Mark` directly, never the barrel — see `Highlight.tsx`'s
-  // header comment for the RSC-safety reasoning, R2 in the approved plan).
+  // header comment for why, R2 in the approved plan). Whether its whole import
+  // graph is server-loadable is pinned by verify-rsc-import-graph.test.ts.
   // =========================================================================
 
   /**
@@ -1285,7 +1287,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
    * client-only, or a bundler config change like `splitting: true`
    * reintroducing shared chunks) — not against today's known-safe shape.
    */
-  it('highlight.js carries no "use client" directive (Highlight stays RSC-safe — direct Mark import, never the barrel)', () => {
+  it('highlight.js carries no "use client" directive (direct Mark import, never the barrel)', () => {
     const js = readFileSync(join(outDir, 'highlight.js'), 'utf-8');
     expect(js).not.toMatch(/^["']use client["']/);
   });
@@ -1608,14 +1610,16 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
 
   /**
    * G9 — `link.js` carries no `"use client"` directive: `Link` has no client-only hooks, state,
-   * or browser APIs, so it stays a Server Component-safe leaf. Built
+   * or browser APIs, so it needs no directive of its own. This pins only that
+   * the directive is absent; that the whole import graph loads in a Server
+   * Component is pinned by verify-rsc-import-graph.test.ts. Built
    * with `preserveDirectivesPlugin` active (see this build's `beforeAll`), so
    * this is not vacuous.
    *
    * Mutation-tested: adding `'use client';` as the first line of Link.tsx
    * made this fail (`link.js` then opened with the directive), then reverted.
    */
-  it('link.js carries no "use client" directive (Link stays RSC-safe — no client-only hooks or browser APIs) (G9)', () => {
+  it('link.js carries no "use client" directive (no client-only hooks or browser APIs) (G9)', () => {
     const js = readFileSync(join(outDir, 'link.js'), 'utf-8');
     expect(js).not.toMatch(/^["']use client["']/);
   });
@@ -2018,9 +2022,10 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
    * G10 — `blockquote.js` carries no `"use client"` directive: the parts have no
    * context, no hooks and no browser APIs of their own, so no part needs a
    * client directive. This proves only that the directive is absent from
-   * `blockquote.js`; it does not make a direct Server Component import work,
-   * because `blockquote.js` imports `Slot` from the `@panux-ui/core` barrel
-   * (a known core issue, see BQ-8 in the project progress log). This is the
+   * `blockquote.js`. That a Server Component can import and render it is
+   * pinned by verify-rsc-import-graph.test.ts (the import graph reaches only
+   * `@panux-ui/core/slot` and `/warn`, which carry no hooks) and by the docs
+   * `next build` (BlockquoteDemos.tsx is a server module). This is the
    * real-build half of the presentational-compound exception
    * (api-conventions.md); built with `preserveDirectivesPlugin` active
    * (see this build's `beforeAll`), so it is not vacuous.

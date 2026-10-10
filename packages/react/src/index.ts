@@ -36,5 +36,9 @@ export { Heading, type HeadingProps } from './Heading/Heading';
 
 // Re-exported from @panux-ui/core so consumers of the styled package don't
 // need a separate dependency on the headless package for these.
-export { Portal, Slot, VisuallyHidden } from '@panux-ui/core';
-export type { PortalProps, SlotProps, VisuallyHiddenProps } from '@panux-ui/core';
+export { Portal } from '@panux-ui/core/portal';
+export type { PortalProps } from '@panux-ui/core/portal';
+export { Slot } from '@panux-ui/core/slot';
+export type { SlotProps } from '@panux-ui/core/slot';
+export { VisuallyHidden } from '@panux-ui/core/visually-hidden';
+export type { VisuallyHiddenProps } from '@panux-ui/core/visually-hidden';

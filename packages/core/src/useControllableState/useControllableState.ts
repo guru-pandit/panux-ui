@@ -1,5 +1,7 @@
+'use client';
+
 import { useCallback, useRef, useState } from 'react';
-import { warnOnce } from '../warn';
+import { warnOnce } from '../warn/warn';
 
 export interface UseControllableStateProps<T> {
   /** Controlled value. When provided (including `undefined` is treated as "not provided"), the component no longer manages its own state. */

@@ -1,4 +1,4 @@
-import { Slot } from '@panux-ui/core';
+import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type CSSProperties, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { gridRecipe, type GridVariants } from './Grid.css';
 

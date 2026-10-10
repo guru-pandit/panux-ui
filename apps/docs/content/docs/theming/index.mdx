@@ -37,7 +37,7 @@ function ThemeToggle() {
 
 `ThemeProvider` renders a `<div className="panux-ui-theme" data-theme={mode}>` — every semantic color token is defined per `data-theme` value in `@panux-ui/tokens`' `colorVars.css.ts`, so switching `data-theme` re-themes every component beneath it instantly, no re-render or JS recomputation required.
 
-`ThemeProvider` also renders a small, static inline script (`ThemeScript`) as its first child. It runs synchronously before paint and corrects `data-theme` from `localStorage`/`prefers-color-scheme` on the client — this is what prevents a flash of the server-guessed default theme on reload. `ThemeScript` is a plain Server Component with no client JS of its own, so it can also be used standalone (without the rest of `ThemeProvider`'s interactive bundle) on a fully static page.
+`ThemeProvider` also renders a small, static inline script (`ThemeScript`) as its first child. It runs synchronously before paint and corrects `data-theme` from `localStorage`/`prefers-color-scheme` on the client — this is what prevents a flash of the server-guessed default theme on reload. `ThemeScript` is a plain function component with no hooks, but it ships inside the same `"use client"` bundle as `ThemeProvider`, so importing it into a Server Component yields a client reference; its output is still a static inline script.
 
 ## The token contract
 

@@ -1,13 +1,15 @@
-import { warnOnce } from '@panux-ui/core';
+import { warnOnce } from '@panux-ui/core/warn';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 // Direct sibling-module import, NEVER `'../index'` — a barrel import would
 // drag `ThemeProvider`'s `"use client"` directive into `dist/highlight.js`
 // (the barrel's single-file build output gets one directive verdict for its
-// whole surface — see `../../tsup.config.ts`'s own caveat about this),
-// breaking RSC for every consumer that only wants a non-interactive
-// `Highlight`. Mitigated two ways: this import choice, AND a real-build
-// guard in `../../scripts/verify-css-scoping.test.ts` asserting
-// `dist/highlight.js` carries no `"use client"` directive.
+// whole surface — see `../../tsup.config.ts`'s own caveat about this), so a
+// Server Component importing `@panux-ui/react/highlight` would get a client
+// reference instead of rendering `Highlight`. Mitigated two ways: this import
+// choice, AND a real-build guard in `../../scripts/verify-css-scoping.test.ts`
+// asserting `dist/highlight.js` carries no `"use client"` directive. Whether
+// the whole import graph is server-loadable (core subpaths only, no hook
+// import) is pinned separately by `../../scripts/verify-rsc-import-graph.test.ts`.
 import { Mark } from '../Mark/Mark';
 import { highlightMatches } from './highlightMatches';
 
@@ -118,14 +120,15 @@ export type HighlightProps = ComponentPropsWithoutRef<'span'> & {
  * anti-pattern (which applies to reorderable/insertable lists, not a
  * from-scratch recomputation every time).
  *
- * **RSC constraint — no hooks at all, not even `useMemo`.** Any hook usage
- * would make this module a Client Component, requiring `"use client"` — the
- * one thing every other non-interactive Typography component in this
- * library avoids. `highlightMatches` is recomputed on every render instead:
- * cheap (one regex compile, one linear scan — see its own header comment for
- * the complexity argument), and the RSC-safety this buys is worth more than
- * the recompute cost. Do not "optimize" this with `useMemo` later without
- * re-reading this comment first.
+ * **No hooks, by choice.** `highlightMatches` is recomputed on every render
+ * instead of memoised: it is cheap (one regex compile, one linear scan — see
+ * its own header comment for the complexity argument), and a cache keyed on
+ * `(children, query, caseSensitive)` would add a stale-result risk for no
+ * measurable win. This is a simplicity decision, not an RSC requirement:
+ * `useMemo` and `useCallback` are exports of React's server build, so a
+ * memoised version would still load in a Server Component; `useState`,
+ * `useEffect` and `useRef` would not and would need `"use client"`. Do not
+ * add a cache later without re-reading this comment first.
  */
 export const Highlight = forwardRef<HTMLElement, HighlightProps>(function Highlight(
   { query, caseSensitive = false, colorScheme, announce, as: As = 'span', children, ...rest },

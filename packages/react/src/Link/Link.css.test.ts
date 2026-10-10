@@ -9,7 +9,7 @@ import { linkRecipe, linkVars } from './Link.css';
  * D6 ("hover never changes color")). The real-build proof lives in
  * `../../scripts/verify-css-scoping.test.ts`: the eight tests whose titles
  * begin "Link's built CSS" and end in (G1) through (G8), plus the test titled
- * "link.js carries no "use client" directive (Link stays RSC-safe — no client-only hooks or browser APIs) (G9)".
+ * "link.js carries no "use client" directive (no client-only hooks or browser APIs) (G9)".
  */
 describe('Link component-token contract (Link.css.ts)', () => {
   it('emits exactly the four approved --panux-link-* vars, hash-free', () => {

@@ -14,6 +14,46 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./slot": {
+      "types": "./dist/slot.d.ts",
+      "import": "./dist/slot.js",
+      "require": "./dist/slot.cjs"
+    },
+    "./portal": {
+      "types": "./dist/portal.d.ts",
+      "import": "./dist/portal.js",
+      "require": "./dist/portal.cjs"
+    },
+    "./visually-hidden": {
+      "types": "./dist/visually-hidden.d.ts",
+      "import": "./dist/visually-hidden.js",
+      "require": "./dist/visually-hidden.cjs"
+    },
+    "./use-controllable-state": {
+      "types": "./dist/use-controllable-state.d.ts",
+      "import": "./dist/use-controllable-state.js",
+      "require": "./dist/use-controllable-state.cjs"
+    },
+    "./use-dismissable": {
+      "types": "./dist/use-dismissable.d.ts",
+      "import": "./dist/use-dismissable.js",
+      "require": "./dist/use-dismissable.cjs"
+    },
+    "./use-focus-trap": {
+      "types": "./dist/use-focus-trap.d.ts",
+      "import": "./dist/use-focus-trap.js",
+      "require": "./dist/use-focus-trap.cjs"
+    },
+    "./use-merged-refs": {
+      "types": "./dist/use-merged-refs.d.ts",
+      "import": "./dist/use-merged-refs.js",
+      "require": "./dist/use-merged-refs.cjs"
+    },
+    "./warn": {
+      "types": "./dist/warn.d.ts",
+      "import": "./dist/warn.js",
+      "require": "./dist/warn.cjs"
+    },
     "./package.json": "./package.json"
   },
   "files": ["dist"],
