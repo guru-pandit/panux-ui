@@ -6,6 +6,7 @@
 // patched globals (e.g. TextEncoder) don't satisfy esbuild's assumptions —
 // this file needs the real Node environment instead.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { vanillaExtractPlugin } from '@vanilla-extract/esbuild-plugin';
@@ -243,7 +244,10 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
    * hash-suffixed name before trusting it to catch a real one.
    */
   function namingPattern(subpath: string): RegExp {
-    return new RegExp(`^--panux-${subpath}-[a-z]+(-[a-z]+)*$`);
+    // A segment is lowercase letters, or exactly h1 to h6 (Prose's heading
+    // levels: --panux-prose-h1-font-size). The h-segment is exact, so it does
+    // not reopen the digit-bearing hash hole described above.
+    return new RegExp(`^--panux-${subpath}-(?:[a-z]+|h[1-6])(?:-(?:[a-z]+|h[1-6]))*$`);
   }
 
   it("every declared --panux-* custom property in a component's own CSS follows --panux-<kebab-component>-<token> naming, with no hash suffix", () => {
@@ -2238,5 +2242,1308 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       'BlockquoteContent',
       'BlockquoteRoot',
     ]);
+  });
+
+  // =========================================================================
+  // Prose (Phase 2 Typography component 9 of 9) — real-build guards G-P1
+  // through G-P15 from the approved Prose plan, plus the RSC guard and the
+  // naming-amendment guard. Each docblock records its own mutation. They read
+  // the real compiled `prose.css` / `prose.js`.
+  //
+  // `Prose` is a cascade over descendants it does not render, which jsdom has no
+  // engine for, so the compiled stylesheet is the only place its contract can
+  // be proven (see testing-strategy.md §Style-engine helpers and cascade-only
+  // components). The root class and the variant class names are read out of the
+  // built `prose.js` (`proseBuiltRecipe`), the same output as the CSS, so the
+  // lookup never depends on vitest and tsup hashing identically (the Blockquote
+  // lesson). `prose.css` bundles no token CSS (the tokens ship their own
+  // stylesheet), which G-P13 asserts, so every rule in it must belong to Prose.
+  // =========================================================================
+
+  interface CssRule {
+    /** The enclosing at-rule preludes, outermost first, e.g. `@media (forced-colors: active)`. */
+    conditions: string[];
+    selector: string;
+    declarations: Array<[string, string]>;
+  }
+
+  /** Splits `input` on `separator` at nesting depth 0 (parentheses, brackets and quotes). */
+  function splitTopLevel(input: string, separator: string): string[] {
+    const parts: string[] = [];
+    let depth = 0;
+    let quote = '';
+    let current = '';
+    for (const ch of input) {
+      if (quote) {
+        current += ch;
+        if (ch === quote) quote = '';
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        current += ch;
+        continue;
+      }
+      if (ch === '(' || ch === '[') depth += 1;
+      if (ch === ')' || ch === ']') depth -= 1;
+      if (ch === separator && depth === 0) {
+        parts.push(current);
+        current = '';
+        continue;
+      }
+      current += ch;
+    }
+    parts.push(current);
+    return parts.map((part) => part.trim()).filter(Boolean);
+  }
+
+  function parseDeclarations(body: string): Array<[string, string]> {
+    return splitTopLevel(body, ';').map((declaration) => {
+      const colon = declaration.indexOf(':');
+      return [declaration.slice(0, colon).trim(), declaration.slice(colon + 1).trim()];
+    });
+  }
+
+  /** Every style rule in `css` with its enclosing at-rule preludes; comments are stripped first. */
+  function parseCssRules(css: string): CssRule[] {
+    const source = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const rules: CssRule[] = [];
+    const conditions: string[] = [];
+    let prelude = '';
+    let i = 0;
+    while (i < source.length) {
+      const ch = source[i];
+      if (ch === '{') {
+        const head = prelude.trim();
+        prelude = '';
+        if (head.startsWith('@')) {
+          conditions.push(head);
+          i += 1;
+          continue;
+        }
+        const end = source.indexOf('}', i);
+        rules.push({
+          conditions: [...conditions],
+          selector: head,
+          declarations: parseDeclarations(source.slice(i + 1, end)),
+        });
+        i = end + 1;
+        continue;
+      }
+      if (ch === '}') {
+        conditions.pop();
+        prelude = '';
+        i += 1;
+        continue;
+      }
+      prelude += ch;
+      i += 1;
+    }
+    return rules;
+  }
+
+  type Specificity = [number, number, number];
+  const addSpecificity = (a: Specificity, b: Specificity): Specificity => [
+    a[0] + b[0],
+    a[1] + b[1],
+    a[2] + b[2],
+  ];
+  const compareSpecificity = (a: Specificity, b: Specificity): number =>
+    a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+  /**
+   * Specificity of ONE complex selector (no top-level commas), computed the way
+   * the Selectors specification does: ids, then classes/attributes/pseudo-classes,
+   * then types/pseudo-elements. `:where()` contributes nothing; `:is()`, `:not()`
+   * and `:has()` take their most specific argument. Written here, with its own
+   * self-test below, so no dependency is added.
+   */
+  function specificityOfComplex(selector: string): Specificity {
+    let total: Specificity = [0, 0, 0];
+    let i = 0;
+    const isIdent = (c: string | undefined): boolean => c !== undefined && /[A-Za-z0-9_-]/.test(c);
+    const readIdent = (): string => {
+      const start = i;
+      while (isIdent(selector[i])) i += 1;
+      return selector.slice(start, i);
+    };
+    // `i` is at the opening bracket; returns the text inside and moves past the closing one.
+    const readBalanced = (open: string, close: string): string => {
+      let depth = 0;
+      let quote = '';
+      const start = i;
+      for (; i < selector.length; i += 1) {
+        const c = selector[i];
+        if (quote) {
+          if (c === quote) quote = '';
+          continue;
+        }
+        if (c === '"' || c === "'") {
+          quote = c;
+          continue;
+        }
+        if (c === open) depth += 1;
+        if (c === close) {
+          depth -= 1;
+          if (depth === 0) {
+            i += 1;
+            return selector.slice(start + 1, i - 1);
+          }
+        }
+      }
+      throw new Error(`unbalanced "${open}" in selector ${selector}`);
+    };
+    while (i < selector.length) {
+      const c = selector[i] as string;
+      if (/\s/.test(c) || c === '>' || c === '+' || c === '~' || c === '*') {
+        i += 1;
+      } else if (c === '.') {
+        i += 1;
+        readIdent();
+        total = addSpecificity(total, [0, 1, 0]);
+      } else if (c === '#') {
+        i += 1;
+        readIdent();
+        total = addSpecificity(total, [1, 0, 0]);
+      } else if (c === '[') {
+        readBalanced('[', ']');
+        total = addSpecificity(total, [0, 1, 0]);
+      } else if (c === ':' && selector[i + 1] === ':') {
+        i += 2;
+        readIdent();
+        if (selector[i] === '(') readBalanced('(', ')');
+        total = addSpecificity(total, [0, 0, 1]);
+      } else if (c === ':') {
+        i += 1;
+        const name = readIdent().toLowerCase();
+        if (selector[i] === '(') {
+          const args = readBalanced('(', ')');
+          if (name === 'where') continue;
+          if (name === 'is' || name === 'not' || name === 'has' || name === 'matches') {
+            const highest = splitTopLevel(args, ',')
+              .map(specificityOfComplex)
+              .reduce<Specificity>((max, next) => (compareSpecificity(next, max) > 0 ? next : max), [
+                0, 0, 0,
+              ]);
+            total = addSpecificity(total, highest);
+          } else {
+            total = addSpecificity(total, [0, 1, 0]);
+          }
+        } else {
+          total = addSpecificity(total, [0, 1, 0]);
+        }
+      } else if (isIdent(c)) {
+        readIdent();
+        total = addSpecificity(total, [0, 0, 1]);
+      } else {
+        throw new Error(`cannot compute specificity: unexpected "${c}" in selector ${selector}`);
+      }
+    }
+    return total;
+  }
+
+  const specificityOfPart = (part: string): string => specificityOfComplex(part).join(',');
+
+  /** The specificity calculator's own fixtures: it must be right before it is trusted. */
+  it('the specificity calculator used by the Prose guards computes known selectors correctly (self-test)', () => {
+    const fixtures: Array<[string, Specificity]> = [
+      ['.a', [0, 1, 0]],
+      ['.a .b', [0, 2, 0]],
+      ['.a.a > * + *', [0, 2, 0]],
+      ['.a.a > * + :is(h1, h2)', [0, 2, 1]],
+      ['.a.a > :is(h1, h2) + *', [0, 2, 1]],
+      ['.a.a > * + hr', [0, 2, 1]],
+      [':where(.a) :where(h1)', [0, 0, 0]],
+      [':where(.a) h1', [0, 0, 1]],
+      [':where(.a) :where(h1):not(:where(.a [x], .a [x] *))', [0, 0, 0]],
+      [':where(.a) :where(li):not(:where(.a [x], .a [x] *))::marker', [0, 0, 1]],
+      [':where(.a) :where(a[href]:hover)', [0, 0, 0]],
+      [':where(.a) :where(a[href]):hover', [0, 1, 0]],
+      ['li::marker', [0, 0, 2]],
+      ['a:hover', [0, 1, 1]],
+      ['#x.y[z]', [1, 2, 0]],
+      [':not(.a, #b)', [1, 0, 0]],
+      [':is(h1, .a) + *', [0, 1, 0]],
+      ['ol[type=a s]', [0, 1, 1]],
+      [':where(.a) :where(ol[type=a s])', [0, 0, 0]],
+    ];
+    for (const [selector, expected] of fixtures) {
+      expect(specificityOfComplex(selector), selector).toEqual(expected);
+    }
+    // The calculator really does tell the guarded forms apart.
+    expect(compareSpecificity(specificityOfComplex('.a.a > *'), specificityOfComplex('.a'))).toBeGreaterThan(0);
+    expect(compareSpecificity(specificityOfComplex(':where(.a) h1'), specificityOfComplex(':where(.a) :where(h1)'))).toBeGreaterThan(0);
+  });
+
+  type ProseBuilt = { base: string; variants: Record<string, Record<string, string>> };
+
+  /** Prose's class names, read from the REAL build output, not by calling the recipe under vitest. */
+  function proseBuiltRecipe(): ProseBuilt {
+    const js = readFileSync(join(outDir, 'prose.js'), 'utf-8');
+    const head =
+      /var proseRecipe\d*\s*=\s*\w+\(\{\s*defaultClassName:\s*"([^"]+)",\s*variantClassNames:\s*(\{[\s\S]*?\}),\s*defaultVariants/.exec(
+        js,
+      );
+    if (!head) throw new Error('prose.js has no proseRecipe createRuntimeFn call');
+    const variants = JSON.parse(
+      (head[2] ?? '{}').replace(/([{,]\s*)([A-Za-z]+):/g, '$1"$2":'),
+    ) as Record<string, Record<string, string>>;
+    return { base: (head[1] ?? '').split(' ')[0] ?? '', variants };
+  }
+
+  function proseCss(): string {
+    return readFileSync(join(outDir, 'prose.css'), 'utf-8');
+  }
+
+  function proseRules(): CssRule[] {
+    return parseCssRules(proseCss());
+  }
+
+  /** The exclusion every typographic rule carries, spelled exactly as it must appear. */
+  function proseExclude(root: string): string {
+    return `:not(:where(.${root} [data-prose-ignore], .${root} [data-prose-ignore] *))`;
+  }
+
+  const isTypographic = (rule: CssRule, root: string): boolean =>
+    splitTopLevel(rule.selector, ',').every((part) => part.startsWith(`:where(.${root}) `));
+  const isSpacing = (rule: CssRule, root: string): boolean =>
+    splitTopLevel(rule.selector, ',').every((part) => part.startsWith(`.${root}.${root} `));
+
+  /**
+   * The element target of a typographic rule: the content of its first `:where()`
+   * group after the root, e.g. `a[href]:hover`, or the whole remainder for the
+   * rules whose target has two groups (`:where(li, blockquote, dd) > :where(* + *)`).
+   */
+  function typographicTarget(rule: CssRule, root: string): string {
+    const rest = rule.selector
+      .slice(`:where(.${root}) `.length)
+      .replace(proseExclude(root), '')
+      .replace(/::marker$/, '');
+    if (rest.startsWith(':where(')) {
+      let depth = 0;
+      for (let i = 0; i < rest.length; i += 1) {
+        if (rest[i] === '(') depth += 1;
+        if (rest[i] === ')') {
+          depth -= 1;
+          if (depth === 0) return i === rest.length - 1 ? rest.slice(7, -1) : rest;
+        }
+      }
+    }
+    return rest;
+  }
+
+  const PROSE_VARS = [
+    '--panux-prose-color',
+    '--panux-prose-flow-space',
+    '--panux-prose-font-size',
+    '--panux-prose-h1-font-size',
+    '--panux-prose-h2-font-size',
+    '--panux-prose-h3-font-size',
+    '--panux-prose-h4-font-size',
+    '--panux-prose-h5-font-size',
+    '--panux-prose-h6-font-size',
+    '--panux-prose-heading-gap',
+    '--panux-prose-heading-space',
+    '--panux-prose-line-height',
+    '--panux-prose-list-indent',
+    '--panux-prose-measure',
+  ];
+
+  // The values the root seeds, as the compiled stylesheet spells them.
+  const PROSE_SEEDS: Record<string, string> = {
+    '--panux-prose-measure': 'var(--panux-measure-default)',
+    '--panux-prose-color': 'var(--panux-fg-default)',
+    '--panux-prose-font-size': 'var(--panux-font-size-md)',
+    '--panux-prose-line-height': 'var(--panux-font-lineheight-normal)',
+    '--panux-prose-flow-space': 'var(--panux-space-4)',
+    '--panux-prose-heading-space': 'var(--panux-space-8)',
+    '--panux-prose-heading-gap': 'var(--panux-space-3)',
+    '--panux-prose-list-indent': 'var(--panux-space-6)',
+    '--panux-prose-h1-font-size': 'var(--panux-font-size-4xl)',
+    '--panux-prose-h2-font-size': 'var(--panux-font-size-3xl)',
+    '--panux-prose-h3-font-size': 'var(--panux-font-size-2xl)',
+    '--panux-prose-h4-font-size': 'var(--panux-font-size-xl)',
+    '--panux-prose-h5-font-size': 'var(--panux-font-size-lg)',
+    '--panux-prose-h6-font-size': 'var(--panux-font-size-md)',
+  };
+
+  const customProps = (rule: CssRule): string[] =>
+    rule.declarations.map(([prop]) => prop).filter((prop) => prop.startsWith('--'));
+
+  /**
+   * G-P1 — Prose's fourteen-variable component-tier contract, against real
+   * output: exactly the fourteen approved `--panux-prose-*` custom properties
+   * are declared, hash-free; every one is declared in the root's own base rule
+   * (so a nested Prose resets all of them) with its approved seed; and every
+   * one is READ by a real (non-custom-property) declaration, since a declared
+   * but unread variable would be dead contract.
+   *
+   * Mutation-tested: deleting one entry (`[proseVars.listIndent]`) from the
+   * root's `base.vars` changed the declared set and failed the `toEqual`s;
+   * removing the `paddingInlineStart: proseVars.listIndent` reads left the
+   * variable declared but unread and failed the read assertion.
+   */
+  it("Prose's built CSS declares exactly the 14 approved --panux-prose-* custom properties, hash-free, all in the root's base rule, each read by a real declaration (G-P1)", () => {
+    const rules = proseRules();
+    const { base: root } = proseBuiltRecipe();
+
+    const declared = [...new Set(rules.flatMap(customProps))].sort();
+    expect(declared).toEqual(PROSE_VARS);
+    for (const name of declared) {
+      expect(name, `${name} is hashed or oddly named`).toMatch(
+        /^--panux-prose-(?:[a-z]+|h[1-6])(?:-(?:[a-z]+|h[1-6]))*$/,
+      );
+    }
+
+    const rootRule = rules.find((rule) => rule.selector === `.${root}` && rule.conditions.length === 0);
+    expect(rootRule, 'root base rule').toBeDefined();
+    expect(customProps(rootRule as CssRule).sort()).toEqual(PROSE_VARS);
+    const seeded = Object.fromEntries((rootRule as CssRule).declarations);
+    for (const [name, value] of Object.entries(PROSE_SEEDS)) {
+      expect(seeded[name], `${name} seed`).toBe(value);
+    }
+
+    for (const name of PROSE_VARS) {
+      const read = rules.some((rule) =>
+        rule.declarations.some(([prop, value]) => !prop.startsWith('--') && value.includes(`var(${name}`)),
+      );
+      expect(read, `${name} is never read by a real declaration`).toBe(true);
+    }
+  });
+
+  /**
+   * G-P2 — every typographic rule is `:where(.R) :where(…)` and computes to
+   * zero specificity, (0,0,1) for the `::marker` rule only. This is the
+   * property that lets a Panux component's own class (0,1,0), or a consumer's
+   * one-class override, win over Prose without `!important`.
+   *
+   * Mutation-tested: dropping the `:where()` around the element target in
+   * `typographic()` (leaving `:where(.R) h1`) made every such rule (0,0,1) and
+   * failed the specificity assertion.
+   */
+  it('every Prose typographic rule is :where(.R) :where(...) at zero specificity, (0,0,1) for ::marker only (G-P2)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const typographic = proseRules().filter((rule) => isTypographic(rule, root));
+    expect(typographic.length).toBeGreaterThan(40);
+
+    const offenders: string[] = [];
+    let markers = 0;
+    for (const rule of typographic) {
+      for (const part of splitTopLevel(rule.selector, ',')) {
+        const isMarker = part.endsWith('::marker');
+        if (isMarker) markers += 1;
+        const expected = isMarker ? '0,0,1' : '0,0,0';
+        if (specificityOfPart(part) !== expected) {
+          offenders.push(`${part} computes (${specificityOfPart(part)}), expected (${expected})`);
+        }
+        const pseudoElements = part.replace(/:where\(.*\)/, '').match(/::[a-z-]+/g) ?? [];
+        if (pseudoElements.some((p) => p !== '::marker')) offenders.push(`${part} has a pseudo-element`);
+      }
+    }
+    expect(offenders).toEqual([]);
+    expect(markers).toBe(1);
+  });
+
+  /**
+   * G-P3 — the spacing rules are exactly five, all `.R.R > …`, at (0,2,0) or
+   * (0,2,1), with the child combinator only (no descendant combinator below the
+   * root), in a fixed order (a later rule beats an earlier one at equal
+   * specificity), setting only `margin-block` / `margin-block-start`, outside
+   * any at-rule. The doubled class is the one deliberate specificity raise: it
+   * must beat a Panux component's own `margin: 0` (0,1,0) so a component as a
+   * direct child still gets the rhythm.
+   *
+   * Mutation-tested: writing the first spacing selector with a single `.R`
+   * ((0,1,0)) failed the specificity assertion; adding `margin-top` to a
+   * spacing rule failed the property assertion; reordering the heading-gap rule
+   * above the heading-space rule failed the exact-order assertion.
+   */
+  it('Prose spacing rules are exactly .R.R > … at (0,2,0)/(0,2,1), child combinator only, setting only margin-block* (G-P3)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const RR = `.${root}.${root}`;
+    const headings = ':is(h1, h2, h3, h4, h5, h6)';
+    const spacing = proseRules().filter((rule) => isSpacing(rule, root));
+    expect(
+      spacing.map((rule) => ({
+        selectors: splitTopLevel(rule.selector, ','),
+        declarations: rule.declarations,
+        conditions: rule.conditions,
+      })),
+    ).toEqual([
+      { selectors: [`${RR} > *`], declarations: [['margin-block', '0']], conditions: [] },
+      {
+        selectors: [`${RR} > * + *`],
+        declarations: [['margin-block-start', 'var(--panux-prose-flow-space)']],
+        conditions: [],
+      },
+      {
+        selectors: [`${RR} > * + ${headings}`],
+        declarations: [['margin-block-start', 'var(--panux-prose-heading-space)']],
+        conditions: [],
+      },
+      {
+        selectors: [`${RR} > ${headings} + *`],
+        declarations: [['margin-block-start', 'var(--panux-prose-heading-gap)']],
+        conditions: [],
+      },
+      {
+        selectors: [`${RR} > * + hr`, `${RR} > hr + *`],
+        declarations: [['margin-block-start', 'var(--panux-prose-heading-space)']],
+        conditions: [],
+      },
+    ]);
+
+    const expectedSpecificity = ['0,2,0', '0,2,0', '0,2,1', '0,2,1', '0,2,1'];
+    spacing.forEach((rule, index) => {
+      for (const part of splitTopLevel(rule.selector, ',')) {
+        expect(specificityOfPart(part), part).toBe(expectedSpecificity[index]);
+        // Child combinator only: `.R.R`, `>`, a compound, optionally `+`, a compound.
+        const tokens = splitTopLevel(part, ' ');
+        expect([3, 5], part).toContain(tokens.length);
+        expect(tokens[0]).toBe(RR);
+        expect(tokens[1]).toBe('>');
+        if (tokens.length === 5) expect(tokens[3]).toBe('+');
+      }
+    });
+  });
+
+  /**
+   * G-P4 — no literal `.prose` class anywhere: that name belongs to Tailwind
+   * Typography and Fumadocs, and emitting it would style (and be styled by)
+   * their content. Every class Prose emits is a hashed `panux-…` name.
+   *
+   * Mutation-tested: adding `globalStyle('.prose', …)` to Prose.css.ts failed
+   * the stylesheet assertion; renaming the root's debug id to `prose` is caught
+   * by the `panux-` prefix assertion.
+   */
+  it('Prose emits no literal .prose class: the stylesheet has no .prose token and every class is a panux- name (G-P4)', () => {
+    const css = proseCss().replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).not.toMatch(/\.prose(?![A-Za-z0-9_-])/);
+    const { base, variants } = proseBuiltRecipe();
+    const classNames = [base, ...Object.values(variants).flatMap((steps) => Object.values(steps))];
+    for (const className of classNames) {
+      expect(className, 'class name').toMatch(/^panux-/);
+      expect(className.split(' '), 'one class per step').toHaveLength(1);
+    }
+    for (const rule of proseRules()) {
+      const tokens = rule.selector.match(/\.[A-Za-z_][\w-]*/g) ?? [];
+      for (const token of tokens) expect(token, rule.selector).toMatch(/^\.panux-/);
+    }
+  });
+
+  /**
+   * G-P5 — no `not-prose` anywhere in the built stylesheet or script: Prose
+   * honours only `data-prose-ignore`, scoped to its root. A Tailwind Typography
+   * user puts `className="not-prose"` on the Prose root, which is that
+   * utility's job; honouring it here, scoped or not, would hide a second,
+   * undocumented opt-out. Also: no unscoped exclusion (the exclusion forms are
+   * pinned exactly by G-P6).
+   *
+   * Mutation-tested: adding `:not(.not-prose)` to the exclusion, scoped or
+   * unscoped, failed this test.
+   */
+  it('Prose honours no not-prose class: the built stylesheet and script contain none (G-P5)', () => {
+    const js = readFileSync(join(outDir, 'prose.js'), 'utf-8');
+    expect(proseCss()).not.toMatch(/not-prose/);
+    expect(js).not.toMatch(/not-prose/);
+  });
+
+  /**
+   * G-P6 — every exclusion is exactly the root-scoped form
+   * `:not(:where(.R [data-prose-ignore], .R [data-prose-ignore] *))`, present
+   * exactly once in every typographic rule and nowhere else. After removing
+   * those exact occurrences, no `data-prose-ignore` remains in the stylesheet,
+   * so there is no unscoped `[data-prose-ignore]` selector. The spacing rules
+   * deliberately carry no exclusion (an island keeps its place in the rhythm).
+   *
+   * Mutation-tested: replacing `.R [data-prose-ignore]` with a bare
+   * `[data-prose-ignore]` inside the exclusion failed the exact-form assertion;
+   * a `globalStyle('[data-prose-ignore]', …)` failed the leftover assertion;
+   * putting the exclusion on a spacing rule failed the spacing assertion.
+   */
+  it('every Prose exclusion is exactly the root-scoped data-prose-ignore form, once per typographic rule (G-P6)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const exclude = proseExclude(root);
+    const rules = proseRules();
+    for (const rule of rules.filter((r) => isTypographic(r, root))) {
+      for (const part of splitTopLevel(rule.selector, ',')) {
+        expect(part.split(exclude).length - 1, part).toBe(1);
+      }
+    }
+    for (const rule of rules.filter((r) => isSpacing(r, root))) {
+      expect(rule.selector, 'spacing rules carry no exclusion').not.toContain('data-prose-ignore');
+    }
+    const leftover = proseCss().replaceAll(exclude, '');
+    expect(leftover).not.toMatch(/data-prose-ignore/);
+    expect(proseCss().split('data-prose-ignore').length - 1).toBe(
+      2 * (proseCss().split(exclude).length - 1),
+    );
+  });
+
+  /**
+   * G-P6b — what the compiled exclusion actually matches, evaluated by jsdom's
+   * selector engine against the REAL selector text from `prose.css` (not a
+   * copy). An `h2` in a Prose root matches; an `h2` inside a
+   * `data-prose-ignore` island, and the island element itself, do not; a Prose
+   * nested directly in a Prose matches; and a Prose nested INSIDE an island does
+   * not: the outer exclusion's `.R [data-prose-ignore] *` also covers the inner
+   * root's descendants, which is the documented v1 limit (pinned by
+   * the "Nested In Opt-Out Limit" story and the Prose JSDoc).
+   *
+   * Mutation-tested: dropping the descendant arm (`.R [data-prose-ignore] *`)
+   * from the exclusion failed the island-descendant assertion; scoping the
+   * exclusion to the nearest root instead made the nested-in-island case match,
+   * which failed the documented-limit assertion.
+   */
+  it('the compiled exclusion skips an island and everything inside it, including a Prose nested inside the island (documented v1 limit) (G-P6b)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const rule = proseRules().find(
+      (r) => isTypographic(r, root) && typographicTarget(r, root) === 'h2' && r.conditions.length === 0,
+    );
+    expect(rule, 'the h2 rule').toBeDefined();
+    const selector = (rule as CssRule).selector;
+
+    const { JSDOM } = createRequire(join(packageRoot, 'package.json'))('jsdom') as {
+      JSDOM: new (html: string) => { window: { document: Document } };
+    };
+    const { document } = new JSDOM(
+      `<div class="${root}">
+        <h2 id="plain">plain</h2>
+        <div data-prose-ignore id="island"><h2 id="inside">inside</h2></div>
+        <h2 data-prose-ignore id="ignored-heading">ignored</h2>
+        <div class="${root}"><h2 id="nested">nested</h2></div>
+        <div data-prose-ignore><div class="${root}"><h2 id="nested-in-island">nested in island</h2></div></div>
+      </div>
+      <h2 id="outside">outside any root</h2>`,
+    ).window;
+    const matches = (id: string): boolean => (document.getElementById(id) as Element).matches(selector);
+
+    expect(matches('plain')).toBe(true);
+    expect(matches('inside')).toBe(false);
+    expect(matches('ignored-heading')).toBe(false);
+    expect(matches('nested')).toBe(true);
+    // The documented v1 limit: unstyled, because the OUTER exclusion also covers it.
+    expect(matches('nested-in-island')).toBe(false);
+    expect(matches('outside')).toBe(false);
+  }, 60_000);
+
+  /**
+   * G-P7 — logical properties, with three documented exceptions. No physical left/right/top/bottom property
+   * (`margin-top`, `padding-left`, `border-bottom-width`, `top`, …), no physical
+   * `width`/`height` family, and no `left`/`right` value, so every edge flips
+   * under `dir="rtl"`. Three documented exceptions: `overflow-x: auto` on `pre` (no widely supported logical form), `caption-side: bottom` (no
+   * widely supported logical value yet) and the `top`/`bottom` keywords of
+   * `vertical-align`, which are not directional.
+   *
+   * Mutation-tested: adding `paddingLeft` failed the property assertion;
+   * `textAlign: 'left'` failed the value assertion; `maxWidth` failed the
+   * physical-size assertion; `overflowX: 'auto'` on `figure`, `overflowY: 'auto'` on
+   * `pre`, and `overflowX: 'auto'` on the inline-code rule (a substring allowlist
+   * had exempted it) each failed the property assertion.
+   */
+  it('Prose declares no physical left/right/top/bottom/width/height property or left/right value (G-P7)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const properties: string[] = [];
+    const values: string[] = [];
+    for (const rule of proseRules()) {
+      for (const [prop, value] of rule.declarations) {
+        if (prop.startsWith('--')) continue;
+        if (prop === 'caption-side' && value === 'bottom') continue;
+        // `overflow-x` on `pre` is the one other physical property: `overflow-inline` is not
+        // widely supported yet, and a code block scrolls horizontally in every writing mode we ship.
+        if (
+          prop === 'overflow-x' &&
+          value === 'auto' &&
+          rule.conditions.length === 0 &&
+          isTypographic(rule, root) &&
+          typographicTarget(rule, root) === 'pre'
+        )
+          continue;
+        if (/^overflow-[xy]$/.test(prop)) properties.push(`${rule.selector} { ${prop} }`);
+        if (/(^|-)(left|right|top|bottom)(-|$)/.test(prop)) properties.push(`${rule.selector} { ${prop} }`);
+        if (/^(min-|max-)?(width|height)$/.test(prop)) properties.push(`${rule.selector} { ${prop} }`);
+        if (prop !== 'vertical-align' && /\b(left|right)\b/.test(value)) values.push(`${prop}: ${value}`);
+      }
+    }
+    expect(properties).toEqual([]);
+    expect(values).toEqual([]);
+  });
+
+  /**
+   * G-P8 — every `var(--panux-prose-*)` reference is to one of the declared
+   * variables, so a typo in a read (`--panux-prose-flow-spaces`) cannot silently
+   * resolve to nothing.
+   *
+   * Mutation-tested: misspelling the variable in one `globalStyle` read via a
+   * string literal failed this test.
+   */
+  it('every var(--panux-prose-*) reference in the built stylesheet is a declared variable (G-P8)', () => {
+    const referenced = [
+      ...new Set([...proseCss().matchAll(/var\((--panux-prose-[a-z0-9-]+)/g)].map((m) => m[1])),
+    ].sort();
+    expect(referenced.length).toBeGreaterThan(0);
+    for (const name of referenced) expect(PROSE_VARS, `${name} is not declared`).toContain(name);
+  });
+
+  /**
+   * G-P9 — no generated content: no `content` or `quotes` declaration and no
+   * `::before`/`::after` selector, so quotation marks and decorations are the
+   * author's. `font-style` appears exactly once, `italic`, on the `em` rule.
+   *
+   * Mutation-tested: adding `content: '"\\201C"'` or `quotes: 'none'` failed the
+   * declaration assertion; `fontStyle: 'italic'` on `blockquote` failed the
+   * font-style assertion.
+   */
+  it('Prose generates no content or quotes, and font-style appears only as italic on the em rule (G-P9)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const rules = proseRules();
+    const generated = rules.flatMap((rule) =>
+      rule.declarations.filter(([prop]) => prop === 'content' || prop === 'quotes'),
+    );
+    expect(generated).toEqual([]);
+    expect(rules.filter((rule) => /::?(before|after)\b/.test(rule.selector))).toEqual([]);
+    const italics = rules.flatMap((rule) =>
+      rule.declarations
+        .filter(([prop]) => prop === 'font-style')
+        .map(([, value]) => [isTypographic(rule, root) ? typographicTarget(rule, root) : rule.selector, value]),
+    );
+    expect(italics).toEqual([['em', 'italic']]);
+  });
+
+  /**
+   * G-P10 — the F4 helper, proven on `a[href]` against real output: the base
+   * rule carries the shared `link` role, `:hover` changes the underline
+   * thickness only (to the `thin` border-width token), `:focus-visible` draws
+   * the outline from the focus-ring tokens, an `@media (forced-colors: active)`
+   * rule for `a[href]:focus-visible` uses `Highlight` (the block vanilla-extract
+   * would drop silently for a global rule), and every pseudo sits INSIDE the
+   * `:where()` — no selector has a pseudo-class after the `:where()` group.
+   *
+   * Mutation-tested: deleting the `@media` pseudo recursion in `splitStyleRule`
+   * removed the forced-colors rule and failed the forced-colors assertion (and
+   * the conservation test in `splitStyleRule.test.ts`); dropping the `:hover`
+   * key from a copy of `link` failed the hover assertion.
+   */
+  it('Prose gives a[href] the shared link role, hover thickness, focus-visible ring and a forced-colors Highlight outline, all inside the :where (G-P10)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const rules = proseRules().filter((rule) => isTypographic(rule, root));
+    const forTarget = (target: string, media = ''): CssRule[] =>
+      rules.filter(
+        (rule) =>
+          typographicTarget(rule, root) === target && rule.conditions.join(' ') === media,
+      );
+    const decl = (rule: CssRule | undefined): Record<string, string> =>
+      Object.fromEntries(rule?.declarations ?? []);
+
+    const base = decl(forTarget('a[href]')[0]);
+    expect(base).toMatchObject({
+      color: 'var(--panux-accent-text)',
+      'text-decoration-line': 'underline',
+      'text-decoration-thickness': 'var(--panux-borderwidth-hairline)',
+      'text-underline-offset': 'var(--panux-font-underlineoffset-normal)',
+    });
+    expect(decl(forTarget('a[href]:hover')[0])).toEqual({
+      'text-decoration-thickness': 'var(--panux-borderwidth-thin)',
+    });
+    expect(decl(forTarget('a[href]:focus-visible')[0])).toEqual({
+      outline: 'var(--panux-focusring-width) solid var(--panux-focusring)',
+      'outline-offset': 'var(--panux-focusring-offset)',
+    });
+    expect(
+      decl(forTarget('a[href]:focus-visible', '@media (forced-colors: active)')[0]),
+    ).toEqual({
+      outline: 'var(--panux-focusring-width) solid Highlight',
+      'outline-offset': 'var(--panux-focusring-offset)',
+    });
+
+    // Order: the base rule precedes its pseudo rules, so a pseudo wins at equal specificity.
+    const order = rules
+      .filter((rule) => rule.conditions.length === 0)
+      .map((rule) => typographicTarget(rule, root));
+    expect(order.indexOf('a[href]')).toBeLessThan(order.indexOf('a[href]:hover'));
+    expect(order.indexOf('a[href]')).toBeLessThan(order.indexOf('a[href]:focus-visible'));
+
+    // No pseudo-class after the :where() group on any typographic selector.
+    const exclude = proseExclude(root);
+    for (const rule of rules) {
+      for (const part of splitTopLevel(rule.selector, ',')) {
+        const withoutPseudoElement = part.replace(/::marker$/, '');
+        const withoutExclusion = withoutPseudoElement.replace(exclude, '');
+        expect(withoutExclusion.endsWith(')'), part).toBe(true);
+      }
+    }
+  });
+
+  /**
+   * G-P11 — cascade subset. A Panux component inside Prose beats
+   * Prose by specificity ((0,1,0) over (0,0,0)), but only for the properties it
+   * declares itself. So for each element/component pair, every property Prose
+   * declares (per state and media condition) must also be declared by the
+   * component; a property Prose set alone would show through the component.
+   * Shorthands count as covering their longhands (`margin` covers
+   * `margin-block-start`). This replaces any class-based exclusion of Panux
+   * components: there is none, and no `[class*=panux-]` selector either.
+   *
+   * Mutation-tested: adding `word-break: break-all` to Prose's `p` rule (a property
+   * `Text` does not declare) and adding `text-transform: uppercase` to an `em` rule
+   * (a property `Em` does not declare) each failed this test with the property named
+   * in `missing`; both mutations were reverted and `Prose.css.ts` hashed identical.
+   * Known limit: the component's property set is every rule in its stylesheet, variant
+   * steps included, so a property a component declares only in a non-default variant
+   * would hide a Prose leak at the default size (tracked as PR-6 in PROGRESS).
+   */
+  it('every property Prose declares for an element is also declared by the matching Panux component (G-P11)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const proseTyped = proseRules().filter((rule) => isTypographic(rule, root));
+
+    const stateOf = (target: string): string => {
+      const m = /((?::[a-z-]+)+)$/.exec(target.replace(/\([^)]*\)/g, ''));
+      return m?.[1] ?? '';
+    };
+    const keyOf = (state: string, conditions: string[], prop: string): string =>
+      `${state}|${conditions.join(' ')}|${prop}`;
+    const covers = (have: Set<string>, key: string): boolean => {
+      const [state = '', media = '', prop = ''] = key.split('|');
+      for (const candidate of have) {
+        const [s, m, p = ''] = candidate.split('|');
+        if (s === state && m === media && (p === prop || prop.startsWith(`${p}-`))) return true;
+      }
+      return false;
+    };
+
+    const pairs: Array<{ name: string; targets: string[]; css: string; part?: BlockquotePart }> = [
+      { name: 'a[href] -> Link', targets: ['a[href]', 'a[href]:hover', 'a[href]:focus-visible'], css: 'link.css' },
+      { name: ':not(pre) > code -> Code', targets: [':not(pre) > code'], css: 'code.css' },
+      { name: 'mark -> Mark', targets: ['mark'], css: 'mark.css' },
+      { name: 'em -> Em', targets: ['em'], css: 'em.css' },
+      { name: 'h1-h6 -> Heading', targets: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], css: 'heading.css' },
+      { name: 'p -> Text', targets: ['p'], css: 'text.css' },
+      { name: 'blockquote -> Blockquote.Content', targets: ['blockquote'], css: 'blockquote.css', part: 'Content' },
+      { name: 'figure -> Blockquote.Root', targets: ['figure'], css: 'blockquote.css', part: 'Root' },
+      { name: 'figcaption -> Blockquote.Caption', targets: ['figcaption'], css: 'blockquote.css', part: 'Caption' },
+    ];
+
+    for (const { name, targets, css, part } of pairs) {
+      const prose = new Set<string>();
+      for (const rule of proseTyped) {
+        const target = typographicTarget(rule, root);
+        if (!targets.includes(target)) continue;
+        for (const [prop] of rule.declarations) {
+          if (prop.startsWith('--')) continue;
+          prose.add(keyOf(stateOf(target), rule.conditions, prop));
+        }
+      }
+      expect(prose.size, `${name}: Prose declares nothing for it`).toBeGreaterThan(0);
+
+      let componentRules = parseCssRules(readFileSync(join(outDir, css), 'utf-8'));
+      if (part) {
+        const partBase = blockquoteBuiltRecipe(part).base;
+        componentRules = componentRules.filter((rule) => rule.selector === `.${partBase}`);
+      }
+      const component = new Set<string>();
+      for (const rule of componentRules) {
+        const target = rule.selector.replace(/^\.[\w-]+/, '');
+        for (const [prop] of rule.declarations) {
+          if (prop.startsWith('--')) continue;
+          component.add(keyOf(stateOf(`x${target}`), rule.conditions, prop));
+        }
+      }
+
+      const missing = [...prose].filter((key) => !covers(component, key));
+      expect(missing, `${name}: properties Prose declares that the component does not`).toEqual([]);
+    }
+
+    // And the selectors themselves: no class-based exclusion of Panux components.
+    const css = proseCss();
+    expect(css).not.toMatch(/\[class[*^$|~]?=/);
+    expect(css).not.toMatch(/panux-ui-theme|\[data-panux/);
+  });
+
+  /**
+   * G-P12 — preflight independence. Every property a browser stylesheet or a
+   * Tailwind preflight would otherwise decide is declared by Prose itself for
+   * the element that needs it, so the rendering never depends on a preflight
+   * (Storybook, which has none, is the reference rendering). Checked per
+   * element against the typographic rules of the compiled stylesheet.
+   *
+   * Mutation-tested: deleting `listStyleType: 'disc'` from the `ul` rule failed
+   * the list-style-type row; deleting `margin: 0` from the `figure` rule failed
+   * the margin row; deleting `borderCollapse` failed the table row. The `ol` row
+   * names `ol:not([type])` on purpose: the test titled "no ol rule uses the
+   * attribute-selector "s" flag, and list-style-type is declared on an untyped ol
+   * only" pins that no bare `ol` rule sets `list-style-type`.
+   */
+  it('Prose declares every UA/preflight-dependent property itself (G-P12)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const typed = proseRules().filter((rule) => isTypographic(rule, root) && rule.conditions.length === 0);
+    const declares = (element: string, props: string[]): boolean =>
+      typed.some(
+        (rule) =>
+          splitTopLevel(typographicTarget(rule, root), ',').includes(element) &&
+          rule.declarations.some(([prop]) => props.includes(prop)),
+      );
+
+    const expectations: Array<[string[], string[]]> = [
+      [['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'blockquote', 'figure', 'pre', 'dl', 'hr', 'li'], ['margin']],
+      [['dd'], ['margin', 'margin-inline-start']],
+      // `ol` is declared as `ol:not([type])` only (a typed list keeps the browser's
+      // mapping of its `type` attribute, which an unconditional `ol` rule would override).
+      [['ul', 'ol:not([type])'], ['list-style-type']],
+      [['ul', 'ol', 'dd'], ['padding-inline-start']],
+      [['table'], ['border-collapse']],
+      [['img', 'video'], ['display']],
+      [['sub', 'sup'], ['font-size']],
+      [['sub', 'sup'], ['line-height']],
+      [['sub', 'sup'], ['position']],
+      [['sub', 'sup'], ['vertical-align']],
+      [['small'], ['font-size']],
+    ];
+    const missing: string[] = [];
+    for (const [elements, props] of expectations) {
+      for (const element of elements) {
+        if (!declares(element, props)) missing.push(`${element}: ${props.join(' | ')}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  /**
+   * G-P12b — running text inherits its colour from the root. Paragraphs, headings,
+   * lists and table cells never set `color`; only the elements that carry their
+   * own surface or role do (links, mark, inline code, pre, kbd, blockquote,
+   * figcaption, caption and the list marker).
+   *
+   * Mutation-tested: adding `color: 'red'` to the `li` rule failed this test.
+   */
+  it('Prose sets no color on running text: p, headings, lists, dd, dt and table cells inherit it (G-P12b)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const typed = proseRules().filter((rule) => isTypographic(rule, root));
+    const running = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'th', 'td', 'strong', 'b', 'table'];
+    const offenders: string[] = [];
+    for (const rule of typed) {
+      if (!rule.declarations.some(([prop]) => prop === 'color')) continue;
+      const targets = splitTopLevel(typographicTarget(rule, root), ',');
+      for (const element of running) {
+        if (targets.includes(element) && !rule.selector.includes('::marker')) offenders.push(element);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  /**
+   * G-P13 — containment. Every rule in `prose.css` belongs to Prose: each
+   * selector contains the root class, so nothing leaks onto the page (no bare
+   * element selector, no `:root`, no `body`). The only at-rules are the two
+   * media blocks (forced colors and print). The stylesheet bundles no token CSS
+   * (no custom property other than the fourteen), and the rule count stays in
+   * sanity bounds, so an accidental flood of rules fails loudly.
+   *
+   * Mutation-tested: adding `globalStyle('body', { margin: 0 })` to Prose.css.ts
+   * failed the containment assertion.
+   */
+  it('every rule in prose.css contains the Prose root class, and nothing leaks globally (G-P13)', () => {
+    const { base: root, variants } = proseBuiltRecipe();
+    const rules = proseRules();
+    const variantClasses = Object.values(variants).flatMap((steps) => Object.values(steps));
+    const leaks: string[] = [];
+    for (const rule of rules) {
+      for (const part of splitTopLevel(rule.selector, ',')) {
+        const tokens = part.match(/\.[A-Za-z_][\w-]*/g) ?? [];
+        const owned = tokens.some((token) => token === `.${root}` || variantClasses.includes(token.slice(1)));
+        if (!owned) leaks.push(part);
+      }
+    }
+    expect(leaks).toEqual([]);
+
+    const unclassified = rules.filter(
+      (rule) =>
+        rule.selector !== `.${root}` &&
+        !variantClasses.some((cls) => rule.selector === `.${cls}`) &&
+        !isTypographic(rule, root) &&
+        !isSpacing(rule, root),
+    );
+    expect(unclassified.map((rule) => rule.selector)).toEqual([]);
+
+    expect([...new Set(rules.flatMap((rule) => rule.conditions))].sort()).toEqual([
+      '@media (forced-colors: active)',
+      '@media print',
+    ]);
+    expect(rules.length).toBeGreaterThanOrEqual(60);
+    expect(rules.length).toBeLessThanOrEqual(110);
+    expect(proseCss()).not.toMatch(/@font-face|@keyframes|@property|@import|:root/);
+  });
+
+  /**
+   * G-P14 — each size and measure step assigns exactly its approved custom
+   * properties, with the approved values, and nothing else; the two default
+   * steps (`size.md`, `measure.default`) emit no rule at all. This is what makes
+   * `lg` one step larger everywhere and each measure a different cap, against
+   * real output.
+   *
+   * Mutation-tested: pointing `lg`'s `h2` at `fontSize['3xl']` instead of
+   * `4xl` failed the size/lg assertion; giving `md` or `default` a variable
+   * failed the no-rule assertion; making `wide` assign the `narrow` token failed
+   * the measure/wide assertion.
+   */
+  it('every Prose size and measure step assigns exactly its approved custom properties, and the md and default steps emit no rule (G-P14)', () => {
+    const rules = proseRules();
+    const { variants } = proseBuiltRecipe();
+    const expected: Record<string, Record<string, Record<string, string> | null>> = {
+      size: {
+        md: null,
+        lg: {
+          '--panux-prose-font-size': 'var(--panux-font-size-lg)',
+          '--panux-prose-flow-space': 'var(--panux-space-5)',
+          '--panux-prose-heading-space': 'var(--panux-space-10)',
+          '--panux-prose-heading-gap': 'var(--panux-space-4)',
+          '--panux-prose-h1-font-size': 'var(--panux-font-size-5xl)',
+          '--panux-prose-h2-font-size': 'var(--panux-font-size-4xl)',
+          '--panux-prose-h3-font-size': 'var(--panux-font-size-3xl)',
+          '--panux-prose-h4-font-size': 'var(--panux-font-size-2xl)',
+          '--panux-prose-h5-font-size': 'var(--panux-font-size-xl)',
+          '--panux-prose-h6-font-size': 'var(--panux-font-size-lg)',
+        },
+      },
+      measure: {
+        narrow: { '--panux-prose-measure': 'var(--panux-measure-narrow)' },
+        default: null,
+        wide: { '--panux-prose-measure': 'var(--panux-measure-wide)' },
+        none: { '--panux-prose-measure': 'none' },
+      },
+    };
+    expect(Object.keys(variants).sort()).toEqual(Object.keys(expected).sort());
+    for (const [axis, steps] of Object.entries(expected)) {
+      expect(Object.keys(variants[axis] ?? {}).sort(), `${axis} steps`).toEqual(Object.keys(steps).sort());
+      for (const [value, assignments] of Object.entries(steps)) {
+        const className = variants[axis]?.[value] as string;
+        const matching = rules.filter((rule) => rule.selector === `.${className}`);
+        if (assignments === null) {
+          expect(matching, `${axis}/${value} must emit no rule`).toEqual([]);
+          continue;
+        }
+        expect(matching, `${axis}/${value} must emit exactly one rule`).toHaveLength(1);
+        expect(matching[0]?.conditions).toEqual([]);
+        expect(Object.fromEntries(matching[0]?.declarations ?? []), `${axis}/${value}`).toEqual(assignments);
+        // Only custom-property assignments: a step never declares a real property.
+        expect(matching[0]?.declarations.filter(([prop]) => !prop.startsWith('--'))).toEqual([]);
+      }
+    }
+  });
+
+  /**
+   * G-P15 — forced colours. `mark` maps to the system `Mark`/`MarkText` pair
+   * (the UA mapping is keyed to the tag and its author colours are stripped, as
+   * `Mark.css.ts` documents); inline code declares a TRANSPARENT hairline
+   * border, which forced-colors mode paints in a system colour (the Code e2e
+   * finding) at no layout cost; and `hr` and `table` are drawn with borders,
+   * never with a background, which forced-colors mode would strip.
+   *
+   * Mutation-tested: deleting the `@media (forced-colors: active)` mark block
+   * failed the mark assertion; deleting the inline-code border longhands failed
+   * the border assertion; giving `hr` a `background-color` failed the
+   * background assertion.
+   */
+  it('Prose maps mark to Mark/MarkText under forced colors, gives inline code a transparent hairline border, and draws hr and table with borders (G-P15)', () => {
+    const { base: root } = proseBuiltRecipe();
+    const typed = proseRules().filter((rule) => isTypographic(rule, root));
+    const find = (target: string, media = ''): Record<string, string> =>
+      Object.fromEntries(
+        typed.find(
+          (rule) => typographicTarget(rule, root) === target && rule.conditions.join(' ') === media,
+        )?.declarations ?? [],
+      );
+
+    expect(find('mark', '@media (forced-colors: active)')).toEqual({
+      'background-color': 'Mark',
+      color: 'MarkText',
+    });
+    expect(find(':not(pre) > code')).toMatchObject({
+      'border-width': 'var(--panux-borderwidth-hairline)',
+      'border-style': 'solid',
+      'border-color': 'transparent',
+    });
+    expect(find('hr')['border-block-start']).toBe(
+      'var(--panux-borderwidth-hairline) solid var(--panux-border-default)',
+    );
+    expect(find('th, td')['border-block-end']).toBe(
+      'var(--panux-borderwidth-hairline) solid var(--panux-border-default)',
+    );
+    for (const target of ['hr', 'table', 'th, td', 'th', 'caption']) {
+      expect(
+        Object.keys(find(target)).filter((prop) => prop.startsWith('background')),
+        `${target} must not be drawn with a background`,
+      ).toEqual([]);
+    }
+  });
+
+  /**
+   * RSC — `prose.js` carries no `"use client"` directive and imports only the
+   * hook-free `@panux-ui/core/slot` subpath from core (plus react, the JSX
+   * runtime and the recipe runtime), so a Server Component can import
+   * `@panux-ui/react/prose` and render it, `asChild` included. Built with
+   * `preserveDirectivesPlugin` active (see this build's `beforeAll`), so it is
+   * not vacuous. The whole-graph walk lives in `verify-rsc-import-graph.test.ts`.
+   *
+   * Mutation-tested: adding `'use client';` as the first line of Prose.tsx made
+   * this fail; importing `useControllableState` from core made the import
+   * assertion fail.
+   */
+  it('prose.js carries no "use client" directive and imports only @panux-ui/core/slot from core (RSC)', () => {
+    const js = readFileSync(join(outDir, 'prose.js'), 'utf-8');
+    expect(js).not.toMatch(/^["']use client["']/);
+    const specifiers = [...js.matchAll(/(?:import|export)[^;]*?from\s*["']([^"']+)["']/g)].map((m) => m[1]);
+    expect([...new Set(specifiers)].sort()).toEqual([
+      '@panux-ui/core/slot',
+      '@vanilla-extract/recipes/createRuntimeFn',
+      'react',
+      'react/jsx-runtime',
+    ]);
+  });
+
+  it('prose.js exports exactly Prose, and nothing else', () => {
+    const js = readFileSync(join(outDir, 'prose.js'), 'utf-8');
+    const block = /\nexport \{([^}]*)\};?\s*$/.exec(
+      js.replace(/\/\/# sourceMappingURL=.*$/m, '').trimEnd(),
+    );
+    expect(block, 'prose.js has a trailing export { ... } list').not.toBeNull();
+    const names = (block?.[1] ?? '').split(',').map((name) => name.trim()).filter(Boolean);
+    expect(names).toEqual(['Prose']);
+  });
+
+  /**
+   * Naming-guard amendment (approved with the Prose plan): a component variable segment may be an
+   * exact `h1` to `h6` (Prose's `--panux-prose-h1-font-size`), and the amended
+   * pattern must still reject a hash suffix. Reuses the exact `namingPattern`
+   * helper the real naming guard calls, so this cannot drift from what is
+   * enforced.
+   */
+  it('the amended naming pattern accepts --panux-prose-h1-font-size and every approved Prose name, and still rejects a hash suffix', () => {
+    const pattern = namingPattern('prose');
+    for (const name of PROSE_VARS) expect(pattern.test(name), name).toBe(true);
+    expect(pattern.test('--panux-prose-h1-font-size')).toBe(true);
+    expect(pattern.test('--panux-prose-h1-font-size-11alkb5a')).toBe(false);
+    expect(pattern.test('--panux-prose-h7-font-size')).toBe(false);
+    expect(pattern.test('--panux-prose-h10-font-size')).toBe(false);
+    expect(pattern.test('--panux-prose-H1-font-size')).toBe(false);
+    // The text pattern is unchanged for the old cases.
+    expect(namingPattern('text').test('--panux-text-color-11alkb5a')).toBe(false);
+  });
+  // =========================================================================
+  // Independent test review of Prose: gap tests. Each docblock records the
+  // surviving mutation (found by mutation-testing the first guard set) that it
+  // kills. The browser facts they encode were measured in Chromium 156.
+  // =========================================================================
+
+  /**
+   * Parser self-test. The Prose guards trust `parseCssRules` to tag every rule
+   * with the at-rules that enclose it. A mutant that never popped a closed
+   * at-rule survived: the media blocks are the LAST rules in `prose.css`, so
+   * leaked conditions were invisible. This fixture puts plain rules AFTER the
+   * at-rules.
+   */
+  it('the CSS rule parser used by the Prose guards tags each rule with its enclosing at-rules and pops them on close (self-test)', () => {
+    const rules = parseCssRules(`
+      /* a comment { with: braces } */
+      .a { color: red; margin: 0 }
+      @media (forced-colors: active) { .b:hover { color: Mark } .c { x: y } }
+      .d { x: y }
+      @media a { @media b { .z { x: y } } .w { x: y } }
+      .e, .f > g { margin: 1px; padding: 2px }
+    `);
+    expect(rules.map((rule) => [rule.selector, rule.conditions.join(' | ')])).toEqual([
+      ['.a', ''],
+      ['.b:hover', '@media (forced-colors: active)'],
+      ['.c', '@media (forced-colors: active)'],
+      ['.d', ''],
+      ['.z', '@media a | @media b'],
+      ['.w', '@media a'],
+      ['.e, .f > g', ''],
+    ]);
+    expect(rules[0]?.declarations).toEqual([
+      ['color', 'red'],
+      ['margin', '0'],
+    ]);
+  });
+
+  /**
+   * Kills: adding `margin-inline: auto` (or any box property) to the root rule
+   * survived G-P1 to G-P15. The root's contract is "no margin, the consumer
+   * places the container": only inherited text properties and the line length.
+   */
+  it('the Prose root rule declares exactly its inherited text properties and the measure cap: no margin, padding, display, width or background', () => {
+    const { base: root } = proseBuiltRecipe();
+    const rootRule = proseRules().find((rule) => rule.selector === `.${root}` && rule.conditions.length === 0);
+    expect(rootRule, 'root base rule').toBeDefined();
+    const real = (rootRule as CssRule).declarations.filter(([prop]) => !prop.startsWith('--'));
+    expect(Object.fromEntries(real)).toEqual({
+      'max-inline-size': 'var(--panux-prose-measure)',
+      color: 'var(--panux-prose-color)',
+      'font-family': 'var(--panux-font-family-ui)',
+      'font-size': 'var(--panux-prose-font-size)',
+      'line-height': 'var(--panux-prose-line-height)',
+      'overflow-wrap': 'break-word',
+      'text-align': 'start',
+    });
+    expect(real).toHaveLength(7);
+  });
+
+  /**
+   * THE ELEMENT TABLE, pinned. Thirty-eight mutations of the element rules
+   * survived the first guard set (list markers per nesting level, `th`/`td`
+   * padding and weight, `kbd` border and family, `sub`/`sup` insets, `pre`
+   * overflow and background, `figure > img` display, `hr` reset, heading weight
+   * and letter-spacing, `caption-side`, `dt` weight, the `li + li` rhythm ...),
+   * because the guards pin structure (specificity, scoping, subset of the
+   * component) but not values. This is the reviewed table, in source order
+   * (order is part of the cascade contract: a later rule beats an earlier one
+   * at equal specificity). The browser values it produces were checked against
+   * computed styles in Chromium. Update it deliberately, with the Storybook
+   * reference rendering open.
+   *
+   * Two rows in it exist because of bugs found by driving the compiled CSS in a
+   * real browser: the single `ol:not([type])` row replaces four `ol[type=... s]`
+   * rows that Chromium dropped as invalid (typed lists rendered as decimal), and
+   * the `pre > code` row gives a code block the block font instead of the
+   * browser `code { font-family: monospace }`.
+   */
+  it('the typographic rules are exactly the reviewed element table: target, media condition, declarations, in order', () => {
+    const { base: root } = proseBuiltRecipe();
+    const actual = proseRules()
+      .filter((rule) => isTypographic(rule, root))
+      .map((rule) => [
+        typographicTarget(rule, root) + (rule.selector.endsWith('::marker') ? '::marker' : ''),
+        rule.conditions.join(' '),
+        rule.declarations,
+      ]);
+    const table: Array<[string, string, Array<[string, string]>]> = [
+      ['p', '', [['margin', '0']]],
+      ['h1', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h1-font-size)'], ['font-weight', 'var(--panux-font-weight-bold)'], ['line-height', 'var(--panux-font-lineheight-tight)'], ['letter-spacing', 'var(--panux-font-letterspacing-tight)']]],
+      ['h2', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h2-font-size)'], ['font-weight', 'var(--panux-font-weight-bold)'], ['line-height', 'var(--panux-font-lineheight-tight)'], ['letter-spacing', 'var(--panux-font-letterspacing-tight)']]],
+      ['h3', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h3-font-size)'], ['font-weight', 'var(--panux-font-weight-semibold)'], ['line-height', 'var(--panux-font-lineheight-snug)'], ['letter-spacing', 'var(--panux-font-letterspacing-tighter)']]],
+      ['h4', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h4-font-size)'], ['font-weight', 'var(--panux-font-weight-semibold)'], ['line-height', 'var(--panux-font-lineheight-snug)']]],
+      ['h5', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h5-font-size)'], ['font-weight', 'var(--panux-font-weight-semibold)'], ['line-height', 'var(--panux-font-lineheight-snug)']]],
+      ['h6', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h6-font-size)'], ['font-weight', 'var(--panux-font-weight-semibold)'], ['line-height', 'var(--panux-font-lineheight-snug)']]],
+      ['a[href]', '', [['color', 'var(--panux-accent-text)'], ['text-decoration-line', 'underline'], ['text-decoration-thickness', 'var(--panux-borderwidth-hairline)'], ['text-underline-offset', 'var(--panux-font-underlineoffset-normal)']]],
+      ['a[href]:hover', '', [['text-decoration-thickness', 'var(--panux-borderwidth-thin)']]],
+      ['a[href]:focus-visible', '', [['outline', 'var(--panux-focusring-width) solid var(--panux-focusring)'], ['outline-offset', 'var(--panux-focusring-offset)']]],
+      ['strong, b', '', [['font-weight', 'var(--panux-font-weight-semibold)']]],
+      ['em', '', [['font-style', 'italic']]],
+      ['mark', '', [['background-color', 'var(--panux-warning-bg)'], ['color', 'var(--panux-fg-default)'], ['border-radius', 'var(--panux-radius-sm)'], ['padding-inline', 'var(--panux-space-1)']]],
+      [':not(pre) > code', '', [['font-family', 'var(--panux-font-family-mono)'], ['color', 'var(--panux-fg-default)'], ['background-color', 'var(--panux-bg-subtle)'], ['border-radius', 'var(--panux-radius-sm)'], ['padding-inline', 'var(--panux-space-2)'], ['border-width', 'var(--panux-borderwidth-hairline)'], ['border-style', 'solid'], ['border-color', 'transparent']]],
+      ['pre', '', [['margin', '0'], ['padding', 'var(--panux-space-4)'], ['background-color', 'var(--panux-bg-subtle)'], ['color', 'var(--panux-fg-default)'], ['border', 'var(--panux-borderwidth-hairline) solid var(--panux-border-default)'], ['border-radius', 'var(--panux-radius-md)'], ['overflow-x', 'auto'], ['font-family', 'var(--panux-font-family-mono)'], ['font-size', 'var(--panux-font-size-sm)'], ['line-height', 'var(--panux-font-lineheight-normal)']]],
+      ['pre > code', '', [['font-family', 'inherit']]],
+      ['blockquote', '', [['margin', '0'], ['font-family', 'var(--panux-font-family-ui)'], ['line-height', 'var(--panux-font-lineheight-normal)'], ['color', 'var(--panux-fg-muted)'], ['border-inline-start-width', 'var(--panux-borderwidth-thick)'], ['border-inline-start-style', 'solid'], ['border-inline-start-color', 'var(--panux-border-default)'], ['padding-inline-start', 'var(--panux-space-4)']]],
+      ['figure', '', [['margin', '0']]],
+      ['figcaption', '', [['color', 'var(--panux-fg-muted)'], ['font-size', 'var(--panux-font-size-sm)']]],
+      ['ul, ol', '', [['margin', '0'], ['padding-inline-start', 'var(--panux-prose-list-indent)']]],
+      ['ul', '', [['list-style-type', 'disc']]],
+      ['ul ul', '', [['list-style-type', 'circle']]],
+      ['ul ul ul', '', [['list-style-type', 'square']]],
+      ['ol:not([type])', '', [['list-style-type', 'decimal']]],
+      ['li', '', [['margin', '0']]],
+      ['li::marker', '', [['color', 'var(--panux-fg-muted)']]],
+      ['dl', '', [['margin', '0']]],
+      ['dt', '', [['font-weight', 'var(--panux-font-weight-semibold)']]],
+      ['dd', '', [['margin', '0'], ['padding-inline-start', 'var(--panux-prose-list-indent)']]],
+      ['hr', '', [['border', '0'], ['border-block-start', 'var(--panux-borderwidth-hairline) solid var(--panux-border-default)'], ['block-size', '0'], ['color', 'inherit'], ['margin', '0']]],
+      ['img, video', '', [['max-inline-size', '100%'], ['block-size', 'auto'], ['display', 'inline-block'], ['vertical-align', 'middle']]],
+      ['figure > :where(img, video)', '', [['display', 'block']]],
+      ['small', '', [['font-size', 'smaller']]],
+      ['sub, sup', '', [['font-size', 'smaller'], ['line-height', '0'], ['position', 'relative'], ['vertical-align', 'baseline']]],
+      ['sup', '', [['inset-block-start', '-0.5em']]],
+      ['sub', '', [['inset-block-end', '-0.25em']]],
+      ['kbd', '', [['font-family', 'var(--panux-font-family-mono)'], ['padding-inline', 'var(--panux-space-1)'], ['border', 'var(--panux-borderwidth-hairline) solid var(--panux-border-default)'], ['border-block-end-width', 'var(--panux-borderwidth-thin)'], ['border-radius', 'var(--panux-radius-sm)'], ['background-color', 'var(--panux-bg-subtle)'], ['color', 'var(--panux-fg-default)']]],
+      ['table', '', [['border-collapse', 'collapse'], ['inline-size', '100%']]],
+      ['th, td', '', [['padding-block', 'var(--panux-space-2)'], ['padding-inline', 'var(--panux-space-3)'], ['border-block-end', 'var(--panux-borderwidth-hairline) solid var(--panux-border-default)'], ['text-align', 'start'], ['vertical-align', 'top']]],
+      ['th', '', [['font-weight', 'var(--panux-font-weight-semibold)']]],
+      ['caption', '', [['color', 'var(--panux-fg-muted)'], ['font-size', 'var(--panux-font-size-sm)'], ['caption-side', 'bottom'], ['text-align', 'start'], ['padding-block-start', 'var(--panux-space-2)']]],
+      ['li + li', '', [['margin-block-start', 'var(--panux-space-2)']]],
+      [':where(li, blockquote, dd) > :where(* + *)', '', [['margin-block-start', 'var(--panux-prose-flow-space)']]],
+      ['li > :where(ul, ol)', '', [['margin-block-start', 'var(--panux-space-2)']]],
+      ['dd + dt', '', [['margin-block-start', 'var(--panux-space-2)']]],
+      ['figure > * + figcaption', '', [['margin-block-start', 'var(--panux-space-2)']]],
+      ['figcaption + *', '', [['margin-block-start', 'var(--panux-space-2)']]],
+      ['a[href]:focus-visible', '@media (forced-colors: active)', [['outline', 'var(--panux-focusring-width) solid Highlight'], ['outline-offset', 'var(--panux-focusring-offset)']]],
+      ['mark', '@media (forced-colors: active)', [['background-color', 'Mark'], ['color', 'MarkText']]],
+      ['pre', '@media print', [['white-space', 'pre-wrap']]],
+    ];
+    expect(actual).toEqual(table);
+  });
+
+  /**
+   * Regression for a bug found by driving the compiled CSS in a real browser. The
+   * four `ol[type="a" s]` rules used the attribute-selector case-sensitivity flag
+   * `s`, which Chromium 156 rejects as invalid (Firefox accepts it): inside
+   * `:where()` the invalid selector is silently dropped, so all four rules were
+   * dead, and a generic `ol { list-style-type: decimal }` then beat the UA
+   * presentational hint, so `<ol type="A">`, `"a"`, `"i"` and `"I"` rendered as
+   * decimal. jsdom cannot tell (its selector engine accepts the flag), which is
+   * why the first guard set, string comparison only, passed. `type` matches
+   * case-insensitively in HTML, so no portable rule can re-declare the mapping;
+   * the fix is to declare `decimal` only on an untyped `ol` and leave the browser
+   * mapping alone.
+   */
+  it('no ol rule uses the attribute-selector "s" flag, and list-style-type is declared on an untyped ol only', () => {
+    const css = proseCss();
+    expect(css).not.toMatch(/\[type=[^\]]*\s[sS]\]/);
+    const { base: root } = proseBuiltRecipe();
+    const olRules = proseRules()
+      .filter((rule) => isTypographic(rule, root))
+      .filter((rule) => /(^|[\s,])ol\b/.test(typographicTarget(rule, root)))
+      .filter((rule) => rule.declarations.some(([prop]) => prop === 'list-style-type'));
+    expect(olRules.map((rule) => typographicTarget(rule, root))).toEqual(['ol:not([type])']);
+  });
+
+  /**
+   * Regression for a bug found in a real browser. The `pre` rule sets the mono
+   * `font-family`, but the text of a code block lives in the `code` child, and the
+   * browser stylesheet sets `code { font-family: monospace }` on that element
+   * directly, so the mono stack never reached it: `pre > code` computed to the
+   * generic `monospace`, not Geist Mono. A Tailwind preflight hides this because it
+   * sets the same on `code, kbd, pre`. The fix is an explicit
+   * `pre > code { font-family: inherit }`.
+   */
+  it('pre > code takes the block font-family explicitly so the UA code font does not override it', () => {
+    const { base: root } = proseBuiltRecipe();
+    const hit = proseRules()
+      .filter((rule) => isTypographic(rule, root))
+      .filter((rule) => /(^|[\s,])pre\s*>\s*code\b/.test(typographicTarget(rule, root)))
+      .flatMap((rule) => rule.declarations);
+    expect(hit).toEqual([['font-family', 'inherit']]);
+  });
+
+  /**
+   * Naming amendment, adversarial. The first test only tried h7, h10 and H1.
+   * Surviving mutants: `h[1-6]+` (accepts h11, h66).
+   */
+  it('the amended naming pattern rejects adversarial h-segments, trailing hashes and malformed names', () => {
+    const pattern = namingPattern('prose');
+    const bad = [
+      '--panux-prose-h0-font-size',
+      '--panux-prose-h7-font-size',
+      '--panux-prose-h11-font-size',
+      '--panux-prose-h16-font-size',
+      '--panux-prose-h66-font-size',
+      '--panux-prose-h1a-font-size',
+      '--panux-prose-h1-font-size-11alkb5a',
+      '--panux-prose-font-size-h1-11alkb5a',
+      '--panux-prose-h1-font-size1',
+      '--panux-prose-h1-font-size-',
+      '--panux-prose--h1-font-size',
+      '--panux-prose-',
+      '--panux-prose',
+      '--panux-proseh1-font-size',
+      '--panux-prose-h1_font-size',
+      '--panux-prose-H1-font-size',
+      '--panux-prose-font-size-1',
+    ];
+    for (const name of bad) expect(pattern.test(name), name).toBe(false);
+    const good = [
+      '--panux-prose-h1-font-size',
+      '--panux-prose-h6-font-size',
+      '--panux-prose-heading-gap',
+      '--panux-prose-measure',
+    ];
+    for (const name of good) expect(pattern.test(name), name).toBe(true);
   });
 });

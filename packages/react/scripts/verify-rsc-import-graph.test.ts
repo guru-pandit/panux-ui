@@ -198,6 +198,21 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
     }
   });
 
+  // Named assertion for `Prose` (the whole-graph walks below cover it too, but
+  // this one fails by name if the entry disappears from the list or gains a
+  // directive or a second core import).
+  it('prose is server-importable: it is an entry, carries no "use client", and its only core import is @panux-ui/core/slot', () => {
+    expect(entries).toContain('prose');
+    for (const format of ['esm', 'cjs'] as const) {
+      const code = readFileSync(join(outDir, `prose.${EXT[format]}`), 'utf8');
+      expect(hasDirective(code), `prose.${EXT[format]} has a directive`).toBe(false);
+      expect(
+        specifiers(code, format).filter((specifier) => specifier.startsWith('@panux-ui/core')),
+        `${format} core imports`,
+      ).toEqual(['@panux-ui/core/slot']);
+    }
+  });
+
   describe.each(['esm', 'cjs'] as const)('%s output', (format) => {
     it('every entry without "use client" never imports the bare @panux-ui/core barrel', () => {
       const offenders: string[] = [];

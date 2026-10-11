@@ -52,6 +52,11 @@ describe('@panux-ui/tokens', () => {
     expect(staticVars.font.size['4xl']).toContain('var(');
   });
 
+  it('adds fontSize.5xl without touching xs–4xl (additive-only), emitted as exactly var(--panux-font-size-5xl)', () => {
+    expect(staticVars.font.size['5xl']).toBe('var(--panux-font-size-5xl)');
+    expect(primitiveScale.fontSize['5xl']).toBe('3rem');
+  });
+
   it('adds lineHeight.snug without touching tight/normal/relaxed (additive-only)', () => {
     expect(typeof staticVars.font.lineHeight.snug).toBe('string');
     expect(staticVars.font.lineHeight.snug).toContain('var(');
@@ -112,6 +117,7 @@ describe('@panux-ui/tokens', () => {
       xl: '1.25rem',
       '2xl': '1.5rem',
       '3xl': '1.875rem',
+      '4xl': '2.25rem',
     });
   });
 

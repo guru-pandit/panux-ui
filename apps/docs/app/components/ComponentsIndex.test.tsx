@@ -141,4 +141,23 @@ describe('ComponentsIndex', () => {
     // thumbnail must opt out, as Example does.
     expect(figure?.closest('.not-prose')).not.toBeNull();
   });
+
+  it('renders the prose thumbnail from the real component, inside a not-prose wrapper, with no anchors', () => {
+    render(<ComponentsIndex />);
+    const card = screen
+      .getAllByRole('link')
+      .find((el) => el.getAttribute('href') === '/docs/components/prose');
+    expect(card).toBeTruthy();
+    const heading = card?.querySelector('[aria-hidden="true"] h3');
+    expect(heading).not.toBeNull();
+    // The Prose root is the heading's parent: a real recipe class, not a plain div.
+    const root = heading?.parentElement;
+    expect(root?.className).toMatch(/panux-/);
+    expect(root?.querySelector('p')).not.toBeNull();
+    expect(root?.querySelector('ul > li')).not.toBeNull();
+    // Interactive content nested in the card link is invalid; none may be in the thumbnail.
+    expect(root?.querySelectorAll('a, button, input, [href], [tabindex]')).toHaveLength(0);
+    // The prose typography on the MDX page styles these elements; opt out, as Example does.
+    expect(root?.closest('.not-prose')).not.toBeNull();
+  });
 });

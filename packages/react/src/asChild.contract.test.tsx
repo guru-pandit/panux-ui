@@ -19,6 +19,8 @@ import { Group } from './Group/Group';
 import { Heading } from './Heading/Heading';
 import { Link } from './Link/Link';
 import { Mark } from './Mark/Mark';
+import { Prose } from './Prose/Prose';
+import { proseRecipe } from './Prose/Prose.css';
 import { SimpleGrid } from './SimpleGrid/SimpleGrid';
 import { Stack } from './Stack/Stack';
 import { Text } from './Text/Text';
@@ -69,6 +71,7 @@ const table: Record<string, Row> = {
     props: { cite: 'https://example.com/source' },
   },
   'Blockquote (Caption)': { C: BlockquoteCaption as unknown as AnyComponent, props: {} },
+  Prose: { C: Prose as unknown as AnyComponent, props: { size: 'lg', measure: 'narrow' } },
 };
 
 const probeStyle = { '--probe': '1' } as CSSProperties;
@@ -260,6 +263,12 @@ describe('asChild contract matrix: rows carry their own component output', () =>
     // only a recipe class (the "has a recipe className to lose" test below).
     'Blockquote (Content)': (el) =>
       expect(el).toHaveAttribute('cite', 'https://example.com/source'),
+    // Prose emits no data attribute and has no prop of its own to keep: its row
+    // output is the two recipe classes its size and measure props select.
+    Prose: (el) => {
+      expect(el.className).toContain(proseRecipe.classNames.variants.size.lg);
+      expect(el.className).toContain(proseRecipe.classNames.variants.measure.narrow);
+    },
   };
 
   it.each(Object.entries(rowOutput))(

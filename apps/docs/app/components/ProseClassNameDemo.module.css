@@ -1,0 +1,24 @@
+/*
+ * Backing stylesheet for ProseDemos.tsx: a real consumer stylesheet applying
+ * `className` overrides to `Prose`, as in prose.mdx's Styling section and the
+ * Measure gallery.
+ *
+ * `.panel` sets padding, a border, a radius and a surface, none of which the
+ * Prose root declares (it declares max-inline-size, colour, font, size, line
+ * height, overflow-wrap and text-align only; see Prose.css.ts), so the override
+ * lands without out-specificity-ing anything the recipe sets.
+ *
+ * `.guide` draws a dashed outline around the Prose root itself, so the
+ * `measure` cap (a max-inline-size on the root) is visible as the box edge.
+ * An outline takes no space, so it never shifts the layout.
+ */
+.panel {
+  padding: var(--panux-space-4);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+  background-color: var(--panux-bg-subtle);
+}
+
+.guide {
+  outline: 1px dashed var(--panux-border-default);
+}

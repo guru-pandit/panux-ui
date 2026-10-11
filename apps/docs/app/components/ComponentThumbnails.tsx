@@ -17,6 +17,7 @@ import {
   Highlight,
   Link,
   Mark,
+  Prose,
   SimpleGrid,
   Stack,
   Text,
@@ -282,6 +283,37 @@ function BlockquoteThumbnail() {
   );
 }
 
+function ProseThumbnail() {
+  // Raw HTML only (a heading, a paragraph, a short list) and no anchors: the
+  // card is already one link. The `not-prose` wrapper keeps the MDX page's
+  // prose typography off the real component, as `Example` does. The sizes are
+  // the component's own per-instance variables, set smaller for the card.
+  return (
+    <div className="not-prose" style={{ ...wrapperStyle, overflow: 'hidden' }}>
+      <Prose
+        measure="none"
+        style={
+          {
+            maxWidth: '80%',
+            '--panux-prose-font-size': 'var(--panux-font-size-xs)',
+            '--panux-prose-h3-font-size': 'var(--panux-font-size-md)',
+            '--panux-prose-flow-space': 'var(--panux-space-2)',
+            '--panux-prose-heading-gap': 'var(--panux-space-1)',
+            '--panux-prose-list-indent': 'var(--panux-space-4)',
+          } as CSSProperties
+        }
+      >
+        <h3>Raw HTML, styled</h3>
+        <p>Headings, paragraphs and lists keep one rhythm.</p>
+        <ul>
+          <li>Set the gap once</li>
+          <li>Cap the line length</li>
+        </ul>
+      </Prose>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -302,6 +334,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   highlight: HighlightThumbnail,
   link: LinkThumbnail,
   mark: MarkThumbnail,
+  prose: ProseThumbnail,
   text: TextThumbnail,
 };
 

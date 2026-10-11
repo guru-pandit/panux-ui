@@ -114,6 +114,12 @@
     "description": "Semantic highlight for a search-result hit, diff callout, or defined term — a token-driven background/foreground surface with an opt-in screen-reader announcement."
   },
   {
+    "slug": "prose",
+    "name": "Prose",
+    "category": "Typography",
+    "description": "Styles the raw HTML inside it (MDX, markdown or CMS output) with size and measure axes, zero-specificity element styling, and a data-prose-ignore opt-out."
+  },
+  {
     "slug": "text",
     "name": "Text",
     "category": "Typography",

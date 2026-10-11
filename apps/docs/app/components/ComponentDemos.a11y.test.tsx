@@ -80,4 +80,19 @@ describe('Text demo surfaces flagged by code review', () => {
     const figures = screen.getAllByRole('figure');
     expect(figures.map((figure) => figure.getAttribute('dir'))).toEqual(['ltr', 'rtl']);
   });
+
+  it('ProseRightToLeftExample pins an explicit dir on two Prose roots and leaves the third to the toggle', () => {
+    const { container } = render(<demoComponents.ProseRightToLeftExample />);
+    const roots = Array.from(container.querySelectorAll('h2')).map((h) => h.parentElement);
+    expect(roots.map((root) => root?.getAttribute('dir'))).toEqual(['ltr', 'rtl', null]);
+    // Pinned rows sit in their own dir wrapper so the BOX position is fixed too.
+    expect(roots.map((root) => root?.parentElement?.getAttribute('dir'))).toEqual(['ltr', 'rtl', null]);
+  });
+
+  it('ProseOptingOutExample renders a data-prose-ignore island inside the Prose root', () => {
+    const { container } = render(<demoComponents.ProseOptingOutExample />);
+    const island = container.querySelector('[data-prose-ignore]');
+    expect(island).not.toBeNull();
+    expect(island?.parentElement?.className).toMatch(/panux-/);
+  });
 });

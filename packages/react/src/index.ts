@@ -29,6 +29,7 @@ export { Group, type GroupProps } from './Group/Group';
 export { Highlight, type HighlightProps } from './Highlight/Highlight';
 export { Link, type LinkProps } from './Link/Link';
 export { Mark, type MarkProps } from './Mark/Mark';
+export { Prose, type ProseProps } from './Prose/Prose';
 export { SimpleGrid, type SimpleGridProps } from './SimpleGrid/SimpleGrid';
 export { Wrap, type WrapProps } from './Wrap/Wrap';
 export { Text, type TextProps } from './Text/Text';

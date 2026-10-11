@@ -33,3 +33,26 @@ describe('BlockquoteDemos.tsx stays a server module (the BQ-8 / D12 proof)', () 
     expect(source).not.toMatch(/\sref=\{/);
   });
 });
+
+/**
+ * BQ8-2 pin for Prose: `ProseDemos.tsx` is the end-to-end proof that
+ * `<Prose asChild>` renders in a Server Component. Same reasoning as above.
+ */
+const proseSource = readFileSync(join(__dirname, 'ProseDemos.tsx'), 'utf8');
+
+describe('ProseDemos.tsx stays a server module (the BQ8-2 proof for Prose)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(proseSource).not.toMatch(directive);
+  });
+
+  it('imports the prose subpath and renders it with asChild', () => {
+    expect(proseSource).toMatch(/from '@panux-ui\/react\/prose'/);
+    expect(proseSource).toMatch(/<Prose asChild>/);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(proseSource).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(proseSource).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(proseSource).not.toMatch(/\sref=\{/);
+  });
+});

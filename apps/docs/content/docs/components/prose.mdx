@@ -1,0 +1,380 @@
+---
+title: Prose
+description: Styles the raw HTML inside it (MDX, markdown or CMS output) with size and measure axes, zero-specificity element styling, and a data-prose-ignore opt-out.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Prose/Prose.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Prose/Prose.css.ts
+---
+
+```tsx
+import { Prose } from '@panux-ui/react';
+```
+
+`Prose` has its own subpath, `@panux-ui/react/prose`.
+
+> **Status: beta.** `Prose` is a cascade, not a set of component classes, and v1 has documented limits you should read before relying on it: a `Prose` placed inside a `data-prose-ignore` island renders unstyled, its zero-specificity rules lose to an unlayered consumer reset (see [Accessibility](#accessibility)), and a typed `<ol type>` shows no marker under a list-style reset. The cascade was measured in a real Chromium build during review, and the real-browser pass over this page ran on 2026-10-11 (Chromium, with Firefox 151 for the Storybook cascade check) and found no `Prose` defect. Only the phase gate (`/checkpoint`) is still pending.
+
+`Prose` has no hooks, no state and no client directive, and the built `prose.js` carries no `"use client"` (`verify-rsc-import-graph.test.ts`: "prose is server-importable: it is an entry, carries no \"use client\", and its only core import is @panux-ui/core/slot"). Its only core import is the hook-free `@panux-ui/core/slot` subpath, so `@panux-ui/react/prose` can be imported into a Server Component and rendered there, `asChild` included. Refs are not available in a Server Component, which is a React rule. This page's demos are a server module (`ProseDemos.tsx`), so the Next build of this page proves it, and `serverDemos.test.ts` pins it: "ProseDemos.tsx stays a server module (the BQ8-2 proof for Prose)" has three tests, "has no \"use client\" (or \"use server\") directive", "imports the prose subpath and renders it with asChild" and "does not use hooks, handlers or refs, which a server module cannot". The `@panux-ui/react` barrel is still a client boundary, so import the subpath.
+
+## Usage
+
+`Prose` is a single element, not a compound. It styles the raw HTML you put inside it, the markup you do not render yourself: MDX, markdown or CMS output. It owns two things: the vertical spacing between its direct children and the line length (`measure`). Everything else it does is the style of each element it lists: paragraphs, headings `h1` to `h6`, links that have an `href`, `strong`, `em`, `mark`, inline and block code, `blockquote`, `figure` and `figcaption`, lists, description lists, `hr`, images and video, `small`, `sub` and `sup`, `kbd`, and tables. It leaves alone anything it does not list, and a link without an `href`.
+
+```tsx
+<Prose>
+  <h2>Notes from the migration</h2>
+  <p>This markup is plain HTML.</p>
+  <ul>
+    <li>Paragraphs, headings and lists</li>
+  </ul>
+</Prose>
+```
+
+`Prose` renders one element and adds nothing to the DOM: it never wraps or rewrites its children, adds no raw-HTML prop of its own, and emits no data attribute. It sets no margin on itself, so place it yourself.
+
+<ProseUsageExample />
+
+## Examples
+
+Some demos below apply a class from `proseClassNameStyles`, which their Code tab shows without its import: it is `import proseClassNameStyles from './ProseClassNameDemo.module.css'`, the consumer stylesheet listed under [Styling](#styling). The Code tab shows each demo function verbatim, so that import and the stylesheet are not in it. `.panel` is a padded, bordered, rounded surface on the `Prose` root, there to separate the demo panels. `.guide` is a dashed outline on the `Prose` root that makes the `measure` cap visible. Both are docs scaffolding and neither is part of the component.
+
+### Sizes
+
+Use the `size` prop to change the body text size. `md` (default) sets the body font size. `lg` raises the body text to the large step, widens the spacing between blocks (`--panux-prose-flow-space`, `--panux-prose-heading-space` and `--panux-prose-heading-gap` each move up), and moves every heading level up one step on the font scale. Both panels below hold the same markup.
+
+<ProseSizesExample />
+
+### Measure
+
+Use the `measure` prop to cap the line length. `narrow`, `default` (default) and `wide` cap the container at `45ch`, `65ch` and `80ch` (the measure scale in `@panux-ui/tokens`), and `none` removes the cap. The cap is a maximum inline size on the container and never centres it: place the container yourself. The dashed outline in the demo is the container's own box, drawn by the `.guide` class from `ProseClassNameDemo.module.css` (see the note at the top of Examples); it is not part of the component.
+
+<ProseMeasureExample />
+
+### Every Element
+
+Every element `Prose` styles, in one container. The `pre` carries `tabindex="0"` because it can scroll (see [Keyboard Interactions](#keyboard-interactions)). `Prose` generates no content, so the quotation has no quotation marks.
+
+<ProseEveryElementExample />
+
+### Nested Lists
+
+Unordered lists step through `disc`, `circle` and `square` by depth; ordered lists use `decimal`. Items are spaced by a small fixed gap, and a nested list sits closer to its item than a paragraph would. The last list is a typed `ol`: it sets `list-style-type` itself, because `Prose` keeps the browser's own marker for `<ol type>` only while no stylesheet resets list styles (see [Accessibility](#accessibility)).
+
+<ProseNestedListsExample />
+
+### Code Blocks
+
+Inline `code` inherits its size from the text around it. A `pre` scrolls horizontally rather than wrapping (it wraps in print), and the `code` inside it takes the block's font. The long block carries `tabIndex={0}` so a keyboard can scroll it.
+
+<ProseCodeBlocksExample />
+
+### Tables
+
+Tables get collapsed borders, a hairline under every cell, and start-aligned cells. There is no zebra striping, and `Prose` sets no `overflow` or `display` on the table, so a wide table is the consumer's to wrap. A `caption` renders below the table.
+
+<ProseTablesExample />
+
+### Quotes
+
+A raw `blockquote` and a `Blockquote.Root` side by side as direct children of one `Prose`. The raw element takes the shared quotation style; the component keeps its own look and its caption.
+
+<ProseQuotesExample />
+
+### With Panux Components Inside
+
+A Panux component placed inside keeps its own styling for every property it declares itself. That is checked for `Link`, `Code`, `Mark`, `Em`, `Heading`, `Text` and `Blockquote`: the real-build test "every property Prose declares for an element is also declared by the matching Panux component (G-P11)" fails if `Prose` sets a property for an element that the matching component does not also declare. It works because every `Prose` element rule has zero specificity, `(0,0,0)`, so a component's own class at `(0,1,0)` beats it, as does a consumer's one-class override. A Panux component rendered as a list or table element, or one containing such an element, still receives the `Prose` styling for the properties it does not declare.
+
+The spacing between the container's direct children is the one deliberate exception. It is written as a doubled class, `(0,2,0)`, so it beats a component's own `margin: 0` at `(0,1,0)` and a consumer `className` margin at `(0,1,0)`. A `Heading` or `Blockquote` placed as a direct child therefore still gets the rhythm. Spacing sets `margin-block` only and reaches the direct children only. To change the gap for one child, set `--panux-prose-flow-space` on it (see [Styling](#styling)).
+
+<ProseWithPanuxComponentsExample />
+
+### Opting Out
+
+Put `data-prose-ignore` on any element inside the container to opt it, and everything within it, out of the typography. The dashed island below receives no `Prose` element styling, but it still takes part in the spacing between blocks, because spacing applies to the island as a direct child. The opt-out is honoured only inside a `Prose` root.
+
+A `Prose` placed inside such an island is not supported in v1 and renders unstyled, because the outer exclusion also matches the inner container's descendants. A `Prose` nested directly inside another `Prose` works: every root re-seeds all fourteen variables (see [CSS Variables](#css-variables)).
+
+<ProseOptingOutExample />
+
+### Right-to-Left
+
+`Prose` declares logical properties, so the list indent, the quotation rule and table cell alignment follow `dir`. The first two containers pin their own direction (`dir="ltr" lang="en"` and `dir="rtl" lang="ar"` on the `Prose` roots), so they read the same whichever way the page's **RTL** preview toggle is set. The third sets no `dir` and follows the toggle. The code blocks are pinned `dir="ltr"`, since code stays left to right. Two properties are physical: `overflow-x` on `pre` and `caption-side` on `caption`; neither has a widely supported logical form yet.
+
+<ProseRightToLeftExample />
+
+### As Another Element
+
+Use `as` to render `article` or `section`: `as` takes `'div' | 'article' | 'section'`, `div` by default. Use `asChild` to render the styling onto a single child of any other element; `asChild` takes priority over `as`, and the recipe class, ref and props merge with the child's own (`Prose.test.tsx`: "renders the child element with the recipe classes and no wrapper").
+
+<ProseAsAnotherElementExample />
+
+### Ref
+
+`Prose` forwards its ref to its DOM node: `HTMLElement`, whichever element `as` or `asChild` renders. A ref needs a Client Component, since refs are not available in a Server Component.
+
+```tsx
+'use client';
+
+const ref = useRef<HTMLElement>(null);
+
+<Prose ref={ref}>
+  <p>Content.</p>
+</Prose>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet. It lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add prose` command today.
+
+```bash
+npx panux add prose
+```
+
+`Prose.css.ts` exports one recipe, `proseRecipe`, with two axes (`size` and `measure`), and `proseVars`, the fourteen variables. Every variant step only reassigns `--panux-prose-*` variables through `vars`; the properties that read them are declared once, in the base rule and in the element rules below it. A new step therefore needs only the variables it changes. The `md` and `default` steps are explicit empty steps, because the base rule already seeds those values and the recipe keys stay 1:1 with the public unions.
+
+`Prose` has no `variant` axis, so this section adapts the usual four subsections: the last one is "Changing the default measure", where other components have "Changing the default variant".
+
+The public unions in `Prose.tsx` (`size`, `measure`, `as`) are hand-declared, not derived from the recipe, so a new step must also be added to them by hand. A new axis must also be destructured in `Prose.tsx` and passed to `proseRecipe(...)`, or it leaks onto the DOM node as an attribute.
+
+### Adding a new variant
+
+`Prose` has no `variant` axis, so the closest equivalent is a sibling axis. This `density` axis tightens the rhythm without touching the type scale. A new axis is a new key under `variants`, with an explicit `default` step and an entry in `defaultVariants`:
+
+```ts
+// Prose.css.ts
+export const proseRecipe = recipe({
+  base: {
+    // ...existing base
+  },
+  variants: {
+    // ...existing size and measure axes
+    density: {
+      default: {},
+      compact: {
+        vars: {
+          [proseVars.flowSpace]: staticVars.space['2'],
+          [proseVars.headingSpace]: staticVars.space['6'],
+          [proseVars.headingGap]: staticVars.space['2'],
+        },
+      },
+    },
+  },
+  defaultVariants: {
+    size: 'md',
+    measure: 'default',
+    density: 'default',
+  },
+});
+```
+
+Then declare the prop and pass it to the recipe by hand:
+
+```tsx
+// Prose.tsx
+density?: 'default' | 'compact';
+
+// in the component body
+{ asChild, as: As = 'div', size, measure, density, className, ...props }
+const recipeClassName = proseRecipe({ size, measure, density });
+```
+
+```tsx
+{/* Illustrative: `density` is not a shipped Prose prop today. */}
+<Prose density="compact">
+  <h2>A tighter rhythm</h2>
+  <p>Content.</p>
+</Prose>
+```
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. This `sm` step sets the body text and every heading level one step lower than `md`, and tightens the gaps. Every heading size is its own variable (`--panux-prose-h1-font-size` to `h6`), because one variable could not carry six different sizes:
+
+```ts
+// Prose.css.ts
+variants: {
+  size: {
+    // ...existing md and lg steps
+    sm: {
+      vars: {
+        [proseVars.fontSize]: fontSize.sm,
+        [proseVars.flowSpace]: space['3'],
+        [proseVars.headingSpace]: space['6'],
+        [proseVars.headingGap]: space['2'],
+        [proseVars.h1FontSize]: fontSize['3xl'],
+        [proseVars.h2FontSize]: fontSize['2xl'],
+        [proseVars.h3FontSize]: fontSize.xl,
+        [proseVars.h4FontSize]: fontSize.lg,
+        [proseVars.h5FontSize]: fontSize.md,
+        [proseVars.h6FontSize]: fontSize.sm,
+      },
+    },
+  },
+  // ...existing measure axis
+},
+```
+
+```tsx
+// Prose.tsx
+size?: 'sm' | 'md' | 'lg';
+```
+
+```tsx
+{/* Illustrative: `sm` is not a shipped Prose size today. */}
+<Prose size="sm">
+  <h2>Smaller</h2>
+  <p>Content.</p>
+</Prose>
+```
+
+### Changing the default size
+
+Set `defaultVariants.size` in the recipe, never a prop default in `Prose.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// Prose.css.ts
+defaultVariants: {
+  size: 'lg', // was 'md'
+  measure: 'default',
+},
+```
+
+```tsx
+<Prose>{/* now renders at size="lg" by default */}</Prose>
+```
+
+The props table reads each axis's default from the `@default` JSDoc tag in `Prose.tsx`, so update that tag (`@default 'lg'`) by hand too.
+
+### Changing the default measure
+
+Same mechanism, through `defaultVariants.measure`, since `Prose` has no `variant` axis:
+
+```ts
+// Prose.css.ts
+defaultVariants: {
+  size: 'md',
+  measure: 'wide', // was 'default'
+},
+```
+
+```tsx
+<Prose>{/* now capped at the wide measure by default */}</Prose>
+```
+
+Update the matching `@default` JSDoc tag in `Prose.tsx` as well. An explicit `measure="default"` still works afterwards: the `default` step is empty and the base rule seeds the default measure.
+
+## Props
+
+<PropsTable component="Prose" />
+
+`size` and `measure` show a real default above because `Prose.tsx` documents each with a `@default` JSDoc tag. The actual default lives in `Prose.css.ts`'s `defaultVariants`, never a prop default in the component itself (see [Customization](#customization) above). `asChild` has no default; it is `undefined` (off) until set.
+
+`Prose` has no `colorScheme`, `variant`, `radius`, `truncate`, `align` or `lineClamp`. All other props of a `div` are forwarded to the rendered element.
+
+## Data Attributes
+
+`Prose` emits no `data-*` attribute (`Prose.test.tsx`: "emits no data-* attribute of its own"). It has no state to express, and every visual choice is a recipe class. Any `data-*` attribute you pass is forwarded to the element as given.
+
+One attribute is read rather than emitted:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-prose-ignore` | Any (presence only) | You put it on an element inside a `Prose` root. Every `Prose` element rule excludes that element and everything inside it (`verify-css-scoping.test.ts`: "every Prose exclusion is exactly the root-scoped data-prose-ignore form, once per typographic rule (G-P6)"). The element still takes part in the spacing between blocks. |
+
+The exclusion is scoped to the `Prose` root class. There is no global `[data-prose-ignore]` selector, and no `not-prose` class is honoured anywhere.
+
+## CSS Variables
+
+`Prose` ships fourteen component-tier variables, set by the recipe and overridable per instance (see [Styling](#styling) below). The base rule seeds all fourteen on every root, so a nested `Prose` always resets every one of them and never inherits its parent's size or measure. The size and measure steps only reassign variables.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the real built `packages/react/dist/prose.css`. Copy it directly into your own CSS or `style` override. The TypeScript accessor that produces it is noted in parentheses for contributors reading the recipe source; it is never itself a valid CSS value.
+
+| Token | Default | Read by | Reassigned by |
+|---|---|---|---|
+| `--panux-prose-measure` | `var(--panux-measure-default)` (`staticVars.measure.default` in source, `65ch`) | The root, as `max-inline-size` | `measure="narrow"` (`var(--panux-measure-narrow)`), `measure="wide"` (`var(--panux-measure-wide)`), `measure="none"` (`none`) |
+| `--panux-prose-color` | `var(--panux-fg-default)` (`colorVars.fg.default` in source) | The root, as `color`; running text inherits it | No axis |
+| `--panux-prose-font-size` | `var(--panux-font-size-md)` (`staticVars.font.size.md` in source, via `bodyMetrics`) | The root, as `font-size` | `size="lg"` (`var(--panux-font-size-lg)`) |
+| `--panux-prose-line-height` | `var(--panux-font-lineheight-normal)` (`staticVars.font.lineHeight.normal` in source, via `bodyMetrics`) | The root, as `line-height` | No axis |
+| `--panux-prose-flow-space` | `var(--panux-space-4)` (`staticVars.space['4']` in source) | The space between direct children, and between blocks inside `li`, `blockquote` and `dd` | `size="lg"` (`var(--panux-space-5)`) |
+| `--panux-prose-heading-space` | `var(--panux-space-8)` (`staticVars.space['8']` in source) | The space above a heading and around an `hr`, when they are direct children | `size="lg"` (`var(--panux-space-10)`) |
+| `--panux-prose-heading-gap` | `var(--panux-space-3)` (`staticVars.space['3']` in source) | The space below a heading that is a direct child | `size="lg"` (`var(--panux-space-4)`) |
+| `--panux-prose-list-indent` | `var(--panux-space-6)` (`staticVars.space['6']` in source) | `padding-inline-start` of `ul`, `ol` and `dd` | No axis |
+| `--panux-prose-h1-font-size` | `var(--panux-font-size-4xl)` | `h1`, as `font-size` | `size="lg"` (`var(--panux-font-size-5xl)`) |
+| `--panux-prose-h2-font-size` | `var(--panux-font-size-3xl)` | `h2`, as `font-size` | `size="lg"` (`var(--panux-font-size-4xl)`) |
+| `--panux-prose-h3-font-size` | `var(--panux-font-size-2xl)` | `h3`, as `font-size` | `size="lg"` (`var(--panux-font-size-3xl)`) |
+| `--panux-prose-h4-font-size` | `var(--panux-font-size-xl)` | `h4`, as `font-size` | `size="lg"` (`var(--panux-font-size-2xl)`) |
+| `--panux-prose-h5-font-size` | `var(--panux-font-size-lg)` | `h5`, as `font-size` | `size="lg"` (`var(--panux-font-size-xl)`) |
+| `--panux-prose-h6-font-size` | `var(--panux-font-size-md)` | `h6`, as `font-size` | `size="lg"` (`var(--panux-font-size-lg)`) |
+
+## Keyboard Interactions
+
+N/A. `Prose` is not focusable and handles no keys; links inside it keep their native behavior and the shared focus ring. A `pre` that scrolls needs `tabindex="0"` for a keyboard user to scroll it, and `Prose` cannot add it to markup it does not render, so add it yourself where you control the markup.
+
+## Accessibility
+
+- **No role, no landmark of its own.** `Prose` renders a `div` by default, which has no role. `as="article"` gives the content the `article` role; `as="section"` gives a `section` that is a `region` landmark only when it has an accessible name. Name it (`aria-label` or `aria-labelledby`) if you want that. `Prose.a11y.test.tsx` asserts zero axe violations for the documented states.
+- **Heading order is yours.** `Prose` styles `h1` to `h6` and never changes which level an element is. Choose levels from the document outline, not from the size you want; to change the size without changing the level, use the `--panux-prose-h*-font-size` variables.
+- **Links stay distinguishable from the text around them.** The shared link role underlines `a[href]`, so a link inside running text is not told apart by colour alone (WCAG 1.4.1). See the unlayered-reset caveat below, which removes this.
+- **Scrolling regions need a tab stop.** A `pre` scrolls horizontally; give it `tabindex="0"` so a keyboard can scroll it. A table is not made scrollable by `Prose`, so a wide one is yours to wrap in a scrolling, focusable region.
+- **No generated content.** The built CSS declares no `content`, no `quotes` and no `::before` or `::after`. A blockquote shows no quotation marks, and a list marker is the browser's own `::marker`. Write any marks you want.
+- **Forced-colors mode.** Measured in an emulated `forced-colors: active` pass in Chromium: `mark` renders with `Mark` and `MarkText`, inline code keeps a visible border, the link focus ring is `Highlight`, and the `hr` and table cell borders stay visible. Other browsers were not tested.
+- **Right-to-left.** `Prose` uses logical properties throughout (`verify-css-scoping.test.ts`: "Prose declares no physical left/right/top/bottom/width/height property or left/right value (G-P7)"), so the list indent, the quotation rule and cell alignment follow `dir`. The two documented physical exceptions are `overflow-x` on `pre` and `caption-side` on `caption`.
+- **Typed ordered lists under a reset.** A typed `<ol type="A">` keeps the browser's own marker mapping only while nothing resets list styles. Under a list-style reset (Tailwind's preflight, normalize.css) an untyped `ol` is right and a typed one shows no marker, because the presentational hint loses to the reset. The mapping cannot be re-declared portably: `type` matches case-insensitively, so `[type=a]` cannot tell `a` from `A`, and the case-sensitive `s` flag is invalid in Chromium. Set `list-style-type` yourself on a typed `ol` there, as the last list in [Nested Lists](#nested-lists) does.
+- **Rhythm covers direct children, `li`, `blockquote` and `dd`.** Markup wrapped in extra `div` elements gets no spacing between its paragraphs. Pass the content as direct children, or unwrap it before it reaches `Prose`.
+- **Unlayered resets beat `Prose`.** Every `Prose` element rule has zero specificity. An UNLAYERED consumer reset on a bare element selector, such as `a { text-decoration: none }` at `(0,0,1)`, outranks it for that property. For links this brings back the WCAG 1.4.1 link-in-text-block failure: the underline is gone and colour is the only cue. Put resets in a `@layer`: an unlayered `Prose` rule beats any layered one. Tailwind 4's preflight is layered, so `Prose` matches it (zero computed-style differences measured). Tailwind 3's preflight and normalize.css are unlayered and win (about 50 computed-style differences measured).
+
+### Security notes
+
+- **`Prose` does no sanitising.** It styles whatever HTML it is given. `ProseProps` extends the props of a `div`, so React's `dangerouslySetInnerHTML` passes through like any DOM prop, even though `Prose` adds no raw-HTML prop of its own. Sanitise untrusted CMS or markdown HTML before it reaches `dangerouslySetInnerHTML`, for example with DOMPurify or `rehype-sanitize`, or render it through MDX or React. Nothing about `Prose` makes raw HTML safe.
+- **Never forward user input into `as`.** `as` is a closed union only at the type level. From untyped JavaScript, `as="script"` with string children renders a live script. The same holds for every polymorphic component in the library, not `Prose` alone.
+- **Per-instance variables go through a `style` object.** Set them with a React `style` object or a `className`. Do not build a `<style>` string out of user input.
+
+## Composition
+
+`Prose` inside a `Container`: the `Container` sets the page width and gutters, and `Prose` sets the rhythm and the line length inside it. Use `measure="none"` when the `Container` already caps the width.
+
+<ProseContainerCompositionExample />
+
+An article that mixes React-rendered `Heading` and `Text` with raw HTML. The raw elements and the components share one rhythm.
+
+<ProseArticleCompositionExample />
+
+## Styling
+
+- **`className`**: `Prose` spreads `className` after its own resolved recipe class, so yours wins on any property it also sets. The root declares only `max-inline-size`, `color`, the font, `font-size`, `line-height`, `overflow-wrap` and `text-align`; a surface, padding or border is yours to add:
+
+<ProseClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`ProseClassNameDemo.module.css`) via `className={proseClassNameStyles.panel}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.panel {
+  padding: var(--panux-space-4);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+  background-color: var(--panux-bg-subtle);
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new axis or size, a different default), you'll eject the recipe with `npx panux add prose` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the fourteen variables (see [CSS Variables](#css-variables) above) through a React `style` object on a single `Prose`, no recipe ejection needed. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<ProseVariablesStylingExample />
+
+- **One child's gap**: set `--panux-prose-flow-space` on that child. The third paragraph below sets it to `var(--panux-space-10)`. The variable moves the gap between ordinary blocks; the gap before a heading is `--panux-prose-heading-space` and after a heading `--panux-prose-heading-gap`.
+
+<ProseChildSpacingStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+### With Tailwind Typography
+
+Tailwind Typography and Fumadocs both own the class name `.prose`. `Prose` never emits a literal `.prose` class: its one class is a generated `panux-` name, and the stylesheet contains no `.prose` token (`verify-css-scoping.test.ts`: "Prose emits no literal .prose class: the stylesheet has no .prose token and every class is a panux- name (G-P4)"). Both can still apply to the same subtree when your page is inside a `.prose` article, and this is how they interact:
+
+- Fumadocs' `.prose` rules live in `@layer utilities` at specificity `(0,1,0)`. `Prose`'s CSS is unlayered, and an unlayered rule beats any layered one, so `Prose` wins for every property it declares.
+- Properties `Prose` does not declare still leak through from `.prose`. A blockquote's `font-style: italic` and `quotes` are examples.
+- `className="not-prose"` on the `Prose` root removes the whole subtree from Tailwind Typography. That is the Tailwind utility's own job, and `Prose` adds no support for it (`verify-css-scoping.test.ts`: "Prose honours no not-prose class: the built stylesheet and script contain none (G-P5)").
+- A `not-prose` island INSIDE a `Prose` is not honoured. Use `data-prose-ignore` for islands.
+- This docs site wraps every `Example` in `not-prose`, which is why every demo on this page renders `Prose` without the page's own `.prose` rules applying. The demo below puts `not-prose` on the root, as you would on a page that does use Tailwind Typography:
+
+<ProseNotProseStylingExample />

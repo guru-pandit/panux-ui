@@ -95,6 +95,11 @@
       "import": "./dist/mark.js",
       "require": "./dist/mark.cjs"
     },
+    "./prose": {
+      "types": "./dist/prose.d.ts",
+      "import": "./dist/prose.js",
+      "require": "./dist/prose.cjs"
+    },
     "./simple-grid": {
       "types": "./dist/simple-grid.d.ts",
       "import": "./dist/simple-grid.js",

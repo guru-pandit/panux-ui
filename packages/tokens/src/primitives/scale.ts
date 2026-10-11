@@ -69,8 +69,12 @@ export const fontFamily = {
 };
 
 // xs–3xl are additive-only per Phase 2 Typography Step 0 (see
-// .claude/context/architecture.md §Execution Order); '4xl' is the only new
-// step, appended so it doesn't renumber/rename any existing key.
+// .claude/context/architecture.md §Execution Order); '4xl' was the only new
+// step then, appended so it doesn't renumber/rename any existing key. '5xl'
+// was appended the same way in the Prose pass (the approved decision to add a
+// fifth-extra-large size so h1 can step up at Prose `lg`, an additive
+// token-contract change): it is the h1 size of Prose's `lg` step, one
+// step above the 4xl that Heading's largest size and Prose's `md` h1 use.
 export const fontSize = {
   xs: '0.75rem',
   sm: '0.875rem',
@@ -80,6 +84,7 @@ export const fontSize = {
   '2xl': '1.5rem',
   '3xl': '1.875rem',
   '4xl': '2.25rem',
+  '5xl': '3rem',
 };
 
 export const fontWeight = {

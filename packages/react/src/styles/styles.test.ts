@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { colorVars, staticVars } from '@panux-ui/tokens';
 import { describe, expect, it } from 'vitest';
 import { blockquoteSeeds } from '../Blockquote/Blockquote.css';
@@ -457,5 +459,94 @@ describe('styles/typography.css — *Metrics exports', () => {
         role[key as keyof typeof role],
       );
     }
+  });
+});
+
+// `Prose.css.ts` reuses the shared role objects instead of keeping a second copy
+// (see the typography.css.ts header). A change to a shared object therefore
+// changes Prose, silently, so this describe pins exactly what Prose reads: the
+// import list, that each object is passed through whole, and the values Prose
+// takes from them. The compiled-output side of the same contract is G-P10 and
+// G-P11 in ../../scripts/verify-css-scoping.test.ts.
+describe('styles/typography.css — Prose reads', () => {
+  const proseSource = readFileSync(resolve(__dirname, '../Prose/Prose.css.ts'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+
+  it('Prose.css.ts imports exactly the shared roles it is documented to read from typography.css', () => {
+    const match = /import \{([^}]*)\} from '\.\.\/styles\/typography\.css';/.exec(proseSource);
+    expect(match).not.toBeNull();
+    const imported = (match?.[1] ?? '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .sort();
+    expect(imported).toEqual(
+      [
+        'blockquote',
+        'bodyMetrics',
+        'em',
+        'heading1',
+        'heading1Metrics',
+        'heading2',
+        'heading2Metrics',
+        'heading3',
+        'heading3Metrics',
+        'heading4',
+        'heading4Metrics',
+        'heading5',
+        'heading5Metrics',
+        'heading6',
+        'heading6Metrics',
+        'inlineCode',
+        'link',
+        'mark',
+        'textBase',
+      ].sort(),
+    );
+  });
+
+  it('Prose.css.ts passes link, focusRingStyle, blockquote, mark and em through whole, and drops only fontSize and lineHeight from inlineCode', () => {
+    expect(proseSource).toMatch(/typoShared\('a\[href\]', \[link, focusRingStyle\]\)/);
+    expect(proseSource).toMatch(/typoShared\('em', em\)/);
+    expect(proseSource).toMatch(/typoShared\('blockquote', blockquote\)/);
+    expect(proseSource).toMatch(/typoShared\('mark', \[\s*mark,/);
+    expect(proseSource).toMatch(
+      /Object\.entries\(inlineCode\)\.filter\(\(\[key\]\) => key !== 'fontSize' && key !== 'lineHeight'\)/,
+    );
+    expect(proseSource).toMatch(/fontSize: inlineCode\.fontSize as string/);
+    expect(proseSource).toMatch(/lineHeight: inlineCode\.lineHeight as string/);
+  });
+
+  it('the values Prose takes from the shared roles are unchanged: heading weights, *Metrics sizes, bodyMetrics, inlineCode font metrics, textBase margin and colour', () => {
+    expect([
+      typography.heading1.fontWeight,
+      typography.heading2.fontWeight,
+      typography.heading3.fontWeight,
+      typography.heading4.fontWeight,
+      typography.heading5.fontWeight,
+      typography.heading6.fontWeight,
+    ]).toEqual([
+      staticVars.font.weight.bold,
+      staticVars.font.weight.bold,
+      staticVars.font.weight.semibold,
+      staticVars.font.weight.semibold,
+      staticVars.font.weight.semibold,
+      staticVars.font.weight.semibold,
+    ]);
+    expect(typography.heading1Metrics.fontSize).toBe(staticVars.font.size['4xl']);
+    expect(typography.heading2Metrics.fontSize).toBe(staticVars.font.size['3xl']);
+    expect(typography.heading3Metrics.fontSize).toBe(staticVars.font.size['2xl']);
+    expect(typography.heading4Metrics.fontSize).toBe(staticVars.font.size.xl);
+    expect(typography.heading5Metrics.fontSize).toBe(staticVars.font.size.lg);
+    expect(typography.heading6Metrics.fontSize).toBe(staticVars.font.size.md);
+    expect(typography.bodyMetrics).toEqual({
+      fontSize: staticVars.font.size.md,
+      lineHeight: staticVars.font.lineHeight.normal,
+    });
+    expect(typography.inlineCode.fontSize).toBe(staticVars.font.size.sm);
+    expect(typography.inlineCode.lineHeight).toBe(staticVars.font.lineHeight.normal);
+    expect(typography.textBase.margin).toBe(0);
+    expect(typography.textBase.color).toBe(colorVars.fg.default);
   });
 });

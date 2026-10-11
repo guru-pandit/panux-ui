@@ -23,9 +23,9 @@ import type { StyleRule } from '@vanilla-extract/css';
  * plain literal from `inlineCode.fontFamily` directly (not part of Code's
  * six-token `--panux-code-*` contract — see Code.css.ts's header comment).
  * `Code.css.ts` deliberately does NOT read `inlineCode.fontSize`/
- * `.lineHeight` into anything — those two keys stay `Prose`-only (D7 in the
- * approved Code plan: font metrics inherit, only `font-family` is Code's
- * own). `Highlight.css.ts` does not exist at all (D11 in its approved
+ * `.lineHeight` into anything (D7 in the approved Code plan: font metrics
+ * inherit, only `font-family` is Code's own). `Prose.css.ts` reads those two
+ * keys for its `pre` rule only; its inline `code` rule leaves them out. `Highlight.css.ts` does not exist at all (D11 in its approved
  * plan) — `Highlight` paints nothing of its own; every visual comes from the
  * `Mark` elements it composes, so it has no role object here to read.
  * `Link.css.ts` (Phase 2 Typography component 7 of 9) reads the `link` export
@@ -39,18 +39,27 @@ import type { StyleRule } from '@vanilla-extract/css';
  * neutral `--panux-blockquote-rule-color` from `blockquote`'s
  * `borderInlineStartWidth`, `paddingInlineStart` and
  * `borderInlineStartColor`. It does not read `blockquote.color` (the
- * quotation text stays `fg.default`) and does not spread the object. `Prose`
- * (built last) does not exist yet and will consume the same objects.
- * The shape is settled once, here, because `Prose` (built last in the
- * Typography category) styles descendant `h1`-`h6`/`p`/`code`/`blockquote`/
- * `a`/`mark`/`em` elements via `globalStyle` and wants to reuse these exact
- * objects rather than a second, drifted copy. One caveat on how: vanilla-extract 1.21.1's
- * `GlobalStyleRule` (`WithQueries<CSSPropertiesWithVars>`) has no pseudo keys
- * and no `selectors`, while these shared objects are typed `StyleRule`, so
- * TypeScript will NOT catch a pseudo key (such as `link[':hover']`) being
- * passed straight into `globalStyle`. `Prose`'s own pass must build and verify
- * a pseudo-splitting helper; nothing here asserts how `globalStyle` behaves
- * at runtime for such a key.
+ * quotation text stays `fg.default`) and does not spread the object.
+ * `Prose.css.ts` (Phase 2 Typography component 9 of 9) styles descendant
+ * `h1`-`h6`/`p`/`code`/`blockquote`/`a`/`mark`/`em` elements via `globalStyle`
+ * and reuses these exact objects rather than a second, drifted copy: `link` and
+ * `focusRingStyle`, `blockquote`, `mark`, `em` and `inlineCode` (minus
+ * `fontSize`/`lineHeight`, which only its `pre` rule reads) go through
+ * `splitStyleRule`; it also reads `heading1`-`heading6`'s `fontWeight`, the
+ * `heading*Metrics` objects, `bodyMetrics` and `textBase`'s `color`/`margin`.
+ * The "styles/typography.css — Prose reads" describe in `./styles.test.ts` pins
+ * that those reads are unchanged.
+ * One caveat on how, verified against vanilla-extract 1.21.1's `transformCss`:
+ * `GlobalStyleRule` (`WithQueries<CSSPropertiesWithVars>`) has no pseudo keys and
+ * no `selectors`, while these shared objects are typed `StyleRule`, so TypeScript
+ * does NOT catch a pseudo key (such as `link[':hover']`) being passed straight
+ * into `globalStyle`. At runtime a simple pseudo at the top level of a global
+ * rule THROWS, a `selectors` key THROWS, and a pseudo nested inside an `@media`
+ * block is SILENTLY DROPPED (the shared focus ring's forced-colors outline would
+ * vanish with no error). `./splitStyleRule.ts` is the pure helper that splits such
+ * an object into `globalStyle`-safe rules and throws on anything it cannot
+ * translate; it is a plain `.ts` module beside this file because a `.css.ts` file
+ * cannot export functions, and only `Prose.css.ts` calls it.
  *
  * CANONICAL RULE — `truncate`'s shape depends on the component's default
  * display, not on a per-component judgment call. Read this before writing
@@ -203,9 +212,9 @@ export const heading6: StyleRule = {
  * "reads, doesn't supersede" relationship `Mark.css.ts` already has with the
  * `mark` export above) — but deliberately does NOT read `fontSize`/
  * `lineHeight`: Code's font metrics INHERIT (D7 in the approved Code plan,
- * approved as-is over the fixed-`sm` alternative), so those two keys stay
- * here only for `Prose`'s future `pre > code` descendant styling, not
- * consumed by the standalone `Code` component. `fontFamily` IS consumed by
+ * approved as-is over the fixed-`sm` alternative), so those two keys are
+ * read by `Prose`'s `pre` rule only (the font size and line height of a code
+ * block) and not consumed by the standalone `Code` component. `fontFamily` IS consumed by
  * `Code.css.ts`, but as a plain literal property, not through the
  * `--panux-code-*` var contract (see Code.css.ts's header comment for why).
  *
@@ -378,9 +387,11 @@ export const em: StyleRule = { fontStyle: 'italic' };
  * declaration, positioned after `textBase`'s spread, is the recipe's only
  * `color` declaration) — see Text.css.ts's "Conflict A/B" comments for the
  * full resolution. Do NOT reshape `body`/`heading1`–`6` themselves to drop
- * `fontWeight`/`color` — `Prose` (built last in this category) still needs
- * the whole role objects, unmodified, to reuse for its descendant rules (see
- * the header comment for the `globalStyle` typing caveat).
+ * `fontWeight`/`color`: `Prose` reads `heading1`–`heading6`'s `fontWeight` (the
+ * `*Metrics` objects deliberately have none) and takes everything else it needs
+ * from the `*Metrics` objects and `bodyMetrics`. It does not spread a whole
+ * heading or body role object, and it reads nothing from `body` itself (see the
+ * header comment for how its descendant rules are emitted).
  *
  * Deliberately plain object literals (not derived via property access off
  * `body`/`heading1`–`6`) — every `.css.ts` export vanilla-extract processes
