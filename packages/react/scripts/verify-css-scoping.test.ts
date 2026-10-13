@@ -9,12 +9,9 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { vanillaExtractPlugin } from '@vanilla-extract/esbuild-plugin';
 import { build } from 'tsup';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { preserveDirectivesPlugin } from '../preserve-directives-plugin';
 import { blockquote as sharedBlockquote } from '../src/styles/typography.css';
-import { panuxUiIdentifiers } from '../vanilla-extract-identifiers';
 
 /**
  * Regression guard for the cross-component CSS class-name collision fixed in
@@ -34,8 +31,8 @@ import { panuxUiIdentifiers } from '../vanilla-extract-identifiers';
  * class of bug — component unit tests assert class-name *strings* in jsdom,
  * which has no CSS engine and can't see a cascade collision.
  *
- * `componentDirs`/`kebabCase`/the entry-map shape are duplicated (not
- * imported) from ../tsup.config.ts, matching the precedent already
+ * `componentDirs`/`kebabCase` are duplicated (not imported) from
+ * ../tsup.config.ts (the build itself uses the real config), matching the precedent already
  * documented there and in src/index.test.ts: this is a build-time script,
  * not part of the published package, so the two can't share a module
  * without adding a dev-only export surface just for this.
@@ -48,20 +45,15 @@ function kebabCase(name: string): string {
 const packageRoot = join(__dirname, '..');
 const srcDir = join(packageRoot, 'src');
 const outDir = mkdtempSync(join(tmpdir(), 'panux-ui-react-css-scoping-'));
+const originalCwd = process.cwd();
 
 const componentDirs = readdirSync(srcDir, { withFileTypes: true })
   .filter((dirent) => dirent.isDirectory() && dirent.name !== 'styles')
   .map((dirent) => dirent.name);
 
-const entry: Record<string, string> = {};
-for (const dir of componentDirs) {
-  const subpath = kebabCase(dir);
-  entry[subpath] = dir === 'ThemeProvider' ? `src/${dir}/index.ts` : `src/${dir}/${dir}.tsx`;
-}
-
 /**
  * Components that compose another real component (import it directly, not
- * through the barrel — see `Highlight.tsx`'s header comment) and so
+ * through the barrel, see `Highlight.tsx`'s header comment) and so
  * legitimately re-emit that dependency's compiled CSS rules/vars verbatim in
  * their OWN entry's output. Multi-entry esbuild builds every entry
  * independently (`splitting: false`, see `../tsup.config.ts`'s own header
@@ -120,31 +112,24 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   beforeAll(async () => {
     try {
       process.chdir(packageRoot);
+      // The package's REAL tsup.config.ts (entry map including the `index`
+      // barrel, `external`, and the full plugin list: clientEntryExternalsPlugin,
+      // vanilla-extract, preserveDirectivesPlugin), with only format/dts/
+      // sourcemap/outDir overridden: the CJS format, `.d.ts` and sourcemaps
+      // don't affect CSS or directives and are skipped for speed. Using the
+      // real config (not a hand-copied plugin list) is what makes the
+      // "use client" guards and the G6 completeness guard meaningful: without
+      // preserveDirectivesPlugin esbuild strips every directive, so "no
+      // directive" would be trivially true for every entry, and without
+      // clientEntryExternalsPlugin the barrel would inline ThemeProvider.
       await build({
-        entry,
+        config: join(packageRoot, 'tsup.config.ts'),
         format: ['esm'],
         dts: false,
         sourcemap: false,
         clean: true,
-        splitting: false,
-        external: ['react', 'react-dom', /^@panux-ui\/core(\/.*)?$/],
         outDir,
         silent: true,
-        // `preserveDirectivesPlugin` is included here (unlike this file's
-        // pre-Highlight version) so the new "use client" real-build guard
-        // below is meaningful rather than vacuous: without it, esbuild strips
-        // every top-level "use client"/"use server" directive once its
-        // declaring file is bundled mid-output regardless of whether the
-        // entry's import graph SHOULD carry one — a build lacking this plugin
-        // would report "no directive" for every entry unconditionally, even
-        // one that wrongly imported the barrel. `@panux-ui/core` is external,
-        // by name, exactly as in ../tsup.config.ts. Matches ../tsup.config.ts's
-        // real plugin list (minus `dts`/sourcemaps, which don't affect CSS or
-        // directives and are already skipped here for speed).
-        esbuildPlugins: [
-          vanillaExtractPlugin({ identifiers: panuxUiIdentifiers }),
-          preserveDirectivesPlugin(),
-        ],
       });
     } catch (error) {
       buildError = error;
@@ -152,6 +137,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   }, 60_000);
 
   afterAll(() => {
+    process.chdir(originalCwd);
     rmSync(outDir, { recursive: true, force: true });
   });
 
@@ -1140,10 +1126,11 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   // Highlight ships no `Highlight.css.ts` at
   // all (D11, approved) — it composes real `Mark` elements for every hit, so
   // its compiled CSS output is expected to be exactly Mark's, verbatim, and
-  // its compiled JS output is expected to carry no "use client" directive
-  // (it imports `Mark` directly, never the barrel — see `Highlight.tsx`'s
-  // header comment for why, R2 in the approved plan). Whether its whole import
-  // graph is server-loadable is pinned by verify-rsc-import-graph.test.ts.
+  // its compiled JS output is expected to carry no "use client" directive and
+  // no ./theme-provider import (it imports `Mark` directly, never the barrel,
+  // see `Highlight.tsx`'s header comment for why, R2 in the approved plan).
+  // Whether its whole import graph is server-loadable is pinned by
+  // verify-rsc-import-graph.test.ts.
   // =========================================================================
 
   /**
@@ -1258,12 +1245,14 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   /**
    * Real-build proof for R2 in the approved plan: `Highlight.tsx` imports
    * `Mark` via a direct sibling-module import (`'../Mark/Mark'`), never the
-   * barrel (`'../index'`) — a barrel import would drag `ThemeProvider`'s
-   * `"use client"` directive into `dist/highlight.js`, since a single-file
-   * build entry gets one directive verdict for its whole output (see
-   * `../tsup.config.ts`'s own documented barrel caveat). This
-   * build's own `beforeAll` now includes `preserveDirectivesPlugin` (added in
-   * this pass — see that call's own comment) specifically so this guard is
+   * barrel (`'../index'`). Since R5 the barrel itself carries no directive (the
+   * build re-exports `./theme-provider` instead of inlining it), so a barrel
+   * import would no longer add `"use client"` by itself, but it would still
+   * inline every other component and add a `./theme-provider` import (the
+   * companion test below pins that), and the direct import keeps `Mark`'s CSS
+   * owned by this entry (the COMPOSES map). This
+   * build's own `beforeAll` uses the real tsup.config.ts, which includes
+   * `preserveDirectivesPlugin`, specifically so this guard is
    * meaningful: without the plugin, esbuild strips every top-level directive
    * once its declaring file is bundled mid-output regardless of the entry's
    * actual import graph, which would make "no directive present" trivially
@@ -1290,6 +1279,14 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
    * refactor (e.g. `Highlight` gaining a real dependency on something
    * client-only, or a bundler config change like `splitting: true`
    * reintroducing shared chunks) — not against today's known-safe shape.
+   *
+   * Re-checked after R5 (2026-10-12): the barrel no longer inlines
+   * `ThemeProvider`, so the same genuine-usage mutation (wrapping
+   * `Highlight`'s JSX in `<ThemeProvider>` imported from '../ThemeProvider')
+   * no longer puts a directive into `dist/highlight.js`: the "no directive"
+   * test below stays green, and the companion test "highlight.js carries no
+   * ./theme-provider import (a barrel import would add one; it imports Mark
+   * directly)" fails instead (restore hash-verified).
    */
   it('highlight.js carries no "use client" directive (direct Mark import, never the barrel)', () => {
     const js = readFileSync(join(outDir, 'highlight.js'), 'utf-8');
@@ -3545,5 +3542,126 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       '--panux-prose-measure',
     ];
     for (const name of good) expect(pattern.test(name), name).toBe(true);
+  });
+
+  // =========================================================================
+  // G6 (R5) — CSS completeness of the barrel stylesheet. `./styles.css` is
+  // dist/index.css, the barrel's own CSS. The barrel no longer inlines client
+  // entries (clientEntryExternalsPlugin), so index.css must still contain every
+  // rule of every other entry, and must not duplicate any. Both guards read the
+  // real build above, which includes the `index` entry.
+  //
+  // Mutation-tested (2026-10-12, real results, each restore hash-verified):
+  // dropping the Prose export from src/index.ts failed "index.css contains every
+  // rule of every other dist/<entry>.css (G6 completeness: ./styles.css is a
+  // superset)" (60 missing rules) and "index.css carries Prose's root-scoped
+  // global rules and Mark's whole rule set, each exactly once (G6, named)"; a
+  // temporary .css.ts imported from Mark.tsx that emitted one identical
+  // globalStyle rule twice failed "every rule in index.css appears exactly once
+  // (G6: the barrel stylesheet has no duplicated rule)" (2x) and the named
+  // test; importing Mark.css through a case-variant path did NOT produce a
+  // duplicate (esbuild and vanilla-extract dedupe it), so the temporary-rule
+  // mutation above is the one that proves the guard. Removing or neutering
+  // clientEntryExternalsPlugin does NOT fail anything in this file (index.css is
+  // byte-identical with or without it, which is the point of the design); that
+  // mutation is caught by verify-rsc-import-graph.test.ts.
+  // =========================================================================
+
+  /**
+   * Every leaf rule of a compiled stylesheet as `<enclosing at-rules> <selector>{<body>}`
+   * strings, in source order and WITH multiplicity (unlike `extractNormalizedRules`
+   * above, which returns a set). Comments are removed first: vanilla-extract
+   * prefixes each source file's chunk with a `vanilla-extract-css-ns` comment that
+   * would otherwise be glued onto the first rule after it. A rule inside `@media`
+   * keeps its at-rule header, so the same declarations under two different media
+   * queries are two different rules, not a duplicate.
+   */
+  function ruleList(css: string): string[] {
+    const text = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+    const rules: string[] = [];
+    const stack: string[] = [];
+    let buffer = '';
+    let justOpened = false;
+    for (const char of text) {
+      if (char === '{') {
+        stack.push(buffer.trim());
+        buffer = '';
+        justOpened = true;
+      } else if (char === '}') {
+        const header = stack.pop() ?? '';
+        if (justOpened) rules.push(`${stack.join(' ')} ${header}{${buffer.trim()}}`.trim());
+        buffer = '';
+        justOpened = false;
+      } else {
+        buffer += char;
+      }
+    }
+    return rules;
+  }
+
+  /** Every `dist/<entry>.css` of the real build, keyed by entry name. */
+  function builtStylesheets(): Map<string, string[]> {
+    const sheets = new Map<string, string[]>();
+    for (const name of readdirSync(outDir).filter((file) => file.endsWith('.css'))) {
+      sheets.set(name.replace(/\.css$/, ''), ruleList(readFileSync(join(outDir, name), 'utf-8')));
+    }
+    return sheets;
+  }
+
+  it('index.css contains every rule of every other dist/<entry>.css (G6 completeness: ./styles.css is a superset)', () => {
+    const sheets = builtStylesheets();
+    const indexRules = new Set(sheets.get('index'));
+    // Not vacuous: a real barrel stylesheet and many entry stylesheets.
+    expect(indexRules.size).toBeGreaterThan(100);
+    expect(sheets.size).toBeGreaterThan(15);
+    const missing: string[] = [];
+    for (const [entryName, rules] of sheets) {
+      if (entryName === 'index') continue;
+      for (const rule of rules) {
+        if (!indexRules.has(rule)) missing.push(`${entryName}.css: ${rule.slice(0, 120)}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('every rule in index.css appears exactly once (G6: the barrel stylesheet has no duplicated rule)', () => {
+    const counts = new Map<string, number>();
+    for (const rule of builtStylesheets().get('index') ?? []) {
+      counts.set(rule, (counts.get(rule) ?? 0) + 1);
+    }
+    expect(counts.size).toBeGreaterThan(100);
+    const repeated = [...counts].filter(([, count]) => count !== 1).map(([rule, count]) => `${count}x ${rule.slice(0, 120)}`);
+    expect(repeated).toEqual([]);
+  });
+
+  it("index.css carries Prose's root-scoped global rules and Mark's whole rule set, each exactly once (G6, named)", () => {
+    const sheets = builtStylesheets();
+    const indexRules = sheets.get('index') ?? [];
+    const occurrences = (rule: string) => indexRules.filter((candidate) => candidate === rule).length;
+
+    // Prose styles descendants it does not render, through `globalStyle` selectors
+    // scoped under its root class (`.<root> h1`, `.<root> a`, ...): those are the
+    // rules a barrel that stopped bundling Prose would silently lose.
+    const proseRules = sheets.get('prose') ?? [];
+    const proseGlobalRules = proseRules.filter(
+      (rule) => rule.includes('data-prose-ignore') || /\.([\w-]+)\.\1 >/.test(rule),
+    );
+    expect(proseRules.length).toBeGreaterThan(20);
+    expect(proseGlobalRules.length).toBeGreaterThan(40);
+    for (const rule of proseGlobalRules) {
+      expect(occurrences(rule), `Prose rule in index.css: ${rule.slice(0, 120)}`).toBe(1);
+    }
+
+    // Mark is inlined once into the barrel even though Highlight composes it.
+    const markRules = sheets.get('mark') ?? [];
+    expect(markRules.length).toBeGreaterThan(5);
+    for (const rule of markRules) {
+      expect(occurrences(rule), `Mark rule in index.css: ${rule.slice(0, 120)}`).toBe(1);
+    }
+  });
+
+  it('highlight.js carries no ./theme-provider import (a barrel import would add one; it imports Mark directly)', () => {
+    const js = readFileSync(join(outDir, 'highlight.js'), 'utf-8');
+    expect(js).not.toContain('theme-provider');
   });
 });

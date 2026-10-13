@@ -1,15 +1,16 @@
 import { warnOnce } from '@panux-ui/core/warn';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
-// Direct sibling-module import, NEVER `'../index'` — a barrel import would
-// drag `ThemeProvider`'s `"use client"` directive into `dist/highlight.js`
-// (the barrel's single-file build output gets one directive verdict for its
-// whole surface — see `../../tsup.config.ts`'s own caveat about this), so a
-// Server Component importing `@panux-ui/react/highlight` would get a client
-// reference instead of rendering `Highlight`. Mitigated two ways: this import
-// choice, AND a real-build guard in `../../scripts/verify-css-scoping.test.ts`
-// asserting `dist/highlight.js` carries no `"use client"` directive. Whether
-// the whole import graph is server-loadable (core subpaths only, no hook
-// import) is pinned separately by `../../scripts/verify-rsc-import-graph.test.ts`.
+// Direct sibling-module import, NEVER `'../index'` — the barrel is no longer a
+// client boundary (R5: the build re-exports `./theme-provider` instead of
+// inlining it), but a barrel import would still inline every other component
+// into `dist/highlight.js` and make it import `./theme-provider.js` (a client
+// reference), and the direct import is what keeps `Mark` owned by this entry
+// (`Mark`'s CSS re-emitted verbatim, see COMPOSES in
+// `../../scripts/verify-css-scoping.test.ts`). Pinned by a real-build guard in
+// that file (`dist/highlight.js` carries no `"use client"` directive and no
+// `./theme-provider` import). Whether the whole import graph is server-loadable
+// (core subpaths only, no hook import) is pinned separately by
+// `../../scripts/verify-rsc-import-graph.test.ts`.
 import { Mark } from '../Mark/Mark';
 import { highlightMatches } from './highlightMatches';
 

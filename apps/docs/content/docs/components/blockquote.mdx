@@ -29,7 +29,7 @@ Each part is also a named export (`BlockquoteRoot`, `BlockquoteContent`, `Blockq
 </Blockquote.Root>
 ```
 
-`Blockquote` has no context and no state, so no part needs the client, and the built `blockquote.js` carries no `"use client"` directive (`verify-css-scoping.test.ts`: "blockquote.js carries no \"use client\" directive (no context, no hooks, no client-only API of its own) (G10)"). The built entry imports only the hook-free `@panux-ui/core/slot` subpath, so `@panux-ui/react/blockquote` can be imported into a Server Component and rendered there, `asChild` included (refs are not available in a Server Component, which is a React rule). This page's demos are a server module (`BlockquoteDemos.tsx`), so the Next build of this page proves it. The `@panux-ui/react` barrel is still a client boundary, so import the subpath.
+`Blockquote` has no context and no state, so no part needs the client, and the built `blockquote.js` carries no `"use client"` directive (`verify-css-scoping.test.ts`: "blockquote.js carries no \"use client\" directive (no context, no hooks, no client-only API of its own) (G10)"). The built entry imports only the hook-free `@panux-ui/core/slot` subpath, so `@panux-ui/react/blockquote` can be imported into a Server Component and rendered there, `asChild` included (refs are not available in a Server Component, which is a React rule). This page's demos are a server module (`BlockquoteDemos.tsx`), so the Next build of this page proves it. The `@panux-ui/react` barrel is also server-importable, and the subpath keeps each import's graph minimal.
 
 <BlockquoteUsageExample />
 

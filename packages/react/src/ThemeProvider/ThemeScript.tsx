@@ -16,9 +16,10 @@ const SCRIPT_SOURCE = `(function(){try{var e=document.currentScript.parentElemen
  * hooks (zero client JS of its own), and `ThemeProvider` renders it
  * internally as its first child. It is exported from the same source file
  * graph as `ThemeProvider`, so it ships inside the `"use client"`
- * `theme-provider` bundle: importing `ThemeScript` from `@panux-ui/react` or
+ * `theme-provider` bundle: importing `ThemeScript` from `@panux-ui/react` (the
+ * barrel re-exports the `theme-provider` module, it does not inline it) or from
  * `@panux-ui/react/theme-provider` into a Server Component yields a client
- * reference, not a server-rendered function. Its output is still a static
+ * reference to the same module, not a server-rendered function. Its output is still a static
  * inline script that runs before hydration.
  */
 export function ThemeScript() {

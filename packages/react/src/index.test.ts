@@ -69,3 +69,25 @@ describe('package.json exports <-> src/ subpath convention', () => {
     expect(entry.require).toBe(`./dist/${subpath.replace('./', '')}.cjs`);
   });
 });
+
+/**
+ * R5 identity guard (source level). The barrel and the `./theme-provider`
+ * subpath must hand out the SAME ThemeProvider/useTheme/ThemeScript, because a
+ * second copy would carry a second ThemeContext and `useTheme` from one path
+ * would throw under `ThemeProvider` from the other. The built-output half of
+ * this is pinned by "re-exports the identical ThemeProvider, useTheme and
+ * ThemeScript (CJS)" and "re-exports the identical ThemeProvider, useTheme and
+ * ThemeScript (native ESM)" in scripts/verify-barrel-identity.test.ts, which
+ * execute the real build, and by "the barrel re-exports the theme-provider
+ * output and contains none of ThemeProvider's implementation" in
+ * scripts/verify-rsc-import-graph.test.ts, which reads it.
+ */
+describe('barrel and ./theme-provider share one module instance', () => {
+  it('re-exports the identical ThemeProvider, useTheme and ThemeScript', async () => {
+    const barrel = await import('./index');
+    const subpath = await import('./ThemeProvider');
+    expect(barrel.ThemeProvider).toBe(subpath.ThemeProvider);
+    expect(barrel.useTheme).toBe(subpath.useTheme);
+    expect(barrel.ThemeScript).toBe(subpath.ThemeScript);
+  });
+});
