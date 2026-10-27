@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
  *
  * `app/docs/[[...slug]]/page.tsx`, `app/docs/layout.tsx`, `app/layout.tsx`,
  * `app/SectionTabs.tsx`, `app/DocsThemeBridge.tsx`, `app/fumadocs-theme.css`,
- * `app/components/DocsTocPopover.tsx` and `app/components/mdxElements.tsx` reach into Fumadocs through props and
+ * `app/components/DocsTocPopover.tsx`, `app/components/mdxElements.tsx` and
+ * `app/components/PanuxSearchDialog.tsx` (plus `app/api/search/route.ts`) reach into Fumadocs through props and
  * class names that are not a published contract. Fumadocs versions are
  * deliberately NOT pinned (the project accepts caret ranges); this test is
  * the alarm instead: after a bump it reads the installed files and fails
@@ -20,6 +21,8 @@ import { describe, expect, it } from 'vitest';
 // Vitest runs with `apps/docs` as the working directory (see vitest.config.ts).
 const dist = (relative: string) =>
   readFileSync(resolve(process.cwd(), 'node_modules/fumadocs-ui/dist', relative), 'utf8');
+const coreDist = (relative: string) =>
+  readFileSync(resolve(process.cwd(), 'node_modules/fumadocs-core/dist', relative), 'utf8');
 
 describe('fumadocs-ui contract', () => {
   it('DocsPage forwards unknown props to the article container (role="main")', () => {
@@ -112,5 +115,116 @@ describe('fumadocs-ui contract', () => {
   it('the default MDX `table` mapping is still a bare overflow wrapper that DocsTable replaces', () => {
     const mdx = dist('mdx.js');
     expect(mdx).toContain('overflow-auto prose-no-margin');
+  });
+
+  it('SearchDialogContent spreads consumer props (onOpenAutoFocus, onCloseAutoFocus) onto the Radix DialogContent', () => {
+    const search = dist('components/dialog/search.js');
+    // `props` comes after the default `aria-describedby`, so the handlers reach DialogContent...
+    expect(search).toMatch(/function SearchDialogContent\(\{ children, \.\.\.props \}\)/);
+    expect(search).toMatch(/jsxs\(DialogContent, \{\s*"aria-describedby": void 0,\s*\.\.\.props,/);
+    // ...which is Radix's DialogContent: PanuxSearchDialog's focus return depends on its
+    // onCloseAutoFocus (Radix's own handler focuses a Trigger this dialog does not have).
+    expect(search).toContain('from "@radix-ui/react-dialog"');
+  });
+
+  it('SearchDialogOverlay forwards consumer props (the data-docs-search hook) onto the Radix DialogOverlay', () => {
+    const search = dist('components/dialog/search.js');
+    expect(search).toMatch(/function SearchDialogOverlay\(props\)[\s\S]*?jsx\(DialogOverlay, \{\s*\.\.\.props,/);
+  });
+
+  it('SearchDialogInput spreads consumer props (role, aria-*) onto the input', () => {
+    const search = dist('components/dialog/search.js');
+    expect(search).toMatch(/function SearchDialogInput\(props\)[\s\S]*?jsx\("input", \{\s*\.\.\.props,\s*value: search,/);
+  });
+
+  it('SearchDialogList takes an Item render prop, an Empty renderer and spreads the rest onto its root', () => {
+    const search = dist('components/dialog/search.js');
+    expect(search).toMatch(/function SearchDialogList\(\{ items = null, Empty = [\s\S]*?Item = [\s\S]*?\.\.\.props \}\)/);
+    // Item is called as a plain function with { item, onClick } inside the list's context...
+    expect(search).toMatch(/Item\(\{\s*item,\s*onClick: \(\) => onSelect\(item\)\s*\}\)/);
+    // ...so useSearchList().active is readable from a component the Item returns.
+    expect(search).toMatch(/export \{[^}]*\buseSearchList\b/);
+    expect(search).toMatch(/jsx\("div", \{\s*\.\.\.props,\s*ref,\s*"data-empty": items === null,/);
+  });
+
+  it('SearchDialogList renders its overflow scroller as the first child of the wrapper that receives the list props', () => {
+    const search = dist('components/dialog/search.js');
+    expect(search).toMatch(
+      /jsx\("div", \{\s*\.\.\.props,\s*ref,[\s\S]*?children: \/\* @__PURE__ \*\/ jsx\("div", \{\s*className: cn\("w-full flex flex-col overflow-y-auto max-h-\[460px\] p-1"/,
+    );
+  });
+
+  it('SearchDialogListItem lets consumer props override aria-selected', () => {
+    const search = dist('components/dialog/search.js');
+    // The default is set BEFORE the `...props` spread, so role="option" and a consumer aria-selected win.
+    expect(search).toMatch(/"aria-selected": active,[\s\S]*?onPointerMove: \(\) => setActive\(item\.id\),\s*\.\.\.props,/);
+    expect(search).toMatch(/jsx\("button", \{\s*type: "button"/);
+  });
+
+  it('RootProvider forwards search.SearchDialog and search.options to the SearchProvider', () => {
+    const base = dist('provider/base.js');
+    expect(base).toMatch(/jsx\(SearchProvider, \{\s*\.\.\.search,/);
+    const context = dist('contexts/search.js');
+    expect(context).toMatch(/function SearchProvider\(\{ SearchDialog = DefaultSearchDialog,/);
+    expect(context).toMatch(/jsx\(SearchDialog, \{\s*open: isOpen,\s*onOpenChange: setIsOpen,\s*links,\s*\.\.\.options/);
+  });
+
+  it('the static search client defaults to /api/search, the path app/api/search/route.ts serves', () => {
+    expect(coreDist('search/client/orama-static.js')).toContain('from = join(BASE_PATH, "/api/search")');
+    const route = readFileSync(resolve(process.cwd(), 'app/api/search/route.ts'), 'utf8');
+    expect(route).toContain('staticGET: GET');
+    const layout = readFileSync(resolve(process.cwd(), 'app/layout.tsx'), 'utf8');
+    expect(layout).toContain("api: '/api/search'");
+  });
+
+  it('the sidebar search triggers keep the data-search and data-search-full markers PanuxSearchDialog falls back to', () => {
+    const trigger = dist('layouts/shared/slots/search-trigger.js');
+    expect(trigger).toContain('"data-search": ""');
+    expect(trigger).toContain('"data-search-full": ""');
+    expect(trigger).toContain('setOpenSearch(true)');
+  });
+
+  it('the search dialog animates its content, overlay and list height through the utilities the reduced-motion rule overrides', () => {
+    const search = dist('components/dialog/search.js');
+    expect(search).toContain('data-[state=open]:animate-fd-dialog-in');
+    expect(search).toContain('data-[state=closed]:animate-fd-dialog-out');
+    expect(search).toContain('data-[state=open]:animate-fd-fade-in');
+    expect(search).toContain('transition-[height]');
+    const css = readFileSync(resolve(process.cwd(), 'app/fumadocs-theme.css'), 'utf8').replace(/\r\n/g, '\n');
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\[data-docs-search\] \{\s*animation: none;\s*transition: none;/,
+    );
+    const component = readFileSync(resolve(process.cwd(), 'app/components/PanuxSearchDialog.tsx'), 'utf8');
+    expect(component.match(/data-docs-search="(overlay|content|list)"/g)).toHaveLength(3);
+  });
+
+  it('SearchProvider mounts its dialog only after the first open when preload is false', () => {
+    const context = dist('contexts/search.js');
+    expect(context).toContain('useState(preload ? false : void 0)');
+    expect(context).toMatch(/isOpen !== void 0 && \/\* @__PURE__ \*\/ jsx\(SearchDialog,/);
+    expect(context).toContain('setIsOpen((open) => !open)');
+  });
+
+  it('the active search result is told apart from the others only by a background, so forced colors needs its own outline', () => {
+    const search = dist('components/dialog/search.js');
+    // Fumadocs marks the active row with a background utility alone (no border or outline)...
+    expect(search).toContain('active && "bg-fd-accent text-fd-accent-foreground"');
+    expect(search).not.toMatch(/active && "[^"]*(outline|border|ring)/);
+    // ...which forced-colors mode replaces with Canvas, so the docs stylesheet adds the outline.
+    const css = readFileSync(resolve(process.cwd(), 'app/fumadocs-theme.css'), 'utf8').replace(/\r\n/g, '\n');
+    expect(css).toMatch(
+      /@media \(forced-colors: active\) \{\s*\[data-docs-search='list'\] \[role='option'\]\[aria-selected='true'\] \{\s*outline: 2px solid Highlight;/,
+    );
+  });
+
+  it('the active search result breadcrumb takes the accent foreground so it clears 4.5:1 on the highlight', () => {
+    const search = dist('components/dialog/search.js');
+    // The row highlight and the breadcrumb classes the override targets.
+    expect(search).toContain('active && "bg-fd-accent text-fd-accent-foreground"');
+    expect(search).toContain('text-fd-muted-foreground text-xs empty:hidden');
+    const css = readFileSync(resolve(process.cwd(), 'app/fumadocs-theme.css'), 'utf8').replace(/\r\n/g, '\n');
+    expect(css).toContain(
+      "[data-docs-search='list'] [role='option'][aria-selected='true'] .text-fd-muted-foreground {\n  color: var(--color-fd-accent-foreground);",
+    );
   });
 });

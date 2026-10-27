@@ -7,9 +7,9 @@
     "predev": "node scripts/generate-props-tables.mjs && node scripts/generate-docs-meta.mjs && node scripts/generate-demo-source.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/generate-props-tables.mjs && node scripts/generate-docs-meta.mjs && node scripts/generate-demo-source.mjs",
-    "build": "next build && node scripts/verify-barrel-server-import.mjs",
+    "build": "next build && node scripts/verify-barrel-server-import.mjs && node scripts/verify-search-index.mjs",
     "start": "next start",
-    "test": "node --test scripts/generate-docs-meta.test.mjs scripts/generate-demo-source.test.mjs scripts/generate-props-tables.test.mjs scripts/verify-barrel-server-import.test.mjs && node scripts/generate-docs-meta.mjs --check && node scripts/generate-props-tables.mjs && node scripts/generate-demo-source.mjs && vitest run",
+    "test": "node --test scripts/generate-docs-meta.test.mjs scripts/generate-demo-source.test.mjs scripts/generate-props-tables.test.mjs scripts/verify-barrel-server-import.test.mjs scripts/verify-search-index.test.mjs && node scripts/generate-docs-meta.mjs --check && node scripts/generate-props-tables.mjs && node scripts/generate-demo-source.mjs && vitest run",
     "pretypecheck": "node scripts/generate-props-tables.mjs && node scripts/generate-demo-source.mjs",
     "typecheck": "tsc --noEmit"
   },

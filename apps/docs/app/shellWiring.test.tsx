@@ -51,8 +51,25 @@ describe('app/layout.tsx source', () => {
 
   it('nests DocsThemeBridge inside RootProvider with the shared theme option', () => {
     expect(layout).toMatch(
-      /<RootProvider theme=\{rootProviderTheme\}>\s*<DocsThemeBridge>\{children\}<\/DocsThemeBridge>\s*<\/RootProvider>/,
+      /<RootProvider\s+theme=\{rootProviderTheme\}[\s\S]*?>\s*<DocsThemeBridge>\{children\}<\/DocsThemeBridge>\s*<\/RootProvider>/,
     );
+  });
+
+  it('hands RootProvider the lazy PanuxSearchDialog, preload off, and the static /api/search index', () => {
+    expect(layout).toContain("from './components/PanuxSearchDialogLazy'");
+    expect(layout).toMatch(
+      /search=\{\{\s*SearchDialog: PanuxSearchDialogLazy,\s*preload: false,\s*options: \{ api: '\/api\/search' \},?\s*\}\}/,
+    );
+  });
+
+  it('the layout reaches the search dialog only through the lazy boundary (no static import of the dialog module)', () => {
+    expect(layout).not.toMatch(/from ['"]\.\/components\/PanuxSearchDialog['"]/);
+    expect(layout).not.toMatch(/from ['"]fumadocs-ui\/components\/dialog/);
+    const lazy = read('app/components/PanuxSearchDialogLazy.tsx');
+    expect(lazy.trimStart().startsWith("'use client'")).toBe(true);
+    expect(lazy).toMatch(/createLazySearchDialog\(\(\) =>\s*import\('\.\/PanuxSearchDialog'\)\)/);
+    // A type-only import is erased at build time; a value import would defeat the boundary.
+    expect(lazy).not.toMatch(/^import (?!type\b).* from '\.\/PanuxSearchDialog'/m);
   });
 
   it('does not add a second theme system (no Panux ThemeScript or uncontrolled ThemeProvider)', () => {

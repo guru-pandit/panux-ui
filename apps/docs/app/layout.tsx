@@ -12,6 +12,7 @@ import { RootProvider } from 'fumadocs-ui/provider/next';
 import 'fumadocs-ui/style.css';
 import type { ReactNode } from 'react';
 import { DocsThemeBridge } from './DocsThemeBridge';
+import { PanuxSearchDialogLazy } from './components/PanuxSearchDialogLazy';
 import { rootProviderTheme } from './docsTheme';
 import './fumadocs-theme.css';
 import './preview-direction.css';
@@ -36,6 +37,11 @@ export const metadata: Metadata = {
  * The docs-only RTL preview toggle is separate state (`previewDirection.ts`):
  * it flips the Example preview panes and nothing else. Its pre-paint script
  * sits in `<head>`, ahead of first paint.
+ *
+ * Search: `GET /api/search` is a build-time static Orama export
+ * (`app/api/search/route.ts`); `PanuxSearchDialog` (behind the lazy boundary in
+ * `components/PanuxSearchDialogLazy.tsx`, fetched on first open) loads it and searches in the
+ * browser, and fixes the stock dialog's focus-return and listbox-semantics gaps.
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -44,7 +50,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <PreviewDirectionScript />
       </head>
       <body>
-        <RootProvider theme={rootProviderTheme}>
+        <RootProvider
+          theme={rootProviderTheme}
+          search={{
+            SearchDialog: PanuxSearchDialogLazy,
+            preload: false,
+            options: { api: '/api/search' },
+          }}
+        >
           <DocsThemeBridge>{children}</DocsThemeBridge>
         </RootProvider>
       </body>

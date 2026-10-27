@@ -70,3 +70,54 @@
     margin-top: 3rem;
   }
 }
+
+/*
+ * Fumadocs' search dialog animates itself in and out (a fade on the overlay and
+ * a scale-and-slide on the content, through the `animate-fd-fade-*` and
+ * `animate-fd-dialog-*` utilities) and eases the result list's height; its
+ * stylesheet has no `prefers-reduced-motion` rule. PanuxSearchDialog tags those
+ * three surfaces with `data-docs-search`, and with reduced motion they appear
+ * and disappear at once. Radix's Presence unmounts at once when no animation is
+ * running, so dropping the animation does not delay the close. This sheet is
+ * unlayered, so it wins over Fumadocs' utility layer without `!important`.
+ * app/fumadocsContract.test.ts fails if those utilities move, in the test titled:
+ * 'the search dialog animates its content, overlay and list height through the utilities the reduced-motion rule overrides'
+ */
+@media (prefers-reduced-motion: reduce) {
+  [data-docs-search] {
+    animation: none;
+    transition: none;
+  }
+}
+
+/*
+ * The active search result is highlighted with `bg-fd-accent`
+ * (`hsla(0, 0%, 82%, 50%)` in light and contrast), and its breadcrumb line
+ * keeps `text-fd-muted-foreground text-xs` on top of that. Measured in
+ * Chromium on the production build against the composited colours:
+ * 4.27:1 in light and contrast, 4.43:1 in dark, under WCAG 2.2 AA's 4.5:1 for
+ * small text (the idle breadcrumb is 5.11 / 5.58, the row's own text and its
+ * highlighted match are 12+). On the active row only, the breadcrumb takes the
+ * accent's own foreground. app/fumadocsContract.test.ts pins this rule and the Fumadocs classes it targets, in the test titled:
+ * 'the active search result breadcrumb takes the accent foreground so it clears 4.5:1 on the highlight'
+ */
+[data-docs-search='list'] [role='option'][aria-selected='true'] .text-fd-muted-foreground {
+  color: var(--color-fd-accent-foreground);
+}
+
+/*
+ * In forced-colors mode (Windows high contrast) the browser replaces every
+ * background with Canvas, so the active search result, which Fumadocs
+ * distinguishes from the others only by `bg-fd-accent`, looked identical to an
+ * inactive one. The active option gets a system-colour outline instead (inset so
+ * the list's overflow clipping cannot cut it), which the browser keeps as
+ * authored. Normal and dark modes are unaffected. Emulation was checked in Chromium, Firefox and WebKit by a computed
+ * style comparison of the active and inactive option;
+ * the real palette and real Windows high contrast were not checked (Pre-publish item 13). scripts/verify-search-index.mjs requires this rule in the built CSS.
+ */
+@media (forced-colors: active) {
+  [data-docs-search='list'] [role='option'][aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
