@@ -19,7 +19,11 @@ function findComponentFiles(dir) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
       results.push(...findComponentFiles(full));
-    } else if (entry.name.endsWith('.tsx') && !entry.name.endsWith('.test.tsx') && !entry.name.endsWith('.stories.tsx')) {
+    } else if (
+      entry.name.endsWith('.tsx') &&
+      !entry.name.endsWith('.test.tsx') &&
+      !entry.name.endsWith('.stories.tsx')
+    ) {
       results.push(full);
     }
   }
@@ -36,6 +40,7 @@ const parser = withCustomConfig(tsconfigPath, {
   savePropValueAsString: true,
   shouldExtractLiteralValuesFromEnum: true,
   shouldRemoveUndefinedFromOptional: true,
+  shouldIncludePropTagMap: true,
   propFilter: (prop) => !prop.parent?.fileName.includes('node_modules'),
 });
 
@@ -65,6 +70,51 @@ function resolveTypeString(type) {
   return type.name;
 }
 
+const driftedDefaults = [];
+
+const stripQuotes = (text) => text.trim().replace(/^(['"`])(.*)\1$/s, '$2');
+
+// A bare initializer value is rendered quoted when it is a string.
+// react-docgen-typescript hands back a string-literal initializer without its
+// quotes (`as = 'div'` -> `div`), so a numeric, boolean, null or undefined
+// value, or an expression (`4 / 3`), is told apart from a string by its shape.
+function quoteInitializer(value) {
+  if (
+    /^(-?\d+(\.\d+)?|true|false|null|undefined)$/.test(value) ||
+    /[\s()[\]{}<>=+*/.,:?!&|]/.test(value)
+  ) {
+    return value;
+  }
+  return `'${value}'`;
+}
+
+/**
+ * Default-value rule (R6 F5): the JSDoc `@default` tag wins, shown as written;
+ * with no tag the destructuring initializer is used, string values quoted. When
+ * both exist and disagree (quotes stripped) the entry is recorded in
+ * `driftedDefaults` and the run fails, so a JSDoc default cannot drift from the
+ * real one. react-docgen-typescript returns the initializer when one exists and
+ * the tag itself otherwise, so with no initializer the comparison trivially
+ * agrees. Initializer-only quoting is shape-based (the parser strips the quotes):
+ * a string containing whitespace or punctuation, such as 'Close dialog' or
+ * 'v1.0', stays unquoted, so give such a prop a JSDoc @default tag, which wins.
+ */
+function resolveDefault(componentName, propName, prop) {
+  const tag = typeof prop.tags?.default === 'string' ? prop.tags.default.trim() : null;
+  const initializer = prop.defaultValue?.value;
+  const initializerText =
+    initializer === undefined || initializer === null ? null : String(initializer);
+  if (tag) {
+    if (initializerText !== null && stripQuotes(initializerText) !== stripQuotes(tag)) {
+      driftedDefaults.push(
+        `${componentName}.${propName}: @default ${tag} but the initializer is ${initializerText}`,
+      );
+    }
+    return tag;
+  }
+  return initializerText === null ? null : quoteInitializer(initializerText);
+}
+
 for (const file of sourceFiles) {
   const docs = parser.parse(file);
   for (const doc of docs) {
@@ -74,7 +124,7 @@ for (const file of sourceFiles) {
         {
           type: resolveTypeString(prop.type),
           required: prop.required,
-          defaultValue: prop.defaultValue?.value ?? null,
+          defaultValue: resolveDefault(doc.displayName, name, prop),
           description: prop.description || null,
         },
       ]),
@@ -106,9 +156,20 @@ if (duplicateNames.length > 0) {
   process.exit(1);
 }
 
+if (driftedDefaults.length > 0) {
+  const lines = driftedDefaults.map((d) => `  - ${d}`).join('\n');
+  console.error(
+    `[props-tables] ${driftedDefaults.length} prop(s) whose JSDoc @default disagrees with the initializer:\n\n${lines}\n\n` +
+      'Fix the JSDoc @default tag (the initializer is the real behaviour).',
+  );
+  process.exit(1);
+}
+
 const outDir = resolve(__dirname, '../.generated');
 mkdirSync(outDir, { recursive: true });
 writeFileSync(resolve(outDir, 'props-tables.json'), JSON.stringify(table, null, 2));
 
 // eslint-disable-next-line no-console
-console.log(`[props-tables] generated ${Object.keys(table).length} component(s): ${Object.keys(table).join(', ')}`);
+console.log(
+  `[props-tables] generated ${Object.keys(table).length} component(s): ${Object.keys(table).join(', ')}`,
+);

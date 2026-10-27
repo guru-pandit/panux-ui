@@ -52,7 +52,11 @@ export default async function Page({ params }: PageProps) {
       // is wrapped in a real <nav> (components/DocsTocPopover.tsx) so its
       // <header> stops being a banner; a `role="navigation"` on Fumadocs'
       // popover container does not do that. app/fumadocsContract.test.ts
-      // guards each hook.
+      // guards each hook: 'DocsPage forwards unknown props to the article container
+      // (role="main")', 'DocsPage passes tableOfContent.container through to the
+      // desktop TOC and renders tableOfContentPopover.component in place of its
+      // popover', and 'the desktop TOC heading keeps id="toc-title" (aria-labelledby
+      // target) and the popover keeps its own <header>'.
       role="main"
       tableOfContent={{ container: { role: 'navigation', 'aria-labelledby': 'toc-title' } }}
       tableOfContentPopover={{ component: <DocsTocPopover /> }}

@@ -2,7 +2,7 @@
 
 *The container for your interface.*
 
-A production-grade, accessible, themeable React 19 / Next.js 15 component library — plus its documentation website. See `PROMPT.md` for the full spec and `CLAUDE.md` for how this repo is meant to be worked in day to day.
+A production-grade, accessible, themeable React 19 (RSC / App Router ready) component library — plus its documentation website. See `PROMPT.md` for the full spec and `CLAUDE.md` for how this repo is meant to be worked in day to day.
 
 **Status:** Phase 1 (monorepo scaffold) of the execution order in `.claude/context/architecture.md`. No real components, tokens, or docs content exist yet — see `docs/adr/0001-styling-engine-and-rsc-strategy.md` for the decisions this scaffold is built on.
 
@@ -23,7 +23,7 @@ docs/adr/          Architecture decision records
 ```
 
 ## Requirements
-- Node 18, 20, or 22 (this repo pins `packageManager: pnpm@10.34.5` in `package.json`, which works across that range — note that pnpm's own *latest* major requires Node ≥22.13, so don't `corepack enable` a newer pnpm without checking)
+- Node 20.19+ or 22 (Node 18 is not supported; this repo pins `packageManager: pnpm@10.34.5` in `package.json`, which works across that range — note that pnpm's own *latest* major requires Node ≥22.13, so don't `corepack enable` a newer pnpm without checking)
 - [pnpm](https://pnpm.io) via Corepack: `corepack enable`
 
 ## Getting Started

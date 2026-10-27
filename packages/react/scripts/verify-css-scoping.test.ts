@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { build } from 'tsup';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { blockquote as sharedBlockquote } from '../src/styles/typography.css';
+import { assertBudgetsComplete, listMeasuredFiles } from './size-limit-checks.mjs';
 
 /**
  * Regression guard for the cross-component CSS class-name collision fixed in
@@ -3663,5 +3664,16 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   it('highlight.js carries no ./theme-provider import (a barrel import would add one; it imports Mark directly)', () => {
     const js = readFileSync(join(outDir, 'highlight.js'), 'utf-8');
     expect(js).not.toContain('theme-provider');
+  });
+
+  // R6 — real-build budget completeness, inside this file's existing private
+  // build (no third tsup build). Every .js/.css this ESM-only build emits must
+  // have an entry in size-budgets.json and every .js/.css budget must name an
+  // emitted file; the .cjs half is covered build-free by verify-size-budgets.test.ts.
+  it('every emitted .js and .css has a size budget, and no .js/.css budget is stale (size-budgets.json)', () => {
+    const budgets = JSON.parse(readFileSync(join(packageRoot, 'size-budgets.json'), 'utf-8'));
+    const emitted = listMeasuredFiles(outDir);
+    expect(emitted.length).toBeGreaterThan(0);
+    assertBudgetsComplete(emitted, budgets, { extensions: ['.js', '.css'] });
   });
 });

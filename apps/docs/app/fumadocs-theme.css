@@ -46,7 +46,9 @@
  * `items-end` class alongside the `[grid-area:main]` arbitrary-value class
  * (the article shares the latter but never has `items-end`) — brittle across
  * a fumadocs-ui bump, accepted because no supported prop exists; the canary
- * app/fumadocsContract.test.ts fails if either class disappears.
+ * app/fumadocsContract.test.ts fails if either class disappears (test: 'LayoutTabs
+ * keeps the `items-end` and `[grid-area:main]` classes the hide rule targets, and
+ * tabMode="top" still renders it').
  */
 #nd-docs-layout > [class*='[grid-area:main]'][class*='items-end'] {
   display: none;

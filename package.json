@@ -7,12 +7,13 @@
   "type": "module",
   "packageManager": "pnpm@10.34.5",
   "engines": {
-    "node": ">=18 <23"
+    "node": ">=20.19 <23"
   },
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
     "test": "turbo run test",
+    "size": "turbo run size --filter=@panux-ui/react",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

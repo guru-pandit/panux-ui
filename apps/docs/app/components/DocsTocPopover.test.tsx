@@ -11,7 +11,10 @@ vi.mock('fumadocs-ui/layouts/docs/page/slots/toc', () => ({
   TOCPopover: () => (
     <div data-toc-popover="">
       <header>
-        <button type="button">On this page</button>
+        <button type="button" data-toc-popover-trigger="">
+          <svg role="progressbar" aria-valuenow={0.0357} aria-valuemin={0} aria-valuemax={1} />
+          <span>Prose</span> <span>Usage</span>
+        </button>
       </header>
     </div>
   ),
@@ -31,10 +34,16 @@ describe('DocsTocPopover', () => {
     expect(header.closest('nav')).toHaveAttribute('aria-label', 'On this page');
   });
 
-  it('keeps Fumadocs\' trigger reachable inside the wrapper', () => {
+  it('hides the reading-progress ring so the trigger name is its visible text, not "0.0357 Prose Usage"', () => {
+    render(<DocsTocPopover />);
+    expect(document.querySelector('[role="progressbar"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('button', { name: 'Prose Usage' })).toBeInTheDocument();
+  });
+
+  it("keeps Fumadocs' trigger reachable inside the wrapper", () => {
     render(<DocsTocPopover />);
     expect(screen.getByRole('navigation', { name: 'On this page' })).toContainElement(
-      screen.getByRole('button', { name: 'On this page' }),
+      screen.getByRole('button', { name: 'Prose Usage' }),
     );
   });
 });

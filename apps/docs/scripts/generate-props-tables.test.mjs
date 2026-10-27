@@ -231,3 +231,122 @@ describe('generate-props-tables.mjs — compound components and duplicate names'
     assert.throws(() => readFileSync(outputPath, 'utf8'));
   });
 });
+
+// R6 F5: default-value rule. The JSDoc `@default` tag wins (shown as written);
+// with no tag the destructuring initializer is used and a string is quoted; a
+// tag that disagrees with the initializer fails the run.
+const defaultsSource = (tagForSize) =>
+  [
+    `import { forwardRef, type ComponentPropsWithoutRef } from 'react';`,
+    ``,
+    `export type DefaultsProps = ComponentPropsWithoutRef<'div'> & {`,
+    `  /** Tag only. @default 'sm' */`,
+    `  tone?: 'sm' | 'lg';`,
+    `  /** Tag and initializer. ${tagForSize} */`,
+    `  size?: 'sm' | 'md';`,
+    `  /** Initializer only. */`,
+    `  as?: 'div' | 'span';`,
+    `  /** Numeric initializer only. */`,
+    `  count?: number;`,
+    `  /** Boolean initializer only. */`,
+    `  open?: boolean;`,
+    `  /** No default at all. */`,
+    `  label?: string;`,
+    `};`,
+    ``,
+    `export const Defaults = forwardRef<HTMLDivElement, DefaultsProps>(function Defaults({ tone, size = 'md', as = 'div', count = 3, open = false, label, ...props }, ref) {`,
+    `  return <div ref={ref} {...props} />;`,
+    `});`,
+    ``,
+  ].join('\n');
+
+describe('generate-props-tables.mjs — default values (tag first, initializer fallback)', () => {
+  it('shows a quoted string default for every source: the JSDoc tag as written, the initializer quoted', () => {
+    const { scriptPath, outputPath } = makeFixture({ Defaults: defaultsSource("@default 'md'") });
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+
+    const props = JSON.parse(readFileSync(outputPath, 'utf8')).Defaults.props;
+    assert.equal(props.tone.defaultValue, `'sm'`, 'tag-only string default');
+    assert.equal(props.size.defaultValue, `'md'`, 'tag and initializer agree: the tag text is shown');
+    assert.equal(props.as.defaultValue, `'div'`, 'initializer-only string default is quoted');
+  });
+
+  it('leaves numeric and boolean initializer defaults unquoted and reports null when there is no default', () => {
+    const { scriptPath, outputPath } = makeFixture({ Defaults: defaultsSource("@default 'md'") });
+    run(scriptPath);
+    const props = JSON.parse(readFileSync(outputPath, 'utf8')).Defaults.props;
+    assert.equal(props.count.defaultValue, '3');
+    assert.equal(props.open.defaultValue, 'false');
+    assert.equal(props.label.defaultValue, null);
+  });
+
+  it('prefers the tag over the initializer when they agree apart from quotes', () => {
+    const { scriptPath, outputPath } = makeFixture({ Defaults: defaultsSource('@default "md"') });
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+    const props = JSON.parse(readFileSync(outputPath, 'utf8')).Defaults.props;
+    assert.equal(props.size.defaultValue, '"md"');
+  });
+
+  it('exits non-zero, naming the prop, when the JSDoc @default disagrees with the initializer, and writes no file', () => {
+    const { scriptPath, outputPath } = makeFixture({ Defaults: defaultsSource("@default 'lg'") });
+    const result = run(scriptPath);
+    assert.notEqual(result.status, 0, 'a drifted @default must fail the generator');
+    assert.match(result.stderr, /Defaults\.size: @default 'lg' but the initializer is md/);
+    assert.throws(() => readFileSync(outputPath, 'utf8'));
+  });
+});
+
+// R6 review: the quoting rule for an initializer-only default is shape-based
+// (react-docgen-typescript strips the quotes off a string initializer), so these
+// pin what each initializer shape renders as. A prop whose string default needs
+// to read exactly right should carry a JSDoc @default tag, which always wins.
+const shapeSource = [
+  `import { forwardRef, type ComponentPropsWithoutRef } from 'react';`,
+  `const DEFAULT_SIZE = 'md';`,
+  `export type ShapeProps = ComponentPropsWithoutRef<'div'> & {`,
+  `  ident?: string; spaced?: string; empty?: string; neg?: number; arr?: string[];`,
+  `  fn?: () => void; und?: string; nul?: string | null; hy?: string;`,
+  `  /** Tagged. @default 'Close dialog' */`,
+  `  tagged?: string;`,
+  `};`,
+  `export const Shape = forwardRef<HTMLDivElement, ShapeProps>(function Shape({ ident = DEFAULT_SIZE, spaced = 'Close dialog', empty = '', neg = -1, arr = [], fn = () => {}, und = undefined, nul = null, hy = 'a-b', tagged = 'Close dialog', ...props }, ref) {`,
+  `  return <div ref={ref} {...props} />;`,
+  `});`,
+  ``,
+].join('\n');
+
+describe('generate-props-tables.mjs — initializer shapes (quoting heuristic)', () => {
+  const props = () => {
+    const { scriptPath, outputPath } = makeFixture({ Shape: shapeSource });
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+    return JSON.parse(readFileSync(outputPath, 'utf8')).Shape.props;
+  };
+
+  it('quotes a string reached through a constant identifier and a hyphenated string, keeps an empty string as two quotes', () => {
+    const p = props();
+    assert.equal(p.ident.defaultValue, `'md'`);
+    assert.equal(p.hy.defaultValue, `'a-b'`);
+    assert.equal(p.empty.defaultValue, `''`);
+  });
+
+  it('leaves negative numbers, null, undefined, arrays and arrow functions unquoted', () => {
+    const p = props();
+    assert.equal(p.neg.defaultValue, '-1');
+    assert.equal(p.nul.defaultValue, 'null');
+    assert.equal(p.und.defaultValue, 'undefined');
+    assert.equal(p.arr.defaultValue, '[]');
+    assert.equal(p.fn.defaultValue, '() => {}');
+  });
+
+  // Known limitation, pinned so a fix is a conscious change: a string initializer
+  // containing whitespace is indistinguishable from an expression once docgen has
+  // stripped its quotes, so it renders unquoted. The @default tag is the escape hatch.
+  it('renders a whitespace-containing string initializer unquoted (known limitation) while the same value via @default keeps its quotes', () => {
+    const p = props();
+    assert.equal(p.spaced.defaultValue, 'Close dialog');
+    assert.equal(p.tagged.defaultValue, `'Close dialog'`);
+  });
+});

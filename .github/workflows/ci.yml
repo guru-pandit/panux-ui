@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [18, 20, 22]
+        node: [20, 22]
     steps:
       - uses: actions/checkout@v4
 
@@ -41,7 +41,12 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # TODO(Phase 3+): wire size-limit once real components exist to measure against.
+      # Node 22 leg only: brotli output can differ between Node majors, so the
+      # budgets in packages/react/size-budgets.json are measured on one version.
+      - name: Bundle size
+        if: matrix.node == 22
+        run: pnpm size
+
       # TODO(Phase 3+): wire Chromatic visual regression once a project token is
       # provisioned — that's an external Chromatic account/project, not something
       # creatable from CI config alone.

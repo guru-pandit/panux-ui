@@ -13,7 +13,8 @@ import type { RootProviderProps } from 'fumadocs-ui/provider/base';
  * nothing stored, and for `system`. A tampered value is not agreed on:
  * `next-themes` applies it to `<html>` as a class (chrome then falls back to
  * Fumadocs' light palette) while Panux's script uses the OS preference. `app/ThemeScript.drift.test.tsx` fails if the
- * library's key ever changes without this one.
+ * library's key ever changes without this one (test: "the public ThemeScript reads
+ * the same storage key the docs share with next-themes ('panux-ui-theme')").
  */
 export const THEME_STORAGE_KEY = 'panux-ui-theme';
 

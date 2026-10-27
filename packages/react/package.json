@@ -136,6 +136,7 @@
   ],
   "scripts": {
     "build": "tsup",
+    "size": "size-limit",
     "dev": "tsup --watch",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
@@ -150,6 +151,7 @@
     "@vanilla-extract/recipes": "^0.5.7"
   },
   "devDependencies": {
+    "@size-limit/preset-small-lib": "12.1.0",
     "@storybook/react-vite": "^10.5.3",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
@@ -165,6 +167,7 @@
     "jsdom": "^29.1.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "size-limit": "12.1.0",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "vite": "^8.1.5",
