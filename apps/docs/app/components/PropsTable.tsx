@@ -18,21 +18,17 @@ interface ComponentDoc {
 const table = propsTables as Record<string, ComponentDoc>;
 
 /**
- * Turns markdown-style inline code spans (a run of text between single
- * backticks) in a description into `<code>` elements. A small parser that
- * returns React nodes, so no HTML string is ever injected; an unmatched
- * backtick stays literal text.
+ * Turns inline code spans in a description into `<code>` elements:
+ * single-backtick spans only, paired left to right; a trailing unpaired
+ * backtick stays literal; double-backtick spans are not supported. With one
+ * capture group, `String.split` puts the captured span contents at the odd
+ * indices, so index parity decides what is code. Returns React nodes, so no
+ * HTML string is ever injected.
  */
 function renderDescription(text: string): ReactNode[] {
   return text
-    .split(/(`[^`]+`)/)
-    .map((part, index) =>
-      part.length > 2 && part.startsWith('`') && part.endsWith('`') ? (
-        <code key={index}>{part.slice(1, -1)}</code>
-      ) : (
-        part
-      ),
-    );
+    .split(/`([^`]+)`/)
+    .map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part));
 }
 
 /**
@@ -64,7 +60,7 @@ export function PropsTable({ component }: { component: string }) {
 
   return (
     <div>
-      <DocsTable>
+      <DocsTable label={`${component} props`}>
         <thead>
           <tr>
             <th>Prop</th>

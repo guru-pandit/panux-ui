@@ -28,8 +28,13 @@ import styles from './DocsTocPopover.module.css';
  * button's accessible name leaked its value ("0.0357... Prose Usage"). The
  * ring is decorative next to the visible section name, and Fumadocs offers no
  * prop to hide it, so an effect marks it `aria-hidden="true"` (re-applied if
- * the subtree is re-rendered); the name becomes just the visible text. A leaf
- * Client Component only for that effect.
+ * the subtree is re-rendered). The name then comes from the trigger's text
+ * content: the page name plus the active section title. One of those spans is
+ * only opacity-hidden, not `aria-hidden`, so a screen reader can read both;
+ * that is a third-party limitation. The selector depends on Fumadocs' private
+ * markup, guarded by `app/fumadocsContract.test.ts` (test: 'the popover trigger
+ * keeps data-toc-popover-trigger and its ProgressCircle keeps role="progressbar"
+ * (DocsTocPopover hides it)'). A leaf Client Component only for that effect.
  */
 export function DocsTocPopover() {
   const navRef = useRef<HTMLElement>(null);

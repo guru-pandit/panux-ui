@@ -88,4 +88,18 @@ describe('DocsTable', () => {
     expect(group).toHaveAttribute('tabindex', '0');
     expect(group.querySelector('table')).not.toBeNull();
   });
+
+  it('uses the optional label as the scroller name instead of the default', () => {
+    render(
+      <DocsTable label="Things props">
+        <tbody>
+          <tr>
+            <td>cell</td>
+          </tr>
+        </tbody>
+      </DocsTable>,
+    );
+    expect(screen.getByRole('group', { name: 'Things props' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Scrollable table' })).not.toBeInTheDocument();
+  });
 });

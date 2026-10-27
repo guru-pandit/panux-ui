@@ -26,10 +26,14 @@ export function listMeasuredFiles(distDir) {
   if (!existsSync(distDir)) {
     throw new Error(`dist/ is missing (${distDir}); run "pnpm build" first.`);
   }
-  return readdirSync(distDir, { withFileTypes: true })
+  const files = readdirSync(distDir, { withFileTypes: true })
     .filter((entry) => entry.isFile() && isMeasuredFile(entry.name))
     .map((entry) => entry.name)
     .sort();
+  if (files.length === 0) {
+    throw new Error(`dist/ has no measurable files (${distDir}); run "pnpm build" first.`);
+  }
+  return files;
 }
 
 /**

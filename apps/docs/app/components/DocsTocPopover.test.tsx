@@ -5,8 +5,10 @@ import { DocsTocPopover } from './DocsTocPopover';
 // The real `TOCPopover` needs Fumadocs' DocsLayout + TOC contexts, which a
 // jsdom render cannot provide. It is replaced by a stand-in with the same
 // outer shape (a container carrying `data-toc-popover` around a bare
-// `<header>`); app/fumadocsContract.test.ts reads the installed dist to prove
-// the real component still has that shape.
+// `<header>`). This mock does not prove the real shape: app/fumadocsContract.test.ts
+// reads the installed dist and asserts the markers this component relies on
+// (data-toc-popover, data-toc-popover-trigger, the ProgressCircle
+// role="progressbar" inside the trigger, and the popover's own <header>).
 vi.mock('fumadocs-ui/layouts/docs/page/slots/toc', () => ({
   TOCPopover: () => (
     <div data-toc-popover="">

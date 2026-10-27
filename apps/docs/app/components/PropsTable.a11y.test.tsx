@@ -17,7 +17,7 @@ describe('PropsTable (real generated data)', () => {
 
   it('keeps the wide real Heading table inside a focusable, labelled scroll group', async () => {
     const { container } = render(<PropsTable component="Heading" />);
-    const scroller = screen.getByRole('group', { name: 'Scrollable table' });
+    const scroller = screen.getByRole('group', { name: 'Heading props' });
     expect(scroller).toHaveAttribute('tabindex', '0');
     expect(scroller).toContainElement(screen.getByRole('table'));
     expect(await axe(container)).toHaveNoViolations();

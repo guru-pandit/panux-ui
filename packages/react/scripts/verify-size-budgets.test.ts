@@ -4,7 +4,8 @@
 // map and the real size-budgets.json, never `dist/`, so it runs in `pnpm test`
 // without a build. The real-build counterpart (every emitted .js/.css has a
 // budget) lives inside verify-css-scoping.test.ts's existing private build.
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Options } from 'tsup';
@@ -87,6 +88,15 @@ describe('listMeasuredFiles', () => {
     expect(() => listMeasuredFiles(join(packageRoot, 'definitely-not-a-dist-dir'))).toThrow(
       /dist\/ is missing.*pnpm build/,
     );
+  });
+
+  it('throws the same "run pnpm build first" error when dist/ exists but has no measurable files', () => {
+    const empty = mkdtempSync(join(tmpdir(), 'panux-empty-dist-'));
+    try {
+      expect(() => listMeasuredFiles(empty)).toThrow(/no measurable files.*pnpm build/);
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
   });
 });
 

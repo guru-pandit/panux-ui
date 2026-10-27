@@ -31,7 +31,23 @@ vi.mock('../../.generated/props-tables.json', () => ({
           defaultValue: null,
           description: 'Use `left`/`right`, then a stray ` tick.',
         },
+        stray: {
+          type: 'string',
+          required: false,
+          defaultValue: null,
+          description: '` lone first, then `code` later.',
+        },
+        fence: {
+          type: 'string',
+          required: false,
+          defaultValue: null,
+          description: 'Run ```x``` here.',
+        },
       },
+    },
+    Other: {
+      description: null,
+      props: { id: { type: 'string', required: true, defaultValue: null, description: null } },
     },
     Bare: { description: null, props: {} },
   },
@@ -78,7 +94,7 @@ describe('PropsTable', () => {
 
   it('wraps the table in a keyboard-focusable, labelled scroll group (the DocsTable scroller)', () => {
     render(<PropsTable component="Widget" />);
-    const scroller = screen.getByRole('group', { name: 'Scrollable table' });
+    const scroller = screen.getByRole('group', { name: 'Widget props' });
     expect(scroller).toHaveAttribute('tabindex', '0');
     expect(within(scroller).getByRole('table')).toBeInTheDocument();
   });
@@ -90,6 +106,30 @@ describe('PropsTable', () => {
     expect(Array.from(codes).map((code) => code.textContent)).toEqual(['left', 'right']);
     expect(row).toHaveTextContent('then a stray ` tick');
     expect(row.textContent).not.toContain('`left`');
+  });
+
+  it('pairs backticks left to right: a stray backtick first pairs with the next one, and a 3+ run stays literal around the inner span', () => {
+    render(<PropsTable component="Widget" />);
+    const stray = within(screen.getByRole('row', { name: /^stray\?/ })).getAllByRole('cell')[3]!;
+    expect(Array.from(stray.querySelectorAll('code')).map((c) => c.textContent)).toEqual([
+      ' lone first, then ',
+    ]);
+    expect(stray.textContent).toBe(' lone first, then code` later.');
+    const fence = within(screen.getByRole('row', { name: /^fence\?/ })).getAllByRole('cell')[3]!;
+    expect(Array.from(fence.querySelectorAll('code')).map((c) => c.textContent)).toEqual(['x']);
+    expect(fence.textContent).toBe('Run ``x`` here.');
+  });
+
+  it('names each scroller after its component so several tables on one page are distinct', () => {
+    render(
+      <>
+        <PropsTable component="Widget" />
+        <PropsTable component="Other" />
+      </>,
+    );
+    expect(screen.getByRole('group', { name: 'Widget props' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Other props' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Scrollable table' })).not.toBeInTheDocument();
   });
 
   it('renders a role="alert" naming the component when it has no generated props', () => {

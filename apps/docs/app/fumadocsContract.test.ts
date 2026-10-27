@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
  * Canary for the installed `fumadocs-ui` `dist` markup this app depends on.
  *
  * `app/docs/[[...slug]]/page.tsx`, `app/docs/layout.tsx`, `app/layout.tsx`,
- * `app/SectionTabs.tsx`, `app/DocsThemeBridge.tsx`, `app/fumadocs-theme.css`
- * and `app/components/mdxElements.tsx` reach into Fumadocs through props and
+ * `app/SectionTabs.tsx`, `app/DocsThemeBridge.tsx`, `app/fumadocs-theme.css`,
+ * `app/components/DocsTocPopover.tsx` and `app/components/mdxElements.tsx` reach into Fumadocs through props and
  * class names that are not a published contract. Fumadocs versions are
  * deliberately NOT pinned (the project accepts caret ranges); this test is
  * the alarm instead: after a bump it reads the installed files and fails
@@ -54,6 +54,18 @@ describe('fumadocs-ui contract', () => {
     const toc = dist('layouts/docs/page/slots/toc.js');
     expect(toc).toContain('id: "toc-title"');
     expect(toc).toMatch(/jsxs?\("header"/);
+  });
+
+  it('the popover trigger keeps data-toc-popover-trigger and its ProgressCircle keeps role="progressbar" (DocsTocPopover hides it)', () => {
+    const toc = dist('layouts/docs/page/slots/toc.js');
+    // outer container DocsTocPopover wraps
+    expect(toc).toContain('"data-toc-popover": ""');
+    // the trigger carries the marker DocsTocPopover's selector starts from...
+    expect(toc).toContain('"data-toc-popover-trigger": ""');
+    // ...and renders the ring inside it (the trigger's children, not elsewhere)
+    expect(toc).toMatch(/"data-toc-popover-trigger": ""[\s\S]{0,300}jsx\(ProgressCircle/);
+    // ...whose svg is the role="progressbar" element the selector ends on
+    expect(toc).toMatch(/function ProgressCircle[\s\S]*role: "progressbar"/);
   });
 
   it('LayoutTabs keeps the `items-end` and `[grid-area:main]` classes the hide rule targets, and tabMode="top" still renders it', () => {

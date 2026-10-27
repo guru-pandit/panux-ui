@@ -33,15 +33,20 @@ export function createDocsPre() {
  * (`overflow-auto`) that is not keyboard-reachable when a table overflows, an
  * axe `scrollable-region-focusable` violation. The wrapper is a focusable
  * labelled group so keyboard users can scroll it. The group role is not a
- * landmark, so repeated names are fine.
+ * landmark, so repeated names are legal, but a page with several tables
+ * (PropsTable) passes a distinct `label`; the default name for MDX tables is
+ * "Scrollable table".
  */
-export function DocsTable(props: ComponentProps<'table'>) {
+export function DocsTable({
+  label = 'Scrollable table',
+  ...props
+}: ComponentProps<'table'> & { label?: string }) {
   return (
     <div
       className={`relative overflow-auto prose-no-margin my-6 ${styles.scroller}`}
       tabIndex={0}
       role="group"
-      aria-label="Scrollable table"
+      aria-label={label}
     >
       <table {...props} />
     </div>
