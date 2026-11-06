@@ -18,8 +18,9 @@ const getServerSnapshot = () => false;
 /**
  * The docs site's one theme switcher. `useTheme()` here is Panux's, but the
  * `ThemeProvider` behind it is controlled from `next-themes` by
- * `DocsThemeBridge`, so `setTheme` re-themes the docs chrome and every
- * example in place, and persists under the shared `panux-ui-theme` key.
+ * `DocsThemeBridge`, so `setTheme` hands the choice to `next-themes`, which
+ * re-themes the docs chrome and every example in place and persists it under
+ * the shared `panux-ui-theme` key (the controlled provider writes nothing).
  *
  * Implements the WAI-ARIA APG radio group: roving tabindex (only the checked
  * radio is a tab stop), Arrow keys move focus and select, Home/End jump to

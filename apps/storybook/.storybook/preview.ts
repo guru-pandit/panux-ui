@@ -11,7 +11,11 @@ const preview: Preview = {
   // `.panux-ui-theme[data-theme]` root — without this wrapper, stories
   // render with every color/token-driven style unset (transparent/inherit),
   // same class of gap as the missing vanilla-extract plugin in main.ts.
-  decorators: [(Story) => createElement(ThemeProvider, null, createElement(Story))],
+  // Controlled `theme="light"`, not the library default: an uncontrolled
+  // provider follows the OS and a stored choice, which would make the
+  // visual-regression baselines depend on the machine. A theme toolbar is a
+  // tracked follow-up.
+  decorators: [(Story) => createElement(ThemeProvider, { theme: 'light' }, createElement(Story))],
 };
 
 export default preview;

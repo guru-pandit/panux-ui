@@ -1,92 +1,210 @@
 'use client';
 
-import { useControllableState } from '@panux-ui/core/use-controllable-state';
-import { invariant } from '@panux-ui/core/warn';
+import { useMergedRefs } from '@panux-ui/core/use-merged-refs';
+import { invariant, warnOnce } from '@panux-ui/core/warn';
 import { themeClassName, type ThemeMode, type ThemeOverride } from '@panux-ui/tokens';
 import {
   createContext,
+  useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
-  type ComponentPropsWithoutRef,
+  useRef,
+  useSyncExternalStore,
+  type ComponentPropsWithRef,
 } from 'react';
-import { STORAGE_KEY, ThemeScript } from './ThemeScript';
+import { ThemeScript } from './ThemeScript';
+import {
+  DEFAULT_STORAGE_KEY,
+  isPreference,
+  readOsDark,
+  readPreference,
+  resolve,
+  subscribeOs,
+  subscribePreference,
+  writePreference,
+  type ThemePreference,
+} from './themeStore';
 import { themeOverrideToStyle } from './themeOverrideToStyle';
 
-interface ThemeContextValue {
-  theme: ThemeMode;
-  setTheme: (theme: ThemeMode) => void;
+/** What `useTheme()` returns. */
+export interface UseThemeReturn {
+  /** The chosen preference: a mode, or `'system'` to follow the OS. */
+  theme: ThemePreference;
+  /** The mode actually applied; always equal to the root's `data-theme`. */
+  resolvedTheme: ThemeMode;
+  /** The OS colour scheme right now (`'light'` when it cannot be asked, e.g. on the server). */
+  systemTheme: 'light' | 'dark';
+  /** Chooses a preference. Uncontrolled, it is stored; controlled, only `onThemeChange` is called. */
+  setTheme: (theme: ThemePreference) => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue | null>(null);
+const ThemeContext = createContext<UseThemeReturn | null>(null);
 
-export interface ThemeProviderProps extends ComponentPropsWithoutRef<'div'> {
-  /** Uncontrolled initial theme — ignored once `theme` is passed. @default 'light' */
-  defaultTheme?: ThemeMode;
-  /** Controlled theme. */
-  theme?: ThemeMode;
-  onThemeChange?: (theme: ThemeMode) => void;
+export interface ThemeProviderProps extends ComponentPropsWithRef<'div'> {
+  /**
+   * The preference used when nothing valid is stored, and what the server
+   * renders (`'system'` renders as light); `'system'` follows the OS. An
+   * uncontrolled provider owns the state from it. A controlled provider uses
+   * it only as the pre-paint fallback of the script it renders when given a
+   * `storageKey`.
+   * @default 'system'
+   */
+  defaultTheme?: ThemePreference;
+  /**
+   * Controlled preference. When passed, the provider never reads or writes
+   * storage for its own state and `onThemeChange` is the only way to change it.
+   */
+  theme?: ThemePreference;
+  /** Called on every `setTheme`, controlled or uncontrolled, with the chosen preference. */
+  onThemeChange?: (theme: ThemePreference) => void;
+  /**
+   * The `localStorage` key an uncontrolled provider reads and writes; an empty
+   * string means the default key. A controlled provider only reads it, and
+   * only when you pass a non-empty value, as a hint so the first paint can
+   * match a stored choice; it never writes it, and an empty string means no
+   * key.
+   * @default 'panux-ui-theme'
+   */
+  storageKey?: string;
+  /** CSP nonce for the inline pre-paint script (alternatively allow its documented `sha256` hash). */
+  nonce?: string;
   /** Runtime token overrides, applied as inline CSS custom properties on the theme root. */
   themeOverride?: ThemeOverride;
 }
 
+const subscribeNever = () => () => {};
+const getHydrated = () => true;
+const getNotHydrated = () => false;
+const getServerOsDark = () => false;
+
 /**
  * Owns theme state and renders the `.panux-ui-theme` root element every
  * semantic token selector targets (see packages/tokens/src/semantic/colorVars.css.ts).
- * Renders `ThemeScript` internally so nesting `ThemeProvider` anywhere in the
- * tree (not just at the app root) still gets no-FOUC correction scoped to
+ * Uncontrolled, the preference is the validated stored value, else
+ * `defaultTheme`; it is written only from `setTheme`, shared between providers
+ * with the same `storageKey` (in this tab and across tabs), and `'system'`
+ * follows the OS live. Renders `ThemeScript` internally so nesting
+ * `ThemeProvider` anywhere in the tree still gets no-FOUC correction scoped to
  * that instance — see docs/adr/0001-styling-engine-and-rsc-strategy.md.
  */
+// The one stateful component that does not use `useControllableState` (its
+// uncontrolled state is a persisted cross-tab store); the exception and its
+// rules are recorded in .claude/context/react-patterns.md.
 export function ThemeProvider({
   children,
-  defaultTheme = 'light',
+  defaultTheme: defaultThemeProp = 'system',
   theme,
   onThemeChange,
+  storageKey,
+  nonce,
   themeOverride,
   className,
   style,
+  ref,
   ...rest
 }: ThemeProviderProps) {
-  const [resolvedTheme, setResolvedTheme] = useControllableState<ThemeMode>({
-    value: theme,
-    defaultValue: defaultTheme,
-    onChange: onThemeChange,
-    name: 'ThemeProvider',
-  });
+  const isControlled = theme !== undefined;
+  const defaultTheme: ThemePreference = isPreference(defaultThemeProp) ? defaultThemeProp : 'system';
+  // Uncontrolled: '' means the default key, and the script gets this same key.
+  const key = storageKey || DEFAULT_STORAGE_KEY;
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, resolvedTheme);
-    } catch {
-      // localStorage unavailable (private browsing, disabled) — theme still
-      // works for the session, just doesn't persist.
+  const wasControlled = useRef(isControlled);
+  if (process.env.NODE_ENV !== 'production' && wasControlled.current !== isControlled) {
+    warnOnce(
+      'useControllableState:ThemeProvider',
+      'ThemeProvider switched between controlled and uncontrolled. Decide between passing `theme` (controlled) or `defaultTheme` (uncontrolled) and keep it consistent across renders.',
+    );
+  }
+  wasControlled.current = isControlled;
+
+  // Uncontrolled state: the persisted preference. The server snapshot (and so
+  // the hydration render) is `defaultTheme`; the client snapshot is the stored
+  // value, so a client-only render is correct on its first commit and a
+  // hydrated one re-renders once with the real value.
+  const subscribeStore = useCallback(
+    (notify: () => void) => (isControlled ? () => {} : subscribePreference(key, notify)),
+    [isControlled, key],
+  );
+  const stored = useSyncExternalStore<ThemePreference>(
+    subscribeStore,
+    () => (isControlled ? defaultTheme : (readPreference(key) ?? defaultTheme)),
+    () => defaultTheme,
+  );
+  // A controlled value outside the allowlist (a JS caller) falls back to the default.
+  const preference: ThemePreference = isControlled ? (isPreference(theme) ? theme : defaultTheme) : stored;
+
+  const osDark = useSyncExternalStore(subscribeOs, readOsDark, getServerOsDark);
+  const resolvedTheme = resolve(preference, osDark);
+
+  const setTheme = useCallback(
+    (next: ThemePreference) => {
+      if (!isPreference(next)) return;
+      if (!isControlled) writePreference(key, next);
+      onThemeChange?.(next);
+    },
+    [isControlled, key, onThemeChange],
+  );
+
+  // Post-hydration reconcile: the inline script (or anything else) may have left
+  // `data-theme` different from the resolved value, and React does not patch
+  // attributes during hydration. Gated on `hydrated` so it never compares
+  // against the server snapshot.
+  const hydrated = useSyncExternalStore(subscribeNever, getHydrated, getNotHydrated);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const mergedRef = useMergedRefs<HTMLDivElement>(rootRef, ref);
+  useLayoutEffect(() => {
+    if (!hydrated) return;
+    const root = rootRef.current;
+    if (root && root.getAttribute('data-theme') !== resolvedTheme) {
+      root.setAttribute('data-theme', resolvedTheme);
     }
-  }, [resolvedTheme]);
+  }, [hydrated, resolvedTheme]);
 
-  const contextValue = useMemo<ThemeContextValue>(
-    () => ({ theme: resolvedTheme, setTheme: setResolvedTheme }),
-    [resolvedTheme, setResolvedTheme],
+  const contextValue = useMemo<UseThemeReturn>(
+    () => ({
+      theme: preference,
+      resolvedTheme,
+      systemTheme: osDark ? 'dark' : 'light',
+      setTheme,
+    }),
+    [preference, resolvedTheme, osDark, setTheme],
   );
 
   const overrideStyle = useMemo(() => themeOverrideToStyle(themeOverride), [themeOverride]);
 
+  // Controlled without a key and with an explicit mode: the script has nothing
+  // to add and would only fight the controlled value, so it is not rendered.
+  // Controlled `'system'` still renders it for the pre-paint OS match, with an
+  // empty key so it cannot read the default key.
+  const renderScript = !isControlled || Boolean(storageKey) || theme === 'system';
+
   return (
     <ThemeContext.Provider value={contextValue}>
       <div
+        {...rest}
+        ref={mergedRef}
         className={className ? `${themeClassName} ${className}` : themeClassName}
+        // After the spread on purpose: `data-theme` must always equal `resolvedTheme`
+        // (the `useTheme()` contract), so a consumer value cannot win.
         data-theme={resolvedTheme}
         style={{ ...overrideStyle, ...style }}
         suppressHydrationWarning
-        {...rest}
       >
-        <ThemeScript />
+        {renderScript ? (
+          <ThemeScript
+            storageKey={isControlled ? (storageKey || '') : key}
+            defaultTheme={defaultTheme}
+            nonce={nonce}
+          />
+        ) : null}
         {children}
       </div>
     </ThemeContext.Provider>
   );
 }
 
-export function useTheme(): ThemeContextValue {
+export function useTheme(): UseThemeReturn {
   const ctx = useContext(ThemeContext);
   invariant(ctx, 'useTheme must be used within ThemeProvider');
   return ctx;

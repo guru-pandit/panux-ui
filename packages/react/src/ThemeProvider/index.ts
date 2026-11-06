@@ -4,7 +4,16 @@
  * spans more than one public file (`ThemeProvider.tsx` + `ThemeScript.tsx`),
  * so it needs its own entry file for tsup's named-entry map to point at
  * (see packages/react/tsup.config.ts). Mirrors exactly what
- * packages/react/src/index.ts re-exports for these two.
+ * packages/react/src/index.ts re-exports from ThemeProvider.tsx, ThemeScript.tsx
+ * and themeStore.ts (the three files behind this entry).
  */
-export { ThemeProvider, useTheme, type ThemeProviderProps } from './ThemeProvider';
-export { ThemeScript } from './ThemeScript';
+export {
+  ThemeProvider,
+  useTheme,
+  type ThemeProviderProps,
+  type UseThemeReturn,
+} from './ThemeProvider';
+// Exported from themeStore.ts on purpose: re-exporting it through ThemeProvider.tsx
+// makes the props-table generator emit an empty `ThemePreference` entry.
+export type { ThemePreference } from './themeStore';
+export { ThemeScript, type ThemeScriptProps } from './ThemeScript';

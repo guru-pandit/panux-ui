@@ -3,7 +3,15 @@
  */
 export const version = '0.0.0';
 
-export { ThemeProvider, useTheme, type ThemeProviderProps, ThemeScript } from './ThemeProvider';
+export {
+  ThemeProvider,
+  useTheme,
+  type ThemePreference,
+  type ThemeProviderProps,
+  ThemeScript,
+  type ThemeScriptProps,
+  type UseThemeReturn,
+} from './ThemeProvider';
 
 export { AspectRatio, type AspectRatioProps } from './AspectRatio/AspectRatio';
 export { Bleed, type BleedProps } from './Bleed/Bleed';

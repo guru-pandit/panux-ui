@@ -36,12 +36,22 @@ function findComponentFiles(dir) {
 // *acknowledged*, not literally enumerated one-by-one in a table that would
 // be near-identical for every component; each generated entry instead notes
 // "extends all standard <element> props" — see `hasInheritedDomProps` below.
+const componentsWithDomProps = new Set();
 const parser = withCustomConfig(tsconfigPath, {
   savePropValueAsString: true,
   shouldExtractLiteralValuesFromEnum: true,
   shouldRemoveUndefinedFromOptional: true,
   shouldIncludePropTagMap: true,
-  propFilter: (prop) => !prop.parent?.fileName.includes('node_modules'),
+  propFilter: (prop, component) => {
+    const inherited = prop.parent?.fileName.includes('node_modules');
+    // A component that inherits anything from @types/react (its DOM attribute
+    // interfaces) spreads DOM props; one that declares only its own props, such
+    // as ThemeScript, does not, and its table must not claim it does.
+    if (inherited && /[\\/]@types[\\/]react[\\/]/.test(prop.parent.fileName)) {
+      componentsWithDomProps.add(component.name);
+    }
+    return !inherited;
+  },
 });
 
 const sourceFiles = findComponentFiles(srcDir);
@@ -138,11 +148,11 @@ for (const file of sourceFiles) {
     table[doc.displayName] = {
       props,
       description: doc.description || null,
-      // Every component spreads DOM props per coding-standards.md's hard
-      // rule — always true, not detected per-element-type; the props table
-      // renders this as a single footer note instead of enumerating
+      // Derived per component (see `propFilter` above): true when any prop it
+      // exposes is inherited from @types/react's DOM attribute interfaces. The
+      // props table renders it as a single footer note instead of enumerating
       // React's ~280 HTMLAttributes/AriaAttributes per component.
-      extendsDomProps: true,
+      extendsDomProps: componentsWithDomProps.has(doc.displayName),
     };
   }
 }

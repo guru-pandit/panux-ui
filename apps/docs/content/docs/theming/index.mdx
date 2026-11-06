@@ -10,34 +10,88 @@ Every `@panux-ui/react` component reads its colors, spacing, and typography from
 ```tsx
 import { ThemeProvider } from '@panux-ui/react';
 
-<ThemeProvider defaultTheme="light">
+<ThemeProvider>
   <App />
 </ThemeProvider>;
 ```
 
-| Prop | Type | Description |
-|---|---|---|
-| `defaultTheme` | `'light' \| 'dark' \| 'contrast'` | Uncontrolled initial mode. Ignored once `theme` is passed. Default `'light'`. |
-| `theme` | `'light' \| 'dark' \| 'contrast'` | Controlled mode — pass this and `onThemeChange` to own theme state yourself. |
-| `onThemeChange` | `(theme: ThemeMode) => void` | Called on every mode change, controlled or uncontrolled. |
-| `themeOverride` | `ThemeOverride` | Runtime overrides for a subset of the color contract (see below). |
+With no props the provider is uncontrolled and follows the operating system: its preference is `system`, which resolves to `light` or `dark` through `prefers-color-scheme` and keeps following it while the page is open. `data-theme` only ever receives `light`, `dark` or `contrast`.
 
-Read and change the current theme from anywhere beneath `ThemeProvider` with the `useTheme()` hook:
+<PropsTable component="ThemeProvider" />
+
+### Uncontrolled: stored choice, default, `system`
+
+An uncontrolled provider resolves its preference in this order: a valid stored value, otherwise `defaultTheme` (default `'system'`). A stored value is valid only when it is exactly `light`, `dark`, `contrast` or `system`; anything else counts as nothing stored and is never rewritten, deleted or exposed through `useTheme()`.
+
+- **Persistence.** The provider writes storage only when you call `setTheme` (a user action), and it writes the preference, so choosing `system` stores `system`. It never writes on mount, when the OS changes, or when another tab writes.
+- **Cross-tab.** Providers listen to the `storage` event for their key, so a choice made in one tab is applied in the others. Providers in the same tab that share a `storageKey` stay in sync too; providers with different keys are independent.
+- **Unavailable storage.** Every storage access is guarded. In private mode, with storage blocked or full, nothing throws or logs, and `setTheme` keeps working for the session through an in-memory value.
+- **Server and hydration.** The server renders `defaultTheme` (`system` renders as `light`). The pre-paint script then corrects `data-theme` before hydration, hydration matches the server, and one re-render applies the real value.
+
+Try it: this box is an uncontrolled `ThemeProvider` with its own `storageKey` (`panux-ui-theme-demo`), so it is independent of this site's theme switcher and remembers its choice across reloads.
+
+<ThemeProviderUncontrolledExample />
+
+### Controlled
+
+Pass `theme` (and `onThemeChange`) to own the state yourself. A controlled provider never writes storage: `onThemeChange` receives the chosen preference, including `system`, and you decide what to do with it. Use a controlled `theme` for a section that must stay on a fixed mode regardless of the stored choice:
+
+```tsx
+<ThemeProvider theme="dark">
+  <Preview />
+</ThemeProvider>
+```
+
+A controlled provider reads `storageKey` only when you pass a non-empty value. That is a hint so the pre-paint script can match a stored choice before hydration; after hydration the provider always ends on your `theme` value. Set `defaultTheme` to what your server renders when nothing is stored, because it is the script's fallback until hydration. An empty `storageKey` means the default key on an uncontrolled provider and no key at all on a controlled one.
+
+```tsx
+<ThemeProvider theme={theme} storageKey="my-app-theme" onThemeChange={setTheme}>
+  <App />
+</ThemeProvider>
+```
+
+### `useTheme()`
 
 ```tsx
 import { useTheme } from '@panux-ui/react';
 
 function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  return <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{theme}</button>;
+  const { theme, resolvedTheme, systemTheme, setTheme } = useTheme();
+  return (
+    <button onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>
+      {theme} (applied: {resolvedTheme}, OS: {systemTheme})
+    </button>
+  );
 }
 ```
+
+`theme` is the preference (`light | dark | contrast | system`), `resolvedTheme` is the mode actually applied and always equals `data-theme`, and `systemTheme` is the OS colour scheme (`light` where it cannot be asked, such as on the server).
 
 ## `data-theme` and no-FOUC
 
 `ThemeProvider` renders a `<div className="panux-ui-theme" data-theme={mode}>` — every semantic color token is defined per `data-theme` value in `@panux-ui/tokens`' `colorVars.css.ts`, so switching `data-theme` re-themes every component beneath it instantly, no re-render or JS recomputation required.
 
-`ThemeProvider` also renders a small, static inline script (`ThemeScript`) as its first child. It runs synchronously before paint and corrects `data-theme` from `localStorage`/`prefers-color-scheme` on the client — this is what prevents a flash of the server-guessed default theme on reload. `ThemeScript` is a plain function component with no hooks, but it ships inside the same `"use client"` bundle as `ThemeProvider`, so importing it into a Server Component yields a client reference; its output is still a static inline script.
+`ThemeProvider` also renders a small, static inline script (`ThemeScript`) as its first child. It runs synchronously before paint and sets `data-theme` on that provider's root from the stored value, `defaultTheme` and `prefers-color-scheme`, which is what prevents a flash of the server-guessed default theme on reload. Its source never changes: the storage key and default are passed as escaped attributes (`data-storage-key`, `data-default-theme`), validated against the same four values as the runtime, and never interpolated into the script. A controlled provider renders it only when you pass a non-empty `storageKey` or `theme="system"`. `ThemeScript` is a plain function component with no hooks, but it ships inside the same `"use client"` bundle as `ThemeProvider`, so importing it into a Server Component yields a client reference; its output is still a static inline script.
+
+<PropsTable component="ThemeScript" />
+
+### Content Security Policy
+
+With a strict CSP, give the provider a nonce, or allow the script's one stable hash. The hash is the same for every provider and every prop value, because the source is constant:
+
+```tsx
+<ThemeProvider nonce={nonce}>
+  <App />
+</ThemeProvider>
+```
+
+```text
+script-src 'sha256-ONHgQYzsDPUvjzGnLRZZggisz/2XCrG680E83uIv3kU='
+```
+
+The hash changes only when the library's script source changes, and a test in this repository fails if this page's hash drifts from the source (including a check against the built output).
+
+In the App Router prefer the hash: a nonce passed from a Server Component is serialized into the page's RSC payload. With `require-trusted-types-for` enforced in a client-only app, React sets `innerHTML` on the script element, so pass a default Trusted Types policy or render `ThemeProvider` from SSR.
 
 ## The token contract
 
@@ -77,7 +131,7 @@ For a one-off custom theme without forking the whole token set, pass `themeOverr
 
 | Mode | `data-theme` | Use |
 |---|---|---|
-| Light | `light` | Default. |
+| Light | `light` | What `system` resolves to when the OS prefers light (or cannot be asked); also a valid explicit choice. |
 | Dark | `dark` | Inverted surface/foreground scale, contrast-checked per token pairing. |
 | Contrast | `contrast` | Higher-contrast variant of light, for WCAG AAA-leaning needs; also respected by the `forced-colors: active` media query components fall back to under Windows High Contrast Mode. |
 

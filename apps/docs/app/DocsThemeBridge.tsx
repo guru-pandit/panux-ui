@@ -6,44 +6,54 @@ import type { ThemeMode } from '@panux-ui/tokens';
 // the same module instance Fumadocs' `RootProvider` renders, so the context
 // is shared. A second copy would see no provider.
 import { useTheme } from 'fumadocs-ui/provider/base';
-import type { ReactNode } from 'react';
-import { THEME_MODES } from './docsTheme';
+import { useEffect, type ReactNode } from 'react';
+import { THEME_MODES, THEME_STORAGE_KEY } from './docsTheme';
 
 function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === 'string' && (THEME_MODES as readonly string[]).includes(value);
 }
 
+/** The four values `next-themes` may legitimately hold for this site's config. */
+function isKnownChoice(value: string): boolean {
+  return value === 'system' || isThemeMode(value);
+}
+
 /**
  * Renders Panux's `ThemeProvider` always CONTROLLED from `next-themes`, so
  * one stored mode drives both Fumadocs' chrome (class on `<html>`) and every
- * `--panux-*` token (`data-theme` on the `ThemeProvider` root).
+ * `--panux-*` token (`data-theme` on the `ThemeProvider` root). `next-themes`
+ * is the single writer of the shared storage key: a controlled
+ * `ThemeProvider` never writes storage.
  *
  * Resolution: `resolvedTheme` when it is a valid Panux mode, otherwise the
  * OS preference (`systemTheme`), otherwise `'light'` (the server render,
- * where `next-themes` knows nothing yet; also a client render whose stored
- * value is not a Panux mode). A tampered stored value is therefore not
- * "corrected" by `next-themes`: it stays on `<html>` as a class, so the chrome
- * falls back to Fumadocs' light palette for that one load while the previews
- * follow the OS; `ThemeProvider`'s persistence effect then overwrites the key
- * with the resolved mode, so a reload agrees again (observed in the R1
- * `/e2e-qa`, recorded in PROGRESS.md). There is deliberately no
- * "mounted" gate: `ThemeProvider` persists its resolved theme to
- * `localStorage` from an effect, and a first render pinned to a placeholder
- * would let that effect write `'light'` over the user's stored choice before
- * the real value arrived. The `data-theme` attribute the server renders is
- * corrected before paint by the inline `ThemeScript`; `ThemeProvider`'s root
- * carries `suppressHydrationWarning` for exactly that difference.
+ * where `next-themes` knows nothing yet). `storageKey` is passed so the
+ * provider's pre-paint script reads the same shared key as `next-themes`' own
+ * script and paints the stored choice before hydration; the post-hydration
+ * reconcile then aligns `data-theme` with the controlled value.
+ *
+ * A tampered stored value (not one of the three modes or `system`) is
+ * repaired: the effect below asks `next-themes` for `'system'`, which writes
+ * it back, so the fix never makes the bad value permanent. Until that effect
+ * runs, `next-themes` has already applied the tampered value to `<html>` as a
+ * class, so the chrome shows Fumadocs' light palette for that one load while
+ * the previews follow the OS; that single-load flash comes from `next-themes`'
+ * own pre-paint script and is a known upstream residual (PROGRESS.md).
  */
 export function DocsThemeBridge({ children }: { children: ReactNode }) {
-  const { resolvedTheme, systemTheme, setTheme } = useTheme();
+  const { theme: chosen, resolvedTheme, systemTheme, setTheme } = useTheme();
   const theme: ThemeMode = isThemeMode(resolvedTheme)
     ? resolvedTheme
     : isThemeMode(systemTheme)
       ? systemTheme
       : 'light';
 
+  useEffect(() => {
+    if (typeof chosen === 'string' && !isKnownChoice(chosen)) setTheme('system');
+  }, [chosen, setTheme]);
+
   return (
-    <ThemeProvider theme={theme} onThemeChange={setTheme}>
+    <ThemeProvider theme={theme} storageKey={THEME_STORAGE_KEY} onThemeChange={setTheme}>
       {children}
     </ThemeProvider>
   );

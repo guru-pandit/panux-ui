@@ -1,5 +1,5 @@
 import { useTheme as usePanuxTheme } from '@panux-ui/react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RootProvider } from 'fumadocs-ui/provider/next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,16 +78,43 @@ describe('docs theme wiring (real RootProvider + DocsThemeBridge + ThemeSwitcher
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('contrast');
   });
 
-  it('boots from the stored choice and never overwrites it with a placeholder', async () => {
+  it('boots from the stored choice and Panux writes nothing at all', async () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
     const setItem = vi.spyOn(Storage.prototype, 'setItem');
     render(<Tree />);
     expect(screen.getByTestId('mode')).toHaveTextContent('dark');
     expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
     expect(document.querySelector('.panux-ui-theme')).toHaveAttribute('data-theme', 'dark');
+    // INTENTIONAL INVERSION of the earlier assertion that every write of the
+    // key was 'dark': ThemeProvider (controlled here) no longer persists from
+    // a mount effect, and next-themes does not write on mount either.
     const themeWrites = setItem.mock.calls.filter(([key]) => key === THEME_STORAGE_KEY).map(([, v]) => v);
-    expect(themeWrites.every((value) => value === 'dark')).toBe(true);
+    expect(themeWrites).toEqual([]);
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
     setItem.mockRestore();
+  });
+
+  it('a stored "system" survives mount and follows the OS (F7)', () => {
+    stubMatchMedia(true);
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'system');
+    render(<Tree />);
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
+    expect(screen.getByTestId('mode')).toHaveTextContent('dark');
+    expect(document.documentElement).toHaveClass('dark');
+    expect(document.querySelector('.panux-ui-theme')).toHaveAttribute('data-theme', 'dark');
+  });
+
+  it('a tampered stored value ends as "system" with the chrome and the previews agreeing', async () => {
+    stubMatchMedia(true);
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'banana');
+    render(<Tree />);
+    await waitFor(() => expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system'));
+    expect(document.documentElement).toHaveClass('dark');
+    // next-themes only removes classes from its configured `themes` list, so the
+    // tampered class it applied first stays on <html> until reload; it is inert
+    // (no Fumadocs rule targets it), and what matters is that `dark` is there.
+    expect(document.querySelector('.panux-ui-theme')).toHaveAttribute('data-theme', 'dark');
+    expect(screen.getByTestId('mode')).toHaveTextContent('dark');
   });
 
   it('with nothing stored it follows the OS preference (dark)', async () => {

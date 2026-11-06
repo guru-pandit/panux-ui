@@ -28,8 +28,8 @@ export const metadata: Metadata = {
  * One theme, two consumers. `next-themes` (active through Fumadocs'
  * `RootProvider`) is the single source of truth: it stores the mode under
  * `panux-ui-theme` and puts it on `<html>` as a class (`light | dark |
- * contrast`) for Fumadocs' chrome. `DocsThemeBridge` then drives
- * `@panux-ui/react`'s `ThemeProvider` controlled from it, so the `--panux-*`
+ * contrast`) for Fumadocs' chrome, and is the only writer of that key. `DocsThemeBridge` then drives
+ * `@panux-ui/react`'s `ThemeProvider` controlled from it (a controlled provider writes nothing), so the `--panux-*`
  * tokens every example reads follow the same value. Both inline pre-paint
  * scripts read that one key with the same OS-preference fallback for valid,
  * missing and `system` values (`docsTheme.ts` records where they differ). See docs/adr/0001-styling-engine-and-rsc-strategy.md §2.

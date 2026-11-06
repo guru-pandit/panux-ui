@@ -1,0 +1,41 @@
+/*
+ * Backing stylesheet for `ThemeProviderUncontrolledExample` (ThemingDemos.tsx).
+ * The nested ThemeProvider root is a real themed surface: it paints its own
+ * canvas and foreground from the tokens so the three modes (and `system`) are
+ * visible inside the surrounding docs page, which may be in a different mode.
+ */
+.surface {
+  width: 100%;
+  padding: var(--panux-space-4);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+  background-color: var(--panux-bg-canvas);
+  color: var(--panux-fg-default);
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--panux-space-2) var(--panux-space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  margin-block-end: var(--panux-space-2);
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--panux-space-2);
+  cursor: pointer;
+}
+
+.status {
+  margin-block: var(--panux-space-3) 0;
+  color: var(--panux-fg-muted);
+}

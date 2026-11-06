@@ -25,14 +25,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <ThemeProvider defaultTheme="light">{children}</ThemeProvider>
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );
 }
 ```
 
-`ThemeProvider` also renders a small inline `ThemeScript` internally, so the correct theme (from `localStorage` or `prefers-color-scheme`) is applied before first paint — no flash of the wrong theme on reload. See the [Theming](/docs/theming) tab for `data-theme`, controlled theme state, and runtime token overrides.
+`ThemeProvider` also renders a small inline `ThemeScript` internally, so the stored choice (or, with nothing stored, the operating system's colour scheme) is applied before first paint, with no flash of the wrong theme on reload. The choice is saved only when the user changes it. See the [Theming](/docs/theming) tab for `data-theme`, controlled theme state, and runtime token overrides.
 
 ## Render your first component
 

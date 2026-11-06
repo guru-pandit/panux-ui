@@ -350,3 +350,26 @@ describe('generate-props-tables.mjs — initializer shapes (quoting heuristic)',
     assert.equal(p.tagged.defaultValue, `'Close dialog'`);
   });
 });
+
+describe('generate-props-tables.mjs — extendsDomProps is derived per component', () => {
+  const noDomSource = [
+    `/** A component that declares only its own props and spreads nothing. */`,
+    `export interface BareProps {`,
+    `  /** The label. */`,
+    `  label?: string;`,
+    `}`,
+    `export function Bare({ label }: BareProps) {`,
+    `  return <script data-label={label} />;`,
+    `}`,
+    ``,
+  ].join('\n');
+
+  it('is true for a component that inherits DOM props and false for one that does not', () => {
+    const { scriptPath, outputPath } = makeFixture({ Widget: widgetSource, Bare: noDomSource });
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `stderr: ${result.stderr}`);
+    const table = JSON.parse(readFileSync(outputPath, 'utf8'));
+    assert.equal(table.Widget.extendsDomProps, true);
+    assert.equal(table.Bare.extendsDomProps, false);
+  });
+});
