@@ -1,0 +1,8 @@
+---
+'@panux-ui/tokens': minor
+'@panux-ui/react': minor
+---
+
+Additive-only token contract change (nothing renamed or revalued). `@panux-ui/tokens` adds `staticVars.control.height.{sm,md,lg}` (`--panux-control-height-*`, `max(24px, 1.5rem, base * density)` with bases `2rem`, `2.5rem` and `3rem`), `staticVars.target.min` (`--panux-target-min`, `max(24px, 1.5rem)`, and `max(44px, 2.75rem)` under `@media (pointer: coarse)`), `staticVars.size.container.{sm,md,lg,xl}` (`--panux-size-container-*`), the `densityVars` contract (`--panux-density`, not declared on the theme class), the TS-only `primitiveScale.breakpoint` and `primitiveScale.controlHeight`/`targetSize`/`density`, and an exported `media` map of `min-width` query strings (breakpoints are not CSS variables because `var()` is invalid in `@media` and `@container` conditions).
+
+`ThemeProvider` gains `density?: ThemeDensity` (`'compact' | 'comfortable' | 'spacious'`: 0.875x, 1x and 1.125x of the control heights; the CSS px floor `max(24px, 1.5rem, ...)` keeps a control at 24 CSS px or more even under a sub-16px root font size, and the rem term lets it grow with a larger one) and renders `data-density` only for one of those three names, after the `rest` spread so it cannot be overridden; an unset nested provider inherits the outer density, and any other value renders no attribute and warns once in development. The `ThemeDensity` type is exported from `@panux-ui/react`. It is not persisted and not part of `useTheme()`; `ThemeScript` is unchanged. `Container` now reads `--panux-size-container-*` for its max-widths (same pixel values, no visual change inside a `ThemeProvider`; outside a `.panux-ui-theme` ancestor the variable is undefined, so its `max-width` computes to `none`).

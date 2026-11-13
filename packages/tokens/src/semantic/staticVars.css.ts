@@ -6,6 +6,7 @@ import {
 } from '@vanilla-extract/css';
 import {
   borderWidth,
+  breakpoint,
   controlHeight,
   density,
   duration,
@@ -78,6 +79,9 @@ const scaledHeight = (base: string) =>
  * same split as `measure` above — a border/underline width is geometry, not
  * a font property. See `primitives/scale.ts`'s comment on `borderWidth` for
  * why it was added and which consumers read it.
+ *
+ * `size.container` holds layout widths (a container's `max-width`); it is not
+ * `font.size`, which is the type scale.
  */
 export const staticVars = createGlobalTheme('.panux-ui-theme', {
   space,
@@ -105,6 +109,8 @@ export const staticVars = createGlobalTheme('.panux-ui-theme', {
     },
   },
   target: { min: targetSize.min },
+  // Equal to the breakpoints by decision (OQ6); a copy so the two may diverge later.
+  size: { container: { ...breakpoint } },
 });
 
 // prefers-reduced-motion: every duration collapses to near-instant so

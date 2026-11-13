@@ -18,7 +18,7 @@ import { Container } from '@panux-ui/react';
 
 ### Sizes
 
-Use the `size` prop to change the max-width breakpoint.
+Use the `size` prop to change the max-width: `sm`, `md`, `lg` and `xl` read the container sizes listed under [Breakpoints](/docs/theming#breakpoints), and `full` sets no limit.
 
 <ContainerSizesExample />
 
@@ -66,10 +66,10 @@ export const containerRecipe = recipe({
   },
   variants: {
     size: {
-      sm: { maxWidth: '640px' },
-      md: { maxWidth: '768px' },
-      lg: { maxWidth: '1024px' },
-      xl: { maxWidth: '1280px' },
+      sm: { maxWidth: staticVars.size.container.sm },
+      md: { maxWidth: staticVars.size.container.md },
+      lg: { maxWidth: staticVars.size.container.lg },
+      xl: { maxWidth: staticVars.size.container.xl },
       full: { maxWidth: 'none' },
     },
     // New axis — independent of size.
@@ -95,7 +95,7 @@ export const containerRecipe = recipe({
 
 ### Adding a new size
 
-Add a step to `variants.size` with its own `maxWidth`:
+Add a step to `variants.size` with its own `maxWidth` (the four built-in steps read `staticVars.size.container.*`; a step beyond them has no token, so it takes a literal value):
 
 ```ts
 // Container.css.ts
@@ -151,6 +151,9 @@ defaultVariants: {
 | Token | Used for |
 |---|---|
 | `--panux-space-4` | Inline (left/right) gutter padding |
+| `--panux-size-container-sm`, `-md`, `-lg`, `-xl` | The `max-width` of each `size` (`full` is `none`) |
+
+These variables are declared on `.panux-ui-theme` (the `ThemeProvider` root). Outside a theme root they are undefined and `max-width` computes to `none`, the same dependency as the gutter padding; there is no literal fallback.
 
 ## Keyboard Interactions
 

@@ -215,3 +215,15 @@ export const density = {
   comfortable: '1',
   spacious: '1.125',
 };
+
+// Breakpoints are TS-only: deliberately NOT emitted as CSS variables, because
+// `var()` is invalid inside `@media` / `@container` conditions, so a variable
+// could never be consumed where a breakpoint is used. Author queries with the
+// `media` map (../media.ts). `staticVars.size.container.*` reuses these values
+// as widths, where a variable is valid.
+export const breakpoint = {
+  sm: '640px',
+  md: '768px',
+  lg: '1024px',
+  xl: '1280px',
+};

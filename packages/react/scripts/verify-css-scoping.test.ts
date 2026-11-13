@@ -3666,6 +3666,45 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     expect(js).not.toContain('theme-provider');
   });
 
+  // FD0 M1b (audit P8) — Container reads the container-size tokens instead of
+  // literal px. Mutation-tested: putting `maxWidth: '640px'` back into
+  // Container.css.ts's `sm` step turns this red. Outside `.panux-ui-theme` the
+  // variable is undefined and `max-width` computes to `none` (the same
+  // dependency as the `space.4` padding; no literal fallback, by design).
+  it("Container's built CSS reads var(--panux-size-container-*) for sm/md/lg/xl max-width and carries none of the breakpoint px literals", () => {
+    const css = readFileSync(join(outDir, 'container.css'), 'utf-8');
+    for (const size of ['sm', 'md', 'lg', 'xl']) {
+      const rule = new RegExp(
+        String.raw`panux-size-${size}-[a-zA-Z0-9_-]*\s*\{[^}]*max-width:\s*var\(--panux-size-container-${size}\)`,
+        's',
+      );
+      expect(css, `size="${size}" max-width`).toMatch(rule);
+    }
+    expect(css).toMatch(/max-width:\s*none/);
+    for (const literal of ['640px', '768px', '1024px', '1280px']) {
+      expect(css, `literal ${literal}`).not.toContain(literal);
+    }
+  });
+
+  // FD0 M1b review gap — the guard above proves each of sm/md/lg/xl reads ITS
+  // OWN token and that `max-width: none` exists somewhere. This one binds the
+  // `full` class to `none` (it must not read a size token) and pins that every
+  // size class carries exactly one declaration, so a `full` re-pointed at
+  // `--panux-size-container-xl`, or a size also reading a neighbour's token,
+  // cannot slip through.
+  it("Container's built CSS: the full class is max-width none and every size class declares exactly one max-width", () => {
+    const css = readFileSync(join(outDir, 'container.css'), 'utf-8');
+    const body = (size: string) => {
+      const m = new RegExp(String.raw`\.panux-size-${size}-[a-zA-Z0-9_-]*\s*\{([^}]*)\}`).exec(css);
+      expect(m, `no rule for size="${size}"`).not.toBeNull();
+      return m![1]!;
+    };
+    expect(body('full').replace(/\s+/g, '')).toBe('max-width:none;');
+    for (const size of ['sm', 'md', 'lg', 'xl']) {
+      expect(body(size).replace(/\s+/g, ''), size).toBe(`max-width:var(--panux-size-container-${size});`);
+    }
+  });
+
   // R6 — real-build budget completeness, inside this file's existing private
   // build (no third tsup build). Every .js/.css this ESM-only build emits must
   // have an entry in size-budgets.json and every .js/.css budget must name an

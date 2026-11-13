@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colorVars, densityVars, primitiveScale, staticVars, themeClassName } from './index';
+import { colorVars, densityVars, media, primitiveScale, staticVars, themeClassName } from './index';
 
 describe('@panux-ui/tokens', () => {
   it('exposes a color contract of CSS var references', () => {
@@ -130,7 +130,8 @@ describe('@panux-ui/tokens', () => {
   });
 });
 
-// --- FD0 M1b — control height / target / density tokens. Additive only: the pins above stay untouched. ---
+// --- FD0 M1b — control height / target / density / container tokens and the
+// TS-only breakpoint scale. Additive only: the pins above stay untouched. ---
 describe('@panux-ui/tokens — FD0 M1b additions', () => {
   it('emits control.height.* as exactly --panux-control-height-sm|md|lg (nested keys, not the lowercased --panux-controlheight-*)', () => {
     expect(staticVars.control.height.sm).toBe('var(--panux-control-height-sm)');
@@ -141,6 +142,13 @@ describe('@panux-ui/tokens — FD0 M1b additions', () => {
 
   it('emits target.min as exactly --panux-target-min', () => {
     expect(staticVars.target.min).toBe('var(--panux-target-min)');
+  });
+
+  it('emits size.container.* as exactly --panux-size-container-sm|md|lg|xl (not nested under font)', () => {
+    expect(staticVars.size.container.sm).toBe('var(--panux-size-container-sm)');
+    expect(staticVars.size.container.md).toBe('var(--panux-size-container-md)');
+    expect(staticVars.size.container.lg).toBe('var(--panux-size-container-lg)');
+    expect(staticVars.size.container.xl).toBe('var(--panux-size-container-xl)');
   });
 
   it('exposes --panux-density only through densityVars (a separate contract, not part of staticVars)', () => {
@@ -166,12 +174,30 @@ describe('@panux-ui/tokens — FD0 M1b additions', () => {
     });
   });
 
+  it('pins the breakpoint primitive and the media map, and emits no breakpoint CSS variable', () => {
+    expect(primitiveScale.breakpoint).toEqual({
+      sm: '640px',
+      md: '768px',
+      lg: '1024px',
+      xl: '1280px',
+    });
+    expect(media).toEqual({
+      sm: '(min-width: 640px)',
+      md: '(min-width: 768px)',
+      lg: '(min-width: 1024px)',
+      xl: '(min-width: 1280px)',
+    });
+    expect((staticVars as Record<string, unknown>).breakpoint).toBeUndefined();
+    expect(JSON.stringify(staticVars)).not.toContain('breakpoint');
+  });
+
   it('adds the new names to the staticVars walk and to no colorVars name (uniqueness)', () => {
     const names = [
       '--panux-control-height-sm',
       '--panux-control-height-md',
       '--panux-control-height-lg',
       '--panux-target-min',
+      '--panux-size-container-sm',
     ];
     const walk = (value: unknown, out: string[] = []): string[] => {
       if (typeof value === 'string') {
