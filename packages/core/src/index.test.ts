@@ -4,8 +4,11 @@ import { describe, expect, it } from 'vitest';
 import pkg from '../package.json';
 import {
   announce,
+  getLayers,
   invariant,
+  isTopLayer,
   Portal,
+  pushLayer,
   Slot,
   useAction,
   useControllableState,
@@ -23,6 +26,9 @@ describe('@panux-ui/core barrel', () => {
     expect(typeof Portal).toBe('function');
     expect(typeof VisuallyHidden).toBe('object'); // forwardRef component
     expect(typeof announce).toBe('function');
+    expect(typeof pushLayer).toBe('function');
+    expect(typeof isTopLayer).toBe('function');
+    expect(typeof getLayers).toBe('function');
     expect(typeof useAction).toBe('function');
     expect(typeof useControllableState).toBe('function');
     expect(typeof useDismissable).toBe('function');

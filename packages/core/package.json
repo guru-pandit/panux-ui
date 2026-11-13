@@ -34,6 +34,11 @@
       "import": "./dist/visually-hidden.js",
       "require": "./dist/visually-hidden.cjs"
     },
+    "./layer-stack": {
+      "types": "./dist/layer-stack.d.ts",
+      "import": "./dist/layer-stack.js",
+      "require": "./dist/layer-stack.cjs"
+    },
     "./use-action": {
       "types": "./dist/use-action.d.ts",
       "import": "./dist/use-action.js",

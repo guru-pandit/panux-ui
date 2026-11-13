@@ -15,6 +15,9 @@ export {
 export { announce } from './announce/announce';
 export type { AnnounceOptions } from './announce/announce';
 
+export { getLayers, isTopLayer, pushLayer } from './layerStack/layerStack';
+export type { Layer } from './layerStack/layerStack';
+
 export { useAction } from './useAction/useAction';
 export type {
   ActionResult,

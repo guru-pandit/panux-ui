@@ -49,7 +49,7 @@ const entries = ['index', ...subpaths];
 
 /** Entries whose single source file declares "use client" (they use state, effects or refs-to-DOM). */
 const CLIENT_ENTRIES = ['portal', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap'];
-const SERVER_SAFE_ENTRIES = ['announce', 'slot', 'visually-hidden', 'use-merged-refs', 'warn', 'index'];
+const SERVER_SAFE_ENTRIES = ['announce', 'layer-stack', 'slot', 'visually-hidden', 'use-merged-refs', 'warn', 'index'];
 
 function read(name: string, format: 'esm' | 'cjs'): string {
   return readFileSync(join(outDir, `${name}.${format === 'esm' ? 'js' : 'cjs'}`), 'utf8');
@@ -168,6 +168,13 @@ describe('@panux-ui/core real build output (G2)', () => {
       const code = read('slot', format);
       expect(siblingImports(code, format)).toContain('warn');
       expect(code).not.toMatch(/new Set\(/);
+    });
+
+    it('use-dismissable imports ./layer-stack instead of inlining it (one stack)', () => {
+      const code = read('use-dismissable', format);
+      expect(siblingImports(code, format)).toContain('layer-stack');
+      expect(code).not.toContain('@panux-ui/core/layer-stack@1');
+      expect(code).not.toMatch(/addEventListener/);
     });
 
     it('the barrel is re-exports only: it imports every sibling entry and inlines no primitive', () => {

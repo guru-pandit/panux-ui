@@ -1,0 +1,7 @@
+---
+'@panux-ui/core': minor
+---
+
+Add a shared layer stack at `@panux-ui/core/layer-stack` (`pushLayer`, `isTopLayer`, `getLayers`; also exported from the barrel), an advanced, server-safe module with no React import. Its state lives on `globalThis` under a versioned key, so the ESM and CJS builds share one stack and one set of document listeners.
+
+`useDismissable` now registers a layer on that stack. This is a behaviour change: Escape closes only the top layer (and is ignored while an IME is composing or when the key event was already default-prevented), a press outside closes layers from the top down until it reaches the layer that contains the press (or only the top layer if none does), and focus moving outside the top layer now dismisses it. A touch press is judged on its `click` so a scroll does not dismiss; a key press, a `pointercancel`, or a click on an element unrelated to the pressed one (neither the same element nor an ancestor or descendant) drops the pending press, so a keyboard-generated click is never read as the tap. New options: `excludeRefs`, `onEscapeKeyDown` and `onPointerDownOutside` (each can `preventDefault()` to veto) and `dismissOnFocusOutside` (default `true`; pass `false` for the old behaviour). The `(ref, { enabled, onDismiss })` signature is unchanged. A nested layer enabled in the same commit as its parent is ordered below it, a documented limitation. Nothing in `@panux-ui/react` uses `useDismissable` yet.
