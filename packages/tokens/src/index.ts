@@ -8,6 +8,6 @@
 export * as primitiveColors from './primitives/colors';
 export * as primitiveScale from './primitives/scale';
 export { colorVars } from './semantic/colorVars.css';
-export { staticVars } from './semantic/staticVars.css';
+export { densityVars, staticVars } from './semantic/staticVars.css';
 export { themeClassName } from './themeClassName';
 export type { ColorContract, StaticContract, ThemeMode, ThemeOverride } from './contract';

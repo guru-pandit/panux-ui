@@ -23,6 +23,7 @@ import {
   subscribeOs,
   subscribePreference,
   writePreference,
+  type ThemeDensity,
   type ThemePreference,
 } from './themeStore';
 import { themeOverrideToStyle } from './themeOverrideToStyle';
@@ -72,6 +73,24 @@ export interface ThemeProviderProps extends ComponentPropsWithRef<'div'> {
   nonce?: string;
   /** Runtime token overrides, applied as inline CSS custom properties on the theme root. */
   themeOverride?: ThemeOverride;
+  /**
+   * Scales every `--panux-control-height-*` token inside this provider:
+   * `compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x, and a control
+   * never goes under 24 CSS px (`max(24px, 1.5rem, ...)`, the WCAG 2.2 AA
+   * minimum target size, even under a sub-16px root font size). Renders
+   * `data-density` on the root. Leave it unset to inherit the density of an enclosing provider
+   * (comfortable when there is none); no attribute is rendered then. A value
+   * outside the three names renders no attribute and warns once in development.
+   * It is not persisted and is not part of `useTheme()`.
+   */
+  density?: ThemeDensity;
+}
+
+const DENSITIES = ['compact', 'comfortable', 'spacious'] as const;
+
+/** The allowlist for the `density` prop at runtime (a JS caller, a cast, a stale value). */
+function isDensity(value: unknown): value is ThemeDensity {
+  return typeof value === 'string' && (DENSITIES as readonly string[]).includes(value);
 }
 
 const subscribeNever = () => () => {};
@@ -100,6 +119,7 @@ export function ThemeProvider({
   storageKey,
   nonce,
   themeOverride,
+  density,
   className,
   style,
   ref,
@@ -109,6 +129,13 @@ export function ThemeProvider({
   const defaultTheme: ThemePreference = isPreference(defaultThemeProp) ? defaultThemeProp : 'system';
   // Uncontrolled: '' means the default key, and the script gets this same key.
   const key = storageKey || DEFAULT_STORAGE_KEY;
+
+  if (process.env.NODE_ENV !== 'production' && density !== undefined && !isDensity(density)) {
+    warnOnce(
+      'ThemeProvider:density',
+      `ThemeProvider \`density\` must be one of ${DENSITIES.map((d) => `'${d}'`).join(', ')}; got ${JSON.stringify(density)}, so no \`data-density\` is rendered.`,
+    );
+  }
 
   const wasControlled = useRef(isControlled);
   if (process.env.NODE_ENV !== 'production' && wasControlled.current !== isControlled) {
@@ -189,6 +216,10 @@ export function ThemeProvider({
         // After the spread on purpose: `data-theme` must always equal `resolvedTheme`
         // (the `useTheme()` contract), so a consumer value cannot win.
         data-theme={resolvedTheme}
+        // Also after the spread so a consumer `data-density` cannot win; rendered
+        // only for an allowlisted value, so an unset nested provider inherits
+        // the outer density and a stray value never reaches the attribute.
+        data-density={isDensity(density) ? density : undefined}
         style={{ ...overrideStyle, ...style }}
         suppressHydrationWarning
       >

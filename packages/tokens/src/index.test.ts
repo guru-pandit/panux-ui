@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colorVars, primitiveScale, staticVars, themeClassName } from './index';
+import { colorVars, densityVars, primitiveScale, staticVars, themeClassName } from './index';
 
 describe('@panux-ui/tokens', () => {
   it('exposes a color contract of CSS var references', () => {
@@ -127,6 +127,65 @@ describe('@panux-ui/tokens', () => {
       normal: '1.5',
       relaxed: '1.7',
     });
+  });
+});
+
+// --- FD0 M1b — control height / target / density tokens. Additive only: the pins above stay untouched. ---
+describe('@panux-ui/tokens — FD0 M1b additions', () => {
+  it('emits control.height.* as exactly --panux-control-height-sm|md|lg (nested keys, not the lowercased --panux-controlheight-*)', () => {
+    expect(staticVars.control.height.sm).toBe('var(--panux-control-height-sm)');
+    expect(staticVars.control.height.md).toBe('var(--panux-control-height-md)');
+    expect(staticVars.control.height.lg).toBe('var(--panux-control-height-lg)');
+    expect((staticVars as Record<string, unknown>).controlHeight).toBeUndefined();
+  });
+
+  it('emits target.min as exactly --panux-target-min', () => {
+    expect(staticVars.target.min).toBe('var(--panux-target-min)');
+  });
+
+  it('exposes --panux-density only through densityVars (a separate contract, not part of staticVars)', () => {
+    expect(densityVars.density).toBe('var(--panux-density)');
+    expect(JSON.stringify(staticVars)).not.toContain('--panux-density');
+    expect((staticVars as Record<string, unknown>).density).toBeUndefined();
+  });
+
+  it('pins the control height, target size and density primitive values', () => {
+    expect(primitiveScale.controlHeight).toEqual({ sm: '2rem', md: '2.5rem', lg: '3rem' });
+    expect(primitiveScale.targetSize).toEqual({
+      minPx: '24px',
+      minRem: '1.5rem',
+      coarsePx: '44px',
+      coarseRem: '2.75rem',
+      min: 'max(24px, 1.5rem)',
+      coarse: 'max(44px, 2.75rem)',
+    });
+    expect(primitiveScale.density).toEqual({
+      compact: '0.875',
+      comfortable: '1',
+      spacious: '1.125',
+    });
+  });
+
+  it('adds the new names to the staticVars walk and to no colorVars name (uniqueness)', () => {
+    const names = [
+      '--panux-control-height-sm',
+      '--panux-control-height-md',
+      '--panux-control-height-lg',
+      '--panux-target-min',
+    ];
+    const walk = (value: unknown, out: string[] = []): string[] => {
+      if (typeof value === 'string') {
+        const m = /^var\((--[a-zA-Z0-9-]+)\)$/.exec(value);
+        if (m) out.push(m[1]!);
+      } else if (value && typeof value === 'object') {
+        for (const nested of Object.values(value)) walk(nested, out);
+      }
+      return out;
+    };
+    for (const name of names) {
+      expect(walk(staticVars)).toContain(name);
+      expect(walk(colorVars)).not.toContain(name);
+    }
   });
 });
 

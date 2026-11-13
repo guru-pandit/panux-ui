@@ -6,6 +6,7 @@ export const version = '0.0.0';
 export {
   ThemeProvider,
   useTheme,
+  type ThemeDensity,
   type ThemePreference,
   type ThemeProviderProps,
   ThemeScript,

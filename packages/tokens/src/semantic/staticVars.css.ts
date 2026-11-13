@@ -1,6 +1,13 @@
-import { createGlobalTheme, globalStyle } from '@vanilla-extract/css';
+import {
+  createGlobalTheme,
+  createGlobalThemeContract,
+  fallbackVar,
+  globalStyle,
+} from '@vanilla-extract/css';
 import {
   borderWidth,
+  controlHeight,
+  density,
   duration,
   durationReducedMotion,
   easing,
@@ -14,9 +21,36 @@ import {
   radii,
   shadows,
   space,
+  targetSize,
   underlineOffset,
   zIndex,
 } from '../primitives/scale';
+
+/**
+ * `--panux-density`, the unitless factor `ThemeProvider density` multiplies
+ * into the control heights. A SEPARATE global contract (name only), and
+ * deliberately NOT declared by the `.panux-ui-theme` block below: a nested
+ * provider that sets no `density` must inherit the outer one, which a
+ * declaration on the theme class would reset on every provider. Unset, every
+ * consumer falls back to `1` (comfortable).
+ *
+ * Set it only through `ThemeProvider density` or a `data-density` attribute.
+ * Hand-setting it is unsupported: it only has an effect on an element that
+ * also re-declares the control heights (a `var()` inside a custom property
+ * resolves where that property is declared), it has no upper bound, and a
+ * non-number value makes every `height: var(--panux-control-height-*)` invalid
+ * at computed-value time, so the height falls back to `auto`.
+ */
+export const densityVars = createGlobalThemeContract({ density: 'panux-density' });
+
+/**
+ * `max(24px, 1.5rem, base * density)`: density can never take a control under
+ * the 24px target floor (WCAG 2.2 AA 2.5.8). The px term is an exact minimum
+ * (it holds under a sub-16px root font size); the rem term lets the floor grow
+ * with the user's font size.
+ */
+const scaledHeight = (base: string) =>
+  `max(${targetSize.minPx}, ${targetSize.minRem}, calc(${base} * ${fallbackVar(densityVars.density, '1')}))`;
 
 /**
  * Mode-independent tokens (same in light/dark/contrast) — applied once to
@@ -63,6 +97,14 @@ export const staticVars = createGlobalTheme('.panux-ui-theme', {
   measure,
   focusRing,
   borderWidth,
+  control: {
+    height: {
+      sm: scaledHeight(controlHeight.sm),
+      md: scaledHeight(controlHeight.md),
+      lg: scaledHeight(controlHeight.lg),
+    },
+  },
+  target: { min: targetSize.min },
 });
 
 // prefers-reduced-motion: every duration collapses to near-instant so
@@ -79,3 +121,32 @@ globalStyle('.panux-ui-theme', {
     },
   },
 });
+
+// Minimum pointer target: 44px on coarse pointers. A `[data-density]` rule
+// below never re-declares `target.min` (it does not depend on density), so
+// this rule stays effective inside every density.
+globalStyle('.panux-ui-theme', {
+  '@media': {
+    '(pointer: coarse)': {
+      vars: {
+        [staticVars.target.min]: targetSize.coarse,
+      },
+    },
+  },
+});
+
+// Density. A `var()` inside a custom property resolves where that property is
+// DECLARED, so the control heights must be re-declared on the very element
+// that sets `--panux-density`; setting the factor alone on a descendant would
+// change nothing. Scoped to the theme root (never global): the root itself
+// (`ThemeProvider density`) or any descendant carrying `data-density`.
+for (const [name, factor] of Object.entries(density)) {
+  globalStyle(`.panux-ui-theme[data-density="${name}"], .panux-ui-theme [data-density="${name}"]`, {
+    vars: {
+      [densityVars.density]: factor,
+      [staticVars.control.height.sm]: scaledHeight(controlHeight.sm),
+      [staticVars.control.height.md]: scaledHeight(controlHeight.md),
+      [staticVars.control.height.lg]: scaledHeight(controlHeight.lg),
+    },
+  });
+}

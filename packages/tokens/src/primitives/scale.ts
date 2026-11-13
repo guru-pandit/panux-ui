@@ -174,3 +174,44 @@ export const focusRing = {
   width: '2px',
   offset: '2px',
 };
+
+// --- FD0 M1b (additive only; see .claude/context/architecture.md §Design Token System) ---
+
+// Base control heights (rem). Components read the *semantic*
+// `staticVars.control.height.*`, which is `max(24px, 1.5rem, base * density)`;
+// these are only the bases. Nested under `control.height` in staticVars (not a
+// camelCase `controlHeight` key) because the identifier function lowercases a
+// debugId and would emit `--panux-controlheight-md`.
+export const controlHeight = {
+  sm: '2rem',
+  md: '2.5rem',
+  lg: '3rem',
+};
+
+// Pointer-target sizes. The floor is `max(<px>, <rem>)`: the px term is the
+// exact WCAG 2.2 AA 2.5.8 minimum (24px) and holds even when the root font
+// size is below 16px (e.g. `html { font-size: 62.5% }`, where 1.5rem is only
+// 15px); the rem term makes it grow with a larger user font size. `min` is the
+// floor; `coarse` (44px floor, same shape) is what `target.min` becomes under
+// `@media (pointer: coarse)`. The px/rem parts are exported so no literal is
+// repeated where the control-height floor is built.
+const minPx = '24px';
+const minRem = '1.5rem';
+const coarsePx = '44px';
+const coarseRem = '2.75rem';
+export const targetSize = {
+  minPx,
+  minRem,
+  coarsePx,
+  coarseRem,
+  min: `max(${minPx}, ${minRem})`,
+  coarse: `max(${coarsePx}, ${coarseRem})`,
+};
+
+// Unitless factors multiplied into the control heights through
+// `--panux-density`. `comfortable` is the default (1).
+export const density = {
+  compact: '0.875',
+  comfortable: '1',
+  spacious: '1.125',
+};

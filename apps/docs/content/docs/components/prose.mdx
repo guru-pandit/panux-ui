@@ -138,7 +138,7 @@ The public unions in `Prose.tsx` (`size`, `measure`, `as`) are hand-declared, no
 
 ### Adding a new variant
 
-`Prose` has no `variant` axis, so the closest equivalent is a sibling axis. This `density` axis tightens the rhythm without touching the type scale. A new axis is a new key under `variants`, with an explicit `default` step and an entry in `defaultVariants`:
+`Prose` has no `variant` axis, so the closest equivalent is a sibling axis. This `rhythm` axis tightens the rhythm without touching the type scale. A new axis is a new key under `variants`, with an explicit `default` step and an entry in `defaultVariants`:
 
 ```ts
 // Prose.css.ts
@@ -148,7 +148,7 @@ export const proseRecipe = recipe({
   },
   variants: {
     // ...existing size and measure axes
-    density: {
+    rhythm: {
       default: {},
       compact: {
         vars: {
@@ -162,7 +162,7 @@ export const proseRecipe = recipe({
   defaultVariants: {
     size: 'md',
     measure: 'default',
-    density: 'default',
+    rhythm: 'default',
   },
 });
 ```
@@ -171,16 +171,16 @@ Then declare the prop and pass it to the recipe by hand:
 
 ```tsx
 // Prose.tsx
-density?: 'default' | 'compact';
+rhythm?: 'default' | 'compact';
 
 // in the component body
-{ asChild, as: As = 'div', size, measure, density, className, ...props }
-const recipeClassName = proseRecipe({ size, measure, density });
+{ asChild, as: As = 'div', size, measure, rhythm, className, ...props }
+const recipeClassName = proseRecipe({ size, measure, rhythm });
 ```
 
 ```tsx
-{/* Illustrative: `density` is not a shipped Prose prop today. */}
-<Prose density="compact">
+{/* Illustrative: `rhythm` is not a shipped Prose prop today. */}
+<Prose rhythm="compact">
   <h2>A tighter rhythm</h2>
   <p>Content.</p>
 </Prose>

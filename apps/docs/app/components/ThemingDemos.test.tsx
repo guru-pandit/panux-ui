@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ThemeProviderUncontrolledExample } from './ThemingDemos';
+import { ThemeProviderDensityExample, ThemeProviderUncontrolledExample } from './ThemingDemos';
 
 // `Example` renders its Code tab through Shiki; the other demo tests mock the
 // same module so the highlight call resolves deterministically.
@@ -96,5 +96,117 @@ describe('ThemeProviderUncontrolledExample (Theming page demo)', () => {
     expect(await axe(container)).toHaveNoViolations();
     await user.click(screen.getByRole('radio', { name: 'Dark' }));
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('ThemeProviderDensityExample (Theming page Density demo)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  it('renders all three densities side by side, each under its own ThemeProvider, plus a nested provider with none', () => {
+    const { container } = render(<ThemeProviderDensityExample />);
+    const roots = Array.from(container.querySelectorAll<HTMLElement>('.panux-ui-theme'));
+    expect(roots.map((r) => r.getAttribute('data-density'))).toEqual([
+      'compact',
+      'comfortable',
+      'spacious',
+      'compact',
+      null,
+    ]);
+    for (const name of [
+      'compact',
+      'comfortable',
+      'spacious',
+      'nested, no density (inherits compact)',
+    ]) {
+      expect(screen.getByRole('group', { name })).toBeInTheDocument();
+    }
+  });
+
+  it('renders an sm, md and lg swatch in every pane (sized by the module stylesheet from the control-height tokens)', () => {
+    const { container } = render(<ThemeProviderDensityExample />);
+    for (const size of ['sm', 'md', 'lg']) {
+      expect(container.querySelectorAll(`[data-size="${size}"]`)).toHaveLength(4);
+    }
+  });
+
+  it('has zero axe violations', async () => {
+    const { container } = render(<ThemeProviderDensityExample />);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+// Review gap tests (FD0 M1b Phase 3) for the Density demo.
+describe('ThemeProviderDensityExample: persisted mode, cleanup, semantics', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  it('every density pane (nested one included) follows the mode persisted under the shared demo key', () => {
+    window.localStorage.setItem(DEMO_KEY, 'dark');
+    const { container } = render(<ThemeProviderDensityExample />);
+    const modes = Array.from(container.querySelectorAll('.panux-ui-theme')).map((r) =>
+      r.getAttribute('data-theme'),
+    );
+    expect(modes).toEqual(['dark', 'dark', 'dark', 'dark', 'dark']);
+  });
+
+  it('the Density demo has no controls of its own: panes are presentational (no buttons, inputs or links)', () => {
+    const { container } = render(<ThemeProviderDensityExample />);
+    // `Example` supplies its own tab/copy buttons outside the themed roots; only the roots are checked.
+    for (const root of container.querySelectorAll('.panux-ui-theme')) {
+      expect(root.querySelectorAll('button, input, select, textarea, a[href]')).toHaveLength(0);
+    }
+    // Four labelled groups: the pane title element (aria-labelledby, not a
+    // duplicated aria-label string) is the accessible name.
+    const groups = screen.getAllByRole('group');
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([null, null, null, null]);
+    expect(groups.map((g) => g.getAttribute('aria-labelledby'))).not.toContain(null);
+    expect(new Set(groups.map((g) => g.getAttribute('aria-labelledby'))).size).toBe(4);
+    expect(
+      groups.map((g) => document.getElementById(g.getAttribute('aria-labelledby')!)?.textContent),
+    ).toEqual(['compact', 'comfortable', 'spacious', 'nested, no density (inherits compact)']);
+  });
+
+  it('observes each swatch with a ResizeObserver when available and disconnects every one on unmount', () => {
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = observe;
+        disconnect = disconnect;
+        unobserve() {}
+      },
+    );
+    const { unmount } = render(<ThemeProviderDensityExample />);
+    expect(observe).toHaveBeenCalledTimes(12);
+    unmount();
+    expect(disconnect).toHaveBeenCalledTimes(12);
+  });
+
+  it('shows the measured height as text beside each swatch (jsdom has no layout, so 0px, but never empty after mount)', () => {
+    render(<ThemeProviderDensityExample />);
+    for (const size of ['sm', 'md', 'lg']) {
+      for (const el of screen.getAllByTestId(`height-${size}`))
+        expect(el.textContent).toMatch(/^\d+(\.\d+)?px$/);
+    }
   });
 });

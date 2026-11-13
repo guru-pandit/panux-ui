@@ -95,10 +95,11 @@ In the App Router prefer the hash: a nonce passed from a Server Component is ser
 
 ## The token contract
 
-`@panux-ui/tokens` exposes two typed CSS-variable contracts, both generated at build time via vanilla-extract's `createGlobalTheme` — every value is a `var(--panux-...)` reference, never a raw string:
+`@panux-ui/tokens` exposes two value contracts (`colorVars` and `staticVars`), one name-only contract (`densityVars`). The two value contracts are generated at build time via vanilla-extract's `createGlobalTheme`, and every value in them is a `var(--panux-...)` reference, never a raw string:
 
 - **`colorVars`** — theme-mode-dependent (redefined per `data-theme`): `bg.*`, `fg.*`, `border.*`, `accent.*`, `danger.*`, `success.*`, `warning.*`, `neutral.*`, `focusRing`.
-- **`staticVars`** — mode-independent (same value regardless of `data-theme`): `space`, `radius`, `shadow`, `zIndex`, `duration`, `easing`, `font.{family,size,weight,lineHeight,letterSpacing,underlineOffset}`, `measure`, `focusRing.{width,offset}`, `borderWidth.{hairline,thin,thick}`.
+- **`staticVars`** — mode-independent (same value regardless of `data-theme`): `space`, `radius`, `shadow`, `zIndex`, `duration`, `easing`, `font.{family,size,weight,lineHeight,letterSpacing,underlineOffset}`, `measure`, `focusRing.{width,offset}`, `borderWidth.{hairline,thin,thick}`, `control.height.{sm,md,lg}` and `target.min`.
+- **`densityVars`** — a separate, name-only contract for `--panux-density` (see [Density](#density)); it is deliberately not part of `staticVars`.
 
 ```tsx
 import { colorVars, staticVars } from '@panux-ui/tokens';
@@ -112,6 +113,26 @@ Component recipes (`<Component>.css.ts`) consume these — never a primitive sca
 ### Why focus-ring color and geometry are split
 
 `colorVars.focusRing` (color) and `staticVars.focusRing.width`/`.offset` (geometry) are deliberately two separate top-level keys across the two contracts, not one. The ring's color is theme-mode dependent — light/dark/contrast each pick a different accent step — so it lives in the per-mode `colorVars` contract. Its width and offset don't vary by mode, so they live in the mode-independent `staticVars` contract instead. A component's recipe composes both: see `packages/react/src/styles/focusRing.css.ts`.
+
+## Density
+
+`density` scales the height of every control beneath a `ThemeProvider`: `compact` is 0.875x, `comfortable` (the default) 1x and `spacious` 1.125x. It works through `--panux-density`, which the tokens `--panux-control-height-sm`, `-md` and `-lg` multiply into their base heights (`2rem`, `2.5rem` and `3rem`); components from Button (B1) onward read those tokens, so no component needs a size prop for it. Each pane below is its own `ThemeProvider density="..."`, and each swatch is sized from the real token, with its measured height beside it.
+
+```tsx
+<ThemeProvider density="compact">
+  <App />
+</ThemeProvider>
+```
+
+<ThemeProviderDensityExample />
+
+- **Inheritance.** A nested `ThemeProvider` that sets no `density` inherits the enclosing one, as the last pane shows (it renders no `data-density` attribute and `--panux-density` is never declared on the theme class). Set `density` on the inner provider to change it for that subtree.
+- **Never too small.** Each control height is `max(24px, 1.5rem, base * density)`, so density can never take a control under 24 CSS px (WCAG 2.2 AA 2.5.8, target size minimum), even when the page sets a root font size below 16px; the rem term lets the floor grow with a larger user font size. `--panux-target-min` is `max(24px, 1.5rem)`, becoming `max(44px, 2.75rem)` on a coarse pointer such as a touch screen (`(pointer: coarse)`, the primary pointer).
+- **Scope.** Density is a visual preference of the page: it is not persisted, it is not part of `useTheme()`, and `data-density` cannot be overridden through props. A `density` outside the three names renders no attribute and warns once in development; the `ThemeDensity` type is exported for it.
+- **A scope on a plain element.** The attribute name is `data-density`. Besides `ThemeProvider`, a plain element carrying `data-density="compact | comfortable | spacious"` inside a theme root is a supported density scope (the rules match `.panux-ui-theme [data-density]`); its subtree inherits it like any other, and an inner scope replaces the outer one.
+- **Set it through the prop or the attribute only.** Setting `--panux-density` by hand is unsupported: it only has an effect on an element that also re-declares the control heights (a `var()` inside a custom property resolves where that property is declared), it has no upper bound, and a value that is not a number makes every `height: var(--panux-control-height-*)` invalid at computed-value time, so the height falls back to `auto`.
+- **CSS-only tokens.** The control heights and `--panux-target-min` are plain CSS custom properties: `themeOverride` and `ThemeOverride` only cover `colorVars`. To override one you need a selector with specificity (0,2,0) or higher (the density rules are that specific) or an inline `style`, and an override of a control height replaces the density scaling for that subtree.
+
 
 ## Runtime theme overrides
 

@@ -8,6 +8,14 @@ import type { ThemeMode } from '@panux-ui/tokens';
  */
 export type ThemePreference = ThemeMode | 'system';
 
+/**
+ * The density names `ThemeProvider density` accepts: `compact` (0.875x),
+ * `comfortable` (1x) and `spacious` (1.125x) of the control heights.
+ * Declared here, with {@link ThemePreference}, so the props-table generator
+ * sees one definition.
+ */
+export type ThemeDensity = 'compact' | 'comfortable' | 'spacious';
+
 export const DEFAULT_STORAGE_KEY = 'panux-ui-theme';
 
 const PREFERENCES: readonly string[] = ['light', 'dark', 'contrast', 'system'];

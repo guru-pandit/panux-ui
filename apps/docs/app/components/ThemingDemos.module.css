@@ -39,3 +39,52 @@
   margin-block: var(--panux-space-3) 0;
   color: var(--panux-fg-muted);
 }
+
+/* Density demo: one pane per density, plus a nested provider that sets none. */
+.densityRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--panux-space-3);
+  width: 100%;
+}
+
+.nested {
+  padding: 0;
+}
+
+.densityPane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--panux-space-2);
+}
+
+.densityTitle {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  padding-inline: var(--panux-space-3);
+  border-radius: var(--panux-radius-sm);
+  background-color: var(--panux-accent-bg);
+  border: var(--panux-borderwidth-hairline) solid var(--panux-accent-border);
+  color: var(--panux-fg-default);
+  font-size: var(--panux-font-size-sm);
+}
+
+.swatch[data-size='sm'] {
+  block-size: var(--panux-control-height-sm);
+}
+
+.swatch[data-size='md'] {
+  block-size: var(--panux-control-height-md);
+}
+
+.swatch[data-size='lg'] {
+  block-size: var(--panux-control-height-lg);
+}

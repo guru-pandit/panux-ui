@@ -13,7 +13,7 @@ export {
   type ThemeProviderProps,
   type UseThemeReturn,
 } from './ThemeProvider';
-// Exported from themeStore.ts on purpose: re-exporting it through ThemeProvider.tsx
+// Exported from themeStore.ts on purpose: re-exporting them through ThemeProvider.tsx
 // makes the props-table generator emit an empty `ThemePreference` entry.
-export type { ThemePreference } from './themeStore';
+export type { ThemeDensity, ThemePreference } from './themeStore';
 export { ThemeScript, type ThemeScriptProps } from './ThemeScript';
