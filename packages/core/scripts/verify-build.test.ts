@@ -48,8 +48,8 @@ const subpaths = primitiveDirs.map(kebabCase);
 const entries = ['index', ...subpaths];
 
 /** Entries whose single source file declares "use client" (they use state, effects or refs-to-DOM). */
-const CLIENT_ENTRIES = ['portal', 'use-controllable-state', 'use-dismissable', 'use-focus-trap'];
-const SERVER_SAFE_ENTRIES = ['slot', 'visually-hidden', 'use-merged-refs', 'warn', 'index'];
+const CLIENT_ENTRIES = ['portal', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap'];
+const SERVER_SAFE_ENTRIES = ['announce', 'slot', 'visually-hidden', 'use-merged-refs', 'warn', 'index'];
 
 function read(name: string, format: 'esm' | 'cjs'): string {
   return readFileSync(join(outDir, `${name}.${format === 'esm' ? 'js' : 'cjs'}`), 'utf8');
@@ -294,6 +294,17 @@ describe('@panux-ui/core real build output (G2)', () => {
         expect(seen).toContain(format === 'esm' ? 'side' : 'req');
         expect(seen).toContain('dyn');
       });
+    },
+  );
+
+  it.each(['esm', 'cjs'] as const)(
+    'announce.%s is server-safe: no directive, no react import, document only behind a guard',
+    (format) => {
+      const code = read('announce', format);
+      expect(hasDirective(code)).toBe(false);
+      expect(code).not.toMatch(/["']react(\/[\w-]+)?["']/);
+      expect(code).toMatch(/typeof document === ["']undefined["']/);
+      expect(code).toContain('@panux-ui/core/announce@1');
     },
   );
 

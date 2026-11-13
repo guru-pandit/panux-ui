@@ -6,8 +6,22 @@
  */
 export { Slot, type SlotProps } from './Slot/Slot';
 export { Portal, type PortalProps } from './Portal/Portal';
-export { VisuallyHidden, type VisuallyHiddenProps } from './VisuallyHidden/VisuallyHidden';
+export {
+  VisuallyHidden,
+  visuallyHiddenStyle,
+  type VisuallyHiddenProps,
+} from './VisuallyHidden/VisuallyHidden';
 
+export { announce } from './announce/announce';
+export type { AnnounceOptions } from './announce/announce';
+
+export { useAction } from './useAction/useAction';
+export type {
+  ActionResult,
+  ActionState,
+  UseActionOptions,
+  UseActionReturn,
+} from './useAction/useAction';
 export { useControllableState } from './useControllableState/useControllableState';
 export type { UseControllableStateProps } from './useControllableState/useControllableState';
 export { useDismissable } from './useDismissable/useDismissable';

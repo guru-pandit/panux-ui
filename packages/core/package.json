@@ -14,6 +14,11 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./announce": {
+      "types": "./dist/announce.d.ts",
+      "import": "./dist/announce.js",
+      "require": "./dist/announce.cjs"
+    },
     "./slot": {
       "types": "./dist/slot.d.ts",
       "import": "./dist/slot.js",
@@ -28,6 +33,11 @@
       "types": "./dist/visually-hidden.d.ts",
       "import": "./dist/visually-hidden.js",
       "require": "./dist/visually-hidden.cjs"
+    },
+    "./use-action": {
+      "types": "./dist/use-action.d.ts",
+      "import": "./dist/use-action.js",
+      "require": "./dist/use-action.cjs"
     },
     "./use-controllable-state": {
       "types": "./dist/use-controllable-state.d.ts",

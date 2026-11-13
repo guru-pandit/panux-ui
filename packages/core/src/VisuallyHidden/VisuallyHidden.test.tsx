@@ -1,8 +1,17 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { VisuallyHidden } from './VisuallyHidden';
+import { VisuallyHidden, visuallyHiddenStyle } from './VisuallyHidden';
 
 describe('VisuallyHidden', () => {
+  it('renders exactly the exported visuallyHiddenStyle constant', () => {
+    render(<VisuallyHidden>label text</VisuallyHidden>);
+    const el = screen.getByText('label text');
+    for (const [property, value] of Object.entries(visuallyHiddenStyle)) {
+      expect((el.style as unknown as Record<string, string>)[property], property).toBe(value);
+    }
+    expect(Object.isFrozen(visuallyHiddenStyle)).toBe(true);
+  });
+
   it('renders a span with the clip technique applied', () => {
     render(<VisuallyHidden>label text</VisuallyHidden>);
     const el = screen.getByText('label text');
