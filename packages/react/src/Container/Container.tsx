@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { containerRecipe, type ContainerVariants } from './Container.css';
+import { cx } from '../styles/cx';
 
 export type ContainerProps = ComponentPropsWithoutRef<'div'> &
   ContainerVariants & {
@@ -16,11 +17,5 @@ export const Container = forwardRef<HTMLDivElement, ContainerProps>(function Con
 ) {
   const Comp = asChild ? Slot : As;
   const recipeClassName = containerRecipe({ size });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { proseRecipe } from './Prose.css';
+import { cx } from '../styles/cx';
 
 export type ProseProps = ComponentPropsWithoutRef<'div'> & {
   /**
@@ -84,11 +85,5 @@ export const Prose = forwardRef<HTMLElement, ProseProps>(function Prose(
   // own ref type, and Slot is the other branch.
   const Comp = (asChild ? Slot : As) as ElementType;
   const recipeClassName = proseRecipe({ size, measure });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

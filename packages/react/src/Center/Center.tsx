@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { centerRecipe, type CenterVariants } from './Center.css';
+import { cx } from '../styles/cx';
 
 export type CenterProps = ComponentPropsWithoutRef<'div'> &
   CenterVariants & {
@@ -16,11 +17,5 @@ export const Center = forwardRef<HTMLDivElement, CenterProps>(function Center(
 ) {
   const Comp = asChild ? Slot : As;
   const recipeClassName = centerRecipe({ inline });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

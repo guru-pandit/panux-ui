@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { groupRecipe, type GroupVariants } from './Group.css';
+import { cx } from '../styles/cx';
 
 export type GroupProps = ComponentPropsWithoutRef<'div'> &
   GroupVariants & {
@@ -20,11 +21,5 @@ export const Group = forwardRef<HTMLDivElement, GroupProps>(function Group(
 ) {
   const Comp = asChild ? Slot : As;
   const recipeClassName = groupRecipe({ gap, align, wrap });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

@@ -26,6 +26,7 @@ import {
   type ThemePreference,
 } from './themeStore';
 import { themeOverrideToStyle } from './themeOverrideToStyle';
+import { cx } from '../styles/cx';
 
 /** What `useTheme()` returns. */
 export interface UseThemeReturn {
@@ -184,7 +185,7 @@ export function ThemeProvider({
       <div
         {...rest}
         ref={mergedRef}
-        className={className ? `${themeClassName} ${className}` : themeClassName}
+        className={cx(themeClassName, className)}
         // After the spread on purpose: `data-theme` must always equal `resolvedTheme`
         // (the `useTheme()` contract), so a consumer value cannot win.
         data-theme={resolvedTheme}

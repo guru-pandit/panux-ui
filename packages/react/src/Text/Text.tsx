@@ -1,9 +1,14 @@
 import { Slot } from '@panux-ui/core/slot';
-import { warnOnce } from '@panux-ui/core/warn';
-import { forwardRef, type CSSProperties, type ComponentPropsWithoutRef, type ElementType } from 'react';
+import {
+  forwardRef,
+  type CSSProperties,
+  type ComponentPropsWithoutRef,
+  type ElementType,
+} from 'react';
 import { textLineClampVarName, textRecipe } from './Text.css';
+import { cx } from '../styles/cx';
 
-export type TextProps = ComponentPropsWithoutRef<'span'> & {
+export type TextProps = Omit<ComponentPropsWithoutRef<'span'>, 'color'> & {
   /** Font size step. @default 'md' */
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   /** Font weight step. @default 'regular' */
@@ -67,6 +72,10 @@ export type TextProps = ComponentPropsWithoutRef<'span'> & {
  * (see Text.css.ts) is deliberately NOT part of this type at all — it's
  * derived below from the public `lineClamp` prop and never settable
  * directly.
+ *
+ * `color` is omitted from the inherited span props: it was renamed to
+ * `colorScheme`, and React's own deprecated `color` DOM prop would otherwise
+ * let a stale `<Text color="muted">` typecheck and render a dead attribute.
  */
 export const Text = forwardRef<HTMLSpanElement, TextProps>(function Text(
   {
@@ -84,23 +93,6 @@ export const Text = forwardRef<HTMLSpanElement, TextProps>(function Text(
   },
   ref,
 ) {
-  // TEMPORARY migration aid — delete before the first npm publish (tracked
-  // in .claude/PROGRESS.md's "Carried open items" table; see the Phase 2
-  // Typography `Text` review-cleanup pass that added this tracking entry).
-  // `TextProps` extends
-  // `ComponentPropsWithoutRef<'span'>`, which includes React's own
-  // deprecated `color?: string` DOM prop — so a stale `<Text color="muted">`
-  // (pre-rename call site that should now read `colorScheme="muted"`) still
-  // typechecks with zero compiler error, and silently renders a dead
-  // `color="muted"` DOM attribute instead of the intended text color. Warn
-  // once in development so the silent-migration hazard is at least visible
-  // at runtime.
-  if (process.env.NODE_ENV !== 'production' && 'color' in props) {
-    warnOnce(
-      'Text:stale-color-prop',
-      '<Text color="..."> is not a Text prop (color was renamed to colorScheme) — it is being forwarded as a raw DOM `color` attribute, which almost certainly is not what you want. Use `colorScheme` instead.',
-    );
-  }
   const Comp = asChild ? Slot : As;
   const clamping = lineClamp !== undefined;
   const recipeClassName = textRecipe({
@@ -122,7 +114,7 @@ export const Text = forwardRef<HTMLSpanElement, TextProps>(function Text(
   return (
     <Comp
       ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
+      className={cx(recipeClassName, className)}
       style={resolvedStyle}
       // Styling hooks reflecting which truncation mode is active — never
       // both at once, since `lineClamp` wins over `truncate` above.

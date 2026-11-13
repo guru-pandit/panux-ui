@@ -106,7 +106,7 @@ export type HighlightProps = ComponentPropsWithoutRef<'span'> & {
  * escape hatch every other non-`asChild` element in this library uses.
  * `className` is applied to the wrapper exactly as given — there is no
  * recipe class to merge it with (see above), unlike `Mark`'s
- * `${recipeClassName} ${className}` merge.
+ * `cx(recipe, className)` merge.
  *
  * Non-string `children` at runtime (reachable only by bypassing the type
  * system, e.g. from untyped JS): rendered untouched, with a dev-only

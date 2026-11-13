@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { stackRecipe, type StackVariants } from './Stack.css';
+import { cx } from '../styles/cx';
 
 // `type` (not `interface extends`) — TS can't verify a `RecipeVariants`-derived
 // type has "statically known members" for interface extension.
@@ -24,11 +25,5 @@ export const Stack = forwardRef<HTMLDivElement, StackProps>(function Stack(
 ) {
   const Comp = asChild ? Slot : As;
   const recipeClassName = stackRecipe({ direction, gap, align, wrap });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

@@ -2,6 +2,7 @@ import { Slot } from '@panux-ui/core/slot';
 import { warnOnce } from '@panux-ui/core/warn';
 import { forwardRef, isValidElement, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { linkRecipe } from './Link.css';
+import { cx } from '../styles/cx';
 
 export type LinkProps = ComponentPropsWithoutRef<'a'> & {
   /**
@@ -118,7 +119,7 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
   return (
     <Comp
       ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
+      className={cx(recipeClassName, className)}
       data-external={isExternal ? '' : undefined}
       {...props}
       // After the consumer spread on purpose: `addRel` is only true when no

@@ -3,6 +3,7 @@ import { VisuallyHidden } from '@panux-ui/core/visually-hidden';
 import { warnOnce } from '@panux-ui/core/warn';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { markRecipe } from './Mark.css';
+import { cx } from '../styles/cx';
 
 export type MarkProps = ComponentPropsWithoutRef<'mark'> & {
   /**
@@ -102,11 +103,7 @@ export const Mark = forwardRef<HTMLElement, MarkProps>(function Mark(
       children
     );
   return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    >
+    <Comp ref={ref} className={cx(recipeClassName, className)} {...props}>
       {resolvedChildren}
     </Comp>
   );

@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { flexRecipe, type FlexVariants } from './Flex.css';
+import { cx } from '../styles/cx';
 
 export type FlexProps = ComponentPropsWithoutRef<'div'> &
   FlexVariants & {
@@ -21,11 +22,5 @@ export const Flex = forwardRef<HTMLDivElement, FlexProps>(function Flex(
 ) {
   const Comp = asChild ? Slot : As;
   const recipeClassName = flexRecipe({ direction, align, justify, gap, wrap });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

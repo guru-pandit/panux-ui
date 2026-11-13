@@ -1,6 +1,12 @@
 import { Slot } from '@panux-ui/core/slot';
-import { forwardRef, type CSSProperties, type ComponentPropsWithoutRef, type ElementType } from 'react';
+import {
+  forwardRef,
+  type CSSProperties,
+  type ComponentPropsWithoutRef,
+  type ElementType,
+} from 'react';
 import { simpleGridRecipe, type SimpleGridVariants } from './SimpleGrid.css';
+import { cx } from '../styles/cx';
 
 export type SimpleGridProps = ComponentPropsWithoutRef<'div'> &
   SimpleGridVariants & {
@@ -37,13 +43,10 @@ export const SimpleGrid = forwardRef<HTMLDivElement, SimpleGridProps>(function S
       : minChildWidth !== undefined
         ? `repeat(auto-fit, minmax(${minChildWidth}, 1fr))`
         : undefined;
-  const resolvedStyle: CSSProperties | undefined = gridTemplateColumns ? { gridTemplateColumns, ...style } : style;
+  const resolvedStyle: CSSProperties | undefined = gridTemplateColumns
+    ? { gridTemplateColumns, ...style }
+    : style;
   return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      style={resolvedStyle}
-      {...props}
-    />
+    <Comp ref={ref} className={cx(recipeClassName, className)} style={resolvedStyle} {...props} />
   );
 });

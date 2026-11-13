@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { floatRecipe, type FloatVariants } from './Float.css';
+import { cx } from '../styles/cx';
 
 export type FloatProps = ComponentPropsWithoutRef<'div'> &
   FloatVariants & {
@@ -22,11 +23,5 @@ export const Float = forwardRef<HTMLDivElement, FloatProps>(function Float(
 ) {
   const Comp = asChild ? Slot : As;
   const recipeClassName = floatRecipe({ placement, offset });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

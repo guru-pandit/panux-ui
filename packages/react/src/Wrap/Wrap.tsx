@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { wrapRecipe, type WrapVariants } from './Wrap.css';
+import { cx } from '../styles/cx';
 
 export type WrapProps = ComponentPropsWithoutRef<'div'> &
   WrapVariants & {
@@ -20,11 +21,5 @@ export const Wrap = forwardRef<HTMLDivElement, WrapProps>(function Wrap(
 ) {
   const Comp = asChild ? Slot : As;
   const recipeClassName = wrapRecipe({ gap, align });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

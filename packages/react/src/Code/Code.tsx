@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { codeRecipe } from './Code.css';
+import { cx } from '../styles/cx';
 
 export type CodeProps = ComponentPropsWithoutRef<'code'> & {
   /**
@@ -108,11 +109,5 @@ export const Code = forwardRef<HTMLElement, CodeProps>(function Code(
 ) {
   const Comp = asChild ? Slot : As;
   const recipeClassName = codeRecipe({ variant });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

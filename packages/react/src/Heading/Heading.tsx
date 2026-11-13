@@ -1,11 +1,11 @@
 import { Slot } from '@panux-ui/core/slot';
-import { warnOnce } from '@panux-ui/core/warn';
 import { forwardRef, type CSSProperties, type ComponentPropsWithoutRef } from 'react';
 import { headingLineClampVarName, headingRecipe } from './Heading.css';
+import { cx } from '../styles/cx';
 
 type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
-export type HeadingProps = ComponentPropsWithoutRef<'h1'> & {
+export type HeadingProps = Omit<ComponentPropsWithoutRef<'h1'>, 'color'> & {
   /** Semantic heading level (h1–h6) — drives the rendered tag. Deliberately no `as` prop: unlike Box/Stack/Text, level IS the element here (visual `size` is independent, so a document-correct `<h2>` can still look like the largest heading). @default 2 */
   level?: HeadingLevel;
   /** Visual font size step, independent of `level`. @default 'md' */
@@ -73,6 +73,10 @@ export type HeadingProps = ComponentPropsWithoutRef<'h1'> & {
  * (see Heading.css.ts) is deliberately NOT part of this type at all — it's
  * derived below from the public `lineClamp` prop and never settable
  * directly.
+ *
+ * `color` is omitted from the inherited heading props: it was renamed to
+ * `colorScheme`, and React's own deprecated `color` DOM prop would otherwise
+ * let a stale `<Heading color="muted">` typecheck and render a dead attribute.
  */
 export const Heading = forwardRef<HTMLHeadingElement, HeadingProps>(function Heading(
   {
@@ -90,22 +94,6 @@ export const Heading = forwardRef<HTMLHeadingElement, HeadingProps>(function Hea
   },
   ref,
 ) {
-  // TEMPORARY migration aid — delete before the first npm publish (tracked
-  // in .claude/PROGRESS.md's "Carried open items" table, alongside Text's
-  // identical warning — see that table for both). `HeadingProps` extends
-  // `ComponentPropsWithoutRef<'h1'>`,
-  // which includes React's own deprecated `color?: string` DOM prop — so a
-  // stale `<Heading color="muted">` (pre-rename call site that should now
-  // read `colorScheme="muted"`) still typechecks with zero compiler error,
-  // and silently renders a dead `color="muted"` DOM attribute instead of the
-  // intended text color. Warn once in development so the silent-migration
-  // hazard is at least visible at runtime.
-  if (process.env.NODE_ENV !== 'production' && 'color' in props) {
-    warnOnce(
-      'Heading:stale-color-prop',
-      '<Heading color="..."> is not a Heading prop (color was renamed to colorScheme) — it is being forwarded as a raw DOM `color` attribute, which almost certainly is not what you want. Use `colorScheme` instead.',
-    );
-  }
   const Tag = `h${level}` as const;
   const Comp = asChild ? Slot : Tag;
   const clamping = lineClamp !== undefined;
@@ -127,7 +115,7 @@ export const Heading = forwardRef<HTMLHeadingElement, HeadingProps>(function Hea
   return (
     <Comp
       ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
+      className={cx(recipeClassName, className)}
       style={resolvedStyle}
       // Styling hooks reflecting which truncation mode is active — never
       // both at once, since `lineClamp` wins over `truncate` above.

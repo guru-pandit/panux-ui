@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * Direct coverage for `warnOnce`/`invariant` (packages/core/src/warn/warn.ts) —
  * previously only exercised indirectly through consuming components
- * (Text.tsx's stale-`color`-prop warning, Mark.tsx's
+ * (Mark.tsx's
  * `announce`+`asChild` warning, useControllableState's controlled/
  * uncontrolled-flip warning, Slot's misuse warning). Those call-site tests
  * each explicitly work around `warnOnce`'s module-level `warned` Set not
- * being resettable (see Mark.test.tsx's and Text.test.tsx's comments to that
+ * being resettable (see Mark.test.tsx's comments to that
  * effect) by relying on a globally-unique key and asserting only the first
  * call in the whole test run. That workaround is a symptom of a real gap:
  * `warnOnce`'s own dedup-by-key and NODE_ENV-gating contract — the behavior

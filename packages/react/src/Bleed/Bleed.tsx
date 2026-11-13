@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { bleedRecipe, type BleedVariants } from './Bleed.css';
+import { cx } from '../styles/cx';
 
 export type BleedProps = ComponentPropsWithoutRef<'div'> &
   BleedVariants & {
@@ -22,11 +23,5 @@ export const Bleed = forwardRef<HTMLDivElement, BleedProps>(function Bleed(
 ) {
   const Comp = asChild ? Slot : As;
   const recipeClassName = bleedRecipe({ inline, block });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

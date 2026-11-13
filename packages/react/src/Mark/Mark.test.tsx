@@ -10,9 +10,8 @@ import { markRecipe } from './Mark.css';
 // own never-before-used key state — reset via the internal `warned` Set is
 // not exposed, so these tests instead spy on `console.warn` and only assert
 // the FIRST such test actually observes the call, matching the precedent
-// this codebase already accepts for `warnOnce`-backed dev warnings (see
-// Text.tsx's stale-color-prop warning, which has the same one-shot-per-run
-// characteristic).
+// this codebase accepts for `warnOnce`-backed dev warnings (one-shot per
+// test run).
 
 describe('Mark', () => {
   it('renders a mark by default', () => {

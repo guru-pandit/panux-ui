@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Heading } from './Heading';
 import { expectClassPrefix } from '../test-utils';
 
@@ -153,26 +153,13 @@ describe('Heading', () => {
     expect(ref.current?.tagName).toBe('H2');
   });
 
-  // Temporary migration-aid warning (see Heading.tsx) — a stale
-  // `color="..."` (pre-`colorScheme`-rename call site) still typechecks
-  // because `ComponentPropsWithoutRef<'h1'>` includes React's own
-  // deprecated `color` DOM prop, so this is the only thing that catches it.
-  it('warns in dev when a stale `color` prop is passed (colorScheme migration aid)', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    // No `@ts-expect-error` needed here — that's the whole hazard this test
-    // guards: `color` is not a Heading prop (renamed to `colorScheme`), but
-    // it still typechecks cleanly because `ComponentPropsWithoutRef<'h1'>`
-    // includes React's own deprecated `color?: string` DOM prop.
-    render(<Heading color="muted">content</Heading>);
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('colorScheme'));
-    warnSpy.mockRestore();
-  });
-
-  it('does not warn when colorScheme (not the stale color prop) is used', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(<Heading colorScheme="muted">content</Heading>);
-    expect(warnSpy).not.toHaveBeenCalled();
-    warnSpy.mockRestore();
+  // `color` was renamed to `colorScheme`; HeadingProps omits React's own
+  // deprecated `color` DOM prop, so a stale call site is a compile error
+  // (checked by `tsc`, not at runtime: an unused directive here fails it).
+  it('rejects the stale `color` prop at the type level (renamed to colorScheme)', () => {
+    // @ts-expect-error `color` is not a Heading prop; use `colorScheme`.
+    const element = <Heading color="muted">content</Heading>;
+    expect(element).toBeTruthy();
   });
 
   it('className merge order: recipe class first, consumer className second', () => {

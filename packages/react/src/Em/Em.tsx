@@ -1,6 +1,7 @@
 import { Slot } from '@panux-ui/core/slot';
 import { forwardRef, type ComponentPropsWithoutRef, type ElementType } from 'react';
 import { emRecipe } from './Em.css';
+import { cx } from '../styles/cx';
 
 export type EmProps = ComponentPropsWithoutRef<'em'> & {
   /** Render onto the single child instead of Em's own element. Takes priority over `as`. */
@@ -34,11 +35,5 @@ export const Em = forwardRef<HTMLElement, EmProps>(function Em(
 ) {
   const Comp = asChild ? Slot : As;
   const recipeClassName = emRecipe();
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });

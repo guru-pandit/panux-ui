@@ -5,6 +5,7 @@ import {
   blockquoteContentRecipe,
   blockquoteRootRecipe,
 } from './Blockquote.css';
+import { cx } from '../styles/cx';
 
 export type BlockquoteRootProps = ComponentPropsWithoutRef<'figure'> & {
   /**
@@ -90,13 +91,7 @@ export const BlockquoteRoot = forwardRef<HTMLElement, BlockquoteRootProps>(funct
 ) {
   const Comp = asChild ? Slot : 'figure';
   const recipeClassName = blockquoteRootRecipe({ variant, colorScheme, size });
-  return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      {...props}
-    />
-  );
+  return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
 });
 
 /**
@@ -112,13 +107,7 @@ export const BlockquoteContent = forwardRef<HTMLQuoteElement, BlockquoteContentP
   function BlockquoteContent({ asChild, className, ...props }, ref) {
     const Comp = asChild ? Slot : 'blockquote';
     const recipeClassName = blockquoteContentRecipe();
-    return (
-      <Comp
-        ref={ref}
-        className={className ? `${recipeClassName} ${className}` : recipeClassName}
-        {...props}
-      />
-    );
+    return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
   },
 );
 
@@ -137,13 +126,7 @@ export const BlockquoteCaption = forwardRef<HTMLElement, BlockquoteCaptionProps>
   function BlockquoteCaption({ asChild, className, ...props }, ref) {
     const Comp = asChild ? Slot : 'figcaption';
     const recipeClassName = blockquoteCaptionRecipe();
-    return (
-      <Comp
-        ref={ref}
-        className={className ? `${recipeClassName} ${className}` : recipeClassName}
-        {...props}
-      />
-    );
+    return <Comp ref={ref} className={cx(recipeClassName, className)} {...props} />;
   },
 );
 

@@ -1,6 +1,12 @@
 import { Slot } from '@panux-ui/core/slot';
-import { forwardRef, type CSSProperties, type ComponentPropsWithoutRef, type ElementType } from 'react';
+import {
+  forwardRef,
+  type CSSProperties,
+  type ComponentPropsWithoutRef,
+  type ElementType,
+} from 'react';
 import { gridRecipe, type GridVariants } from './Grid.css';
+import { cx } from '../styles/cx';
 
 export type GridProps = ComponentPropsWithoutRef<'div'> &
   GridVariants & {
@@ -29,13 +35,10 @@ export const Grid = forwardRef<HTMLDivElement, GridProps>(function Grid(
   const Comp = asChild ? Slot : As;
   const recipeClassName = gridRecipe({ gap, align });
   const resolvedStyle: CSSProperties | undefined =
-    columns !== undefined ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, ...style } : style;
+    columns !== undefined
+      ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, ...style }
+      : style;
   return (
-    <Comp
-      ref={ref}
-      className={className ? `${recipeClassName} ${className}` : recipeClassName}
-      style={resolvedStyle}
-      {...props}
-    />
+    <Comp ref={ref} className={cx(recipeClassName, className)} style={resolvedStyle} {...props} />
   );
 });

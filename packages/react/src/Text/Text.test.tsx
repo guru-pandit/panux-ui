@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Text } from './Text';
 import { expectClassPrefix } from '../test-utils';
 
@@ -104,7 +104,11 @@ describe('Text', () => {
 
   it('consumer style overrides the dynamic line-clamp CSS variable', () => {
     render(
-      <Text lineClamp={3} style={{ '--panux-text-line-clamp': '5' } as React.CSSProperties} data-testid="t">
+      <Text
+        lineClamp={3}
+        style={{ '--panux-text-line-clamp': '5' } as React.CSSProperties}
+        data-testid="t"
+      >
         content
       </Text>,
     );
@@ -132,26 +136,13 @@ describe('Text', () => {
     expect(ref.current?.tagName).toBe('SPAN');
   });
 
-  // Temporary migration-aid warning (see Text.tsx) — a stale
-  // `color="..."` (pre-`colorScheme`-rename call site) still typechecks
-  // because `ComponentPropsWithoutRef<'span'>` includes React's own
-  // deprecated `color` DOM prop, so this is the only thing that catches it.
-  it('warns in dev when a stale `color` prop is passed (colorScheme migration aid)', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    // No `@ts-expect-error` needed here — that's the whole hazard this test
-    // guards: `color` is not a Text prop (renamed to `colorScheme`), but it
-    // still typechecks cleanly because `ComponentPropsWithoutRef<'span'>`
-    // includes React's own deprecated `color?: string` DOM prop.
-    render(<Text color="muted">content</Text>);
-    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('colorScheme'));
-    warnSpy.mockRestore();
-  });
-
-  it('does not warn when colorScheme (not the stale color prop) is used', () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(<Text colorScheme="muted">content</Text>);
-    expect(warnSpy).not.toHaveBeenCalled();
-    warnSpy.mockRestore();
+  // `color` was renamed to `colorScheme`; TextProps omits React's own
+  // deprecated `color` DOM prop, so a stale call site is a compile error
+  // (checked by `tsc`, not at runtime: an unused directive here fails it).
+  it('rejects the stale `color` prop at the type level (renamed to colorScheme)', () => {
+    // @ts-expect-error `color` is not a Text prop; use `colorScheme`.
+    const element = <Text color="muted">content</Text>;
+    expect(element).toBeTruthy();
   });
 
   it('className merge order: recipe class first, consumer className second', () => {

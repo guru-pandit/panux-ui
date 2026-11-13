@@ -1,6 +1,12 @@
 import { Slot } from '@panux-ui/core/slot';
-import { forwardRef, type CSSProperties, type ComponentPropsWithoutRef, type ElementType } from 'react';
+import {
+  forwardRef,
+  type CSSProperties,
+  type ComponentPropsWithoutRef,
+  type ElementType,
+} from 'react';
 import { aspectRatioClassName } from './AspectRatio.css';
+import { cx } from '../styles/cx';
 
 export type AspectRatioProps = ComponentPropsWithoutRef<'div'> & {
   /** Width-to-height ratio of the content. @default 4 / 3 */
@@ -24,7 +30,7 @@ export const AspectRatio = forwardRef<HTMLDivElement, AspectRatioProps>(function
   return (
     <Comp
       ref={ref}
-      className={className ? `${aspectRatioClassName} ${className}` : aspectRatioClassName}
+      className={cx(aspectRatioClassName, className)}
       style={resolvedStyle}
       {...props}
     />

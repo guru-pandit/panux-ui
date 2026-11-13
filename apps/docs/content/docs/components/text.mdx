@@ -16,7 +16,8 @@ import { Text } from '@panux-ui/react';
 > is a breaking rename (minor changeset — the package is unpublished at
 > `0.0.0`, so no codemod was needed); [`Heading`](/docs/components/heading)
 > shipped the same `color` → `colorScheme` rename in its own later pass — see
-> its migration note.
+> its migration note. A leftover `color` prop is a type error (the prop is omitted
+> from `TextProps`), not a runtime warning.
 
 ## Usage
 
