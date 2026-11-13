@@ -1,4 +1,6 @@
 {
+  "dist/announce.cjs": 940,
+  "dist/announce.js": 700,
   "dist/aspect-ratio.cjs": 1230,
   "dist/aspect-ratio.css": 550,
   "dist/aspect-ratio.js": 750,
@@ -40,9 +42,9 @@
   "dist/highlight.cjs": 2800,
   "dist/highlight.css": 890,
   "dist/highlight.js": 2080,
-  "dist/index.cjs": 9580,
+  "dist/index.cjs": 10670,
   "dist/index.css": 11880,
-  "dist/index.js": 7610,
+  "dist/index.js": 8570,
   "dist/link.cjs": 2270,
   "dist/link.css": 1010,
   "dist/link.js": 1640,

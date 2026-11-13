@@ -15,6 +15,11 @@
       "require": "./dist/index.cjs"
     },
     "./styles.css": "./dist/index.css",
+    "./announce": {
+      "types": "./dist/announce.d.ts",
+      "import": "./dist/announce.js",
+      "require": "./dist/announce.cjs"
+    },
     "./aspect-ratio": {
       "types": "./dist/aspect-ratio.d.ts",
       "import": "./dist/aspect-ratio.js",

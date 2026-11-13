@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Announce,
   AspectRatio,
   Bleed,
   Box,
@@ -22,7 +23,7 @@ import {
 } from '@panux-ui/react';
 import { colorVars, staticVars } from '@panux-ui/tokens';
 import Link from 'next/link';
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Example } from './Example';
 import codeClassNameStyles from './CodeClassNameDemo.module.css';
 import emClassNameStyles from './EmClassNameDemo.module.css';
@@ -1855,6 +1856,199 @@ export function FloatPlacementExample() {
           </Float>
         </FloatAnchor>
       ))}
+    </Example>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Announce
+// ---------------------------------------------------------------------------
+
+// Docs scaffolding, not part of the Announce API: a live region is visually
+// hidden by design, so a sighted reader sees nothing happen. This reads the
+// region's real text content (MutationObserver) so the demos can show what the
+// region holds right now, including when `clearAfter` empties it. Its setter is
+// passed as the `ref` of <Announce>, whose ref points at the hidden <span>.
+function useRegionText() {
+  const [node, setNode] = useState<HTMLSpanElement | null>(null);
+  const [text, setText] = useState('');
+  useEffect(() => {
+    if (!node) return undefined;
+    const read = () => setText(node.textContent ?? '');
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(node, { childList: true, characterData: true, subtree: true });
+    return () => observer.disconnect();
+  }, [node]);
+  return { regionRef: setNode, regionText: text };
+}
+
+const announceCellStyle: CSSProperties = {
+  display: 'grid',
+  gap: 'var(--panux-space-2)',
+  alignContent: 'start',
+  minWidth: 200,
+  flex: '1 1 200px',
+};
+
+const announceButtonStyle: CSSProperties = {
+  justifySelf: 'start',
+  font: 'inherit',
+  padding: 'var(--panux-space-1) var(--panux-space-3)',
+  color: 'var(--panux-fg-default)',
+  background: 'var(--panux-bg-subtle)',
+  border: '1px solid var(--panux-border-default)',
+  borderRadius: 'var(--panux-radius-sm)',
+  cursor: 'pointer',
+};
+
+export function AnnounceUsageExample() {
+  const [count, setCount] = useState(0);
+  const { regionRef, regionText } = useRegionText();
+  return (
+    <Example>
+      <div style={announceCellStyle}>
+        <button type="button" style={announceButtonStyle} onClick={() => setCount(count + 1)}>
+          Save draft
+        </button>
+        <Text as="p" size="sm" aria-hidden="true">
+          Live region holds: {regionText === '' ? '(empty)' : `"${regionText}"`}
+        </Text>
+        <Announce ref={regionRef}>{count === 0 ? '' : `Draft saved (${count})`}</Announce>
+      </div>
+    </Example>
+  );
+}
+
+export function AnnouncePolitenessExample() {
+  const [politeCount, setPoliteCount] = useState(0);
+  const [assertiveCount, setAssertiveCount] = useState(0);
+  const polite = useRegionText();
+  const assertive = useRegionText();
+  return (
+    <Example>
+      <div style={announceCellStyle}>
+        <Text as="p" size="sm">
+          politeness=&quot;polite&quot;
+        </Text>
+        <button type="button" style={announceButtonStyle} onClick={() => setPoliteCount(politeCount + 1)}>
+          Announce politely
+        </button>
+        <Text as="p" size="sm" aria-hidden="true">
+          Live region holds: {polite.regionText === '' ? '(empty)' : `"${polite.regionText}"`}
+        </Text>
+        <Announce ref={polite.regionRef} politeness="polite">
+          {politeCount === 0 ? '' : `Polite message ${politeCount}`}
+        </Announce>
+      </div>
+      <div style={announceCellStyle}>
+        <Text as="p" size="sm">
+          politeness=&quot;assertive&quot;
+        </Text>
+        <button type="button" style={announceButtonStyle} onClick={() => setAssertiveCount(assertiveCount + 1)}>
+          Announce assertively
+        </button>
+        <Text as="p" size="sm" aria-hidden="true">
+          Live region holds: {assertive.regionText === '' ? '(empty)' : `"${assertive.regionText}"`}
+        </Text>
+        <Announce ref={assertive.regionRef} politeness="assertive">
+          {assertiveCount === 0 ? '' : `Assertive message ${assertiveCount}`}
+        </Announce>
+      </div>
+    </Example>
+  );
+}
+
+export function AnnounceClearAfterExample() {
+  const [shortCount, setShortCount] = useState(0);
+  const [defaultCount, setDefaultCount] = useState(0);
+  const [neverCount, setNeverCount] = useState(0);
+  const short = useRegionText();
+  const byDefault = useRegionText();
+  const never = useRegionText();
+  return (
+    <Example>
+      <div style={announceCellStyle}>
+        <Text as="p" size="sm">
+          clearAfter=&#123;2000&#125;
+        </Text>
+        <button type="button" style={announceButtonStyle} onClick={() => setShortCount(shortCount + 1)}>
+          Announce
+        </button>
+        <Text as="p" size="sm" aria-hidden="true">
+          Live region holds: {short.regionText === '' ? '(empty)' : `"${short.regionText}"`}
+        </Text>
+        <Announce ref={short.regionRef} clearAfter={2000}>
+          {shortCount === 0 ? '' : `Cleared after 2 s (${shortCount})`}
+        </Announce>
+      </div>
+      <div style={announceCellStyle}>
+        <Text as="p" size="sm">
+          default (7000 ms)
+        </Text>
+        <button type="button" style={announceButtonStyle} onClick={() => setDefaultCount(defaultCount + 1)}>
+          Announce
+        </button>
+        <Text as="p" size="sm" aria-hidden="true">
+          Live region holds: {byDefault.regionText === '' ? '(empty)' : `"${byDefault.regionText}"`}
+        </Text>
+        <Announce ref={byDefault.regionRef}>
+          {defaultCount === 0 ? '' : `Cleared after 7 s (${defaultCount})`}
+        </Announce>
+      </div>
+      <div style={announceCellStyle}>
+        <Text as="p" size="sm">
+          clearAfter=&#123;0&#125; (never)
+        </Text>
+        <button type="button" style={announceButtonStyle} onClick={() => setNeverCount(neverCount + 1)}>
+          Announce
+        </button>
+        <Text as="p" size="sm" aria-hidden="true">
+          Live region holds: {never.regionText === '' ? '(empty)' : `"${never.regionText}"`}
+        </Text>
+        <Announce ref={never.regionRef} clearAfter={0}>
+          {neverCount === 0 ? '' : `Never cleared (${neverCount})`}
+        </Announce>
+      </div>
+    </Example>
+  );
+}
+
+export function AnnounceSameMessageExample() {
+  const [sameCount, setSameCount] = useState(0);
+  const [changedCount, setChangedCount] = useState(0);
+  const same = useRegionText();
+  const changed = useRegionText();
+  return (
+    <Example>
+      <div style={announceCellStyle}>
+        <Text as="p" size="sm">
+          Same string every time
+        </Text>
+        <button type="button" style={announceButtonStyle} onClick={() => setSameCount(sameCount + 1)}>
+          Press ({sameCount})
+        </button>
+        <Text as="p" size="sm" aria-hidden="true">
+          Live region holds: {same.regionText === '' ? '(empty)' : `"${same.regionText}"`}
+        </Text>
+        <Announce ref={same.regionRef} clearAfter={0}>
+          {sameCount === 0 ? '' : 'Saved'}
+        </Announce>
+      </div>
+      <div style={announceCellStyle}>
+        <Text as="p" size="sm">
+          New string every time
+        </Text>
+        <button type="button" style={announceButtonStyle} onClick={() => setChangedCount(changedCount + 1)}>
+          Press ({changedCount})
+        </button>
+        <Text as="p" size="sm" aria-hidden="true">
+          Live region holds: {changed.regionText === '' ? '(empty)' : `"${changed.regionText}"`}
+        </Text>
+        <Announce ref={changed.regionRef} clearAfter={0}>
+          {changedCount === 0 ? '' : `Saved (${changedCount})`}
+        </Announce>
+      </div>
     </Example>
   );
 }

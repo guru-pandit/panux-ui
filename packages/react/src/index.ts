@@ -13,6 +13,7 @@ export {
   type UseThemeReturn,
 } from './ThemeProvider';
 
+export { Announce, type AnnounceProps } from './Announce/Announce';
 export { AspectRatio, type AspectRatioProps } from './AspectRatio/AspectRatio';
 export { Bleed, type BleedProps } from './Bleed/Bleed';
 export {

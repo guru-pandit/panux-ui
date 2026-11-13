@@ -37,6 +37,7 @@ function manifestFor(moduleIds) {
 const NEXT_INTERNAL =
   '[project]/node_modules/.pnpm/next@16/node_modules/next/dist/esm/client/components/layout-router.js';
 const THEME = '[project]/packages/react/dist/theme-provider.js';
+const ANNOUNCE = '[project]/packages/react/dist/announce.js';
 const BARREL = '[project]/packages/react/dist/index.js';
 
 /** Runs the script against a fixture; returns { status, output }. */
@@ -67,7 +68,15 @@ after(() => {
 });
 
 describe('verify-barrel-server-import.mjs', () => {
-  it('passes when theme-provider is the only @panux-ui/react client reference', () => {
+  it('passes when theme-provider and announce are the only @panux-ui/react client references', () => {
+    const { status, output } = run({
+      manifest: manifestFor([NEXT_INTERNAL, ANNOUNCE, THEME]),
+    });
+    assert.equal(status, 0, output);
+    assert.match(output, /OK; .*dist\/announce\.js, dist\/theme-provider\.js/);
+  });
+
+  it('passes when theme-provider is the only client reference', () => {
     const { status, output } = run({ manifest: manifestFor([NEXT_INTERNAL, THEME]) });
     assert.equal(status, 0, output);
     assert.match(output, /OK; .*dist\/theme-provider\.js/);
@@ -88,7 +97,7 @@ describe('verify-barrel-server-import.mjs', () => {
   it('fails when no @panux-ui/react client reference is present (vacuous pass guard)', () => {
     const { status, output } = run({ manifest: manifestFor([NEXT_INTERNAL]) });
     assert.equal(status, 1, output);
-    assert.match(output, /expected dist\/theme-provider\.js as the one client reference/);
+    assert.match(output, /expected dist\/theme-provider\.js as a client reference/);
   });
 
   it('fails when any other @panux-ui/react entry becomes a client reference', () => {

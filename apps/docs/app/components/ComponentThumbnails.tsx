@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Announce,
   AspectRatio,
   Bleed,
   Blockquote,
@@ -314,6 +315,39 @@ function ProseThumbnail() {
   );
 }
 
+function AnnounceThumbnail() {
+  // A speaker glyph built from markup (a body plus two sound arcs) beside the
+  // real, visually hidden <Announce> region. The card is aria-hidden and the
+  // region is hidden by design, so the glyph is what a sighted reader sees.
+  const arc = (size: number): CSSProperties => ({
+    width: size,
+    height: size * 2,
+    border: '2px solid var(--panux-accent-solid)',
+    borderInlineStart: 0,
+    borderBlock: 0,
+    borderStartEndRadius: '100%',
+    borderEndEndRadius: '100%',
+  });
+  return (
+    <div style={wrapperStyle}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div
+          style={{
+            width: 10,
+            height: 14,
+            background: 'var(--panux-accent-solid)',
+            borderRadius: 'var(--panux-radius-sm)',
+          }}
+        />
+        <div style={arc(8)} />
+        <div style={arc(16)} />
+        <Text size="sm">Saved</Text>
+      </div>
+      <Announce>Saved</Announce>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -336,6 +370,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   mark: MarkThumbnail,
   prose: ProseThumbnail,
   text: TextThumbnail,
+  announce: AnnounceThumbnail,
 };
 
 export function ComponentThumbnail({ slug }: { slug: string }) {

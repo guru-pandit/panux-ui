@@ -20,9 +20,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  *
  * It builds @panux-ui/react with the package's REAL tsup.config.ts into a tmp
  * dir (so a source change is picked up without a stale `dist/`). The client
- * entries must be exactly `theme-provider`: the barrel (`index`) carries no
- * directive, imports only `./theme-provider.{js,cjs}` from its own output and
- * contains none of ThemeProvider's implementation (R5, so there is one
+ * entries must be exactly `announce` and `theme-provider`: the barrel (`index`)
+ * carries no directive, imports only `./announce.{js,cjs}` and
+ * `./theme-provider.{js,cjs}` from its own output and contains none of
+ * ThemeProvider's implementation (R5, so there is one
  * ThemeContext), and `highlight` still imports no `./mark` output. Then for
  * every entry that does NOT open with "use client" (the barrel included):
  *
@@ -38,18 +39,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * turbo's `^build`), so a missing core build fails with a clear message rather
  * than passing vacuously.
  *
- * Mutation-tested (2026-10-12, real results, each restore hash-verified):
+ * Mutation-tested (2026-10-12, when theme-provider was the only client entry;
+ * test titles below are the current ones, renamed 2026-11-13 when `announce`
+ * became the second client entry; real results, each restore hash-verified):
  * making clientEntryExternalsPlugin detect no client entries, and removing it
- * from tsup.config.ts, each failed "only theme-provider is a client entry; the
- * barrel and every other entry is server-importable" (index and theme-provider
- * were client entries) and "the barrel re-exports the theme-provider output and
- * contains none of ThemeProvider's implementation" (index.js has a directive);
- * making the plugin's lookup never match turned the build itself red with
- * "client-entry-externals: theme-provider declare "use client" but no import of
- * them was rewritten ..." (the fail-loud check), so every guard in
+ * from tsup.config.ts, each failed "only announce and theme-provider are client
+ * entries; the barrel and every other entry is server-importable" (index and the
+ * client entries were client entries) and "the barrel re-exports the announce and
+ * theme-provider outputs and contains none of ThemeProvider's implementation"
+ * (index.js has a directive); making the plugin's lookup never match turned the
+ * build itself red with "client-entry-externals: ... declare "use client" but no
+ * import of them was rewritten ..." (the fail-loud check), so every guard in
  * the file failed by name; wrapping Highlight in ThemeProvider failed "the
- * barrel re-exports the theme-provider output ..." (highlight.js then
- * imports ./theme-provider.js).
+ * barrel re-exports the announce and theme-provider outputs and contains none of
+ * ThemeProvider's implementation" (highlight.js then imports ./theme-provider.js).
  *
  * kebabCase and the entry-map shape are not needed here: the real
  * tsup.config.ts is used as is.
@@ -208,12 +211,12 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
     expect(entries.length).toBeGreaterThan(10);
   });
 
-  it('only theme-provider is a client entry; the barrel and every other entry is server-importable', () => {
+  it('only announce and theme-provider are client entries; the barrel and every other entry is server-importable', () => {
     for (const format of ['esm', 'cjs'] as const) {
       const clientEntries = entries.filter((name) =>
         hasDirective(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8')),
       );
-      expect(clientEntries, `${format} client entries`).toEqual(['theme-provider']);
+      expect(clientEntries, `${format} client entries`).toEqual(['announce', 'theme-provider']);
     }
   });
 
@@ -222,7 +225,7 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
   // second ThemeContext would make useTheme from one path throw under
   // ThemeProvider from the other). Also pins that Highlight still owns Mark
   // (no ./mark output import) so the discipline in Highlight.tsx stays true.
-  it("the barrel re-exports the theme-provider output and contains none of ThemeProvider's implementation", () => {
+  it("the barrel re-exports the announce and theme-provider outputs and contains none of ThemeProvider's implementation", () => {
     expect(entries).toContain('index');
     for (const format of ['esm', 'cjs'] as const) {
       const code = readFileSync(join(outDir, `index.${EXT[format]}`), 'utf8');
@@ -230,7 +233,7 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
       expect(
         specifiers(code, format).filter((specifier) => specifier.startsWith('.')),
         `${format} own-output imports`,
-      ).toEqual([`./theme-provider.${EXT[format]}`]);
+      ).toEqual([`./theme-provider.${EXT[format]}`, `./announce.${EXT[format]}`]);
       for (const implementation of ['createContext', 'localStorage', 'panux-ui-theme']) {
         expect(code, `index.${EXT[format]} contains "${implementation}"`).not.toContain(
           implementation,

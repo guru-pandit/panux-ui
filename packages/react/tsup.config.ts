@@ -80,9 +80,9 @@ for (const dir of componentDirs) {
  * carried a second private ThemeContext next to dist/theme-provider.js.
  * clientEntryExternalsPlugin (client-entry-externals-plugin.ts) now rewrites
  * an import of a CLIENT ENTRY (an entry whose source graph declares
- * "use client"; found by reading directives, today only `theme-provider`) to
- * the external sibling output, so the barrel re-exports `./theme-provider.js`
- * / `.cjs` and ThemeProvider/useTheme/ThemeScript are one module instance
+ * "use client"; found by reading directives, today `announce` and
+ * `theme-provider`) to the external sibling output, so the barrel re-exports
+ * `./announce.js` and `./theme-provider.js` (and the `.cjs` pair) and ThemeProvider/useTheme/ThemeScript are one module instance
  * across barrel and subpath. SERVER entries are still bundled into the barrel
  * on purpose, which is what keeps dist/index.css a superset of every entry's
  * CSS (see item 1 above). Future fix path: the day a client component first
@@ -95,8 +95,8 @@ for (const dir of componentDirs) {
  * refs are unavailable in a Server Component (a React rule), `asChild`
  * included. Every compiled entry WITHOUT `"use client"` imports only
  * per-primitive `@panux-ui/core` subpaths (`/slot`, `/warn`,
- * `/visually-hidden`) that carry no hooks (only the `theme-provider` entry is
- * a client boundary and may import the client-hook subpaths) — never the bare
+ * `/visually-hidden`) that carry no hooks (only the client entries, `announce` and
+ * `theme-provider`, are client boundaries and may import the client-hook subpaths) — never the bare
  * `@panux-ui/core` barrel, which is forbidden in packages/react/src by an
  * ESLint rule and by scripts/verify-rsc-import-graph.test.ts. `@panux-ui/core`
  * is `external` below by name (`/^@panux-ui\/core(\/.*)?$/`) so that holds even

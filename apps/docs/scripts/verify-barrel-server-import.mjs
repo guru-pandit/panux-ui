@@ -1,7 +1,7 @@
 // Post-build assertion for R5 (see .claude/PROGRESS.md and
 // .claude/context/testing-strategy.md G6): a Server Component that imports
 // from the `@panux-ui/react` barrel must resolve to SERVER code, with only the
-// theme exports as client references.
+// client exports (the theme exports and `Announce`) as client references.
 //
 // Fixture: apps/docs/app/page.tsx. It has no directive and imports
 // Container/Heading/Stack/Text from the barrel. Next records every module a
@@ -9,11 +9,12 @@
 // `.next/server/app/page_client-reference-manifest.js`. If the barrel opens
 // with "use client", `packages/react/dist/index.js` appears there (the whole
 // barrel became a client reference). With the fix, the barrel is server code
-// and only `packages/react/dist/theme-provider.js` is a client reference.
+// and only the client entries it re-exports, `packages/react/dist/theme-provider.js`
+// and `packages/react/dist/announce.js`, are client references.
 //
 // What the checks prove: the barrel module itself (`dist/index.js`) is not a
-// client reference, and the one react client reference the route resolves to is
-// `dist/theme-provider.js`. The "theme-provider.js is present" check only guards
+// client reference, and every react client reference the route resolves to is one
+// of the two client entries (`dist/theme-provider.js`, `dist/announce.js`). The "theme-provider.js is present" check only guards
 // against a vacuous pass (an empty reference list); it proves resolution to
 // that file, not that it came through the barrel (a page importing the subpath
 // directly would satisfy it too). The barrel origin is shown by the page's own
@@ -67,12 +68,14 @@ if (refs.includes('dist/index.js')) {
     `the barrel dist/index.js is a client reference (it opens with "use client"); client references: ${refs.join(', ')}`,
   );
 }
+// Every client entry the barrel re-exports; add one here when a new client entry ships.
+const CLIENT_ENTRIES = ['dist/announce.js', 'dist/theme-provider.js'];
 if (!refs.includes('dist/theme-provider.js')) {
   fail(
-    `expected dist/theme-provider.js as the one client reference from @panux-ui/react; got: ${refs.join(', ') || '(none)'}`,
+    `expected dist/theme-provider.js as a client reference from @panux-ui/react; got: ${refs.join(', ') || '(none)'}`,
   );
 }
-const unexpected = refs.filter((ref) => ref !== 'dist/theme-provider.js');
+const unexpected = refs.filter((ref) => !CLIENT_ENTRIES.includes(ref));
 if (unexpected.length > 0)
   fail(`unexpected @panux-ui/react client references: ${unexpected.join(', ')}`);
 

@@ -126,7 +126,7 @@ describe('@panux-ui/react dist: barrel and ./theme-provider share one module ins
     expect(render(sub.ThemeProvider, barrel.useTheme)).toContain('theme:dark');
   });
 
-  it('the barrel output has no directive and its sibling import is the theme-provider output', () => {
+  it('the barrel output has no directive and its sibling imports are the announce and theme-provider outputs', () => {
     const esm = readFileSync(join(outDir, 'index.js'), 'utf8');
     const cjs = readFileSync(join(outDir, 'index.cjs'), 'utf8');
     expect(esm).not.toMatch(/^\s*["']use client["']/);
@@ -137,7 +137,11 @@ describe('@panux-ui/react dist: barrel and ./theme-provider share one module ins
       );
     expect(relativeImports(esm, /(?:import|export)[^;]*?from\s*["']([^"']+)["']/g)).toEqual([
       './theme-provider.js',
+      './announce.js',
     ]);
-    expect(relativeImports(cjs, /require\(["']([^"']+)["']\)/g)).toEqual(['./theme-provider.cjs']);
+    expect(relativeImports(cjs, /require\(["']([^"']+)["']\)/g)).toEqual([
+      './theme-provider.cjs',
+      './announce.cjs',
+    ]);
   });
 });

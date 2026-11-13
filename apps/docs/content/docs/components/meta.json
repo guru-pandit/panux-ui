@@ -25,6 +25,8 @@
     "link",
     "mark",
     "prose",
-    "text"
+    "text",
+    "---Utilities---",
+    "announce"
   ]
 }

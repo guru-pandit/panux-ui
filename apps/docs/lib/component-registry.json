@@ -124,5 +124,11 @@
     "name": "Text",
     "category": "Typography",
     "description": "Inline/block text with token-driven size, weight, and colorScheme variants."
+  },
+  {
+    "slug": "announce",
+    "name": "Announce",
+    "category": "Utilities",
+    "description": "Speaks a message to screen-reader users through a visually hidden live region rendered in place."
   }
 ]

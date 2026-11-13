@@ -1,0 +1,120 @@
+---
+title: Announce
+description: Speaks a message to screen-reader users through a visually hidden live region rendered in place.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Announce/Announce.tsx
+---
+
+```tsx
+import { Announce } from '@panux-ui/react';
+```
+
+```tsx
+<Announce>{t('saved')}</Announce>
+```
+
+`Announce` renders a visually hidden `<span>` live region in place. The `<span>` is always in the DOM and always empty at first render; the message is written into it in an effect after mount, so a message that is already present on the first render is still spoken. It is a client entry (`'use client'`), takes no `asChild`, and has no built-in strings: pass an already-translated message.
+
+## Usage
+
+Render `Announce` where the state change happens, with the message as its only child. Nothing appears on screen. The demo below echoes the region's real text content for sighted readers (that readout is docs scaffolding, not part of `Announce`). Press the button and the region fills; it empties again after the default 7 seconds.
+
+<AnnounceUsageExample />
+
+## Examples
+
+### Politeness
+
+Use the `politeness` prop to choose how urgently assistive technology speaks the message. `polite` (the default) renders `role="status"` and waits for the user to pause. `assertive` renders `aria-live="assertive"` with no `role`, and interrupts, so keep it for errors that block the user.
+
+<AnnouncePolitenessExample />
+
+### Clear after
+
+Use the `clearAfter` prop to set how many milliseconds the message stays in the region before it is emptied, so a stale message is not found by screen-reader virtual-cursor browsing. The default is `7000`. Only a finite number above `0` and up to `2147483647` (the largest delay a timer supports) schedules a clear; `0`, a negative number, `NaN`, `Infinity` and anything above `2147483647` mean the message is never cleared automatically. `announce()` reads `clearAfter` the same way. The timer restarts whenever the message changes.
+
+<AnnounceClearAfterExample />
+
+### Repeating a message
+
+Writing the same string again does not re-announce it: the region's text does not change, so there is nothing for assistive technology to report. Change the string (a counter, a timestamp) or remount the component. The left cell below presses with an unchanged string; the right cell changes it on every press. Both use `clearAfter={0}` so the text stays put for you to compare. The left region stays at `Saved` however often you press.
+
+<AnnounceSameMessageExample />
+
+For a message that must be spoken again when it repeats, use `announce()` from `@panux-ui/core/announce` instead. It empties the region, then writes the message 100 ms later, so an identical message is spoken again. It uses one global root at the end of `document.body`, holding two regions (polite and assertive).
+
+### Ref
+
+`Announce` forwards its ref to the underlying `<span>`:
+
+```tsx
+const ref = useRef<HTMLSpanElement>(null);
+<Announce ref={ref}>{message}</Announce>;
+```
+
+## Customization
+
+`Announce` has no `.css.ts` recipe, so there is nothing for `npx panux add announce` to eject. It renders no stylesheet: the visually hidden styles are applied inline. The four recipe subsections below do not apply.
+
+### Adding a new variant
+
+Not applicable. `Announce` has no variant axis, and `politeness` is a behavior switch, not a visual one.
+
+### Adding a new size
+
+Not applicable. The region is a 1px clipped box by design and has no size axis.
+
+### Changing the default size
+
+Not applicable. There is no `size` and no recipe `defaultVariants`.
+
+### Changing the default variant
+
+Not applicable. The only defaults are `politeness="polite"` and `clearAfter={7000}`, both documented in the props table below.
+
+## Props
+
+<PropsTable component="Announce" />
+
+`children` is a `string`, not a node: the message is written as the region's text. `Announce` has no `asChild`. The footer above says the component extends the standard `<span>` props, and that is true with one exception: `role`, `aria-live`, `aria-atomic` and the hiding `style` values are forced after your props and cannot be overridden.
+
+## Data Attributes
+
+None. `Announce` emits no `data-*` attribute of its own. A `data-*` attribute you pass is forwarded to the `<span>`, as `Announce.test.tsx` checks in 'forwards id, className and data-\* attributes'.
+
+## CSS Variables
+
+None. `Announce` reads no `--panux-*` custom property and ships no stylesheet.
+
+## Keyboard Interactions
+
+Not applicable. `Announce` renders no focusable or actionable element and implements no widget pattern.
+
+## Accessibility
+
+- **Roles.** A polite region is `role="status"`; an assertive region is `aria-live="assertive"` with no `role`, so it is not spoken twice (no `role="alert"`). Both are `aria-atomic="true"`. A `role` or `aria-live` you pass cannot change this ('cannot have its live-region attributes overridden by DOM props').
+- **The region exists before its text changes.** It is always rendered, empty ('is rendered even when the message is empty, so the region exists before it changes'), and the message is written after mount ('renders the region empty in the render commit and writes the message after mount').
+- **In place, not global.** The region lives inside whatever renders it. A modal makes the rest of the page `inert`, and a live region inside an `inert` subtree is silenced. Rendering `Announce` inside the modal keeps it audible. `announce()` from `@panux-ui/core/announce` uses a global region that modals leave interactive, which suits messages that outlive the component that raised them.
+- **Same string, no re-announcement.** See [Repeating a message](#repeating-a-message).
+- **Visually hidden, and it stays hidden.** The clip styles are inline. A `style` you pass is applied first and the hiding styles after it, so it cannot make the region visible ('keeps a consumer style but never lets it un-hide the region').
+- **Strict CSP.** The hiding styles are inline, so this is one of the components that uses inline styles (with `Grid.columns`, `AspectRatio.ratio` and `Text.lineClamp`). React writes them as a `style` attribute in server-rendered HTML, which a strict `style-src` policy blocks; after mount a layout effect applies the same values through the CSSOM, which the policy allows ('re-applies every hiding property through the CSSOM after mount'). Until then the region is empty, so it shows nothing even if the attribute is blocked.
+- **No built-in strings.** Pass translated text. `Announce` ships no English default.
+- **Screen-reader behaviour is unverified.** The tests check the attributes and the text lifecycle with axe-core and jsdom. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim the message is spoken in any particular screen reader.
+
+## Composition
+
+`Announce` has no sub-parts and no `asChild`, so there is nothing to compose it with at the component level; the live [Usage](#usage) demo shows the one pattern that matters. Pair `Announce` with a visible status line so sighted users get the same news. Keep the visible text out of the accessibility tree (`aria-hidden`) when the live region already speaks it, so it is not read twice; the demo in [Usage](#usage) does this.
+
+```tsx
+<form onSubmit={save}>
+  {/* fields */}
+  <p aria-hidden="true">{status}</p>
+  <Announce>{status}</Announce>
+</form>
+```
+
+## Styling
+
+There is no recipe, variant or CSS variable to style (see [Customization](#customization)). `Announce` is not styled: it is hidden by design, and no override can show it. `className` and other DOM props are forwarded to the `<span>`, so they work for selectors, tests and ids. A `style` is merged under the hiding styles. To style the message sighted users read, style the visible element you render beside it.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Announce)
