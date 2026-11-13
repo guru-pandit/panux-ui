@@ -31,6 +31,8 @@ export { useDismissable } from './useDismissable/useDismissable';
 export type { UseDismissableOptions } from './useDismissable/useDismissable';
 export { useFocusTrap } from './useFocusTrap/useFocusTrap';
 export type { UseFocusTrapOptions } from './useFocusTrap/useFocusTrap';
+export { useScrollLock } from './useScrollLock/useScrollLock';
+export type { UseScrollLockOptions } from './useScrollLock/useScrollLock';
 export { useMergedRefs } from './useMergedRefs/useMergedRefs';
 
 /** Re-exported for a consistent import surface alongside this package's other hooks. */

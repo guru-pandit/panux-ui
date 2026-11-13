@@ -16,6 +16,7 @@ import {
   useFocusTrap,
   useId,
   useMergedRefs,
+  useScrollLock,
   VisuallyHidden,
   warnOnce,
 } from './index';
@@ -34,6 +35,7 @@ describe('@panux-ui/core barrel', () => {
     expect(typeof useDismissable).toBe('function');
     expect(typeof useFocusTrap).toBe('function');
     expect(typeof useMergedRefs).toBe('function');
+    expect(typeof useScrollLock).toBe('function');
     expect(typeof useId).toBe('function');
     expect(typeof invariant).toBe('function');
     expect(typeof warnOnce).toBe('function');

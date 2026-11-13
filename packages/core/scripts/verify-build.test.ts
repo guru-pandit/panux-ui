@@ -48,7 +48,7 @@ const subpaths = primitiveDirs.map(kebabCase);
 const entries = ['index', ...subpaths];
 
 /** Entries whose single source file declares "use client" (they use state, effects or refs-to-DOM). */
-const CLIENT_ENTRIES = ['portal', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap'];
+const CLIENT_ENTRIES = ['portal', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
 const SERVER_SAFE_ENTRIES = ['announce', 'layer-stack', 'slot', 'visually-hidden', 'use-merged-refs', 'warn', 'index'];
 
 function read(name: string, format: 'esm' | 'cjs'): string {
@@ -175,6 +175,12 @@ describe('@panux-ui/core real build output (G2)', () => {
       expect(siblingImports(code, format)).toContain('layer-stack');
       expect(code).not.toContain('@panux-ui/core/layer-stack@1');
       expect(code).not.toMatch(/addEventListener/);
+    });
+
+    it('use-focus-trap imports ./layer-stack instead of inlining it (one stack)', () => {
+      const code = read('use-focus-trap', format);
+      expect(siblingImports(code, format)).toContain('layer-stack');
+      expect(code).not.toContain('@panux-ui/core/layer-stack@1');
     });
 
     it('the barrel is re-exports only: it imports every sibling entry and inlines no primitive', () => {

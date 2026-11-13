@@ -64,6 +64,11 @@
       "import": "./dist/use-merged-refs.js",
       "require": "./dist/use-merged-refs.cjs"
     },
+    "./use-scroll-lock": {
+      "types": "./dist/use-scroll-lock.d.ts",
+      "import": "./dist/use-scroll-lock.js",
+      "require": "./dist/use-scroll-lock.cjs"
+    },
     "./warn": {
       "types": "./dist/warn.d.ts",
       "import": "./dist/warn.js",
