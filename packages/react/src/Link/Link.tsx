@@ -78,6 +78,8 @@ const EXTERNAL_REL = 'noopener noreferrer';
  * The public unions above are hand-declared, not derived via
  * RecipeVariants of linkRecipe (see Link.css.ts): every derived shape was
  * verified to break react-docgen-typescript's prop extraction.
+ *
+ * @dataAttribute data-external Present, with an empty value, when the link is external: `external` is `true`, or it is unset and `target` is `_blank`.
  */
 export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
   { asChild, as: As = 'a', variant, colorScheme, external, className, children, ...props },

@@ -80,6 +80,14 @@ function resolveTypeString(type) {
   return type.name;
 }
 
+// Component-level JSDoc block tags that feed the machine-readable spec
+// (`generate-spec.mjs`; grammar in `spec-schema.mjs`). react-docgen-typescript
+// exposes them on `doc.tags` (confirmed by spike, FD0 M1.10) with repeated tags
+// of one name joined by a newline, so each tag must be a single line. They are
+// carried through verbatim in props-tables.json so the spec reads the one parse
+// and cannot drift from the props tables. They are not part of `description`.
+const SPEC_TAG_NAMES = ['dataAttribute', 'keyboard'];
+
 const driftedDefaults = [];
 
 const stripQuotes = (text) => text.trim().replace(/^(['"`])(.*)\1$/s, '$2');
@@ -148,6 +156,12 @@ for (const file of sourceFiles) {
     table[doc.displayName] = {
       props,
       description: doc.description || null,
+      tags: Object.fromEntries(
+        SPEC_TAG_NAMES.filter((tag) => typeof doc.tags?.[tag] === 'string').map((tag) => [
+          tag,
+          doc.tags[tag],
+        ]),
+      ),
       // Derived per component (see `propFilter` above): true when any prop it
       // exposes is inherited from @types/react's DOM attribute interfaces. The
       // props table renders it as a single footer note instead of enumerating

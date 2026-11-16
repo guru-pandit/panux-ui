@@ -1,0 +1,322 @@
+// Post-build assertion for the machine-readable spec routes (FD0 plan D9, M1.10):
+// GET /panux.spec.json, /panux.spec.schema.json and /llms.txt.
+//
+// The three routes are `force-static` with `revalidate = false`, so `next build`
+// writes each prerendered body beside its route, as
+// `.next/server/app/<route>.body` (path confirmed against a real Next 16 build
+// and pinned by scripts/verify-spec.test.mjs, in the test titled:
+// "reads the prerendered bodies from .next/server/app/<route>.body").
+// If a Next upgrade moves them this script fails with a "format changed?"
+// message instead of passing.
+//
+// What it proves about the bodies the site serves:
+//   1. panux.spec.json parses, matches the STRICT schema the generator validates
+//      against, also validates against the permissive SERVED schema, and every
+//      category is null or one of the registry's categories (spec-schema.mjs);
+//   2. the served JSON Schema equals the one built from the current zod schema,
+//      carries its `$id`, and permits unknown keys (no additionalProperties:false);
+//   3. every registry component is in the spec, and no spec component with a
+//      category is missing from the registry; every docsUrl is SITE_URL plus a
+//      docsPath that is a docs page;
+//   4. llms.txt has the llmstxt.org shape (H1, blockquote, H2 sections in order),
+//      every registry component is linked exactly once, and EVERY Markdown link
+//      in the file (not only the first on a line) targets a docs page url or one
+//      of the two spec urls, all absolute on SITE_URL;
+//   5. every cssVariables entry exists in the built stylesheet with the same
+//      default, checked with an INDEPENDENT second extraction (a regex over the
+//      comment-stripped, whitespace-squashed text), not the generator's scanner:
+//      the component's own `--panux-<slug>-*` names equal the spec's, and no
+//      name falls outside every component's namespace;
+//   6. no string value is `undefined`, `NaN`, `null` or `[object Object]`;
+//   7. no local path leaked in: a Windows drive path with either slash, a UNC
+//      path, `file:`, `/Users/`, `/home/`, `/root/`, `/tmp/`, `/var/`, `/private/`,
+//      `/vercel/`, `/github/workspace`, `/runner/`, `node_modules` or a
+//      TypeScript-printed `import("...")` type (the files are static and public:
+//      no secrets, env values or user data);
+//   8. the bodies stay inside the size ceilings below.
+//
+// Size ceilings: measured 63.8 KB raw / 11.4 KB gzip for the spec, 5.8 KB for
+// llms.txt and 7.5 KB for the schema at 23 components. Ceilings leave about 2x
+// headroom so growth is visible without failing on the next few components:
+// spec 150000 B raw and 30000 B gzip, llms.txt 20000 B, schema 30000 B.
+//
+// Run after `next build` (the docs `build` script does). Exits non-zero with a
+// message naming every failed expectation.
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { Buffer } from 'node:buffer';
+import { gzipSync } from 'node:zlib';
+import { SITE_URL } from './lib/site.mjs';
+import { buildJsonSchema, categoryIssues, servedSpecSchema, specSchema } from './spec-schema.mjs';
+
+export const MAX_SPEC_RAW_BYTES = 150_000;
+export const MAX_SPEC_GZIP_BYTES = 30_000;
+export const MAX_LLMS_BYTES = 20_000;
+export const MAX_SCHEMA_BYTES = 30_000;
+
+const BAD_VALUES = new Set(['undefined', 'NaN', 'null', '[object Object]']);
+// Alternatives, in order: a drive path with either slash (the letter must stand
+// alone, so `https://` and the JSON escape in `overflow:\n` are not drive paths);
+// a UNC path, raw or JSON-escaped; a `file:` URL; /Users, /home, /root, /tmp,
+// /var, /private, /vercel, /runner (any case, not glued to a word, so a docs path
+// such as /docs/home/ is not one); /github/workspace; node_modules; and a
+// TypeScript-printed import("...") type, raw or JSON-escaped.
+export const LEAK_PATTERN = new RegExp(
+  [
+    String.raw`(?<![A-Za-z0-9])[A-Za-z]:[\\/]`,
+    String.raw`(?<!\\)\\{2,4}[A-Za-z0-9_$-][A-Za-z0-9._$-]*\\{1,2}[A-Za-z0-9_$-]{2,}`,
+    String.raw`\bfile:[/\\]`,
+    String.raw`(?<![A-Za-z0-9.])/(?:Users|home|root|tmp|var|private|vercel|runner)/`,
+    String.raw`/github/workspace`,
+    'node_modules',
+    String.raw`\bimport\(\\?["']`,
+  ].join('|'),
+  'i',
+);
+const SPEC_PATHS = ['/panux.spec.json', '/panux.spec.schema.json'];
+const SPEC_LINKS = new Set(SPEC_PATHS.map((path) => `${SITE_URL}${path}`));
+// A Markdown inline link; the text may contain backslash-escaped characters.
+const LINK = /\[((?:[^\]\\]|\\.)*)\]\(([^)\s]*)\)/g;
+const LINK_OPENER = /(?<!\\)\]\(/g;
+
+function strings(value, out = []) {
+  if (typeof value === 'string') out.push(value);
+  else if (Array.isArray(value)) for (const item of value) strings(item, out);
+  else if (value && typeof value === 'object')
+    for (const item of Object.values(value)) strings(item, out);
+  return out;
+}
+
+function hasAdditionalPropertiesFalse(node) {
+  if (!node || typeof node !== 'object') return false;
+  if (node.additionalProperties === false) return true;
+  return Object.values(node).some(hasAdditionalPropertiesFalse);
+}
+
+// The second, deliberately simple extraction of CSS custom property names. It
+// does NOT share code with generate-spec.mjs's scanner, so one bug cannot fool
+// both: strip comments, then take every `--panux-name` that is followed by a
+// colon. (A name inside a string would be a false positive here; the built CSS
+// has none.)
+function declaredNames(css) {
+  const plain = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return new Set(
+    [...plain.matchAll(/(?<![A-Za-z0-9_-])(--panux-[a-z0-9-]+)\s*:/g)].map((m) => m[1]),
+  );
+}
+
+/** The CSS with comments and all whitespace removed, to compare a value without trusting a parser. */
+const squashed = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, '');
+
+/** True when the FIRST `name:` in the squashed CSS is followed by `value` and then `;`, `}` or the end. */
+function firstDeclarationIs(squashedCss, name, value) {
+  const at = squashedCss.indexOf(`${name}:`);
+  if (at === -1) return false;
+  const from = at + name.length + 1;
+  const wanted = squashed(value);
+  return (
+    squashedCss.startsWith(wanted, from) &&
+    /^(?:[;}]|$)/.test(squashedCss.slice(from + wanted.length))
+  );
+}
+
+/** The slug that owns `--panux-<slug>-...`: the longest slug that prefixes the name. */
+function ownerOf(name, slugs) {
+  return (
+    slugs
+      .filter((slug) => name.startsWith(`--panux-${slug}-`))
+      .sort((a, b) => b.length - a.length)[0] ?? null
+  );
+}
+
+/**
+ * Checks the three response bodies. `docsUrls` is the set of docs page paths
+ * (`/docs/components/text`), `cssFor(subpath)` returns the built stylesheet text
+ * or null. Returns the list of failures (empty when everything holds).
+ */
+export function checkBodies({ specText, llmsText, schemaText, registry, docsUrls, cssFor }) {
+  const failures = [];
+  const fail = (message) => failures.push(message);
+
+  let spec = null;
+  try {
+    spec = JSON.parse(specText);
+  } catch {
+    fail('/panux.spec.json body is not JSON');
+  }
+  if (spec) {
+    const parsed = specSchema.safeParse(spec);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues.slice(0, 10)) {
+        fail(`spec schema: ${issue.path.join('.') || '(root)'}: ${issue.message}`);
+      }
+    }
+    if (!servedSpecSchema.safeParse(spec).success)
+      fail('spec does not validate against the served (permissive) schema');
+    for (const line of categoryIssues(
+      spec,
+      registry.map((entry) => entry.category),
+    ))
+      fail(`spec schema:${line.replace(/^ {2}-/, '')}`);
+    const slugs = new Set((spec.components ?? []).map((c) => c.slug));
+    for (const entry of registry)
+      if (!slugs.has(entry.slug)) fail(`registry component ${entry.slug} is missing from the spec`);
+    const registrySlugs = new Set(registry.map((c) => c.slug));
+    const allSlugs = [...slugs];
+    for (const c of spec.components ?? []) {
+      if (c.category && !registrySlugs.has(c.slug))
+        fail(`spec component ${c.slug} has a category but is not in the registry`);
+      if (!docsUrls.has(c.docsPath))
+        fail(`spec component ${c.slug} links to ${c.docsPath}, which is not a docs page`);
+      if (c.docsUrl !== `${SITE_URL}${c.docsPath}`)
+        fail(`spec component ${c.slug} docsUrl ${c.docsUrl} is not ${SITE_URL} plus its docsPath`);
+      const css = cssFor(c.subpath);
+      const names = css === null ? new Set() : declaredNames(css);
+      const flat = css === null ? '' : squashed(css);
+      for (const variable of c.cssVariables ?? []) {
+        if (!names.has(variable.name))
+          fail(`${c.slug}: cssVariables ${variable.name} is not declared in dist/${c.subpath}.css`);
+        else if (!firstDeclarationIs(flat, variable.name, variable.default)) {
+          fail(
+            `${c.slug}: ${variable.name} default ${JSON.stringify(variable.default)} differs from the built CSS`,
+          );
+        }
+      }
+      const listed = new Set((c.cssVariables ?? []).map((v) => v.name));
+      for (const name of names) {
+        const owner = ownerOf(name, allSlugs);
+        if (owner === null)
+          fail(`${c.slug}: dist/${c.subpath}.css declares ${name}, in no component's namespace`);
+        else if (owner === c.slug && !listed.has(name))
+          fail(`${c.slug}: dist/${c.subpath}.css declares ${name} but the spec does not list it`);
+      }
+    }
+    for (const text of strings(spec)) {
+      if (BAD_VALUES.has(text)) fail(`spec contains the string value ${JSON.stringify(text)}`);
+    }
+    if (LEAK_PATTERN.test(specText)) fail('spec contains a local path or node_modules string');
+    const gzip = gzipSync(Buffer.from(specText)).length;
+    if (Buffer.byteLength(specText) > MAX_SPEC_RAW_BYTES)
+      fail(`spec raw size ${Buffer.byteLength(specText)} B exceeds ${MAX_SPEC_RAW_BYTES} B`);
+    if (gzip > MAX_SPEC_GZIP_BYTES)
+      fail(`spec gzip size ${gzip} B exceeds ${MAX_SPEC_GZIP_BYTES} B`);
+  }
+
+  let schema = null;
+  try {
+    schema = JSON.parse(schemaText);
+  } catch {
+    fail('/panux.spec.schema.json body is not JSON');
+  }
+  if (schema && JSON.stringify(schema) !== JSON.stringify(buildJsonSchema())) {
+    fail('served JSON Schema differs from the schema built from spec-schema.mjs');
+  }
+  if (schema && schema.$id !== `${SITE_URL}/panux.spec.schema.json`)
+    fail(`served JSON Schema $id is ${JSON.stringify(schema.$id)}`);
+  if (schema && hasAdditionalPropertiesFalse(schema))
+    fail(
+      'served JSON Schema forbids unknown keys (additionalProperties: false); it must permit them',
+    );
+  if (Buffer.byteLength(schemaText) > MAX_SCHEMA_BYTES)
+    fail(`schema size ${Buffer.byteLength(schemaText)} B exceeds ${MAX_SCHEMA_BYTES} B`);
+  if (LEAK_PATTERN.test(schemaText)) fail('schema contains a local path or node_modules string');
+
+  // llms.txt
+  const lines = llmsText.split('\n');
+  if (lines[0] !== '# Panux UI') fail('llms.txt must start with the H1 "# Panux UI"');
+  if (!lines.some((l) => l.startsWith('> '))) fail('llms.txt has no blockquote summary');
+  if (lines.findIndex((l) => l.startsWith('> ')) > lines.findIndex((l) => l.startsWith('## '))) {
+    fail('llms.txt blockquote must come before the first H2');
+  }
+  const h2 = lines.filter((l) => l.startsWith('## '));
+  const expected = ['## Components', '## Machine-readable', '## Conventions'];
+  if (JSON.stringify(h2) !== JSON.stringify(expected))
+    fail(`llms.txt H2 sections are ${JSON.stringify(h2)}, expected ${JSON.stringify(expected)}`);
+  if (/\b(undefined|NaN)\b|\[object Object\]/.test(llmsText))
+    fail('llms.txt contains undefined, NaN or [object Object]');
+  if (LEAK_PATTERN.test(llmsText)) fail('llms.txt contains a local path or node_modules string');
+  if (Buffer.byteLength(llmsText) > MAX_LLMS_BYTES)
+    fail(`llms.txt size ${Buffer.byteLength(llmsText)} B exceeds ${MAX_LLMS_BYTES} B`);
+  // EVERY link in the file, not only the first on a line: a description cannot smuggle one in.
+  const links = [...llmsText.matchAll(LINK)].map((m) => m[2]);
+  const allowed = new Set([...[...docsUrls].map((path) => `${SITE_URL}${path}`), ...SPEC_LINKS]);
+  for (const link of links) {
+    if (!allowed.has(link))
+      fail(`llms.txt link ${link} is not a docs page url or a spec url on ${SITE_URL}`);
+  }
+  const openers = (llmsText.match(LINK_OPENER) ?? []).length;
+  if (openers !== links.length)
+    fail(`llms.txt has ${openers} link openers "](" but ${links.length} well-formed links`);
+  for (const entry of registry) {
+    const count = links.filter((l) => l === `${SITE_URL}/docs/components/${entry.slug}`).length;
+    if (count !== 1) fail(`llms.txt links ${entry.slug} ${count} time(s), expected exactly once`);
+  }
+  for (const link of SPEC_LINKS) if (!links.includes(link)) fail(`llms.txt does not link ${link}`);
+
+  return failures;
+}
+
+function listMdx(dir) {
+  const out = [];
+  for (const entry of readdirSync(dir).sort()) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...listMdx(full));
+    else if (entry.endsWith('.mdx')) out.push(full);
+  }
+  return out;
+}
+
+/** `content/docs/components/text.mdx` -> `/docs/components/text`; `index.mdx` -> its directory. */
+export function urlForFile(contentDir, file) {
+  const parts = relative(contentDir, file).split(sep);
+  const last = parts.pop().replace(/\.mdx$/, '');
+  if (last !== 'index') parts.push(last);
+  return ['/docs', ...parts].join('/');
+}
+
+function main() {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const repoRoot = join(root, '..', '..');
+  const appDir = join(root, '.next', 'server', 'app');
+  const bodies = {};
+  for (const route of ['panux.spec.json', 'panux.spec.schema.json', 'llms.txt']) {
+    const path = join(appDir, `${route}.body`);
+    if (!existsSync(path)) {
+      // Repo-relative on purpose: build logs must not carry the checkout path.
+      const shown = relative(repoRoot, path).split(sep).join('/');
+      console.error(
+        `verify-spec: FAIL: ${shown} does not exist; run \`next build\` first (Next prerender output path changed?)`,
+      );
+      process.exit(1);
+    }
+    bodies[route] = readFileSync(path, 'utf8');
+  }
+  const registry = JSON.parse(readFileSync(join(root, 'lib', 'component-registry.json'), 'utf8'));
+  const contentDir = join(root, 'content', 'docs');
+  const docsUrls = new Set(listMdx(contentDir).map((f) => urlForFile(contentDir, f)));
+  const distDir = join(repoRoot, 'packages', 'react', 'dist');
+  const cssFor = (subpath) => {
+    const path = join(distDir, `${subpath}.css`);
+    return existsSync(path) ? readFileSync(path, 'utf8') : null;
+  };
+  const failures = checkBodies({
+    specText: bodies['panux.spec.json'],
+    llmsText: bodies['llms.txt'],
+    schemaText: bodies['panux.spec.schema.json'],
+    registry,
+    docsUrls,
+    cssFor,
+  });
+  if (failures.length > 0) {
+    console.error('verify-spec: FAIL:');
+    for (const message of failures) console.error(`  - ${message}`);
+    process.exit(1);
+  }
+  const spec = JSON.parse(bodies['panux.spec.json']);
+  process.stdout.write(
+    `verify-spec: OK (${spec.components.length} components, spec ${Buffer.byteLength(bodies['panux.spec.json'])} B raw / ${gzipSync(Buffer.from(bodies['panux.spec.json'])).length} B gzip, llms.txt ${Buffer.byteLength(bodies['llms.txt'])} B)\n`,
+  );
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();

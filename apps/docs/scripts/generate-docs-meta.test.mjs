@@ -19,7 +19,7 @@
 // currently pass" check. This file is the "does the checker actually catch
 // drift" check.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +43,9 @@ const tmpRoots = [];
  * probing for drift.
  */
 function makeFixture({
-  registry = [{ slug: 'widget', name: 'Widget', category: 'Layout', description: 'A test widget.' }],
+  registry = [
+    { slug: 'widget', name: 'Widget', category: 'Layout', description: 'A test widget.' },
+  ],
   mdxPages = registry.map((entry) => ({ slug: entry.slug, description: entry.description })),
   componentDirs = registry.map((entry) => entry.name.replace(/\s+/g, '')),
 } = {}) {
@@ -61,6 +63,11 @@ function makeFixture({
   mkdirSync(reactSrcDir, { recursive: true });
 
   writeFileSync(join(scriptsDir, 'generate-docs-meta.mjs'), realScriptSource);
+  // The script imports the shared helpers from ./lib: copy them beside it.
+  mkdirSync(join(scriptsDir, 'lib'), { recursive: true });
+  for (const file of readdirSync(join(__dirname, 'lib'))) {
+    writeFileSync(join(scriptsDir, 'lib', file), readFileSync(join(__dirname, 'lib', file)));
+  }
   writeFileSync(join(libDir, 'component-registry.json'), JSON.stringify(registry, null, 2));
 
   for (const page of mdxPages) {
@@ -93,7 +100,11 @@ describe('generate-docs-meta.mjs — baseline', () => {
   it('exits 0 and writes meta.json when registry/MDX/component-dirs are consistent', () => {
     const { scriptPath, componentsContentDir } = makeFixture();
     const result = run(scriptPath);
-    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+    assert.equal(
+      result.status,
+      0,
+      `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`,
+    );
     const meta = JSON.parse(readFileSync(join(componentsContentDir, 'meta.json'), 'utf8'));
     assert.equal(meta.root, true);
     assert.deepEqual(meta.pages, ['index', '---Layout---', 'widget']);
@@ -127,17 +138,33 @@ describe('generate-docs-meta.mjs — failure mode 2: MDX page with no registry e
       mdxPages: [],
       componentDirs: [],
     });
-    writeFileSync(join(componentsContentDir, 'index.mdx'), '---\ntitle: Components\ndescription: Index\n---\n');
+    writeFileSync(
+      join(componentsContentDir, 'index.mdx'),
+      '---\ntitle: Components\ndescription: Index\n---\n',
+    );
     const result = run(scriptPath);
-    assert.equal(result.status, 0, `index.mdx must be exempt from the orphan check\nstderr: ${result.stderr}`);
+    assert.equal(
+      result.status,
+      0,
+      `index.mdx must be exempt from the orphan check\nstderr: ${result.stderr}`,
+    );
   });
 });
 
 describe('generate-docs-meta.mjs — failure mode 3: description drift', () => {
   it('exits non-zero when registry description differs from MDX frontmatter description', () => {
     const { scriptPath } = makeFixture({
-      registry: [{ slug: 'widget', name: 'Widget', category: 'Layout', description: 'Registry description.' }],
-      mdxPages: [{ slug: 'widget', description: 'A completely different frontmatter description.' }],
+      registry: [
+        {
+          slug: 'widget',
+          name: 'Widget',
+          category: 'Layout',
+          description: 'Registry description.',
+        },
+      ],
+      mdxPages: [
+        { slug: 'widget', description: 'A completely different frontmatter description.' },
+      ],
     });
     const result = run(scriptPath);
     assert.notEqual(result.status, 0, 'expected a non-zero exit code');
@@ -155,7 +182,10 @@ describe('generate-docs-meta.mjs — failure mode 4: exported component dir with
     });
     const result = run(scriptPath);
     assert.notEqual(result.status, 0, 'expected a non-zero exit code');
-    assert.match(result.stderr, /packages\/react\/src\/Widget is exported .* but has no registry entry \(expected slug "widget"\)/);
+    assert.match(
+      result.stderr,
+      /packages\/react\/src\/Widget is exported .* but has no registry entry \(expected slug "widget"\)/,
+    );
   });
 
   it('does not require registry entries for the excluded styles/ or ThemeProvider dirs', () => {
@@ -165,14 +195,25 @@ describe('generate-docs-meta.mjs — failure mode 4: exported component dir with
       componentDirs: ['styles', 'ThemeProvider'],
     });
     const result = run(scriptPath);
-    assert.equal(result.status, 0, `styles/ and ThemeProvider must stay exempt\nstderr: ${result.stderr}`);
+    assert.equal(
+      result.status,
+      0,
+      `styles/ and ThemeProvider must stay exempt\nstderr: ${result.stderr}`,
+    );
   });
 });
 
 describe('generate-docs-meta.mjs — slug shape guard', () => {
   it('rejects a slug that could traverse outside the components content dir', () => {
     const { scriptPath } = makeFixture({
-      registry: [{ slug: '../../../etc/passwd', name: 'Widget', category: 'Layout', description: 'A test widget.' }],
+      registry: [
+        {
+          slug: '../../../etc/passwd',
+          name: 'Widget',
+          category: 'Layout',
+          description: 'A test widget.',
+        },
+      ],
       mdxPages: [],
       componentDirs: [],
     });
@@ -183,7 +224,9 @@ describe('generate-docs-meta.mjs — slug shape guard', () => {
 
   it('rejects a slug with disallowed characters without throwing', () => {
     const { scriptPath } = makeFixture({
-      registry: [{ slug: 'Widget_2', name: 'Widget', category: 'Layout', description: 'A test widget.' }],
+      registry: [
+        { slug: 'Widget_2', name: 'Widget', category: 'Layout', description: 'A test widget.' },
+      ],
       mdxPages: [],
       componentDirs: [],
     });
@@ -202,7 +245,11 @@ describe('generate-docs-meta.mjs — --check mode', () => {
     const before = readFileSync(join(componentsContentDir, 'meta.json'), 'utf8');
 
     const checkResult = run(scriptPath, ['--check']);
-    assert.equal(checkResult.status, 0, `expected --check to pass on an up-to-date file\nstderr: ${checkResult.stderr}`);
+    assert.equal(
+      checkResult.status,
+      0,
+      `expected --check to pass on an up-to-date file\nstderr: ${checkResult.stderr}`,
+    );
     const after = readFileSync(join(componentsContentDir, 'meta.json'), 'utf8');
     assert.equal(after, before, '--check must not rewrite the file');
   });
@@ -216,20 +263,34 @@ describe('generate-docs-meta.mjs — --check mode', () => {
     assert.notEqual(checkResult.status, 0, 'expected --check to fail on a stale committed file');
     assert.match(checkResult.stderr, /out of date/);
     const after = readFileSync(join(componentsContentDir, 'meta.json'), 'utf8');
-    assert.equal(after, staleContent, '--check must not rewrite the stale file even though it failed');
+    assert.equal(
+      after,
+      staleContent,
+      '--check must not rewrite the stale file even though it failed',
+    );
   });
 });
 
 describe('generate-docs-meta.mjs — multiple simultaneous drifts', () => {
   it('reports every drift error, not just the first one found', () => {
     const { scriptPath } = makeFixture({
-      registry: [{ slug: 'widget', name: 'Widget', category: 'Layout', description: 'Registry description.' }],
+      registry: [
+        {
+          slug: 'widget',
+          name: 'Widget',
+          category: 'Layout',
+          description: 'Registry description.',
+        },
+      ],
       mdxPages: [],
       componentDirs: ['Gadget'],
     });
     const result = run(scriptPath);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /registry entry "widget" has no MDX page/);
-    assert.match(result.stderr, /packages\/react\/src\/Gadget is exported .* but has no registry entry/);
+    assert.match(
+      result.stderr,
+      /packages\/react\/src\/Gadget is exported .* but has no registry entry/,
+    );
   });
 });

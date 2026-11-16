@@ -26,53 +26,35 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseFrontmatter } from './lib/frontmatter.mjs';
+import { SLUG_PATTERN, kebabCase } from './lib/slug.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const docsRoot = resolve(__dirname, '..');
 const repoRoot = resolve(docsRoot, '../..');
 
-const registry = JSON.parse(
-  readFileSync(resolve(docsRoot, 'lib/component-registry.json'), 'utf8'),
-);
+const registry = JSON.parse(readFileSync(resolve(docsRoot, 'lib/component-registry.json'), 'utf8'));
 
 const componentsContentDir = resolve(docsRoot, 'content/docs/components');
 const reactSrcDir = resolve(repoRoot, 'packages/react/src');
 
 const errors = [];
 
-// --- Minimal frontmatter parser (no gray-matter dependency) --------------
-// Every existing MDX page uses a flat `key: value` YAML frontmatter block —
-// no nesting, no multiline values — so a line-based parser is sufficient and
-// avoids adding a new dependency for this build-time-only script.
-function parseFrontmatter(source) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(source);
-  if (!match) return {};
-  const fields = {};
-  for (const line of match[1].split(/\r?\n/)) {
-    const fieldMatch = /^(\w+):\s*(.*)$/.exec(line);
-    if (!fieldMatch) continue;
-    const [, key, rawValue] = fieldMatch;
-    fields[key] = rawValue.trim().replace(/^["']|["']$/g, '');
-  }
-  return fields;
-}
-
-function kebabCase(name) {
-  return name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
-}
-
-// slug shape guard: `entry.slug` is interpolated straight into a
-// content/docs/components/<slug>.mdx path below (and, in the Fumadocs source
-// dir, resolved against the filesystem again downstream) — a value like
-// `"../../../etc/passwd"` would otherwise traverse outside the components
-// content dir. Accumulate into `errors[]` like every other drift check here
-// (fail-closed, not a thrown exception) rather than resolving the path first.
-const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+// Frontmatter parsing, kebabCase and the slug shape guard live in scripts/lib,
+// shared with generate-spec.mjs. The slug guard matters because `entry.slug` is
+// interpolated straight into a content/docs/components/<slug>.mdx path below
+// (and, in the Fumadocs source dir, resolved against the filesystem again
+// downstream): a value like "../../../etc/passwd" would otherwise traverse
+// outside the components content dir. Violations accumulate into `errors[]`
+// like every other drift check here (fail-closed, not a thrown exception)
+// rather than resolving the path first.
 
 // 1 + 3: every registry entry has a page, and its description matches.
 for (const entry of registry) {
   if (!SLUG_PATTERN.test(entry.slug)) {
-    errors.push(`registry entry has an invalid slug ${JSON.stringify(entry.slug)} (must match ${SLUG_PATTERN})`);
+    errors.push(
+      `registry entry has an invalid slug ${JSON.stringify(entry.slug)} (must match ${SLUG_PATTERN})`,
+    );
     continue;
   }
   const mdxPath = resolve(componentsContentDir, `${entry.slug}.mdx`);
@@ -80,7 +62,9 @@ for (const entry of registry) {
   try {
     source = readFileSync(mdxPath, 'utf8');
   } catch {
-    errors.push(`registry entry "${entry.slug}" has no MDX page at content/docs/components/${entry.slug}.mdx`);
+    errors.push(
+      `registry entry "${entry.slug}" has no MDX page at content/docs/components/${entry.slug}.mdx`,
+    );
     continue;
   }
   const frontmatter = parseFrontmatter(source);
@@ -101,7 +85,9 @@ const mdxFiles = readdirSync(componentsContentDir, { withFileTypes: true })
   .map((entry) => entry.name.replace(/\.mdx$/, ''));
 for (const slug of mdxFiles) {
   if (!registrySlugs.has(slug)) {
-    errors.push(`content/docs/components/${slug}.mdx has no registry entry in lib/component-registry.json`);
+    errors.push(
+      `content/docs/components/${slug}.mdx has no registry entry in lib/component-registry.json`,
+    );
   }
 }
 
@@ -113,12 +99,16 @@ const componentDirs = readdirSync(reactSrcDir, { withFileTypes: true })
 for (const dir of componentDirs) {
   const slug = kebabCase(dir);
   if (!registrySlugs.has(slug)) {
-    errors.push(`packages/react/src/${dir} is exported from packages/react/src/index.ts but has no registry entry (expected slug "${slug}")`);
+    errors.push(
+      `packages/react/src/${dir} is exported from packages/react/src/index.ts but has no registry entry (expected slug "${slug}")`,
+    );
   }
 }
 
 if (errors.length > 0) {
-  console.error(`[generate-docs-meta] ${errors.length} drift error(s):\n\n${errors.map((e) => `  - ${e}`).join('\n')}\n`);
+  console.error(
+    `[generate-docs-meta] ${errors.length} drift error(s):\n\n${errors.map((e) => `  - ${e}`).join('\n')}\n`,
+  );
   process.exit(1);
 }
 
@@ -175,5 +165,7 @@ if (process.argv.includes('--check')) {
 } else {
   writeFileSync(metaPath, metaJson);
   // eslint-disable-next-line no-console
-  console.log(`[generate-docs-meta] generated content/docs/components/meta.json (${registry.length} component(s), ${new Set(registry.map((e) => e.category)).size} categor${new Set(registry.map((e) => e.category)).size === 1 ? 'y' : 'ies'})`);
+  console.log(
+    `[generate-docs-meta] generated content/docs/components/meta.json (${registry.length} component(s), ${new Set(registry.map((e) => e.category)).size} categor${new Set(registry.map((e) => e.category)).size === 1 ? 'y' : 'ies'})`,
+  );
 }

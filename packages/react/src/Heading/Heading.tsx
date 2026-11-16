@@ -77,6 +77,9 @@ export type HeadingProps = Omit<ComponentPropsWithoutRef<'h1'>, 'color'> & {
  * `color` is omitted from the inherited heading props: it was renamed to
  * `colorScheme`, and React's own deprecated `color` DOM prop would otherwise
  * let a stale `<Heading color="muted">` typecheck and render a dead attribute.
+ *
+ * @dataAttribute data-truncate Present, with an empty value, when `truncate` is `true` and `lineClamp` is unset.
+ * @dataAttribute data-line-clamp The `lineClamp` line count as a string; present when `lineClamp` is set, and it takes priority over `data-truncate`.
  */
 export const Heading = forwardRef<HTMLHeadingElement, HeadingProps>(function Heading(
   {

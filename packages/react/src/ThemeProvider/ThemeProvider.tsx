@@ -107,6 +107,9 @@ const getServerOsDark = () => false;
  * follows the OS live. Renders `ThemeScript` internally so nesting
  * `ThemeProvider` anywhere in the tree still gets no-FOUC correction scoped to
  * that instance — see docs/adr/0001-styling-engine-and-rsc-strategy.md.
+ *
+ * @dataAttribute data-theme light|dark|contrast The mode actually applied to the root element; a `'system'` preference is resolved to `light` or `dark`.
+ * @dataAttribute data-density compact|comfortable|spacious The density in effect; absent when no valid `density` is set.
  */
 // The one stateful component that does not use `useControllableState` (its
 // uncontrolled state is a persisted cross-tab store); the exception and its

@@ -63,6 +63,16 @@ Panux UI is framework-agnostic React 19 — no framework-specific wiring is requ
 - **Next.js (Pages Router)** — mount `ThemeProvider` in `pages/_app.tsx`, wrapping `<Component {...pageProps} />`.
 - **Vite** — mount `ThemeProvider` once at the root of your app (typically in `main.tsx`, wrapping `<App />`).
 
+## Machine-readable spec
+
+The docs site also serves the contract of `@panux-ui/react` as files that tools and AI assistants can read, so they do not have to scrape these pages.
+
+- `/llms.txt` is an index in the [llms.txt](https://llmstxt.org) format: the tagline, every component grouped by category with its docs page, one-line description and import path, links to the two spec files below, and a short list of conventions.
+- `/panux.spec.json` lists every component with its parts (and the element each renders), props (type, default, required, description), data attributes, `--panux-*` CSS variables, keyboard map and the lint rules that cover it.
+- `/panux.spec.schema.json` is the JSON Schema of the spec, so a consumer can validate it.
+
+All three are generated at build time from the same sources as the props tables on each page: the props-table output (the TypeScript types and the component JSDoc, including the `@dataAttribute` and `@keyboard` tags), plus the built component CSS and the built eslint plugin's rules. They are served by this site only; they are not part of the npm package. Every URL inside them is absolute, on the `https://panux-ui.design` origin (the domain is not live yet, so those links do not resolve until the first deploy); each component in the spec also keeps its site-relative `docsPath`. The schema allows keys it does not list: a new key is an additive change that keeps `specVersion` 1, so a consumer ignores keys it does not know, and a breaking change would bump `specVersion` and be served from a versioned schema URL. The keyboard map is empty for every component so far, because every component built so far is a native element that keeps its native keyboard behavior. The spec lists the data attributes a component renders; a hook that you put on your own markup, such as the Prose `data-prose-ignore` opt-out, is documented on that component's page but not in the spec.
+
 ## CLI
 
 > **Coming soon:** `@panux-ui/cli`'s `add` command isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). `npx panux add <component>` doesn't work today.

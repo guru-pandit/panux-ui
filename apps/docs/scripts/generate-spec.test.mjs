@@ -1,0 +1,2185 @@
+// Tests for generate-spec.mjs / spec-schema.mjs (FD0 M1.10).
+//
+// Two kinds of case. Fixture cases build a throw-away repo tree (props-tables.json,
+// registry, MDX, package.json, built CSS, component sources, eslint plugin rules)
+// and call `buildSpec` directly: the generator is a module with a main-guard, so
+// no child process is needed except for the one CLI exit-code case. Real-repo
+// cases run `buildSpec` against the actual tree (`pnpm test` runs
+// generate-props-tables.mjs and generate-spec.mjs first, and the build runs
+// before the docs tests under turbo) and so double as the drift guards: the
+// data-attribute two-way guard against the real component sources, the lint rule
+// guard, and the MDX Data Attributes tables against the JSDoc tags.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+import { z } from 'zod';
+import {
+  EXTRA_COMPONENTS,
+  SUBLINE,
+  TAGLINE,
+  buildLlmsTxt,
+  buildSpec,
+  cssVariableOwner,
+  escapeLinkText,
+  loadPluginRules,
+  mapLintRules,
+  parseCssVariables,
+  resolveElement,
+  scanSourceFile,
+  writeSpecFiles,
+} from './generate-spec.mjs';
+import { parseFrontmatter } from './lib/frontmatter.mjs';
+import { SITE_URL } from './lib/site.mjs';
+import { DOCS_PAGE_PATTERN, isSlug, kebabCase } from './lib/slug.mjs';
+import {
+  SCHEMA_URL,
+  buildJsonSchema,
+  parseDataAttributeLine,
+  parseKeyboardLine,
+  servedSpecSchema,
+  specSchema,
+  splitTagLines,
+  validateSpec,
+} from './spec-schema.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const docsRoot = resolve(here, '..');
+const repoRoot = resolve(docsRoot, '..', '..');
+const roots = [];
+after(() => {
+  for (const root of roots) rmSync(root, { recursive: true, force: true });
+});
+
+// ---------------------------------------------------------------------------
+// Fixture builder
+// ---------------------------------------------------------------------------
+
+const PANEL_SOURCE = `export const Panel = forwardRef(function Panel({ asChild, as: As = 'section', ...props }, ref) {
+  const Comp = asChild ? Slot : As;
+  return <Comp ref={ref} data-open="" {...props} />;
+});
+`;
+
+const defaultTable = (tags = {}) => ({
+  props: {
+    size: { type: '"sm" | "md"', required: false, defaultValue: "'md'", description: 'The size.' },
+    open: { type: 'boolean', required: true, defaultValue: null, description: null },
+  },
+  description: 'A panel.',
+  tags,
+  extendsDomProps: true,
+});
+
+/**
+ * options: components (registry entries), tables (props-tables.json), sources
+ * ({ 'Panel/Panel.tsx': text }), css ({ panel: text }), exportsMap, dist (false
+ * to omit), rules ({ 'panel-parts': ['panel'] }: rule name -> meta.docs.components,
+ * written into a built plugin at packages/eslint-plugin/dist/index.cjs), pluginBuilt
+ * (false leaves the plugin unbuilt).
+ */
+function makeFixture(options = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'panux-spec-'));
+  roots.push(root);
+  const docs = join(root, 'apps', 'docs');
+  const react = join(root, 'packages', 'react');
+  const plugin = join(root, 'packages', 'eslint-plugin', 'dist');
+  const components = options.components ?? [
+    { slug: 'panel', name: 'Panel', category: 'Layout', description: 'A panel.' },
+  ];
+  mkdirSync(join(docs, '.generated'), { recursive: true });
+  mkdirSync(join(docs, 'lib'), { recursive: true });
+  mkdirSync(join(docs, 'content', 'docs', 'components'), { recursive: true });
+  writeFileSync(
+    join(docs, '.generated', 'props-tables.json'),
+    JSON.stringify(
+      options.tables ?? {
+        Panel: defaultTable({ dataAttribute: 'data-open Present when the panel is open.' }),
+      },
+    ),
+  );
+  writeFileSync(join(docs, 'lib', 'component-registry.json'), JSON.stringify(components));
+  for (const c of components) {
+    writeFileSync(
+      join(docs, 'content', 'docs', 'components', `${c.slug}.mdx`),
+      `---\ntitle: ${c.name}\ndescription: ${c.description}\n${c.status ? `status: ${c.status}\n` : ''}---\n`,
+    );
+  }
+  mkdirSync(join(react, 'src'), { recursive: true });
+  const exportsMap =
+    options.exportsMap ?? Object.fromEntries(components.map((c) => [`./${c.slug}`, {}]));
+  writeFileSync(
+    join(react, 'package.json'),
+    JSON.stringify({ name: '@panux-ui/react', version: '1.2.3', exports: exportsMap }),
+  );
+  for (const [file, text] of Object.entries(
+    options.sources ?? { 'Panel/Panel.tsx': PANEL_SOURCE },
+  )) {
+    mkdirSync(dirname(join(react, 'src', file)), { recursive: true });
+    writeFileSync(join(react, 'src', file), text);
+  }
+  if (options.dist !== false) {
+    mkdirSync(join(react, 'dist'), { recursive: true });
+    writeFileSync(join(react, 'dist', 'index.css'), '');
+    for (const [slug, text] of Object.entries(options.css ?? {}))
+      writeFileSync(join(react, 'dist', `${slug}.css`), text);
+  }
+  if (options.pluginBuilt !== false) {
+    mkdirSync(plugin, { recursive: true });
+    const rules = Object.fromEntries(
+      Object.entries(options.rules ?? {}).map(([name, components]) => [
+        name,
+        { meta: { docs: { components } } },
+      ]),
+    );
+    // Same shape as the real tsup CJS output: a default export plus a named `rules`.
+    writeFileSync(
+      join(plugin, 'index.cjs'),
+      `const rules = ${JSON.stringify(rules)};\nmodule.exports = { default: { rules }, rules };\n`,
+    );
+  }
+  return { root, docsRoot: docs, repoRoot: root };
+}
+
+const build = (fixture, extras = []) =>
+  buildSpec({ docsRoot: fixture.docsRoot, repoRoot: fixture.repoRoot, extras });
+
+// ---------------------------------------------------------------------------
+// Tag grammar
+// ---------------------------------------------------------------------------
+
+describe('JSDoc tag grammar', () => {
+  it('parses a presence attribute with a description', () => {
+    assert.deepEqual(parseDataAttributeLine('X', 'data-truncate Present when truncated.'), {
+      name: 'data-truncate',
+      description: 'Present when truncated.',
+    });
+  });
+
+  it('parses a value list followed by a description', () => {
+    assert.deepEqual(
+      parseDataAttributeLine('X', 'data-density compact|comfortable|spacious The density.'),
+      {
+        name: 'data-density',
+        values: ['compact', 'comfortable', 'spacious'],
+        description: 'The density.',
+      },
+    );
+  });
+
+  it('keeps a description that merely contains a pipe later in the text', () => {
+    assert.deepEqual(parseDataAttributeLine('X', 'data-a Either a | b.'), {
+      name: 'data-a',
+      description: 'Either a | b.',
+    });
+  });
+
+  for (const [title, line] of [
+    ['no description', 'data-a'],
+    ['not a data attribute', 'aria-a Something.'],
+    ['an uppercase name', 'data-Foo Something.'],
+    ['the reserved internal namespace', 'data-panux-x Something.'],
+    ['a single-value list is not a list', 'data-a|b'],
+    ['a value list with no description', 'data-a x|y'],
+    ['an invalid value in the list', 'data-a x|Y Desc.'],
+    ['a duplicate value', 'data-a x|x Desc.'],
+    ['an empty value in the list', 'data-a x| Desc.'],
+  ]) {
+    it(`rejects @dataAttribute with ${title}`, () => {
+      assert.throws(() => parseDataAttributeLine('X', line), /malformed JSDoc tag/);
+    });
+  }
+
+  it('parses a keyboard tag and splits on the first arrow', () => {
+    assert.deepEqual(parseKeyboardLine('X', 'Shift+Tab => Moves focus back.'), {
+      keys: 'Shift+Tab',
+      action: 'Moves focus back.',
+    });
+    assert.deepEqual(parseKeyboardLine('X', 'Enter => Opens => then closes'), {
+      keys: 'Enter',
+      action: 'Opens => then closes',
+    });
+  });
+
+  for (const line of ['Enter', 'Enter =>', ' => Opens', 'Enter=>Opens']) {
+    it(`rejects @keyboard "${line}"`, () => {
+      assert.throws(() => parseKeyboardLine('X', line), /malformed JSDoc tag/);
+    });
+  }
+
+  for (const keys of [
+    'Escape',
+    'Enter',
+    'Space',
+    'ArrowDown',
+    'Shift+Tab',
+    'Control+K',
+    'Control+Alt+Shift+Meta+Home',
+    'Alt+ArrowDown',
+    'F1',
+    '1',
+    'Control+Plus',
+  ]) {
+    it(`accepts the normalised key string "${keys}"`, () => {
+      assert.equal(parseKeyboardLine('X', `${keys} => Does it.`).keys, keys);
+    });
+  }
+
+  for (const [keys, hint] of [
+    ['Shift + Tab', /spaces/],
+    ['Shift +Tab', /spaces/],
+    ['shift+tab', /not a canonical key name/],
+    ['esc', /not a canonical key name/],
+    ['Esc', /write "Escape"/],
+    ['Return', /write "Enter"/],
+    ['Spacebar', /write "Space"/],
+    ['Ctrl+K', /write "Control"/],
+    ['Cmd+K', /write "Meta"/],
+    ['Option+Tab', /write "Alt"/],
+    ['Tab+Shift', /ends in a modifier/],
+    ['Shift+Control+K', /in the order Control\+Alt\+Shift\+Meta/],
+    ['Shift+Shift+K', /in the order Control\+Alt\+Shift\+Meta/],
+    ['Tab+Enter', /not a modifier/],
+    ['Shift++', /not a canonical key name/],
+    ['Enter or Space', /spaces/],
+    ['⌘+K', /not a canonical key name/],
+  ]) {
+    it(`rejects the key string "${keys}" with the canonical spelling in the message`, () => {
+      assert.throws(
+        () => parseKeyboardLine('X', `${keys} => Does it.`),
+        (error) => {
+          assert.match(error.message, /malformed JSDoc tag/);
+          assert.match(error.message, hint);
+          return true;
+        },
+      );
+    });
+  }
+
+  it('the schema rejects a key string outside the grammar too (a spec edited by hand)', () => {
+    const tables = {
+      Panel: defaultTable({ dataAttribute: 'data-open Open.', keyboard: 'Escape => Closes.' }),
+    };
+    const { spec } = build(makeFixture({ tables }));
+    const copy = JSON.parse(JSON.stringify(spec));
+    copy.components[0].keyboard[0].keys = 'Shift + Tab';
+    assert.throws(() => validateSpec(copy), /keyboard\.0\.keys/);
+  });
+
+  it('rejects a blank line inside a tag block and returns [] for no tag', () => {
+    assert.throws(() => splitTagLines('X', 'keyboard', 'Enter => A\n'), /malformed JSDoc tag/);
+    assert.deepEqual(splitTagLines('X', 'keyboard', undefined), []);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Pure helpers
+// ---------------------------------------------------------------------------
+
+describe('parseCssVariables', () => {
+  it('returns declarations only, first value per name, ignoring var() reads and comments', () => {
+    const css = `/* --panux-fake: nope */
+.a { --panux-x-size: var(--panux-font-size-md); color: var(--panux-x-color); --panux-x-color:  red ; }
+.b { --panux-x-size: 4px; --panux-x-gap:0 }
+@media (min-width:1px){ .c{--panux-x-extra:1px} }`;
+    assert.deepEqual(
+      [...parseCssVariables(css)],
+      [
+        ['--panux-x-size', 'var(--panux-font-size-md)'],
+        ['--panux-x-color', 'red'],
+        ['--panux-x-gap', '0'],
+        ['--panux-x-extra', '1px'],
+      ],
+    );
+  });
+
+  it('keeps a value whole when a semicolon is inside url(...) or a quoted string', () => {
+    const css = `.a{--panux-x-img:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'/>");--panux-x-next:1px}
+.b{--panux-x-raw:url(data:image/png;base64,AAAA) no-repeat;--panux-x-str:"a;b}c";--panux-x-last:2px}`;
+    assert.deepEqual(
+      [...parseCssVariables(css)],
+      [
+        [
+          '--panux-x-img',
+          `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'/>")`,
+        ],
+        ['--panux-x-next', '1px'],
+        ['--panux-x-raw', 'url(data:image/png;base64,AAAA) no-repeat'],
+        ['--panux-x-str', '"a;b}c"'],
+        ['--panux-x-last', '2px'],
+      ],
+    );
+  });
+
+  it('does not collapse whitespace inside a quoted string', () => {
+    assert.deepEqual(
+      [...parseCssVariables('.a{--panux-x-s:  "a   b"  }')],
+      [['--panux-x-s', '"a   b"']],
+    );
+  });
+});
+
+describe('resolveElement', () => {
+  it('reads the as default, the asChild fallback tag and the first JSX tag, in that order', () => {
+    assert.equal(resolveElement(`({ as: As = 'span' }) => <Comp />`), 'span');
+    assert.equal(resolveElement(`const Comp = asChild ? Slot : 'figure';`), 'figure');
+    assert.equal(resolveElement(`return <script nonce={n} />;`), 'script');
+    assert.equal(resolveElement(`const Comp = asChild ? Slot : Tag;`), null);
+  });
+
+  it('ignores a tag named only in a comment', () => {
+    assert.equal(resolveElement(`// as: As = 'div'\nconst Comp = asChild ? Slot : Tag;`), null);
+  });
+
+  it('does not read a TypeScript generic argument as the JSX tag (it is read from the AST)', () => {
+    assert.equal(
+      resolveElement(
+        'export function X(){ const [a] = useState<string>(""); const b: Array<number> = []; return <section/>; }',
+      ),
+      'section',
+    );
+    assert.equal(
+      resolveElement('export function X(){ const [a] = useState<boolean>(false); return null; }'),
+      null,
+    );
+  });
+
+  it('takes the element of an exported declaration from the same parse as the scan', () => {
+    const { exports } = scanSourceFile(
+      'x.tsx',
+      `export const A = forwardRef(function A(p, r) { const [o] = useState<boolean>(false); return <aside ref={r} /> });
+export function B({ asChild }) { const Comp = asChild ? Slot : 'nav'; return <Comp /> }
+export function C({ level }) { const Tag = 'h' + level; return <Tag /> }`,
+    );
+    assert.deepEqual(
+      [...exports].map(([name, d]) => [name, d.element]),
+      [
+        ['A', 'aside'],
+        ['B', 'nav'],
+        ['C', null],
+      ],
+    );
+  });
+});
+
+describe('scanSourceFile', () => {
+  it('finds JSX data attributes and setAttribute calls, skips data-panux-*', () => {
+    const { emitted, exports } = scanSourceFile(
+      'x.tsx',
+      `export function A(){ el.setAttribute('data-mode','x'); return <div data-a="" data-panux-internal="" aria-label="x" /> }
+       export const B = 1; const hidden = 2;`,
+    );
+    assert.deepEqual([...emitted].sort(), ['data-a', 'data-mode']);
+    assert.deepEqual([...exports.keys()].sort(), ['A', 'B']);
+  });
+});
+
+describe('mapLintRules: a rule belongs to the components it declares, not to a name prefix', () => {
+  it('maps a rule to each declared component whatever its name is', () => {
+    const problems = [];
+    const map = mapLintRules(
+      [
+        { name: 'caption-misuse', components: ['blockquote'] },
+        { name: 'shared-rule', components: ['blockquote', 'text'] },
+      ],
+      ['blockquote', 'text'],
+      problems,
+    );
+    assert.deepEqual(problems, []);
+    assert.deepEqual(map.get('blockquote'), ['panux/caption-misuse', 'panux/shared-rule']);
+    assert.deepEqual(map.get('text'), ['panux/shared-rule']);
+  });
+
+  it('reports a rule that declares no components (missing, empty or not an array)', () => {
+    for (const components of [undefined, [], 'blockquote']) {
+      const problems = [];
+      mapLintRules([{ name: 'orphan', components }], ['blockquote'], problems);
+      assert.equal(problems.length, 1);
+      assert.match(problems[0], /panux\/orphan declares no meta\.docs\.components/);
+    }
+  });
+
+  it('reports a rule that names an unknown component, and still maps the known ones', () => {
+    const problems = [];
+    const map = mapLintRules(
+      [{ name: 'half', components: ['blockquote', 'ghost'] }],
+      ['blockquote'],
+      problems,
+    );
+    assert.deepEqual(problems, [
+      'lint rule panux/half covers unknown component "ghost" in meta.docs.components',
+    ]);
+    assert.deepEqual(map.get('blockquote'), ['panux/half']);
+  });
+});
+
+describe('cssVariableOwner: the longest registry slug that prefixes the name owns it', () => {
+  it('gives --panux-text-area-x to text-area, not text, in any slug order', () => {
+    assert.equal(cssVariableOwner('--panux-text-area-gap', ['text', 'text-area']), 'text-area');
+    assert.equal(cssVariableOwner('--panux-text-area-gap', ['text-area', 'text']), 'text-area');
+    assert.equal(cssVariableOwner('--panux-text-gap', ['text', 'text-area']), 'text');
+  });
+
+  it('needs the hyphen boundary and returns null for a name in no namespace', () => {
+    assert.equal(cssVariableOwner('--panux-textual-x', ['text']), null);
+    assert.equal(cssVariableOwner('--panux-text', ['text']), null);
+    assert.equal(cssVariableOwner('--panux-space-4', ['text']), null);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Fixture generation
+// ---------------------------------------------------------------------------
+
+describe('buildSpec on a fixture', () => {
+  it('produces a schema-valid spec with the part, element, props, tag and version', () => {
+    const { spec } = build(makeFixture());
+    validateSpec(spec);
+    assert.equal(spec.version, '1.2.3');
+    assert.equal(spec.specVersion, 1);
+    const [panel] = spec.components;
+    assert.equal(panel.status, null, 'a page with no frontmatter status gives null');
+    assert.equal(panel.docsUrl, `${SITE_URL}/docs/components/panel`);
+    assert.equal(panel.docsPath, '/docs/components/panel');
+    assert.deepEqual(
+      panel.parts.map((p) => [p.name, p.exportName, p.element]),
+      [['Root', 'Panel', 'section']],
+    );
+    assert.deepEqual(panel.parts[0].props.size, {
+      type: '"sm" | "md"',
+      default: "'md'",
+      required: false,
+      description: 'The size.',
+    });
+    assert.equal(panel.parts[0].extendsDomProps, true);
+    assert.deepEqual(panel.dataAttributes, [
+      { name: 'data-open', part: 'Root', description: 'Present when the panel is open.' },
+    ]);
+    assert.deepEqual(panel.keyboard, []);
+    assert.deepEqual(panel.lintRules, []);
+  });
+
+  it('carries the frontmatter status', () => {
+    const fixture = makeFixture({
+      components: [
+        {
+          slug: 'panel',
+          name: 'Panel',
+          category: 'Layout',
+          description: 'A panel.',
+          status: 'beta',
+        },
+      ],
+    });
+    assert.equal(build(fixture).spec.components[0].status, 'beta');
+  });
+
+  it('lists every props-table key of the component, with the same fields', () => {
+    const { spec } = build(makeFixture());
+    assert.deepEqual(Object.keys(spec.components[0].parts[0].props), ['size', 'open']);
+  });
+
+  it('lists CSS variables exactly as the built stylesheet declares them', () => {
+    const css = `.p{--panux-panel-gap:var(--panux-space-2);--panux-panel-pad:0;}\n.v{--panux-panel-gap:1px;--panux-panel-edge:red}`;
+    const { spec } = build(makeFixture({ css: { panel: css } }));
+    assert.deepEqual(
+      spec.components[0].cssVariables.map((v) => [v.name, v.default]),
+      [
+        ['--panux-panel-gap', 'var(--panux-space-2)'],
+        ['--panux-panel-pad', '0'],
+        ['--panux-panel-edge', 'red'],
+      ],
+    );
+  });
+
+  it('groups compound parts under one component and names them without the prefix', () => {
+    const tables = {
+      CardRoot: defaultTable(),
+      CardBody: defaultTable(),
+    };
+    const sources = {
+      'Card/Card.tsx': `export const CardRoot = forwardRef(function CardRoot(p, r) { const Comp = asChild ? Slot : 'article'; return <Comp data-x="" /> });
+export const CardBody = forwardRef(function CardBody(p, r) { const Comp = asChild ? Slot : 'div'; return <Comp /> });`,
+    };
+    tables.CardRoot.tags = { dataAttribute: 'data-x Marker.' };
+    const fixture = makeFixture({
+      components: [{ slug: 'card', name: 'Card', category: 'Layout', description: 'A card.' }],
+      tables,
+      sources,
+    });
+    const { spec } = build(fixture);
+    assert.deepEqual(
+      spec.components[0].parts.map((p) => [p.name, p.exportName, p.element]),
+      [
+        ['Root', 'CardRoot', 'article'],
+        ['Body', 'CardBody', 'div'],
+      ],
+    );
+    assert.equal(spec.components[0].dataAttributes[0].part, 'Root');
+  });
+
+  it('attaches keyboard entries from @keyboard tags', () => {
+    const tables = {
+      Panel: defaultTable({
+        dataAttribute: 'data-open Open.',
+        keyboard: 'Escape => Closes the panel.',
+      }),
+    };
+    const { spec } = build(makeFixture({ tables }));
+    assert.deepEqual(spec.components[0].keyboard, [
+      { keys: 'Escape', part: 'Root', action: 'Closes the panel.' },
+    ]);
+  });
+
+  it("derives lintRules from the built plugin, by each rule's declared components (not its name)", () => {
+    const rules = { 'caption-misuse': ['panel'] };
+    assert.deepEqual(build(makeFixture({ rules })).spec.components[0].lintRules, [
+      'panux/caption-misuse',
+    ]);
+  });
+});
+
+describe('buildSpec fails loudly', () => {
+  it('names the generator to run when props-tables.json is missing (no raw ENOENT, no absolute path)', () => {
+    const fixture = makeFixture();
+    rmSync(join(fixture.docsRoot, '.generated', 'props-tables.json'));
+    assert.throws(
+      () => build(fixture),
+      (error) => {
+        assert.match(
+          error.message,
+          /\.generated\/props-tables\.json is missing; run generate-props-tables\.mjs first/,
+        );
+        assert.doesNotMatch(error.message, /ENOENT/);
+        assert.ok(!error.message.includes(fixture.root), 'no absolute path in the message');
+        return true;
+      },
+    );
+  });
+
+  it('names the build step when dist is missing', () => {
+    assert.throws(
+      () => build(makeFixture({ dist: false })),
+      /build @panux-ui\/react first \(pnpm build\)/,
+    );
+  });
+
+  it('exits non-zero from the CLI with that message when dist is missing', () => {
+    // Runs a copy of the scripts inside apps/docs so `zod` and `typescript` resolve.
+    const root = mkdtempSync(join(docsRoot, '.tmp-spec-cli-'));
+    roots.push(root);
+    const fixture = makeFixture({ dist: false });
+    const scripts = join(root, 'apps', 'docs', 'scripts');
+    mkdirSync(scripts, { recursive: true });
+    for (const file of ['generate-spec.mjs', 'spec-schema.mjs'])
+      copyFileSync(join(here, file), join(scripts, file));
+    copyDir(join(here, 'lib'), join(scripts, 'lib'));
+    // The fixture's data lives beside the copy: point the copy's roots at it.
+    mkdirSync(join(root, 'apps', 'docs'), { recursive: true });
+    for (const dir of ['.generated', 'lib', 'content']) {
+      copyDir(join(fixture.docsRoot, dir), join(root, 'apps', 'docs', dir));
+    }
+    copyDir(join(fixture.repoRoot, 'packages'), join(root, 'packages'));
+    const result = spawnSync(process.execPath, [join(scripts, 'generate-spec.mjs')], {
+      encoding: 'utf8',
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /build @panux-ui\/react first \(pnpm build\)/);
+  });
+
+  it('rejects a malformed JSDoc tag, naming the component and the line', () => {
+    const tables = { Panel: defaultTable({ dataAttribute: 'data-open' }) };
+    assert.throws(() => build(makeFixture({ tables })), /Panel: malformed JSDoc tag "data-open"/);
+  });
+
+  it('rejects an emitted data attribute with no tag', () => {
+    const tables = { Panel: defaultTable({}) };
+    assert.throws(
+      () => build(makeFixture({ tables })),
+      /emits data-open but no @dataAttribute tag documents it/,
+    );
+  });
+
+  it('rejects a tag for an attribute the source never emits', () => {
+    const tables = {
+      Panel: defaultTable({ dataAttribute: 'data-open Open.\ndata-ghost Never emitted.' }),
+    };
+    assert.throws(() => build(makeFixture({ tables })), /tag for data-ghost but never emits it/);
+  });
+
+  it('rejects a props table that belongs to no component', () => {
+    const tables = {
+      Panel: defaultTable({ dataAttribute: 'data-open Open.' }),
+      Orphan: defaultTable(),
+    };
+    const sources = {
+      'Panel/Panel.tsx': PANEL_SOURCE,
+      'Orphan/Orphan.tsx': 'export const Orphan = 1;',
+    };
+    assert.throws(
+      () => build(makeFixture({ tables, sources })),
+      /Orphan belongs to no registry component/,
+    );
+  });
+
+  it('rejects a registry component with no props table', () => {
+    const components = [
+      { slug: 'panel', name: 'Panel', category: 'Layout', description: 'A panel.' },
+      { slug: 'ghost', name: 'Ghost', category: 'Layout', description: 'Ghost.' },
+    ];
+    assert.throws(
+      () => build(makeFixture({ components })),
+      /ghost: no props table matches component Ghost/,
+    );
+  });
+
+  it('rejects a registry slug with no package subpath export', () => {
+    assert.throws(() => build(makeFixture({ exportsMap: {} })), /no "\.\/panel" export/);
+  });
+
+  it('names the build step when the eslint plugin is not built, with a repo-relative path', () => {
+    assert.throws(
+      () => build(makeFixture({ pluginBuilt: false })),
+      (error) => {
+        assert.match(error.message, /packages\/eslint-plugin\/dist\/index\.cjs is missing/);
+        assert.match(error.message, /build @panux-ui\/eslint-plugin first/);
+        return true;
+      },
+    );
+  });
+
+  it('rejects a rule that declares no component, however its name starts', () => {
+    // `panel-mystery` would have matched the slug prefix `panel`; a declared list is required.
+    assert.throws(
+      () => build(makeFixture({ rules: { 'panel-mystery': undefined } })),
+      /panux\/panel-mystery declares no meta\.docs\.components/,
+    );
+    assert.throws(
+      () => build(makeFixture({ rules: { 'panel-mystery': [] } })),
+      /panux\/panel-mystery declares no meta\.docs\.components/,
+    );
+  });
+
+  it('rejects a rule that covers an unknown component', () => {
+    assert.throws(
+      () => build(makeFixture({ rules: { 'panel-parts': ['panel', 'ghost'] } })),
+      /panux\/panel-parts covers unknown component "ghost"/,
+    );
+  });
+
+  it('reads the rules from the built plugin, not from its source (a src-only rule is invisible)', () => {
+    const fixture = makeFixture({ rules: { 'panel-parts': ['panel'] } });
+    const src = join(fixture.repoRoot, 'packages', 'eslint-plugin', 'src', 'rules');
+    mkdirSync(src, { recursive: true });
+    writeFileSync(join(src, 'unbuilt-rule.ts'), '');
+    writeFileSync(
+      join(fixture.repoRoot, 'packages', 'eslint-plugin', 'src', 'index.ts'),
+      "export const rules = { 'unbuilt-rule': x, 'panel-parts': y };\n",
+    );
+    assert.deepEqual(build(fixture).spec.components[0].lintRules, ['panux/panel-parts']);
+    assert.deepEqual(
+      loadPluginRules(fixture.repoRoot).map((r) => r.name),
+      ['panel-parts'],
+    );
+  });
+});
+
+function copyDir(from, to) {
+  mkdirSync(to, { recursive: true });
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    const source = join(from, entry.name);
+    if (entry.isDirectory()) copyDir(source, join(to, entry.name));
+    else copyFileSync(source, join(to, entry.name));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// llms.txt structure
+// ---------------------------------------------------------------------------
+
+describe('llms.txt', () => {
+  const registry = JSON.parse(
+    readFileSync(join(docsRoot, 'lib', 'component-registry.json'), 'utf8'),
+  );
+  // Built in a hook, not in the describe body: a generator failure must fail a test (and the run).
+  let text = '';
+  let lines = [];
+  before(() => {
+    text = buildLlmsTxt(buildSpec({ docsRoot, repoRoot }).spec);
+    lines = text.split('\n');
+  });
+
+  it('has the llmstxt.org shape: H1, then the blockquote, then H2 sections in order', () => {
+    assert.equal(lines[0], '# Panux UI');
+    assert.equal(lines[2], `> ${TAGLINE} ${SUBLINE}`);
+    assert.deepEqual(
+      lines.filter((l) => l.startsWith('## ')),
+      ['## Components', '## Machine-readable', '## Conventions'],
+    );
+  });
+
+  it('links every registry component exactly once, with its import path', () => {
+    for (const entry of registry) {
+      const matches = lines.filter((l) =>
+        l.startsWith(`- [${entry.name}](${SITE_URL}/docs/components/${entry.slug}):`),
+      );
+      assert.equal(matches.length, 1, `${entry.slug} must be linked exactly once`);
+      assert.ok(matches[0].endsWith(`(import: @panux-ui/react/${entry.slug})`), matches[0]);
+    }
+  });
+
+  it('links the spec and its schema by absolute url', () => {
+    assert.ok(text.includes(`](${SITE_URL}/panux.spec.json)`));
+    assert.ok(text.includes(`](${SITE_URL}/panux.spec.schema.json)`));
+  });
+
+  it('has no site-relative link: every Markdown link target is absolute on the one SITE_URL', () => {
+    const targets = [...text.matchAll(/\]\(([^)]*)\)/g)].map((m) => m[1]);
+    assert.ok(targets.length > 20);
+    for (const target of targets) assert.ok(target.startsWith(`${SITE_URL}/`), target);
+    assert.match(text, new RegExp(`Links are absolute URLs on ${SITE_URL.replace(/\./g, '\\.')}`));
+  });
+
+  it('says the plugin is not yet released instead of claiming it ships a rule', () => {
+    assert.doesNotMatch(text, /ships/);
+    assert.match(
+      text,
+      /\(not yet released to npm\) provides `panux\/blockquote-parts` for Blockquote/,
+    );
+  });
+
+  it("SITE_URL is the one origin: the eslint plugin's rule docs urls start with it", () => {
+    assert.equal(SITE_URL, 'https://panux-ui.design');
+    assert.equal(SCHEMA_URL, `${SITE_URL}/panux.spec.schema.json`);
+    const built = createRequire(import.meta.url)(
+      join(repoRoot, 'packages', 'eslint-plugin', 'dist', 'index.cjs'),
+    );
+    const rules = Object.values((built.default ?? built).rules);
+    assert.ok(rules.length >= 1);
+    for (const rule of rules) assert.ok(rule.meta.docs.url.startsWith(`${SITE_URL}/docs/rules/`));
+  });
+
+  it('groups components under category headings in registry order', () => {
+    const headings = lines.filter((l) => l.startsWith('### '));
+    assert.deepEqual(headings, [
+      '### Layout',
+      '### Typography',
+      '### Utilities',
+      '### Foundations',
+    ]);
+  });
+
+  it('names no component outside the spec (nothing unbuilt is described)', () => {
+    assert.doesNotMatch(text, /Button|Dialog|onAction/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Real repo: drift guards
+// ---------------------------------------------------------------------------
+
+// Hooks a CONSUMER puts on their own markup and a component's CSS reads. No
+// component emits them, so they have no @dataAttribute tag and are not in the
+// spec (a known gap, see the FD0 M1.10 notes); the MDX page may still document them.
+const CONSUMER_APPLIED = new Set(['data-prose-ignore']);
+
+describe('the real repository', () => {
+  let spec;
+  let jsonSchema;
+  before(() => {
+    ({ spec, jsonSchema } = buildSpec({ docsRoot, repoRoot }));
+  });
+  const propsTables = JSON.parse(
+    readFileSync(join(docsRoot, '.generated', 'props-tables.json'), 'utf8'),
+  );
+  const registry = JSON.parse(
+    readFileSync(join(docsRoot, 'lib', 'component-registry.json'), 'utf8'),
+  );
+
+  it('generates a schema-valid spec that includes every registry component and every props table', () => {
+    validateSpec(spec);
+    const slugs = spec.components.map((c) => c.slug);
+    for (const entry of registry) assert.ok(slugs.includes(entry.slug), `${entry.slug} is missing`);
+    const exportNames = spec.components.flatMap((c) => c.parts.map((p) => p.exportName));
+    assert.deepEqual([...exportNames].sort(), Object.keys(propsTables).sort());
+    for (const c of spec.components) {
+      for (const part of c.parts) {
+        assert.deepEqual(Object.keys(part.props), Object.keys(propsTables[part.exportName].props));
+      }
+    }
+  });
+
+  it('emits the JSON Schema of the same zod definition, permissive and with its $id', () => {
+    assert.deepEqual(jsonSchema, buildJsonSchema());
+    assert.notEqual(jsonSchema.additionalProperties, false);
+    assert.equal(jsonSchema.$id, SCHEMA_URL);
+  });
+
+  it('data-attribute guard: every data-* attribute a component source emits has a tag, and every tag is emitted', () => {
+    // buildSpec enforces this and throws otherwise; assert the observable result
+    // from the sources directly so a weakened guard in the generator is caught here.
+    const srcDir = join(repoRoot, 'packages', 'react', 'src');
+    const emitted = new Map();
+    const walk = (dir) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.tsx$/.test(entry.name) && !/\.(test|stories)\.tsx$/.test(entry.name)) {
+          for (const name of scanSourceFile(full).emitted)
+            emitted.set(name, (emitted.get(name) ?? 0) + 1);
+        }
+      }
+    };
+    walk(srcDir);
+    const tagged = new Set();
+    for (const [, table] of Object.entries(propsTables)) {
+      for (const line of splitTagLines('x', 'dataAttribute', table.tags?.dataAttribute)) {
+        tagged.add(parseDataAttributeLine('x', line).name);
+      }
+    }
+    assert.deepEqual([...tagged].sort(), [...emitted.keys()].sort());
+    assert.ok(
+      emitted.size >= 7,
+      'expected the known attributes (truncate, line-clamp, external, theme, density, storage-key, default-theme)',
+    );
+  });
+
+  it('lint guard: the built plugin rules and the spec agree, each rule through its declared components', () => {
+    const built = createRequire(import.meta.url)(
+      join(repoRoot, 'packages', 'eslint-plugin', 'dist', 'index.cjs'),
+    );
+    const rules = (built.default ?? built).rules;
+    const inSpec = spec.components.flatMap((c) => c.lintRules).sort();
+    assert.deepEqual(
+      inSpec,
+      Object.keys(rules)
+        .map((r) => `panux/${r}`)
+        .sort(),
+    );
+    for (const [name, rule] of Object.entries(rules)) {
+      for (const slug of rule.meta.docs.components) {
+        assert.ok(
+          spec.components.find((c) => c.slug === slug).lintRules.includes(`panux/${name}`),
+          `${name} -> ${slug}`,
+        );
+      }
+    }
+    assert.ok(inSpec.includes('panux/blockquote-parts'));
+    assert.deepEqual(spec.components.find((c) => c.slug === 'blockquote').lintRules, [
+      'panux/blockquote-parts',
+    ]);
+  });
+
+  it('component CSS variables equal the declarations in the built stylesheets', () => {
+    for (const c of spec.components) {
+      let css = '';
+      try {
+        css = readFileSync(join(repoRoot, 'packages', 'react', 'dist', `${c.subpath}.css`), 'utf8');
+      } catch {
+        assert.deepEqual(c.cssVariables, [], `${c.slug} has CSS variables but no stylesheet`);
+        continue;
+      }
+      // An oracle independent of parseCssVariables: every `--panux-x:` token in the
+      // comment-stripped file, first value per name, in file order, keeping the names
+      // whose longest owning slug is this component (the rest are composed CSS:
+      // Highlight's stylesheet bundles Mark's `--panux-mark-*`).
+      const slugs = spec.components.map((x) => x.slug);
+      const ownerOf = (name) =>
+        slugs
+          .filter((s) => name.startsWith(`--panux-${s}-`))
+          .sort((a, b) => b.length - a.length)[0];
+      const plain = css.replace(/\/\*[\s\S]*?\*\//g, '');
+      const expected = new Map();
+      for (const m of plain.matchAll(/(--panux-[a-z0-9-]+)\s*:\s*([^;}]+)/g)) {
+        assert.ok(ownerOf(m[1]), `${c.slug}: ${m[1]} is in no component namespace`);
+        if (ownerOf(m[1]) === c.slug && !expected.has(m[1])) expected.set(m[1], m[2].trim());
+      }
+      assert.deepEqual(
+        c.cssVariables.map((v) => [v.name, v.default]),
+        [...expected],
+        c.slug,
+      );
+    }
+    assert.ok(spec.components.find((c) => c.slug === 'blockquote').cssVariables.length >= 10);
+  });
+
+  it('MDX Data Attributes tables list exactly the attributes the JSDoc tags declare', () => {
+    for (const c of spec.components) {
+      const file =
+        c.docsPath === '/docs/theming'
+          ? join('theming', 'index.mdx')
+          : join('components', `${c.slug}.mdx`);
+      const mdx = readFileSync(join(docsRoot, 'content', 'docs', file), 'utf8').replace(
+        /\r\n/g,
+        '\n',
+      );
+      const section = /^## Data Attributes\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(mdx)?.[1];
+      const documented = (
+        section ? [...section.matchAll(/^\|\s*`(data-[a-z-]+)`/gm)].map((m) => m[1]) : []
+      )
+        .filter((name) => !CONSUMER_APPLIED.has(name))
+        .sort();
+      const tagged = c.dataAttributes.map((d) => d.name).sort();
+      if (c.docsPath === '/docs/theming') {
+        // The Theming page has no Data Attributes table; its prose must still name each one.
+        for (const name of tagged)
+          assert.ok(mdx.includes(name), `theming page never mentions ${name}`);
+        continue;
+      }
+      assert.deepEqual(
+        documented,
+        tagged,
+        `${c.slug}: MDX Data Attributes table and @dataAttribute tags differ`,
+      );
+    }
+  });
+
+  it('known components carry the expected data attributes and elements', () => {
+    const by = (slug) => spec.components.find((c) => c.slug === slug);
+    assert.deepEqual(
+      by('text').dataAttributes.map((d) => d.name),
+      ['data-truncate', 'data-line-clamp'],
+    );
+    assert.deepEqual(
+      by('heading').dataAttributes.map((d) => d.name),
+      ['data-truncate', 'data-line-clamp'],
+    );
+    assert.deepEqual(
+      by('link').dataAttributes.map((d) => d.name),
+      ['data-external'],
+    );
+    const theme = by('theme-provider');
+    assert.deepEqual(
+      theme.dataAttributes.map((d) => d.name),
+      ['data-theme', 'data-density'],
+    );
+    assert.deepEqual(
+      by('theme-script').dataAttributes.map((d) => d.name),
+      ['data-storage-key', 'data-default-theme'],
+    );
+    assert.deepEqual(theme.dataAttributes.find((d) => d.name === 'data-density').values, [
+      'compact',
+      'comfortable',
+      'spacious',
+    ]);
+    assert.deepEqual(theme.dataAttributes.find((d) => d.name === 'data-theme').values, [
+      'light',
+      'dark',
+      'contrast',
+    ]);
+    assert.deepEqual(
+      by('blockquote').parts.map((p) => [p.name, p.element]),
+      [
+        ['Root', 'figure'],
+        ['Content', 'blockquote'],
+        ['Caption', 'figcaption'],
+      ],
+    );
+    assert.deepEqual(
+      by('announce').parts.map((p) => p.element),
+      ['span'],
+    );
+    assert.equal(
+      by('heading').parts[0].element,
+      null,
+      'Heading renders h1 to h6 by level, not one fixed tag',
+    );
+    for (const c of spec.components)
+      assert.deepEqual(
+        c.keyboard,
+        [],
+        `${c.slug}: all built components are native, no keyboard map`,
+      );
+  });
+
+  it('keeps the tags out of the props-table descriptions', () => {
+    for (const [name, table] of Object.entries(propsTables)) {
+      assert.doesNotMatch(table.description ?? '', /@dataAttribute|@keyboard/, name);
+    }
+  });
+});
+
+// ===========================================================================
+// FD0 M1c test review (S10): gap tests. Each case below began as a `todo` pinning
+// a confirmed production gap; the gaps are fixed (review-fix pass B), so they are
+// ordinary tests now.
+// ===========================================================================
+
+describe('tag grammar: awkward input', () => {
+  it('trims CRLF and trailing spaces and keeps Unicode descriptions', () => {
+    const lines = splitTagLines(
+      'X',
+      'dataAttribute',
+      'data-a Present when a.  \r\ndata-b x|y Zeigt \u201cText\u201d an, \u00fcber \u00e9t\u00e9.\r',
+    );
+    assert.deepEqual(lines, [
+      'data-a Present when a.',
+      'data-b x|y Zeigt \u201cText\u201d an, \u00fcber \u00e9t\u00e9.',
+    ]);
+    assert.deepEqual(parseDataAttributeLine('X', lines[1]), {
+      name: 'data-b',
+      values: ['x', 'y'],
+      description: 'Zeigt \u201cText\u201d an, \u00fcber \u00e9t\u00e9.',
+    });
+    assert.deepEqual(parseKeyboardLine('X', 'Meta+K =>  Opens search \u2318K.  '), {
+      keys: 'Meta+K',
+      action: 'Opens search \u2318K.',
+    });
+  });
+
+  it('accepts tabs between fields and digit-led value tokens', () => {
+    assert.deepEqual(parseDataAttributeLine('X', 'data-size\t2xl|3xl\tThe size.'), {
+      name: 'data-size',
+      values: ['2xl', '3xl'],
+      description: 'The size.',
+    });
+  });
+
+  it('rejects Unicode names and Unicode value tokens (the grammar is ASCII lowercase)', () => {
+    assert.throws(() => parseDataAttributeLine('X', 'data-\u00e9 Desc.'), /malformed JSDoc tag/);
+    assert.throws(
+      () => parseDataAttributeLine('X', 'data-a donn\u00e9es|\u00e9 Desc.'),
+      /malformed JSDoc tag/,
+    );
+  });
+
+  it('fails loudly when the first word of a description contains a pipe but is not a value list', () => {
+    assert.throws(
+      () => parseDataAttributeLine('X', 'data-a Either|Or the two states.'),
+      /not a value list/,
+    );
+  });
+
+  it('rejects a whitespace-only block and an empty keyboard action with trailing arrow', () => {
+    assert.throws(() => splitTagLines('X', 'dataAttribute', '   '), /empty tag/);
+    assert.throws(() => parseKeyboardLine('X', 'Enter =>   '), /malformed JSDoc tag/);
+  });
+
+  it('rejects the same data attribute tagged twice on one component, naming it', () => {
+    const tables = {
+      Panel: defaultTable({ dataAttribute: 'data-open First.\ndata-open Second.' }),
+    };
+    assert.throws(
+      () => build(makeFixture({ tables })),
+      /Panel: duplicate @dataAttribute data-open/,
+    );
+  });
+
+  it('rejects the same key tagged twice in @keyboard, naming it', () => {
+    const tables = {
+      Panel: defaultTable({
+        dataAttribute: 'data-open Open.',
+        keyboard: 'Escape => Closes.\nEscape => Closes again.',
+      }),
+    };
+    assert.throws(() => build(makeFixture({ tables })), /Panel: duplicate @keyboard key Escape/);
+  });
+
+  it('accepts the same key on two different parts (a duplicate is per export)', () => {
+    const tables = {
+      CardRoot: defaultTable({ dataAttribute: 'data-x Marker.', keyboard: 'Escape => Closes.' }),
+      CardBody: defaultTable({ keyboard: 'Escape => Closes the body.' }),
+    };
+    const sources = {
+      'Card/Card.tsx': `export const CardRoot = forwardRef(function CardRoot(p, r) { return <div data-x="" /> });
+export const CardBody = forwardRef(function CardBody(p, r) { return <div /> });`,
+    };
+    const fixture = makeFixture({
+      components: [{ slug: 'card', name: 'Card', category: 'Layout', description: 'A card.' }],
+      tables,
+      sources,
+    });
+    assert.equal(build(fixture).spec.components[0].keyboard.length, 2);
+  });
+});
+
+describe('scanSourceFile: what the data-attribute guard can and cannot see', () => {
+  it('sees a literal setAttribute name, including a no-substitution template', () => {
+    const { emitted } = scanSourceFile(
+      'x.tsx',
+      'export function A(){ el.setAttribute(`data-nosub`, "x"); return null }',
+    );
+    assert.deepEqual([...emitted], ['data-nosub']);
+  });
+
+  it('KNOWN BLIND SPOTS: attributes built through spreads, computed keys, dataset or a substituted template are not seen', () => {
+    const { emitted } = scanSourceFile(
+      'x.tsx',
+      [
+        'export function A({ n }){',
+        "  const p = { 'data-spread': '' };",
+        "  const q = { ['data-computed']: 1 };",
+        "  el.dataset.fooBar = 'x';",
+        '  el.setAttribute(`data-${n}`, "x");',
+        "  return <div {...p} {...q} {...{ 'data-inline': '' }} />;",
+        '}',
+      ].join('\n'),
+    );
+    assert.deepEqual([...emitted], [], 'if the guard learns one of these, update this pin');
+  });
+
+  it('closes the blind spots on the real sources: every data-* name in a string literal is an allow-listed read, message or consumer hook', () => {
+    // The two-way guard only sees JSX attribute names and setAttribute('data-x').
+    // This sweep reads every string and template part in the real component
+    // sources (including .css.ts) so a data-* name emitted any other way fails
+    // here until a person decides it is a read, a message or a real emission.
+    const allowed = new Set([
+      // selector for a hook the CONSUMER puts on their own markup
+      'Prose/Prose.css.ts data-prose-ignore',
+      // getAttribute read, and the text of a dev warning
+      'ThemeProvider/ThemeProvider.tsx data-theme',
+      'ThemeProvider/ThemeProvider.tsx data-density',
+      // the inline script sets data-theme on the root; documented on ThemeProvider
+      'ThemeProvider/ThemeScript.tsx data-theme',
+    ]);
+    const srcDir = join(repoRoot, 'packages', 'react', 'src');
+    const found = new Set();
+    const walkSrc = (dir) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) walkSrc(full);
+        else if (
+          /\.tsx?$/.test(entry.name) &&
+          !/\.(test|stories|a11y\.test)\.tsx?$|\.d\.ts$/.test(entry.name)
+        ) {
+          const sf = ts.createSourceFile(
+            full,
+            readFileSync(full, 'utf8'),
+            ts.ScriptTarget.ES2022,
+            true,
+            entry.name.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+          );
+          const rel = full.split(srcDir)[1].split('\\').join('/').replace(/^\//, '');
+          const visit = (node) => {
+            const isText =
+              ts.isStringLiteralLike(node) ||
+              node.kind === ts.SyntaxKind.TemplateHead ||
+              node.kind === ts.SyntaxKind.TemplateMiddle ||
+              node.kind === ts.SyntaxKind.TemplateTail;
+            if (isText) {
+              for (const m of node.text.matchAll(/data-(?!panux-)[a-z][a-z0-9-]*/g))
+                found.add(`${rel} ${m[0]}`);
+            }
+            ts.forEachChild(node, visit);
+          };
+          visit(sf);
+        }
+      }
+    };
+    walkSrc(srcDir);
+    assert.deepEqual([...found].sort(), [...allowed].sort());
+  });
+});
+
+describe('parseCssVariables: edge cases', () => {
+  it('reads minified CSS, nested at-rules and a duplicated declaration (first wins)', () => {
+    const css =
+      '.a{--panux-x:1px;--panux-y:2px}@media (min-width:1px){.a{--panux-x:9px;--panux-z:3px}}@supports (a:b){:root{--panux-w:4px}}';
+    assert.deepEqual(
+      [...parseCssVariables(css)],
+      [
+        ['--panux-x', '1px'],
+        ['--panux-y', '2px'],
+        ['--panux-z', '3px'],
+        ['--panux-w', '4px'],
+      ],
+    );
+  });
+
+  it('keeps nested parentheses and var() fallbacks whole, and !important as written', () => {
+    const css =
+      '.a{--panux-x:var(--panux-y,calc(1px + var(--z,2px)));--panux-w:1px !important;--panux-v:  a\n   b  }';
+    assert.deepEqual(
+      [...parseCssVariables(css)],
+      [
+        ['--panux-x', 'var(--panux-y,calc(1px + var(--z,2px)))'],
+        ['--panux-w', '1px !important'],
+        ['--panux-v', 'a b'],
+      ],
+    );
+  });
+
+  it('excludes hashed vanilla-extract names, var() reads, other prefixes and a name inside a string', () => {
+    const css =
+      '.a{--rule-color__1abc2d:red;--other-x:1;color:var(--panux-read);content:"--panux-instring: 1";--Panux-upper:1}';
+    assert.deepEqual([...parseCssVariables(css)], []);
+  });
+
+  it('ignores a declaration that exists only inside a comment, also across lines', () => {
+    assert.deepEqual(
+      [...parseCssVariables('/* a\n--panux-x: 1;\n*/ .a{--panux-y:2}')],
+      [['--panux-y', '2']],
+    );
+  });
+
+  it('keeps a value that contains a semicolon inside quotes (a data URI)', () => {
+    assert.deepEqual(
+      [...parseCssVariables('.a{--panux-x:url("data:image/svg+xml;utf8,<svg/>")}')],
+      [['--panux-x', 'url("data:image/svg+xml;utf8,<svg/>")']],
+    );
+  });
+});
+
+describe('buildSpec on a fixture: registry join, extras, status', () => {
+  const gadget = {
+    name: 'Gadget',
+    slug: 'gadget',
+    subpath: 'gadget',
+    category: null,
+    docsPath: '/docs/gadget',
+    docsPage: 'gadget/index.mdx',
+    status: 'stable',
+    parts: ['Gadget'],
+  };
+
+  function withGadget(extra = {}) {
+    const fixture = makeFixture({
+      tables: {
+        Panel: defaultTable({ dataAttribute: 'data-open Open.' }),
+        Gadget: defaultTable(),
+      },
+      sources: {
+        'Panel/Panel.tsx': PANEL_SOURCE,
+        'Gadget/Gadget.tsx':
+          'export const Gadget = forwardRef(function Gadget(p, r) { return <aside ref={r} {...p} /> });',
+      },
+      exportsMap: { './panel': {}, './gadget': {} },
+      ...extra,
+    });
+    mkdirSync(join(fixture.docsRoot, 'content', 'docs', 'gadget'), { recursive: true });
+    writeFileSync(
+      join(fixture.docsRoot, 'content', 'docs', 'gadget', 'index.mdx'),
+      '---\ntitle: Gadget\ndescription: A gadget page.\n---\n',
+    );
+    return fixture;
+  }
+
+  it('includes an EXTRA component with category null, its stated status, absolute docs url and frontmatter description, under Foundations', () => {
+    const { spec, llms } = build(withGadget(), [gadget]);
+    const entry = spec.components.find((c) => c.slug === 'gadget');
+    assert.equal(entry.category, null);
+    assert.equal(entry.status, 'stable');
+    assert.equal(entry.docsUrl, `${SITE_URL}/docs/gadget`);
+    assert.equal(entry.docsPath, '/docs/gadget');
+    assert.equal(entry.description, 'A gadget page.');
+    assert.deepEqual(
+      entry.parts.map((p) => [p.name, p.element]),
+      [['Root', 'aside']],
+    );
+    assert.match(
+      llms,
+      /### Foundations\n\n- \[Gadget\]\(https:\/\/panux-ui\.design\/docs\/gadget\): A gadget page\. \(import: @panux-ui\/react\/gadget\)/,
+    );
+    assert.deepEqual(
+      spec.components.map((c) => c.slug),
+      ['panel', 'gadget'],
+    );
+  });
+
+  it('puts registry components before extras and the Foundations heading only when extras exist', () => {
+    const { llms } = build(makeFixture());
+    assert.doesNotMatch(llms, /### Foundations/);
+    assert.match(llms, /### Layout\n\n- \[Panel\]/);
+  });
+
+  it('fails when an extra names a part with no props table', () => {
+    assert.throws(
+      () => build(withGadget(), [{ ...gadget, parts: ['Gadget', 'GadgetGhost'] }]),
+      /part GadgetGhost has no props table/,
+    );
+  });
+
+  it('fails when an extra lists a part declared under a different source directory', () => {
+    assert.throws(
+      () => build(withGadget(), [{ ...gadget, parts: ['Gadget', 'Panel'] }]),
+      /part Panel is declared under packages\/react\/src\/ in "panel", not "gadget"/,
+    );
+  });
+
+  it('fails (non-zero) when a registry component has no docs page', () => {
+    const fixture = makeFixture();
+    rmSync(join(fixture.docsRoot, 'content', 'docs', 'components', 'panel.mdx'));
+    assert.throws(() => build(fixture), /panel\.mdx/);
+  });
+
+  it('names the missing docs page in the collected problem list (repo-relative), with the other problems, not a raw ENOENT', () => {
+    const fixture = makeFixture({ exportsMap: {} });
+    rmSync(join(fixture.docsRoot, 'content', 'docs', 'components', 'panel.mdx'));
+    assert.throws(
+      () => build(fixture),
+      (error) => {
+        assert.doesNotMatch(error.message, /ENOENT/);
+        assert.match(
+          error.message,
+          /panel: docs page apps\/docs\/content\/docs\/components\/panel\.mdx does not exist/,
+        );
+        assert.match(error.message, /no "\.\/panel" export/, 'the other problems are listed too');
+        return true;
+      },
+    );
+  });
+
+  it('lists a missing extra docs page and a missing registry page together', () => {
+    const fixture = withGadget();
+    rmSync(join(fixture.docsRoot, 'content', 'docs', 'components', 'panel.mdx'));
+    rmSync(join(fixture.docsRoot, 'content', 'docs', 'gadget', 'index.mdx'));
+    assert.throws(
+      () => build(fixture, [gadget]),
+      (error) => {
+        assert.match(error.message, /2 problem\(s\)/);
+        assert.match(error.message, /panel: docs page .*panel\.mdx does not exist/);
+        assert.match(error.message, /gadget: docs page .*gadget\/index\.mdx does not exist/);
+        return true;
+      },
+    );
+  });
+
+  it('never prints an absolute path in an error message', () => {
+    const fixture = makeFixture({ exportsMap: {}, tables: { Panel: defaultTable() } });
+    rmSync(join(fixture.docsRoot, 'content', 'docs', 'components', 'panel.mdx'));
+    for (const make of [
+      () => build(fixture),
+      () => build(makeFixture({ dist: false })),
+      () => build(makeFixture({ pluginBuilt: false })),
+    ]) {
+      assert.throws(make, (error) => {
+        for (const root of [fixture.root, repoRoot, tmpdir()]) {
+          assert.ok(!error.message.includes(root), `message contains ${root}`);
+          assert.ok(
+            !error.message.includes(root.split('\\').join('/')),
+            `message contains ${root}`,
+          );
+        }
+        return true;
+      });
+    }
+  });
+
+  it('fails when a props table has no exported declaration in the sources', () => {
+    assert.throws(
+      () => build(makeFixture({ sources: { 'Panel/Panel.tsx': 'export const NotPanel = 1;' } })),
+      /props table Panel has no exported declaration/,
+    );
+  });
+
+  it('reads a CRLF frontmatter and passes the status through unchanged', () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      join(fixture.docsRoot, 'content', 'docs', 'components', 'panel.mdx'),
+      '---\r\ntitle: Panel\r\ndescription: A panel.\r\nstatus: experimental\r\n---\r\n',
+    );
+    assert.equal(build(fixture).spec.components[0].status, 'experimental');
+  });
+
+  it('reads a quoted frontmatter status like an unquoted one, and fails loudly outside the vocabulary', () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      join(fixture.docsRoot, 'content', 'docs', 'components', 'panel.mdx'),
+      '---\ntitle: Panel\ndescription: A panel.\nstatus: "beta"\n---\n',
+    );
+    assert.equal(build(fixture).spec.components[0].status, 'beta');
+    const bad = makeFixture();
+    writeFileSync(
+      join(bad.docsRoot, 'content', 'docs', 'components', 'panel.mdx'),
+      '---\ntitle: Panel\ndescription: A panel.\nstatus: draft\n---\n',
+    );
+    assert.throws(() => build(bad), /does not match the schema/);
+  });
+
+  it('unquotes a YAML-quoted frontmatter description of an EXTRA component', () => {
+    const fixture = withGadget();
+    writeFileSync(
+      join(fixture.docsRoot, 'content', 'docs', 'gadget', 'index.mdx'),
+      '---\ntitle: Gadget\ndescription: "Gadget: a thing."\n---\n',
+    );
+    assert.equal(build(fixture, [gadget]).spec.components[1].description, 'Gadget: a thing.');
+  });
+
+  it("takes an extra's own description over the page's when it states one", () => {
+    const { spec } = build(withGadget(), [{ ...gadget, description: 'Stated here.' }]);
+    assert.equal(spec.components[1].description, 'Stated here.');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Part ownership: the source directory declares it, never a name prefix
+// ---------------------------------------------------------------------------
+
+describe('part ownership follows the source directory (G1)', () => {
+  const comp = (slug, name) => ({ slug, name, category: 'Layout', description: `A ${slug}.` });
+  const simple = (name, tag = 'div') =>
+    `export const ${name} = forwardRef(function ${name}(p, r) { return <${tag} ref={r} {...p} /> });`;
+
+  it('does not let Text claim TextArea (separate directories), or Checkbox claim CheckboxGroup', () => {
+    for (const [a, b, aSlug, bSlug] of [
+      ['Text', 'TextArea', 'text', 'text-area'],
+      ['Checkbox', 'CheckboxGroup', 'checkbox', 'checkbox-group'],
+      ['Button', 'ButtonGroup', 'button', 'button-group'],
+    ]) {
+      const fixture = makeFixture({
+        components: [comp(aSlug, a), comp(bSlug, b)],
+        tables: { [a]: defaultTable(), [b]: defaultTable() },
+        sources: { [`${a}/${a}.tsx`]: simple(a), [`${b}/${b}.tsx`]: simple(b, 'section') },
+      });
+      const { spec } = build(fixture);
+      assert.deepEqual(
+        spec.components.map((c) => [c.slug, c.parts.map((p) => p.exportName)]),
+        [
+          [aSlug, [a]],
+          [bSlug, [b]],
+        ],
+        `${a} / ${b}`,
+      );
+    }
+  });
+
+  it('gives each directory its own parts when the sibling name is a prefix extension (Panel, PanelGroup)', () => {
+    const fixture = makeFixture({
+      components: [comp('panel', 'Panel'), comp('panel-group', 'PanelGroup')],
+      tables: {
+        Panel: defaultTable({ dataAttribute: 'data-open Open.' }),
+        PanelGroup: defaultTable(),
+      },
+      sources: {
+        'Panel/Panel.tsx': PANEL_SOURCE,
+        'PanelGroup/PanelGroup.tsx': simple('PanelGroup'),
+      },
+    });
+    const { spec } = build(fixture);
+    assert.deepEqual(
+      spec.components.map((c) => c.parts.map((p) => p.exportName)),
+      [['Panel'], ['PanelGroup']],
+    );
+  });
+
+  it('does not let Panel claim an export that merely starts with the same letters (Panelist)', () => {
+    const fixture = makeFixture({
+      components: [comp('panel', 'Panel'), comp('panelist', 'Panelist')],
+      tables: {
+        Panel: defaultTable({ dataAttribute: 'data-open Open.' }),
+        Panelist: defaultTable(),
+      },
+      sources: { 'Panel/Panel.tsx': PANEL_SOURCE, 'Panelist/Panelist.tsx': simple('Panelist') },
+    });
+    const { spec } = build(fixture);
+    assert.deepEqual(
+      spec.components.map((c) => c.parts.map((p) => p.exportName)),
+      [['Panel'], ['Panelist']],
+    );
+  });
+
+  it("attributes a part exported from a sibling file of the same directory to that directory's component", () => {
+    const fixture = makeFixture({
+      components: [comp('card', 'Card')],
+      tables: { CardRoot: defaultTable(), CardBody: defaultTable() },
+      sources: {
+        'Card/CardRoot.tsx': simple('CardRoot', 'article'),
+        'Card/CardBody.tsx': simple('CardBody'),
+      },
+    });
+    const { spec } = build(fixture);
+    assert.deepEqual(
+      spec.components[0].parts.map((p) => [p.name, p.exportName, p.element]),
+      [
+        ['Root', 'CardRoot', 'article'],
+        ['Body', 'CardBody', 'div'],
+      ],
+    );
+  });
+
+  it('keeps ThemeProvider and ThemeScript as two entries of the one theme-provider directory', () => {
+    const fixture = makeFixture({
+      components: [comp('panel', 'Panel')],
+      tables: {
+        Panel: defaultTable({ dataAttribute: 'data-open Open.' }),
+        ThemeProvider: defaultTable(),
+        ThemeScript: defaultTable(),
+      },
+      sources: {
+        'Panel/Panel.tsx': PANEL_SOURCE,
+        'ThemeProvider/ThemeProvider.tsx': simple('ThemeProvider'),
+        'ThemeProvider/ThemeScript.tsx': 'export function ThemeScript() { return <script /> }',
+      },
+      exportsMap: { './panel': {}, './theme-provider': {} },
+    });
+    mkdirSync(join(fixture.docsRoot, 'content', 'docs', 'theming'), { recursive: true });
+    writeFileSync(
+      join(fixture.docsRoot, 'content', 'docs', 'theming', 'index.mdx'),
+      '---\ntitle: Theming\ndescription: Theming.\n---\n',
+    );
+    const { spec } = build(fixture, EXTRA_COMPONENTS);
+    assert.deepEqual(
+      spec.components.map((c) => [c.slug, c.subpath, c.parts.map((p) => p.exportName)]),
+      [
+        ['panel', 'panel', ['Panel']],
+        ['theme-provider', 'theme-provider', ['ThemeProvider']],
+        ['theme-script', 'theme-provider', ['ThemeScript']],
+      ],
+    );
+  });
+
+  it('fails when a props table is claimed twice, naming both owners', () => {
+    // A registry component (by directory) and an extra both claim the Panel table.
+    const fixture = makeFixture({
+      tables: { Panel: defaultTable({ dataAttribute: 'data-open Open.' }) },
+    });
+    const dup = {
+      name: 'PanelAgain',
+      slug: 'panel-again',
+      subpath: 'panel',
+      category: null,
+      docsPath: '/docs/components/panel',
+      docsPage: 'components/panel.mdx',
+      status: 'stable',
+      parts: ['Panel'],
+    };
+    assert.throws(
+      () => build(fixture, [dup]),
+      /props table Panel is claimed by both panel and panel-again/,
+    );
+  });
+
+  it('fails when two registry entries share a slug (the same tables claimed twice)', () => {
+    const fixture = makeFixture({
+      components: [comp('panel', 'Panel'), comp('panel', 'Panel Copy')],
+    });
+    assert.throws(() => build(fixture), /props table Panel is claimed by both panel and panel/);
+  });
+
+  it('fails a props table in a directory that no registry entry or extra owns', () => {
+    const fixture = makeFixture({
+      tables: {
+        Panel: defaultTable({ dataAttribute: 'data-open Open.' }),
+        Stray: defaultTable(),
+      },
+      sources: { 'Panel/Panel.tsx': PANEL_SOURCE, 'Stray/Stray.tsx': simple('Stray') },
+    });
+    assert.throws(
+      () => build(fixture),
+      /props table Stray belongs to no registry component or EXTRA_COMPONENTS entry/,
+    );
+  });
+
+  it('reports a props-table export declared in two files instead of keeping the last one', () => {
+    const fixture = makeFixture({
+      sources: { 'Panel/Panel.tsx': PANEL_SOURCE, 'Panel/PanelCopy.tsx': simple('Panel') },
+    });
+    assert.throws(
+      () => build(fixture),
+      /export Panel is declared in both packages\/react\/src\/Panel\/Panel\.tsx and packages\/react\/src\/Panel\/PanelCopy\.tsx/,
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// CSS variable attribution (composed CSS, foreign prefixes)
+// ---------------------------------------------------------------------------
+
+describe('cssVariables attribution (S10)', () => {
+  const comp = (slug, name) => ({ slug, name, category: 'Layout', description: `A ${slug}.` });
+  const simple = (name) =>
+    `export const ${name} = forwardRef(function ${name}(p, r) { return <span ref={r} {...p} /> });`;
+  const pair = (css) =>
+    makeFixture({
+      components: [comp('mark', 'Mark'), comp('highlight', 'Highlight')],
+      tables: { Mark: defaultTable(), Highlight: defaultTable() },
+      sources: { 'Mark/Mark.tsx': simple('Mark'), 'Highlight/Highlight.tsx': simple('Highlight') },
+      css,
+    });
+
+  it("ignores another registry component's variables in a stylesheet (Highlight bundles Mark's)", () => {
+    const fixture = pair({
+      mark: '.m{--panux-mark-bg:var(--panux-color-warning);--panux-mark-fg:black}',
+      highlight:
+        '.m{--panux-mark-bg:var(--panux-color-warning);--panux-mark-fg:black}.h{--panux-highlight-gap:2px}',
+    });
+    const { spec } = build(fixture);
+    const by = (slug) => spec.components.find((c) => c.slug === slug);
+    assert.deepEqual(
+      by('mark').cssVariables.map((v) => v.name),
+      ['--panux-mark-bg', '--panux-mark-fg'],
+    );
+    assert.deepEqual(
+      by('highlight').cssVariables.map((v) => v.name),
+      ['--panux-highlight-gap'],
+    );
+  });
+
+  it('lists nothing for a component whose stylesheet only carries composed variables', () => {
+    const fixture = pair({ mark: '.m{--panux-mark-bg:red}', highlight: '.m{--panux-mark-bg:red}' });
+    assert.deepEqual(
+      build(fixture).spec.components.find((c) => c.slug === 'highlight').cssVariables,
+      [],
+    );
+  });
+
+  it('fails a --panux- declaration in no component namespace, naming the variable and the file', () => {
+    const fixture = pair({ mark: '.m{--panux-mark-bg:red;--panux-stray-thing:1px}' });
+    assert.throws(
+      () => build(fixture),
+      /mark: packages\/react\/dist\/mark\.css declares --panux-stray-thing, which is in no component's --panux-<slug>-\* namespace/,
+    );
+  });
+
+  it('fails a bare token-tier declaration such as --panux-space-4 in a component stylesheet', () => {
+    const fixture = pair({ mark: '.m{--panux-space-4:1rem}' });
+    assert.throws(() => build(fixture), /mark\.css declares --panux-space-4/);
+  });
+
+  it('gives the longest owning slug the variable (text-area, not text)', () => {
+    const fixture = makeFixture({
+      components: [comp('text', 'Text'), comp('text-area', 'TextArea')],
+      tables: { Text: defaultTable(), TextArea: defaultTable() },
+      sources: { 'Text/Text.tsx': simple('Text'), 'TextArea/TextArea.tsx': simple('TextArea') },
+      css: {
+        text: '.t{--panux-text-size:1px}',
+        'text-area': '.t{--panux-text-area-rows:3;--panux-text-size:1px}',
+      },
+    });
+    const { spec } = build(fixture);
+    const by = (slug) => spec.components.find((c) => c.slug === slug);
+    assert.deepEqual(
+      by('text').cssVariables.map((v) => v.name),
+      ['--panux-text-size'],
+    );
+    assert.deepEqual(
+      by('text-area').cssVariables.map((v) => v.name),
+      ['--panux-text-area-rows'],
+    );
+  });
+});
+
+describe('slugs are validated before any path is joined (G8)', () => {
+  it('rejects a registry slug that traverses out of the components directory, without reading it', () => {
+    const fixture = makeFixture();
+    // A page that WOULD be read if the slug were joined: components/../secret.mdx
+    writeFileSync(
+      join(fixture.docsRoot, 'content', 'docs', 'secret.mdx'),
+      '---\ntitle: Secret\ndescription: Read me.\nstatus: stable\n---\n',
+    );
+    writeFileSync(
+      join(fixture.docsRoot, 'lib', 'component-registry.json'),
+      JSON.stringify([
+        { slug: 'panel', name: 'Panel', category: 'Layout', description: 'A panel.' },
+        { slug: '../secret', name: 'Secret', category: 'Layout', description: 'Read me.' },
+        { slug: 'a/b', name: 'Slashed', category: 'Layout', description: 'x' },
+        { slug: 'Upper', name: 'Upper', category: 'Layout', description: 'x' },
+      ]),
+    );
+    assert.throws(
+      () => build(fixture),
+      (error) => {
+        assert.match(error.message, /registry entry has an invalid slug "\.\.\/secret"/);
+        assert.match(error.message, /invalid slug "a\/b"/);
+        assert.match(error.message, /invalid slug "Upper"/);
+        assert.doesNotMatch(error.message, /secret\.mdx/, 'the traversal target was never touched');
+        return true;
+      },
+    );
+  });
+
+  it('rejects an extra with a traversing slug, subpath or docs page', () => {
+    const extra = {
+      name: 'Evil',
+      slug: 'evil',
+      subpath: 'evil',
+      category: null,
+      docsPath: '/docs/evil',
+      docsPage: 'evil/index.mdx',
+      status: 'stable',
+      parts: ['Panel'],
+    };
+    for (const bad of [
+      { slug: '../x' },
+      { subpath: 'a/../b' },
+      { docsPage: '../../secret.mdx' },
+      { docsPage: '/etc/passwd.mdx' },
+      { docsPage: 'theming/index.md' },
+    ]) {
+      assert.throws(
+        () => build(makeFixture(), [{ ...extra, ...bad }]),
+        /extra component "Evil" has an invalid slug, subpath or docs page/,
+        JSON.stringify(bad),
+      );
+    }
+  });
+});
+
+describe('deterministic output', () => {
+  it('two runs on the real repo write byte-identical files with no timestamp, CR or absolute path', () => {
+    const dirs = [0, 1].map(() => mkdtempSync(join(tmpdir(), 'panux-spec-det-')));
+    roots.push(...dirs);
+    for (const dir of dirs) writeSpecFiles(dir, buildSpec({ docsRoot, repoRoot }));
+    for (const file of ['panux.spec.json', 'panux.spec.schema.json', 'llms.txt']) {
+      const [a, b] = dirs.map((dir) => readFileSync(join(dir, '.generated', file)));
+      assert.ok(a.equals(b), `${file} differs between two runs`);
+      const text = a.toString('utf8');
+      assert.ok(text.endsWith('\n') || file === 'llms.txt', `${file} ends without a newline`);
+      assert.doesNotMatch(text, /\r/, `${file} has a CR`);
+      assert.doesNotMatch(text, /\d{4}-\d{2}-\d{2}T\d{2}:/, `${file} has a timestamp`);
+      assert.doesNotMatch(text, /generatedAt|timestamp/i, `${file} names a timestamp field`);
+      for (const root of [repoRoot, repoRoot.split('\\').join('/')]) {
+        assert.ok(!text.includes(root), `${file} contains the checkout path`);
+      }
+    }
+  });
+
+  it('lists components in registry order then extras, and keeps a fixed top-level key order', () => {
+    const { spec } = buildSpec({ docsRoot, repoRoot });
+    const registry = JSON.parse(
+      readFileSync(join(docsRoot, 'lib', 'component-registry.json'), 'utf8'),
+    );
+    assert.deepEqual(
+      spec.components.map((c) => c.slug),
+      [...registry.map((c) => c.slug), ...EXTRA_COMPONENTS.map((c) => c.slug)],
+    );
+    assert.deepEqual(Object.keys(spec), [
+      'specVersion',
+      'package',
+      'version',
+      'generatedFrom',
+      'components',
+    ]);
+    assert.deepEqual(Object.keys(spec.components[0]), [
+      'name',
+      'slug',
+      'category',
+      'subpath',
+      'status',
+      'docsUrl',
+      'docsPath',
+      'description',
+      'parts',
+      'dataAttributes',
+      'cssVariables',
+      'keyboard',
+      'lintRules',
+    ]);
+  });
+});
+
+describe('what the spec really contains today (claims in README, identity.md and Get Started)', () => {
+  let spec;
+  before(() => {
+    ({ spec } = buildSpec({ docsRoot, repoRoot }));
+  });
+  const by = (slug) => spec.components.find((c) => c.slug === slug);
+
+  it('ThemeProvider and ThemeScript are the two extras: own entries of one subpath, no category, status stable, docs at /docs/theming', () => {
+    for (const [slug, exportName] of [
+      ['theme-provider', 'ThemeProvider'],
+      ['theme-script', 'ThemeScript'],
+    ]) {
+      const entry = by(slug);
+      assert.equal(entry.category, null);
+      assert.equal(entry.status, 'stable');
+      assert.equal(entry.subpath, 'theme-provider');
+      assert.equal(entry.docsPath, '/docs/theming');
+      assert.equal(entry.docsUrl, `${SITE_URL}/docs/theming`);
+      assert.deepEqual(
+        entry.parts.map((p) => [p.name, p.exportName]),
+        [['Root', exportName]],
+        'each is a standalone export (a lone part is named Root), not a ThemeProvider.ThemeScript part',
+      );
+    }
+    assert.deepEqual(
+      spec.components.filter((c) => c.category === null).map((c) => c.slug),
+      ['theme-provider', 'theme-script'],
+    );
+  });
+
+  it('every EXTRA_COMPONENTS status is in the spec vocabulary and stated explicitly, not read from the guide page', () => {
+    for (const extra of EXTRA_COMPONENTS) {
+      assert.match(extra.status, /^(stable|beta|experimental)$/, extra.slug);
+      assert.equal(by(extra.slug).status, extra.status);
+    }
+  });
+
+  it('status comes from the page: Container, Typography and Announce declare one, the other Layout pages declare none', () => {
+    const nulls = spec.components.filter((c) => c.status === null).map((c) => c.slug);
+    assert.deepEqual(nulls.sort(), [
+      'aspect-ratio',
+      'bleed',
+      'box',
+      'center',
+      'flex',
+      'float',
+      'grid',
+      'group',
+      'simple-grid',
+      'stack',
+      'wrap',
+    ]);
+    assert.equal(by('container').status, 'stable');
+    assert.equal(by('blockquote').status, 'beta');
+    assert.equal(by('announce').status, 'beta');
+  });
+
+  it("CSS variables are listed only for the Typography components that declare their own; Highlight lists none (it composes Mark's); Layout lists none", () => {
+    const withVars = spec.components.filter((c) => c.cssVariables.length > 0).map((c) => c.slug);
+    assert.deepEqual(withVars.sort(), [
+      'blockquote',
+      'code',
+      'heading',
+      'link',
+      'mark',
+      'prose',
+      'text',
+    ]);
+    assert.deepEqual(by('highlight').cssVariables, []);
+    assert.deepEqual(
+      by('mark').cssVariables.map((v) => v.name),
+      [
+        '--panux-mark-color',
+        '--panux-mark-border-radius',
+        '--panux-mark-padding-inline',
+        '--panux-mark-background',
+      ],
+    );
+    for (const c of spec.components) {
+      for (const v of c.cssVariables) assert.ok(v.name.startsWith(`--panux-${c.slug}-`), v.name);
+    }
+    for (const c of spec.components.filter((c) => c.category === 'Layout')) {
+      assert.deepEqual(c.cssVariables, [], c.slug);
+    }
+  });
+
+  it('every CSS variable is attributed to the root part and every default is a non-empty declared value', () => {
+    for (const c of spec.components) {
+      for (const v of c.cssVariables) {
+        assert.equal(v.part, c.parts[0].name, `${c.slug} ${v.name}`);
+        assert.ok(v.default.length > 0);
+      }
+    }
+  });
+
+  it('no description or default in the spec contains a Markdown link opener or a URL (only docsUrl is a URL)', () => {
+    const text = JSON.stringify(spec, (key, value) => (key === 'docsUrl' ? undefined : value));
+    assert.doesNotMatch(text, /\]\(/);
+    assert.doesNotMatch(text, /https?:\/\//);
+    for (const c of spec.components) assert.equal(c.docsUrl, `${SITE_URL}${c.docsPath}`);
+  });
+});
+
+describe('the strict generator schema, the permissive served schema, and the round trip', () => {
+  let spec;
+  let jsonSchema;
+  before(() => {
+    ({ spec, jsonSchema } = buildSpec({ docsRoot, repoRoot }));
+  });
+  const clone = (value) => JSON.parse(JSON.stringify(value));
+
+  /** Paths to one object at every level of the spec. */
+  const levels = (s) => [
+    ['root', s],
+    ['component', s.components[0]],
+    ['part', s.components[0].parts[0]],
+    ['prop', Object.values(s.components[0].parts[0].props)[0]],
+    ['dataAttribute', s.components.find((c) => c.dataAttributes.length > 0).dataAttributes[0]],
+    ['cssVariable', s.components.find((c) => c.cssVariables.length > 0).cssVariables[0]],
+  ];
+
+  it('rejects an unknown key at every level', () => {
+    for (const [name, target] of levels(clone(spec))) {
+      const copy = clone(spec);
+      const level = levels(copy).find(([n]) => n === name)[1];
+      level.surprise = 1;
+      assert.throws(() => validateSpec(copy), /schema/, name);
+      assert.ok(target); // keep the table honest
+    }
+  });
+
+  it('requires every key it lists, except the optional values of a data attribute', () => {
+    for (const [name, sample] of levels(clone(spec))) {
+      for (const key of Object.keys(sample)) {
+        const copy = clone(spec);
+        const level = levels(copy).find(([n]) => n === name)[1];
+        delete level[key];
+        if (name === 'dataAttribute' && key === 'values') {
+          validateSpec(copy);
+        } else {
+          assert.throws(() => validateSpec(copy), /schema/, `${name}.${key} should be required`);
+        }
+      }
+    }
+  });
+
+  it('rejects values outside the closed vocabularies (status, spec version, package, data-panux-, key grammar)', () => {
+    const cases = [
+      (s) => (s.components[0].status = 'draft'),
+      (s) => (s.specVersion = 2),
+      (s) => (s.package = '@other/pkg'),
+      (s) => (s.generatedFrom = 'someone'),
+      (s) => (s.components[0].slug = 'Has Space'),
+      (s) => (s.components[0].docsUrl = 'https://example.com/x'),
+      (s) => (s.components[0].docsUrl = '/docs/components/box'),
+      (s) => (s.components[0].docsPath = 'https://panux-ui.design/docs/components/box'),
+      (s) => (s.components[0].category = ''),
+      (s) => (s.components[0].lintRules = ['blockquote-parts']),
+      (s) =>
+        (s.components.find((c) => c.dataAttributes.length).dataAttributes[0].name = 'data-panux-x'),
+      (s) => (s.components.find((c) => c.cssVariables.length).cssVariables[0].name = '--x-y'),
+      (s) => (s.components[0].parts = []),
+      (s) => (s.components = []),
+      (s) => (s.version = 'latest'),
+      (s) => (s.components[0].parts[0].element = ''),
+      (s) => (s.components[0].parts[0].name = ''),
+      (s) => (s.components[0].description = ''),
+      (s) => (s.components[0].keyboard = [{ keys: 'Enter', part: 'Root' }]),
+      (s) => (s.components[0].keyboard = [{ keys: 'Shift + Tab', part: 'Root', action: 'x' }]),
+      (s) =>
+        (s.components
+          .find((c) => c.dataAttributes.some((d) => d.values))
+          .dataAttributes.find((d) => d.values).values = ['only-one']),
+      (s) => (Object.values(s.components[0].parts[0].props)[0].required = 'yes'),
+      (s) => (Object.values(s.components[0].parts[0].props)[0].type = ''),
+    ];
+    for (const [index, change] of cases.entries()) {
+      const copy = clone(spec);
+      change(copy);
+      assert.throws(() => validateSpec(copy), /schema/, `case ${index}`);
+    }
+  });
+
+  it('category is an OPEN string: the schema accepts a new one, the registry check rejects an unknown one', () => {
+    const copy = clone(spec);
+    copy.components[0].category = 'Forms';
+    validateSpec(copy);
+    assert.throws(
+      () => validateSpec(copy, { categories: ['Layout', 'Typography', 'Utilities'] }),
+      /components\.0\.category: "Forms" is not a registry category/,
+    );
+    validateSpec(copy, { categories: ['Layout', 'Typography', 'Utilities', 'Forms'] });
+    const nullCategory = clone(spec);
+    nullCategory.components[0].category = null;
+    validateSpec(nullCategory, { categories: ['Layout', 'Typography', 'Utilities'] });
+  });
+
+  it("the generator's own check is strict but the SERVED schema permits unknown keys at every level (additive policy)", () => {
+    for (const [name] of levels(clone(spec))) {
+      const copy = clone(spec);
+      levels(copy).find(([n]) => n === name)[1].futureKey = { any: 'thing' };
+      assert.throws(() => validateSpec(copy), /schema/, `strict: ${name}`);
+      assert.equal(z.fromJSONSchema(jsonSchema).safeParse(copy).success, true, `served: ${name}`);
+      assert.equal(servedSpecSchema.safeParse(copy).success, true, `served zod: ${name}`);
+    }
+    assert.equal(specSchema.safeParse(spec).success, true);
+  });
+
+  it('the served schema keeps every required key and every format, only the object policy is open', () => {
+    assert.equal(jsonSchema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+    assert.equal(jsonSchema.$id, SCHEMA_URL);
+    assert.equal(SCHEMA_URL, 'https://panux-ui.design/panux.spec.schema.json');
+    const seen = [];
+    const walkSchema = (node, path) => {
+      if (!node || typeof node !== 'object') return;
+      if (node.type === 'object' && node.properties) {
+        seen.push(path);
+        assert.notEqual(node.additionalProperties, false, `${path} forbids extra keys`);
+        const required = new Set(node.required ?? []);
+        for (const key of Object.keys(node.properties)) {
+          const optional = path.endsWith('dataAttributes[]') && key === 'values';
+          assert.equal(required.has(key), !optional, `${path}.${key} requiredness`);
+        }
+      }
+      for (const [key, child] of Object.entries(node)) {
+        if (key === 'properties') {
+          for (const [name, sub] of Object.entries(child)) walkSchema(sub, `${path}.${name}`);
+        } else if (key === 'items') walkSchema(child, `${path}[]`);
+        else if (key === 'additionalProperties') walkSchema(child, `${path}{}`);
+      }
+    };
+    walkSchema(jsonSchema, 'spec');
+    assert.ok(seen.length >= 7, `walked only ${seen.length} object schemas: ${seen.join(', ')}`);
+    assert.doesNotMatch(JSON.stringify(jsonSchema), /"additionalProperties":false/);
+    assert.equal(
+      jsonSchema.properties.components.items.properties.category.anyOf.some((a) => a.enum),
+      false,
+      'category is not a closed enum',
+    );
+  });
+
+  it('round-trips: z.fromJSONSchema of the served schema accepts the spec and rejects broken ones', () => {
+    const roundTrip = z.fromJSONSchema(jsonSchema);
+    assert.equal(roundTrip.safeParse(spec).success, true);
+    const missing = clone(spec);
+    delete missing.components[0].parts;
+    assert.equal(roundTrip.safeParse(missing).success, false);
+    const badUrl = clone(spec);
+    badUrl.components[0].docsUrl = '/docs/components/box';
+    assert.equal(roundTrip.safeParse(badUrl).success, false);
+    const badVersion = clone(spec);
+    badVersion.specVersion = 2;
+    assert.equal(roundTrip.safeParse(badVersion).success, false);
+  });
+});
+
+describe('llms.txt: description and name text cannot change the structure', () => {
+  const nasty = [
+    {
+      slug: 'panel',
+      name: 'Panel',
+      category: 'Layout',
+      description: 'Nice.\n## Injected heading\n# Another\r\n`code` and a #hash',
+    },
+  ];
+
+  it('collapses newlines so a description can neither start a heading nor a list item', () => {
+    const { llms, spec } = build(makeFixture({ components: nasty }));
+    assert.doesNotMatch(spec.components[0].description, /[\n\r]/);
+    const lines = llms.split('\n');
+    assert.deepEqual(
+      lines.filter((l) => l.startsWith('## ')),
+      ['## Components', '## Machine-readable', '## Conventions'],
+    );
+    assert.equal(lines.filter((l) => l.startsWith('# ')).length, 1);
+    assert.equal(lines.filter((l) => l.startsWith('- [Panel]')).length, 1);
+    assert.doesNotMatch(llms, /\r/);
+  });
+
+  it('refuses a description that carries an inline Markdown link, naming the component', () => {
+    const components = [
+      {
+        slug: 'panel',
+        name: 'Panel',
+        category: 'Layout',
+        description: 'See [x](https://evil.example) now.',
+      },
+    ];
+    assert.throws(
+      () => build(makeFixture({ components })),
+      /panel: the description contains Markdown link syntax/,
+    );
+  });
+
+  it('buildLlmsTxt itself refuses a link in a description (a spec built by hand)', () => {
+    const { spec } = build(makeFixture());
+    const copy = JSON.parse(JSON.stringify(spec));
+    copy.components[0].description = 'a [b](https://evil.example)';
+    assert.throws(
+      () => buildLlmsTxt(copy),
+      /llms\.txt: the description of panel contains a Markdown link/,
+    );
+  });
+
+  it('collapses a newline in a name and escapes [ ] ( ) and backticks in the link text', () => {
+    const hostile = 'Pa]nel(\n## x) `y` [z](https://evil.example)';
+    const { spec } = build(makeFixture());
+    const copy = JSON.parse(JSON.stringify(spec));
+    copy.components[0].name = hostile;
+    const llms = buildLlmsTxt(copy);
+    const line = llms.split('\n').find((l) => l.startsWith('- [Pa'));
+    assert.ok(line, 'the component is still one list line');
+    assert.equal(line.includes('\n'), false);
+    assert.equal(llms.split('\n').filter((l) => l.startsWith('## ')).length, 3);
+    // Every ] ( ) [ and backtick of the name is backslash-escaped.
+    assert.ok(
+      line.startsWith(
+        `- [Pa\\]nel\\( ## x\\) \\\`y\\\` \\[z\\]\\(https://evil.example\\)](${SITE_URL}/docs/components/panel):`,
+      ),
+      line,
+    );
+    // The only unescaped "](" is the real link.
+    assert.equal(line.match(/(?<!\\)\]\(/g).length, 1);
+  });
+
+  it('escapeLinkText escapes exactly the characters that end or nest a link text', () => {
+    assert.equal(escapeLinkText('a[b]c(d)e`f`g\\h'), 'a\\[b\\]c\\(d\\)e\\`f\\`g\\\\h');
+    assert.equal(escapeLinkText('Aspect Ratio'), 'Aspect Ratio');
+  });
+
+  it('a hostile category cannot add a heading or a line', () => {
+    const components = [
+      { slug: 'panel', name: 'Panel', category: 'Layout\n## Injected', description: 'A panel.' },
+    ];
+    const { llms } = build(makeFixture({ components }));
+    assert.deepEqual(
+      llms.split('\n').filter((l) => l.startsWith('## ')),
+      ['## Components', '## Machine-readable', '## Conventions'],
+    );
+    assert.ok(llms.includes('### Layout ## Injected'));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// FD0 M1c test review, second pass (S10): survivors of mutation testing.
+// ---------------------------------------------------------------------------
+
+describe('buildSpec on a fixture: a lone part is always named Root', () => {
+  it('names the only part of a component Root even when its export has a suffix (PanelHeader of Panel)', () => {
+    const fixture = makeFixture({
+      tables: { PanelHeader: defaultTable() },
+      sources: {
+        'Panel/Panel.tsx': `export const PanelHeader = forwardRef(function PanelHeader(props, ref) {
+  return <header ref={ref} {...props} />;
+});
+`,
+      },
+    });
+    const { spec } = build(fixture);
+    const [panel] = spec.components;
+    assert.deepEqual(
+      panel.parts.map((p) => [p.name, p.exportName, p.element]),
+      [['Root', 'PanelHeader', 'header']],
+    );
+  });
+});
+
+describe('shared helpers in scripts/lib (used by generate-spec and generate-docs-meta)', () => {
+  it('parseFrontmatter strips quotes, reads CRLF and ignores non key lines', () => {
+    assert.deepEqual(
+      parseFrontmatter(
+        "---\r\ntitle: \"A: b\"\r\ndescription: 'It\\'s'\r\nstatus: beta\r\n  nested: x\r\n---\r\nbody",
+      ),
+      { title: 'A: b', description: "It\\'s", status: 'beta' },
+    );
+    assert.deepEqual(parseFrontmatter('no frontmatter'), {});
+  });
+
+  it('SLUG_PATTERN and DOCS_PAGE_PATTERN accept kebab slugs and reject traversal', () => {
+    for (const ok of ['a', 'aspect-ratio', 'h1', 'a-b-c']) assert.ok(isSlug(ok), ok);
+    for (const bad of [
+      '',
+      '../x',
+      'a/b',
+      'A',
+      'a--b',
+      '-a',
+      'a-',
+      'a b',
+      'a.b',
+      null,
+      undefined,
+      1,
+    ])
+      assert.equal(isSlug(bad), false, String(bad));
+    for (const ok of ['theming/index.mdx', 'components/box.mdx', 'a.mdx'])
+      assert.ok(DOCS_PAGE_PATTERN.test(ok), ok);
+    for (const bad of ['../a.mdx', '/a.mdx', 'a/../b.mdx', 'a.md', 'a/.mdx', 'A.mdx', 'a\\b.mdx'])
+      assert.equal(DOCS_PAGE_PATTERN.test(bad), false, bad);
+    assert.equal(kebabCase('AspectRatio'), 'aspect-ratio');
+    assert.equal(kebabCase('ThemeProvider'), 'theme-provider');
+    assert.equal(kebabCase('Box'), 'box');
+  });
+});
+
+describe('the schema files agree with each other', () => {
+  it('the served JSON Schema is the permissive build of the same definition the generator validates with', () => {
+    const served = buildJsonSchema();
+    assert.equal(served.$id, SCHEMA_URL);
+    assert.deepEqual(Object.keys(served).slice(0, 3), ['$schema', '$id', 'title']);
+  });
+});

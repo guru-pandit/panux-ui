@@ -48,6 +48,9 @@ export interface ThemeScriptProps {
  * `@panux-ui/react/theme-provider` into a Server Component yields a client
  * reference to the same module, not a server-rendered function. Its output is still a static
  * inline script that runs before hydration.
+ *
+ * @dataAttribute data-storage-key The storage key the script reads, set on the script element itself; an empty value means nothing is read.
+ * @dataAttribute data-default-theme The preference used when nothing valid is stored, set on the script element itself.
  */
 export function ThemeScript({
   storageKey = DEFAULT_STORAGE_KEY,

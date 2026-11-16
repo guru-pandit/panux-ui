@@ -125,7 +125,11 @@ describe('generate-props-tables.mjs — union ("enum") type rendering', () => {
   it('expands a union-type prop to its literal values instead of the bare word "enum"', () => {
     const { scriptPath, outputPath } = makeFixture({ Widget: widgetSource });
     const result = run(scriptPath);
-    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+    assert.equal(
+      result.status,
+      0,
+      `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`,
+    );
 
     const table = JSON.parse(readFileSync(outputPath, 'utf8'));
     assert.ok(table.Widget, 'expected a "Widget" entry in the generated table');
@@ -141,7 +145,11 @@ describe('generate-props-tables.mjs — union ("enum") type rendering', () => {
   it('leaves a non-union prop type untouched', () => {
     const { scriptPath, outputPath } = makeFixture({ Widget: widgetSource });
     const result = run(scriptPath);
-    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+    assert.equal(
+      result.status,
+      0,
+      `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`,
+    );
 
     const table = JSON.parse(readFileSync(outputPath, 'utf8'));
     assert.equal(table.Widget.props.disabled.type, 'boolean');
@@ -186,13 +194,21 @@ describe('generate-props-tables.mjs — compound components and duplicate names'
   it('yields exactly one key per named part and none for the namespace object', () => {
     const { scriptPath, outputPath } = makeFixture({ Part: compoundSource });
     const result = run(scriptPath);
-    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+    assert.equal(
+      result.status,
+      0,
+      `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`,
+    );
 
     const table = JSON.parse(readFileSync(outputPath, 'utf8'));
     assert.deepEqual(Object.keys(table).sort(), ['PartCaption', 'PartContent', 'PartRoot']);
     assert.equal(table.Part, undefined, 'the namespace object must not get a table');
     assert.ok(table.PartRoot.props.variant, 'PartRoot keeps its own variant prop');
-    assert.equal(table.PartContent.props.variant, undefined, 'a part table holds only its own props');
+    assert.equal(
+      table.PartContent.props.variant,
+      undefined,
+      'a part table holds only its own props',
+    );
   });
 
   // Why Blockquote.tsx documents its namespace object with a line comment, not
@@ -205,7 +221,11 @@ describe('generate-props-tables.mjs — compound components and duplicate names'
     );
     const { scriptPath, outputPath } = makeFixture({ Part: documented });
     const result = run(scriptPath);
-    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+    assert.equal(
+      result.status,
+      0,
+      `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`,
+    );
 
     const table = JSON.parse(readFileSync(outputPath, 'utf8'));
     assert.deepEqual(Object.keys(table).sort(), ['Part', 'PartCaption', 'PartContent', 'PartRoot']);
@@ -213,8 +233,7 @@ describe('generate-props-tables.mjs — compound components and duplicate names'
   });
 
   it('exits non-zero when two components produce the same displayName, naming both files', () => {
-    const twin = (name) =>
-      widgetSource.replace(/Widget/g, 'Twin') + `\n// ${name}\n`;
+    const twin = (name) => widgetSource.replace(/Widget/g, 'Twin') + `\n// ${name}\n`;
     const { scriptPath } = makeFixture({ TwinA: twin('a'), TwinB: twin('b') });
     const result = run(scriptPath);
     assert.notEqual(result.status, 0, 'a duplicate displayName must fail the generator');
@@ -264,11 +283,19 @@ describe('generate-props-tables.mjs — default values (tag first, initializer f
   it('shows a quoted string default for every source: the JSDoc tag as written, the initializer quoted', () => {
     const { scriptPath, outputPath } = makeFixture({ Defaults: defaultsSource("@default 'md'") });
     const result = run(scriptPath);
-    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+    assert.equal(
+      result.status,
+      0,
+      `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`,
+    );
 
     const props = JSON.parse(readFileSync(outputPath, 'utf8')).Defaults.props;
     assert.equal(props.tone.defaultValue, `'sm'`, 'tag-only string default');
-    assert.equal(props.size.defaultValue, `'md'`, 'tag and initializer agree: the tag text is shown');
+    assert.equal(
+      props.size.defaultValue,
+      `'md'`,
+      'tag and initializer agree: the tag text is shown',
+    );
     assert.equal(props.as.defaultValue, `'div'`, 'initializer-only string default is quoted');
   });
 
@@ -284,7 +311,11 @@ describe('generate-props-tables.mjs — default values (tag first, initializer f
   it('prefers the tag over the initializer when they agree apart from quotes', () => {
     const { scriptPath, outputPath } = makeFixture({ Defaults: defaultsSource('@default "md"') });
     const result = run(scriptPath);
-    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+    assert.equal(
+      result.status,
+      0,
+      `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`,
+    );
     const props = JSON.parse(readFileSync(outputPath, 'utf8')).Defaults.props;
     assert.equal(props.size.defaultValue, '"md"');
   });
@@ -321,7 +352,11 @@ describe('generate-props-tables.mjs — initializer shapes (quoting heuristic)',
   const props = () => {
     const { scriptPath, outputPath } = makeFixture({ Shape: shapeSource });
     const result = run(scriptPath);
-    assert.equal(result.status, 0, `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`);
+    assert.equal(
+      result.status,
+      0,
+      `expected exit 0, got ${result.status}\nstderr: ${result.stderr}`,
+    );
     return JSON.parse(readFileSync(outputPath, 'utf8')).Shape.props;
   };
 
@@ -371,5 +406,99 @@ describe('generate-props-tables.mjs — extendsDomProps is derived per component
     const table = JSON.parse(readFileSync(outputPath, 'utf8'));
     assert.equal(table.Widget.extendsDomProps, true);
     assert.equal(table.Bare.extendsDomProps, false);
+  });
+});
+
+describe('generate-props-tables.mjs — component-level spec tags', () => {
+  const taggedSource = [
+    `import { forwardRef, type ComponentPropsWithoutRef } from 'react';`,
+    ``,
+    `export type TaggedProps = ComponentPropsWithoutRef<'div'> & {`,
+    `  /** A prop. */`,
+    `  size?: 'sm' | 'md';`,
+    `};`,
+    ``,
+    `/**`,
+    ` * A tagged component, described in prose.`,
+    ` *`,
+    ` * @dataAttribute data-a Present when a.`,
+    ` * @dataAttribute data-b x|y The b state.`,
+    ` * @keyboard Enter => Activates.`,
+    ` * @see somewhere`,
+    ` */`,
+    `export const Tagged = forwardRef<HTMLDivElement, TaggedProps>(function Tagged({ size, ...props }, ref) {`,
+    `  return <div ref={ref} data-a="" {...props} />;`,
+    `});`,
+    ``,
+  ].join('\n');
+
+  it('carries @dataAttribute and @keyboard through verbatim, one per line, and keeps them out of the description', () => {
+    const { scriptPath, outputPath } = makeFixture({ Tagged: taggedSource, Widget: widgetSource });
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `stderr: ${result.stderr}`);
+    const table = JSON.parse(readFileSync(outputPath, 'utf8'));
+    assert.deepEqual(table.Tagged.tags, {
+      dataAttribute: 'data-a Present when a.\ndata-b x|y The b state.',
+      keyboard: 'Enter => Activates.',
+    });
+    assert.equal(table.Tagged.description, 'A tagged component, described in prose.');
+    assert.deepEqual(table.Widget.tags, {});
+    assert.ok(!('see' in table.Tagged.tags), 'other tags are not carried');
+  });
+});
+
+describe('generate-props-tables.mjs — spec tags on awkward input (M1c test review)', () => {
+  const body = [
+    `import { forwardRef, type ComponentPropsWithoutRef } from 'react';`,
+    `export type EdgeProps = ComponentPropsWithoutRef<'div'> & {`,
+    `  /** A prop. */`,
+    `  size?: 'sm' | 'md';`,
+    `};`,
+    `/**`,
+    ` * An edge component.`,
+    ` *`,
+    ` * @dataAttribute data-a Present when a.   `,
+    ` * @dataAttribute data-b x|y Zeigt “Text” an, über été.`,
+    ` * @keyboard Enter => Activates.`,
+    ` */`,
+    `export const Edge = forwardRef<HTMLDivElement, EdgeProps>(function Edge({ size, ...props }, ref) {`,
+    `  return <div ref={ref} data-a="" data-b="x" {...props} />;`,
+    `});`,
+    ``,
+  ];
+
+  for (const [name, eol] of [
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+  ]) {
+    it(`reads tags from a ${name} source with trailing spaces and Unicode, one clean line per tag`, () => {
+      const { scriptPath, outputPath } = makeFixture({ Edge: body.join(eol) });
+      const result = run(scriptPath);
+      assert.equal(result.status, 0, `stderr: ${result.stderr}`);
+      const table = JSON.parse(readFileSync(outputPath, 'utf8'));
+      // Whatever whitespace the generator carries through, the spec's own
+      // splitter must turn it into exactly these trimmed lines.
+      const lines = table.Edge.tags.dataAttribute.split('\n').map((line) => line.trim());
+      assert.deepEqual(lines, ['data-a Present when a.', 'data-b x|y Zeigt “Text” an, über été.']);
+      assert.equal(table.Edge.tags.keyboard.trim(), 'Enter => Activates.');
+      assert.equal(table.Edge.description.trim(), 'An edge component.');
+    });
+  }
+
+  it('keeps a wrapped tag detectable: the continuation line is a separate line the grammar rejects', () => {
+    const wrapped = body
+      .join('\n')
+      .replace(
+        ' * @dataAttribute data-a Present when a.   ',
+        ' * @dataAttribute data-a Present when a and the\n * continuation of that sentence.',
+      );
+    const { scriptPath, outputPath } = makeFixture({ Edge: wrapped });
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `stderr: ${result.stderr}`);
+    const lines = JSON.parse(readFileSync(outputPath, 'utf8')).Edge.tags.dataAttribute.split('\n');
+    assert.ok(
+      lines.some((line) => line.trim().startsWith('continuation of that sentence')),
+      `expected the continuation as its own line, got ${JSON.stringify(lines)}`,
+    );
   });
 });

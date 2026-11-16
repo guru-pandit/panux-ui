@@ -72,6 +72,9 @@ importers:
         specifier: ^4.4.3
         version: 4.4.3
     devDependencies:
+      '@panux-ui/eslint-plugin':
+        specifier: workspace:*
+        version: link:../../packages/eslint-plugin
       '@testing-library/jest-dom':
         specifier: ^7.0.0
         version: 7.0.0(@testing-library/dom@10.4.1)

@@ -4,13 +4,13 @@
   "private": true,
   "description": "Panux UI documentation website (panux-ui.design).",
   "scripts": {
-    "predev": "node scripts/generate-props-tables.mjs && node scripts/generate-docs-meta.mjs && node scripts/generate-demo-source.mjs",
+    "predev": "node scripts/generate-props-tables.mjs && node scripts/generate-spec.mjs && node scripts/generate-docs-meta.mjs && node scripts/generate-demo-source.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/generate-props-tables.mjs && node scripts/generate-docs-meta.mjs && node scripts/generate-demo-source.mjs",
-    "build": "next build && node scripts/verify-barrel-server-import.mjs && node scripts/verify-search-index.mjs",
+    "prebuild": "node scripts/generate-props-tables.mjs && node scripts/generate-spec.mjs && node scripts/generate-docs-meta.mjs && node scripts/generate-demo-source.mjs",
+    "build": "next build && node scripts/verify-barrel-server-import.mjs && node scripts/verify-search-index.mjs && node scripts/verify-spec.mjs",
     "start": "next start",
-    "test": "node --test scripts/generate-docs-meta.test.mjs scripts/generate-demo-source.test.mjs scripts/generate-props-tables.test.mjs scripts/verify-barrel-server-import.test.mjs scripts/verify-search-index.test.mjs && node scripts/generate-docs-meta.mjs --check && node scripts/generate-props-tables.mjs && node scripts/generate-demo-source.mjs && vitest run",
-    "pretypecheck": "node scripts/generate-props-tables.mjs && node scripts/generate-demo-source.mjs",
+    "test": "node scripts/generate-props-tables.mjs && node scripts/generate-spec.mjs && node --test scripts/generate-docs-meta.test.mjs scripts/generate-demo-source.test.mjs scripts/generate-props-tables.test.mjs scripts/verify-barrel-server-import.test.mjs scripts/verify-search-index.test.mjs scripts/generate-spec.test.mjs scripts/verify-spec.test.mjs && node scripts/generate-docs-meta.mjs --check && node scripts/generate-demo-source.mjs && vitest run",
+    "pretypecheck": "node scripts/generate-props-tables.mjs && node scripts/generate-spec.mjs && node scripts/generate-demo-source.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -26,6 +26,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@panux-ui/eslint-plugin": "workspace:*",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",

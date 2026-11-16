@@ -1,0 +1,792 @@
+// Generates the machine-readable contract of @panux-ui/react (FD0 plan D9, M1.10):
+//   .generated/panux.spec.json         the spec (schema v1, see spec-schema.mjs)
+//   .generated/panux.spec.schema.json  its JSON Schema (zod's toJSONSchema, permissive)
+//   .generated/llms.txt                the llmstxt.org index of the docs
+// Served by the docs site only (app/llms.txt, app/panux.spec.json,
+// app/panux.spec.schema.json), never shipped in the npm tarball (plan OQ14).
+//
+// One parse, no drift: it READS `.generated/props-tables.json` (written by
+// generate-props-tables.mjs, which runs first in every chain) instead of running
+// react-docgen-typescript again. That file also carries each component's
+// `@dataAttribute` / `@keyboard` JSDoc tags (docgen exposes them on `doc.tags`;
+// grammar in spec-schema.mjs). Other inputs: lib/component-registry.json and the
+// MDX frontmatter (name, category, description, status), packages/react
+// package.json (version, subpath exports), the BUILT stylesheets
+// packages/react/dist/<subpath>.css (the real source of component-tier
+// `--panux-*` declarations), the BUILT eslint plugin (packages/eslint-plugin/dist,
+// loaded with require, so the docs task depends on the plugin's build: the docs
+// package lists @panux-ui/eslint-plugin as a devDependency for exactly that), and
+// the component sources (TypeScript compiler API, parse only, nothing executed).
+//
+// WHICH COMPONENTS: every registry component, plus the explicit EXTRA_COMPONENTS
+// below (ThemeProvider and ThemeScript have a props table and a package subpath
+// but no registry card; they are included with `category: null` and a docs link
+// to the Theming page rather than dropped, because the spec is meant to be the
+// whole public surface). A props-table entry that belongs to neither fails the
+// run, so a new component cannot be silently left out of the spec.
+//
+// WHO OWNS A PROPS TABLE: the component whose source directory declares the
+// export. `packages/react/src/<Dir>/` (Dir kebab-cased is the package subpath and
+// the registry slug) owns every props-table export declared in a file under it,
+// so Text can never claim TextArea, nor Checkbox a CheckboxGroup, whatever the
+// export names. Each table is claimed by exactly one entry; a second claim fails
+// the run naming both owners. EXTRA_COMPONENTS list their parts explicitly (two
+// of them share the `theme-provider` directory) and are checked against it.
+//
+// CSS VARIABLES: a component lists the `--panux-<slug>-*` declarations (the
+// component-tier convention) found in its own `dist/<subpath>.css`. A declaration
+// in another registry component's namespace is composed CSS (Highlight's
+// stylesheet bundles Mark's `--panux-mark-*`) and is ignored for this component;
+// where several slugs share a prefix the longest slug owns the name
+// (`--panux-text-area-x` is TextArea's, not Text's). Any other `--panux-`
+// declaration in a component's CSS fails the run with the name and the file.
+// Checked against the real build: every component stylesheet declares only its own
+// prefix except highlight.css, which carries `--panux-mark-*` (composed).
+//
+// ABSOLUTE URLS: llms.txt links and each component's `docsUrl` are absolute on
+// SITE_URL (lib/site.mjs); the site-relative `docsPath` is kept beside it. The
+// domain is not live yet (nothing is deployed there), so those URLs do not
+// resolve until the first deploy.
+//
+// Fails loudly (non-zero exit, EVERY problem named, repo-relative paths only)
+// instead of falling back: dist missing, malformed JSDoc tag, a tag that does not
+// match the data attributes the source emits (two-way guard), a duplicate
+// attribute or key, a lint rule that names no or an unknown component, a missing
+// docs page, an invalid slug, an export subpath that does not exist.
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import ts from 'typescript';
+import { parseFrontmatter } from './lib/frontmatter.mjs';
+import { SITE_URL } from './lib/site.mjs';
+import { DOCS_PAGE_PATTERN, isSlug, kebabCase } from './lib/slug.mjs';
+import {
+  DATA_ATTRIBUTE_NAME,
+  buildJsonSchema,
+  parseDataAttributeLine,
+  parseKeyboardLine,
+  splitTagLines,
+  validateSpec,
+} from './spec-schema.mjs';
+
+export const TAGLINE = 'The container for your interface.';
+export const SUBLINE = 'Components that own their state and expose a contract you can lint.';
+
+/**
+ * Public components that have a props table but no registry card. Each lists its
+ * parts explicitly (export names) and the Theming page as its docs page. ThemeScript
+ * is its own entry, not a part of ThemeProvider: there is no `ThemeProvider.ThemeScript`,
+ * it is a separate named export of the same subpath.
+ *
+ * `status` is stated here, not read from the page: the Theming page is a guide, and
+ * its frontmatter `status` would also draw a status badge on it (source.config.ts),
+ * which a guide page does not carry. A frontmatter status, if one is ever added,
+ * is ignored for these entries.
+ */
+export const EXTRA_COMPONENTS = [
+  {
+    name: 'ThemeProvider',
+    slug: 'theme-provider',
+    subpath: 'theme-provider',
+    category: null,
+    docsPath: '/docs/theming',
+    docsPage: 'theming/index.mdx',
+    status: 'stable',
+    parts: ['ThemeProvider'],
+  },
+  {
+    name: 'ThemeScript',
+    slug: 'theme-script',
+    subpath: 'theme-provider',
+    category: null,
+    docsPath: '/docs/theming',
+    docsPage: 'theming/index.mdx',
+    status: 'stable',
+    description:
+      'The static inline script ThemeProvider renders first: it sets data-theme from the stored preference before paint, so a reload does not flash the wrong theme.',
+    parts: ['ThemeScript'],
+  },
+];
+
+const SOURCE_FILE = /\.tsx$/;
+const NOT_SOURCE = /\.(test|stories|a11y\.test)\.tsx$/;
+const LOWER_TAG = /^[a-z][a-z0-9]*$/;
+
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+
+/** Every accepted file under `dir`, in sorted (stable) order. */
+function walk(dir, accept, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort(byName)) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full, accept, out);
+    else if (accept(entry.name)) out.push(full);
+  }
+  return out;
+}
+
+/** `path` relative to the repo root with forward slashes; never an absolute path. */
+function repoRelative(repoRoot, path) {
+  return relative(repoRoot, path).split(sep).join('/');
+}
+
+/**
+ * The element a declaration renders with `asChild` off, read from its AST: the
+ * `as` default (`as: As = 'section'`), else the `asChild ? Slot : 'tag'`
+ * conditional, else the first lowercase JSX tag. A generic argument
+ * (`useState<boolean>(`) is not a JSX node, so it can never be read as a tag.
+ * Null when the part does not render one fixed tag.
+ */
+function elementOfNode(root) {
+  let viaAs = null;
+  let viaSlot = null;
+  let viaJsx = null;
+  const visit = (node) => {
+    if (
+      !viaAs &&
+      ts.isBindingElement(node) &&
+      node.propertyName &&
+      ts.isIdentifier(node.propertyName) &&
+      node.propertyName.text === 'as' &&
+      node.initializer &&
+      ts.isStringLiteralLike(node.initializer) &&
+      LOWER_TAG.test(node.initializer.text)
+    ) {
+      viaAs = node.initializer.text;
+    } else if (
+      !viaSlot &&
+      ts.isConditionalExpression(node) &&
+      ts.isIdentifier(node.condition) &&
+      node.condition.text === 'asChild' &&
+      ts.isIdentifier(node.whenTrue) &&
+      node.whenTrue.text === 'Slot' &&
+      ts.isStringLiteralLike(node.whenFalse) &&
+      LOWER_TAG.test(node.whenFalse.text)
+    ) {
+      viaSlot = node.whenFalse.text;
+    } else if (
+      !viaJsx &&
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
+      ts.isIdentifier(node.tagName) &&
+      LOWER_TAG.test(node.tagName.text)
+    ) {
+      viaJsx = node.tagName.text;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(root);
+  return viaAs ?? viaSlot ?? viaJsx;
+}
+
+/** The element a declaration's source text renders with `asChild` off, or null (see `elementOfNode`). */
+export function resolveElement(declarationText) {
+  const sf = ts.createSourceFile(
+    'declaration.tsx',
+    declarationText,
+    ts.ScriptTarget.ES2022,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  return elementOfNode(sf);
+}
+
+/**
+ * `data-*` attributes a source file emits (JSX attribute names and
+ * `setAttribute('data-...')` calls) and its exported functions and consts, each
+ * with its declaration text and the element it renders.
+ */
+export function scanSourceFile(file, text = readFileSync(file, 'utf8')) {
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX);
+  const emitted = new Set();
+  const exports = new Map();
+  const visit = (node) => {
+    if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name)) {
+      const name = node.name.text;
+      if (name.startsWith('data-')) emitted.add(name);
+    } else if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === 'setAttribute'
+    ) {
+      const [first] = node.arguments;
+      if (first && ts.isStringLiteralLike(first) && first.text.startsWith('data-'))
+        emitted.add(first.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  const isExported = (node) =>
+    ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+  const record = (name, node) =>
+    exports.set(name, { text: node.getText(sf), element: elementOfNode(node) });
+  for (const statement of sf.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name && isExported(statement)) {
+      record(statement.name.text, statement);
+    } else if (ts.isVariableStatement(statement) && isExported(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (ts.isIdentifier(declaration.name)) record(declaration.name.text, declaration);
+      }
+    }
+  }
+  // `data-panux-*` is the reserved internal namespace: never part of the contract.
+  return { emitted: new Set([...emitted].filter((n) => !n.startsWith('data-panux-'))), exports };
+}
+
+// ---------------------------------------------------------------------------
+// CSS custom properties
+// ---------------------------------------------------------------------------
+
+/** Index just past the string literal that opens at `start` (a quote), honouring `\` escapes. */
+function skipString(css, start) {
+  const quote = css[start];
+  let i = start + 1;
+  while (i < css.length && css[i] !== quote) i += css[i] === '\\' ? 2 : 1;
+  return i + 1;
+}
+
+/**
+ * Reads a declaration value from `start` (just after the colon) to the `;` or `}`
+ * that ends it. A `;` or `}` inside parentheses or a quoted string does not end
+ * it (`url("data:image/svg+xml;utf8,...")`); comments are dropped; whitespace
+ * outside strings collapses to one space. Returns `[value, indexOfTheTerminator]`.
+ */
+function readDeclarationValue(css, start) {
+  let i = start;
+  let depth = 0;
+  let value = '';
+  let pendingSpace = false;
+  const push = (text) => {
+    if (pendingSpace && value !== '') value += ' ';
+    pendingSpace = false;
+    value += text;
+  };
+  while (i < css.length) {
+    const c = css[i];
+    if (c === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      i = end === -1 ? css.length : end + 2;
+    } else if (c === '"' || c === "'") {
+      const end = skipString(css, i);
+      push(css.slice(i, end));
+      i = end;
+    } else if (/\s/.test(c)) {
+      pendingSpace = true;
+      i += 1;
+    } else if (depth === 0 && (c === ';' || c === '}')) {
+      break;
+    } else {
+      if (c === '(') depth += 1;
+      else if (c === ')') depth = Math.max(0, depth - 1);
+      push(c);
+      i += 1;
+    }
+  }
+  return [value, i];
+}
+
+/**
+ * `--panux-*` custom property DECLARATIONS of a stylesheet: first value per name,
+ * in file order. Reads (`var(--panux-x)`), declarations inside comments or quoted
+ * strings, other prefixes (`--rule-color__1abc`) and uppercase `--Panux-` are not
+ * declarations. A small scanner, not a regex, so a `;` inside `url(...)` or a
+ * string does not cut a value short.
+ */
+export function parseCssVariables(css) {
+  const found = new Map();
+  let i = 0;
+  let depth = 0;
+  while (i < css.length) {
+    const c = css[i];
+    if (c === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      i = end === -1 ? css.length : end + 2;
+    } else if (c === '"' || c === "'") {
+      i = skipString(css, i);
+    } else if (c === '(') {
+      depth += 1;
+      i += 1;
+    } else if (c === ')') {
+      depth = Math.max(0, depth - 1);
+      i += 1;
+    } else if (
+      depth === 0 &&
+      c === '-' &&
+      css.startsWith('--panux-', i) &&
+      (i === 0 || /[\s{;]/.test(css[i - 1]))
+    ) {
+      let end = i + '--panux-'.length;
+      while (end < css.length && /[A-Za-z0-9-]/.test(css[end])) end += 1;
+      let colon = end;
+      while (colon < css.length && /\s/.test(css[colon])) colon += 1;
+      if (css[colon] === ':') {
+        const name = css.slice(i, end);
+        const [value, next] = readDeclarationValue(css, colon + 1);
+        if (value !== '' && !found.has(name)) found.set(name, value);
+        i = next;
+      } else {
+        i = end;
+      }
+    } else {
+      i += 1;
+    }
+  }
+  return found;
+}
+
+/**
+ * Which registry slug a `--panux-<slug>-...` name belongs to: the longest slug
+ * that prefixes it, or null. `slugs` are the registry (and extra) slugs.
+ */
+export function cssVariableOwner(name, slugs) {
+  const owners = slugs.filter((slug) => name.startsWith(`--panux-${slug}-`));
+  return owners.sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// ESLint plugin
+// ---------------------------------------------------------------------------
+
+/**
+ * The rules of the BUILT eslint plugin (packages/eslint-plugin/dist/index.cjs):
+ * `[{ name, components }]` sorted by name, `components` being the rule's
+ * `meta.docs.components`. Reading the build, not the source, means a stale or
+ * missing build fails here instead of describing rules that are not shipped.
+ */
+export function loadPluginRules(repoRoot) {
+  const file = join(repoRoot, 'packages', 'eslint-plugin', 'dist', 'index.cjs');
+  if (!existsSync(file)) {
+    throw new Error(
+      `generate-spec: ${repoRelative(repoRoot, file)} is missing; build @panux-ui/eslint-plugin first (pnpm build)`,
+    );
+  }
+  const exported = createRequire(import.meta.url)(file);
+  const rules = (exported.default ?? exported).rules ?? exported.rules;
+  if (!rules || typeof rules !== 'object') {
+    throw new Error(
+      `generate-spec: ${repoRelative(repoRoot, file)} does not export a rules object`,
+    );
+  }
+  return Object.keys(rules)
+    .sort()
+    .map((name) => ({ name, components: rules[name]?.meta?.docs?.components }));
+}
+
+/**
+ * Maps rules to component slugs through each rule's declared `components`. A
+ * rule that declares none, or names a slug that is not a known component, is a
+ * problem (two-way guard: no rule is left unattributed, none points nowhere).
+ */
+export function mapLintRules(pluginRules, knownSlugs, problems) {
+  const known = new Set(knownSlugs);
+  const bySlug = new Map();
+  for (const { name, components } of pluginRules) {
+    if (!Array.isArray(components) || components.length === 0) {
+      problems.push(
+        `lint rule panux/${name} declares no meta.docs.components; list the component slugs it covers`,
+      );
+      continue;
+    }
+    for (const slug of components) {
+      if (!known.has(slug)) {
+        problems.push(
+          `lint rule panux/${name} covers unknown component "${slug}" in meta.docs.components`,
+        );
+        continue;
+      }
+      bySlug.set(slug, [...(bySlug.get(slug) ?? []), `panux/${name}`]);
+    }
+  }
+  return bySlug;
+}
+
+// ---------------------------------------------------------------------------
+// Spec
+// ---------------------------------------------------------------------------
+
+function partNameOf(componentName, exportName) {
+  if (exportName === componentName) return 'Root';
+  if (!exportName.startsWith(componentName)) return exportName;
+  return exportName.slice(componentName.length);
+}
+
+function oneLine(text) {
+  return String(text).replace(/\s+/g, ' ').trim();
+}
+
+/** A description that contains inline Markdown link syntax would become a live link in llms.txt. */
+const MARKDOWN_LINK = /\]\(/;
+
+function duplicateValues(values) {
+  return [...new Set(values.filter((value, index) => values.indexOf(value) !== index))];
+}
+
+/**
+ * Builds the spec, llms.txt and JSON Schema. `pluginRules` defaults to the built
+ * plugin's rules (`loadPluginRules`). Paths in messages are repo-relative.
+ */
+export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, pluginRules }) {
+  const problems = [];
+  const rel = (path) => repoRelative(repoRoot, path);
+  const reactDir = join(repoRoot, 'packages', 'react');
+  const distDir = join(reactDir, 'dist');
+  if (!existsSync(join(distDir, 'index.css'))) {
+    throw new Error(
+      `generate-spec: ${rel(distDir)} has no built CSS (index.css); build @panux-ui/react first (pnpm build)`,
+    );
+  }
+  const propsTablesPath = join(docsRoot, '.generated', 'props-tables.json');
+  if (!existsSync(propsTablesPath)) {
+    throw new Error(
+      'generate-spec: .generated/props-tables.json is missing; run generate-props-tables.mjs first',
+    );
+  }
+  const propsTables = JSON.parse(readFileSync(propsTablesPath, 'utf8'));
+  const registry = JSON.parse(
+    readFileSync(join(docsRoot, 'lib', 'component-registry.json'), 'utf8'),
+  );
+  const reactPkg = JSON.parse(readFileSync(join(reactDir, 'package.json'), 'utf8'));
+  const contentDir = join(docsRoot, 'content', 'docs');
+  const srcDir = join(reactDir, 'src');
+  const rules = pluginRules ?? loadPluginRules(repoRoot);
+
+  // Source scan: exports per file (to find each part's declaration and directory)
+  // and the emitted data attributes. Directory walk is sorted, so output is stable.
+  const files = walk(srcDir, (n) => SOURCE_FILE.test(n) && !NOT_SOURCE.test(n)).map((file) => ({
+    file,
+    ...scanSourceFile(file),
+  }));
+  const declarationOf = new Map();
+  const fileOf = new Map();
+  for (const entry of files) {
+    for (const [name, declaration] of entry.exports) {
+      if (Object.hasOwn(propsTables, name) && fileOf.has(name)) {
+        problems.push(
+          `export ${name} is declared in both ${rel(fileOf.get(name).file)} and ${rel(entry.file)}`,
+        );
+        continue;
+      }
+      declarationOf.set(name, declaration);
+      fileOf.set(name, entry);
+    }
+  }
+  const dirSlugOf = (exportName) => {
+    const entry = fileOf.get(exportName);
+    if (!entry) return null;
+    const first = relative(srcDir, entry.file).split(sep)[0];
+    return kebabCase(first);
+  };
+
+  // Tags -> data attributes / keyboard maps per part, parsed strictly.
+  const attributesOf = new Map();
+  const keyboardOf = new Map();
+  for (const [exportName, table] of Object.entries(propsTables)) {
+    const tags = table.tags ?? {};
+    try {
+      attributesOf.set(
+        exportName,
+        splitTagLines(exportName, 'dataAttribute', tags.dataAttribute).map((line) =>
+          parseDataAttributeLine(exportName, line),
+        ),
+      );
+      keyboardOf.set(
+        exportName,
+        splitTagLines(exportName, 'keyboard', tags.keyboard).map((line) =>
+          parseKeyboardLine(exportName, line),
+        ),
+      );
+    } catch (error) {
+      problems.push(error.message);
+    }
+    for (const attribute of attributesOf.get(exportName) ?? []) {
+      if (!DATA_ATTRIBUTE_NAME.test(attribute.name))
+        problems.push(`${exportName}: invalid attribute ${attribute.name}`);
+    }
+    for (const name of duplicateValues((attributesOf.get(exportName) ?? []).map((a) => a.name)))
+      problems.push(`${exportName}: duplicate @dataAttribute ${name}`);
+    for (const keys of duplicateValues((keyboardOf.get(exportName) ?? []).map((k) => k.keys)))
+      problems.push(`${exportName}: duplicate @keyboard key ${keys}`);
+  }
+
+  // Two-way guard: per source file, the emitted data-* set equals the tagged set.
+  for (const entry of files) {
+    const partsHere = Object.keys(propsTables).filter((name) => entry.exports.has(name));
+    const tagged = new Set(
+      partsHere.flatMap((name) => (attributesOf.get(name) ?? []).map((a) => a.name)),
+    );
+    const where = rel(entry.file);
+    for (const name of entry.emitted) {
+      if (!tagged.has(name))
+        problems.push(`${where} emits ${name} but no @dataAttribute tag documents it`);
+    }
+    for (const name of tagged) {
+      if (!entry.emitted.has(name))
+        problems.push(`${where} has a @dataAttribute tag for ${name} but never emits it`);
+    }
+  }
+  for (const exportName of Object.keys(propsTables)) {
+    if (!declarationOf.has(exportName))
+      problems.push(`props table ${exportName} has no exported declaration in packages/react/src`);
+  }
+
+  // Definitions. Every slug, subpath and docs page path is validated BEFORE it is
+  // joined into a path (a "../" value must never reach the filesystem).
+  const definitions = [];
+  for (const entry of registry) {
+    if (!isSlug(entry.slug)) {
+      problems.push(`registry entry has an invalid slug ${JSON.stringify(entry.slug)}`);
+      continue;
+    }
+    const name = entry.name.replace(/\s+/g, '');
+    const docsPath = `/docs/components/${entry.slug}`;
+    definitions.push({
+      componentName: name,
+      displayName: entry.name,
+      slug: entry.slug,
+      subpath: entry.slug,
+      category: entry.category,
+      description: entry.description,
+      docsPath,
+      mdx: join(contentDir, 'components', `${entry.slug}.mdx`),
+      partNames: Object.keys(propsTables).filter((key) => dirSlugOf(key) === entry.slug),
+    });
+  }
+  for (const extra of extras) {
+    if (!isSlug(extra.slug) || !isSlug(extra.subpath) || !DOCS_PAGE_PATTERN.test(extra.docsPage)) {
+      problems.push(
+        `extra component ${JSON.stringify(extra.name)} has an invalid slug, subpath or docs page`,
+      );
+      continue;
+    }
+    const mdx = join(contentDir, extra.docsPage);
+    definitions.push({
+      componentName: extra.name,
+      displayName: extra.name,
+      slug: extra.slug,
+      subpath: extra.subpath,
+      category: extra.category,
+      description: extra.description,
+      docsPath: extra.docsPath,
+      mdx,
+      status: extra.status,
+      partNames: extra.parts,
+      explicit: true,
+    });
+  }
+
+  const allSlugs = definitions.map((d) => d.slug);
+  const lintBySlug = mapLintRules(rules, allSlugs, problems);
+
+  const claimedBy = new Map();
+  const components = definitions.map((def) => {
+    const docsPageExists = existsSync(def.mdx);
+    if (!docsPageExists) problems.push(`${def.slug}: docs page ${rel(def.mdx)} does not exist`);
+    const frontmatter = docsPageExists ? parseFrontmatter(readFileSync(def.mdx, 'utf8')) : {};
+    if (!reactPkg.exports?.[`./${def.subpath}`])
+      problems.push(`${def.slug}: @panux-ui/react has no "./${def.subpath}" export`);
+    const status = def.status ?? frontmatter.status ?? null;
+    const description = def.description ?? frontmatter.description ?? '';
+    if (MARKDOWN_LINK.test(description)) {
+      problems.push(
+        `${def.slug}: the description contains Markdown link syntax (the sequence "]("); write plain text`,
+      );
+    }
+    if (def.partNames.length === 0)
+      problems.push(`${def.slug}: no props table matches component ${def.componentName}`);
+    const parts = def.partNames.map((exportName) => {
+      const table = propsTables[exportName];
+      if (!table) {
+        problems.push(`${def.slug}: part ${exportName} has no props table`);
+        return null;
+      }
+      if (claimedBy.has(exportName)) {
+        problems.push(
+          `props table ${exportName} is claimed by both ${claimedBy.get(exportName)} and ${def.slug}`,
+        );
+      }
+      claimedBy.set(exportName, def.slug);
+      if (def.explicit && dirSlugOf(exportName) !== def.subpath) {
+        problems.push(
+          `${def.slug}: part ${exportName} is declared under packages/react/src/ in "${dirSlugOf(exportName)}", not "${def.subpath}"`,
+        );
+      }
+      return {
+        name: def.partNames.length === 1 ? 'Root' : partNameOf(def.componentName, exportName),
+        exportName,
+        element: declarationOf.get(exportName)?.element ?? null,
+        props: Object.fromEntries(
+          Object.entries(table.props).map(([prop, p]) => [
+            prop,
+            {
+              type: p.type,
+              default: p.defaultValue ?? null,
+              required: p.required,
+              description: p.description ?? null,
+            },
+          ]),
+        ),
+        extendsDomProps: table.extendsDomProps,
+      };
+    });
+    const live = parts.filter(Boolean);
+    const rootPart = live[0]?.name ?? 'Root';
+    const partOf = (exportName) => live.find((p) => p.exportName === exportName)?.name ?? rootPart;
+
+    const cssPath = join(distDir, `${def.subpath}.css`);
+    const cssVariables = [];
+    if (existsSync(cssPath)) {
+      for (const [name, value] of parseCssVariables(readFileSync(cssPath, 'utf8'))) {
+        const owner = cssVariableOwner(name, allSlugs);
+        if (owner === def.slug) cssVariables.push({ name, part: rootPart, default: value });
+        else if (owner === null) {
+          problems.push(
+            `${def.slug}: ${rel(cssPath)} declares ${name}, which is in no component's --panux-<slug>-* namespace`,
+          );
+        }
+        // Another registry component's namespace: composed CSS (Highlight bundles Mark's), not ours.
+      }
+    }
+
+    return {
+      name: def.displayName,
+      slug: def.slug,
+      category: def.category,
+      subpath: def.subpath,
+      status,
+      docsUrl: `${SITE_URL}${def.docsPath}`,
+      docsPath: def.docsPath,
+      description: oneLine(description),
+      parts: live,
+      dataAttributes: def.partNames.flatMap((exportName) =>
+        (attributesOf.get(exportName) ?? []).map((a) => ({
+          name: a.name,
+          part: partOf(exportName),
+          ...(a.values ? { values: a.values } : {}),
+          description: a.description,
+        })),
+      ),
+      cssVariables,
+      keyboard: def.partNames.flatMap((exportName) =>
+        (keyboardOf.get(exportName) ?? []).map((k) => ({
+          keys: k.keys,
+          part: partOf(exportName),
+          action: k.action,
+        })),
+      ),
+      lintRules: lintBySlug.get(def.slug) ?? [],
+    };
+  });
+
+  for (const exportName of Object.keys(propsTables)) {
+    if (!claimedBy.has(exportName)) {
+      problems.push(
+        `props table ${exportName} belongs to no registry component or EXTRA_COMPONENTS entry in generate-spec.mjs`,
+      );
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(
+      `generate-spec: ${problems.length} problem(s):\n  - ${problems.join('\n  - ')}`,
+    );
+  }
+
+  const spec = validateSpec(
+    {
+      specVersion: 1,
+      package: '@panux-ui/react',
+      version: reactPkg.version,
+      generatedFrom: 'docs build',
+      components,
+    },
+    { categories: registry.map((entry) => entry.category) },
+  );
+  return { spec, llms: buildLlmsTxt(spec), jsonSchema: buildJsonSchema() };
+}
+
+// ---------------------------------------------------------------------------
+// llms.txt
+// ---------------------------------------------------------------------------
+
+/** Escapes the characters that would end or nest a Markdown link's text: `[ ] ( )` and the backtick. */
+export function escapeLinkText(text) {
+  return text.replace(/[[\]()`\\]/g, '\\$&');
+}
+
+function lintLines(spec) {
+  const owners = spec.components.filter((c) => c.lintRules.length > 0);
+  return owners.map((c) => {
+    const rules = c.lintRules.map((rule) => '`' + rule + '`').join(', ');
+    return `- \`@panux-ui/eslint-plugin\` (not yet released to npm) provides ${rules} for ${oneLine(c.name)}.`;
+  });
+}
+
+/** The llmstxt.org document: H1, blockquote summary, then H2 sections of link lists. */
+export function buildLlmsTxt(spec) {
+  const line = (c) => {
+    if (MARKDOWN_LINK.test(c.description)) {
+      throw new Error(`llms.txt: the description of ${c.slug} contains a Markdown link`);
+    }
+    return `- [${escapeLinkText(oneLine(c.name))}](${c.docsUrl}): ${oneLine(c.description)} (import: ${spec.package}/${c.subpath})`;
+  };
+  const lines = ['# Panux UI', '', `> ${TAGLINE} ${SUBLINE}`, ''];
+  lines.push(
+    `Panux UI is a React 19 component library (${spec.package}). Every documented component below has a docs page and an entry in the machine-readable spec. Links are absolute URLs on ${SITE_URL}.`,
+    '',
+    '## Components',
+    '',
+  );
+  const categories = [...new Set(spec.components.filter((c) => c.category).map((c) => c.category))];
+  for (const category of categories) {
+    lines.push(
+      `### ${oneLine(category)}`,
+      '',
+      ...spec.components.filter((c) => c.category === category).map(line),
+      '',
+    );
+  }
+  const foundations = spec.components.filter((c) => !c.category);
+  if (foundations.length > 0) lines.push('### Foundations', '', ...foundations.map(line), '');
+  lines.push(
+    '## Machine-readable',
+    '',
+    `- [panux.spec.json](${SITE_URL}/panux.spec.json): every component with its parts, props, data attributes, CSS variables, keyboard map and lint rules, generated from the source and the built CSS`,
+    `- [panux.spec.schema.json](${SITE_URL}/panux.spec.schema.json): the JSON Schema of panux.spec.json; unknown keys are allowed, so ignore a key you do not know`,
+    '',
+    '## Conventions',
+    '',
+    '- A component with sub-parts is a compound: `Blockquote.Root`, `Blockquote.Content` and `Blockquote.Caption`, each also exported flat (for example `BlockquoteRoot`). The entries under Foundations are standalone exports of one subpath (`ThemeProvider` and `ThemeScript` from `theme-provider`), not compound parts.',
+    '- Most components accept `asChild` to render onto their single child, forward their `ref`, and spread remaining props onto the element; the props in the spec show whether `asChild` is accepted.',
+    '- Styling reads design tokens: CSS custom properties named `--panux-*` on a `.panux-ui-theme` root, which `ThemeProvider` renders. The mode is the `data-theme` attribute (`light`, `dark` or `contrast`).',
+    '- `colorScheme` picks a semantic color role (for example `neutral`, `accent`, `danger`) that resolves to a token, so it follows the active theme.',
+    '- Component state that needs a styling hook is exposed as a `data-*` attribute (listed per component under dataAttributes in the spec), not as a class name.',
+    '- Import a component from its subpath (for example `@panux-ui/react/text`) and load `@panux-ui/react/styles.css` once.',
+    ...lintLines(spec),
+    '',
+  );
+  return lines.join('\n');
+}
+
+export function writeSpecFiles(docsRoot, { spec, llms, jsonSchema }) {
+  const outDir = join(docsRoot, '.generated');
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, 'panux.spec.json'), `${JSON.stringify(spec, null, 2)}\n`);
+  writeFileSync(join(outDir, 'panux.spec.schema.json'), `${JSON.stringify(jsonSchema, null, 2)}\n`);
+  writeFileSync(join(outDir, 'llms.txt'), llms);
+}
+
+const here = dirname(fileURLToPath(import.meta.url));
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const docsRoot = resolve(here, '..');
+  const repoRoot = resolve(docsRoot, '..', '..');
+  try {
+    const result = buildSpec({ docsRoot, repoRoot });
+    writeSpecFiles(docsRoot, result);
+    const count = result.spec.components.length;
+    // eslint-disable-next-line no-console
+    console.log(
+      `[spec] generated panux.spec.json (${count} components), panux.spec.schema.json and llms.txt`,
+    );
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+}
