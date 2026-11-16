@@ -223,7 +223,7 @@ export const UAResetReference: Story = {
 /**
  * Degraded rendering, for reference only: Content and Caption outside a Root.
  * Nothing throws and every variable falls back to its default, but a figcaption
- * outside a figure is invalid HTML. A lint rule is planned to catch this.
+ * outside a figure is invalid HTML. The panux/blockquote-parts rule in @panux-ui/eslint-plugin catches the provable cases.
  */
 export const WithoutRoot: Story = {
   render: () => (

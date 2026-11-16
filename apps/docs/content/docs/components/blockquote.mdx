@@ -12,7 +12,7 @@ import { Blockquote } from '@panux-ui/react';
 
 Each part is also a named export (`BlockquoteRoot`, `BlockquoteContent`, `BlockquoteCaption`), and the whole component has its own subpath, `@panux-ui/react/blockquote`.
 
-> **Status: beta.** `Blockquote` is the first presentational compound in the library: it has no context and no state, so nothing stops a part from rendering outside `Blockquote.Root`. Until the planned `@panux-ui/eslint-plugin` rule exists, that misuse is silent (see [Accessibility](#accessibility)).
+> **Status: beta.** `Blockquote` is the first presentational compound in the library: it has no context and no state, so nothing stops a part from rendering outside `Blockquote.Root`. The `panux/blockquote-parts` rule in `@panux-ui/eslint-plugin` catches the provable cases at lint time; nothing catches it at run time (see [Accessibility](#accessibility)).
 
 ## Usage
 
@@ -287,7 +287,14 @@ N/A. `Blockquote` renders no focusable or interactive element of its own, so it 
 - **The rule is decorative.** The rule's color (`colorScheme`) carries no meaning for assistive technology, and the rule is not held to the WCAG 1.4.11 non-text contrast minimum, so the default neutral rule is deliberately quiet. Do not use `colorScheme="danger"` to convey that a quotation is an error: say so in the text. The quotation and caption text are `fg.default` and `fg.muted`, including on the `subtle` surface (`bg.subtle`), where both pairings are contrast-gated rows in `@panux-ui/tokens`.
 - **Forced-colors mode.** `Blockquote` declares no `forced-colors` block (`verify-css-scoping.test.ts` asserts the rule is a solid `border-inline-start` with no `forced-color-adjust` or media block, G5). It relies on the browser mapping its real border to a system colour. In an emulated `forced-colors: active` pass in Chromium (the `/e2e-qa` of 2026-10-09) the rule rendered as a 4px solid `CanvasText` line and stayed visible; the `subtle` fill was replaced by the `Canvas` colour, so the panel is no longer distinguishable from the page while its padding and layout are kept; and a `plain` quotation, whose rule width is 0, painted nothing. Other browsers were not tested.
 - **Right-to-left.** `Blockquote`'s CSS contains no physical properties (`verify-css-scoping.test.ts`: "Blockquote's built CSS declares no physical left/right property or value (G3: RTL-safe by construction)"), so the rule and the indent flip under `dir="rtl"`.
-- **Misuse is silent.** `Blockquote` has no context, so a part rendered outside a `Blockquote.Root` does not throw: `Blockquote.Content` falls back to the default look, and `Blockquote.Caption` becomes a `<figcaption>` outside a `<figure>`, which is invalid HTML. This page does not demonstrate that case for that reason. A lint rule in `@panux-ui/eslint-plugin` is planned to catch it; until it exists, nothing catches it at build or run time.
+- **Misuse is silent.** `Blockquote` has no context, so a part rendered outside a `Blockquote.Root` does not throw: `Blockquote.Content` falls back to the default look, and `Blockquote.Caption` becomes a `<figcaption>` outside a `<figure>`, which is invalid HTML. This page does not demonstrate that case for that reason. The `panux/blockquote-parts` rule in `@panux-ui/eslint-plugin` catches it at lint time: it reports a `Blockquote.Caption` whose nearest parent is a plain lowercase element other than `<figure>` (a `<div>`, for example), and an `asChild` child whose tag does not match the part (a `<div>` under `Blockquote.Content`). It reports only misuse it can prove from the file, so a part returned from a helper component, held in a variable or passed to a call is not judged, and a `Blockquote.Content` outside a Root is not reported at all. Enable it by adding the plugin's `panux.configs.recommended` flat config to your `eslint.config.js`, after your own TypeScript or JSX parser config (for example typescript-eslint's): the plugin sets no `files` glob and no parser, so on its own it lints nothing. The plugin is not published to npm yet (`0.0.0`), so this applies once it is released; the snippet shows the intended setup.
+
+  ```js
+  // eslint.config.js
+  import panux from '@panux-ui/eslint-plugin';
+
+  export default [panux.configs.recommended];
+  ```
 
 ### Security notes
 

@@ -71,8 +71,9 @@ export type BlockquoteCaptionProps = ComponentPropsWithoutRef<'figcaption'> & {
  * which is a React rule.) The consequence of having
  * no context is that misuse is silent. A Content or Caption rendered outside
  * a Root still renders, with the default look, and a Caption outside a Root is
- * a figcaption outside a figure, which is invalid HTML. A lint rule is planned
- * to catch both.
+ * a figcaption outside a figure, which is invalid HTML. The panux/blockquote-parts
+ * rule in @panux-ui/eslint-plugin reports a Caption that is not in a Root, and an
+ * asChild child with the wrong tag, when it can prove them.
  *
  * Root accepts variant, colorScheme and size. There is no radius prop (set the
  * --panux-blockquote-radius variable), no truncate, align or lineClamp (a

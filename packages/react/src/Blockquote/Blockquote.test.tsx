@@ -14,6 +14,7 @@ import {
   blockquoteContentRecipe,
   blockquoteRootRecipe,
 } from './Blockquote.css';
+import * as barrel from '../index';
 
 function Standard(props: BlockquoteRootProps) {
   return (
@@ -480,8 +481,7 @@ describe('Blockquote — type-level negative checks (compile-time only)', () => 
 // 'blockquote.js exports the namespace and the three named parts, and nothing else (G14)'
 // in scripts/verify-css-scoping.test.ts.
 describe('Blockquote package surface (src/index.ts barrel)', () => {
-  it('re-exports Blockquote, BlockquoteRoot, BlockquoteContent and BlockquoteCaption as the same bindings', async () => {
-    const barrel = await import('../index');
+  it('re-exports Blockquote, BlockquoteRoot, BlockquoteContent and BlockquoteCaption as the same bindings', () => {
     expect(barrel.Blockquote).toBe(Blockquote);
     expect(barrel.BlockquoteRoot).toBe(BlockquoteRoot);
     expect(barrel.BlockquoteContent).toBe(BlockquoteContent);

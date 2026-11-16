@@ -1,8 +1,40 @@
 /**
- * @panux-ui/eslint-plugin — misuse detection for consumers of @panux-ui/react.
+ * @panux-ui/eslint-plugin: lint rules that catch provable misuse of
+ * @panux-ui/react components. Flat config only.
  *
- * Phase 1 scaffold placeholder. Real rules (e.g. flagging asChild misuse,
- * missing controlled/uncontrolled pairing) land alongside the components they
- * guard against misusing — see .claude/context/architecture.md.
+ * ```js
+ * import panux from '@panux-ui/eslint-plugin';
+ * export default [panux.configs.recommended];
+ * ```
  */
-export const version = '0.0.0';
+import type { TSESLint } from '@typescript-eslint/utils';
+// Only `version` is imported, so the bundler keeps that one field and not the
+// manifest's scripts and devDependencies (a dist test pins this).
+import { version as manifestVersion } from '../package.json';
+import { blockquoteParts } from './rules/blockquote-parts';
+
+export const version: string = manifestVersion;
+
+export const rules = {
+  'blockquote-parts': blockquoteParts,
+};
+
+const recommended: TSESLint.FlatConfig.Config = {
+  name: 'panux/recommended',
+  rules: { 'panux/blockquote-parts': 'error' },
+};
+
+const plugin = {
+  meta: { name: '@panux-ui/eslint-plugin', version },
+  rules,
+  configs: { recommended },
+};
+
+// The config references the plugin object, so `plugins` is set once the object
+// exists (the identity is pinned by a test). One flat config object, not an
+// array: `[panux.configs.recommended]` and `tseslint.config(panux.configs.recommended)`
+// both work. It sets no languageOptions: JSX parsing stays the consumer's own
+// parser configuration.
+recommended.plugins = { panux: plugin as TSESLint.FlatConfig.Plugin };
+
+export default plugin;

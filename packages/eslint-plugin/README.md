@@ -1,0 +1,59 @@
+# @panux-ui/eslint-plugin
+
+Lint rules that catch misuse of `@panux-ui/react` components that the component itself cannot catch at run time.
+
+## Policy: only provable misuse
+
+A rule here reports a problem only when it can prove it from the one file being linted. When the answer depends on code it cannot see (a part returned from a helper component, a part passed as a prop value, a part under a component the rule does not know), the rule stays silent. A missed misuse is acceptable; a false positive is not. Each rule's page lists exactly what it does not report.
+
+## Install
+
+```sh
+pnpm add -D @panux-ui/eslint-plugin eslint typescript
+```
+
+ESLint 9, flat config only. ESLint 10 is untested, so it is not claimed. `typescript` (`>=4.8.4 <6.1.0`) is a required peer dependency, also in a JavaScript-only project: the plugin's one runtime dependency, `@typescript-eslint/utils`, declares it as a required peer, so the plugin declares the same range instead of hiding it. The rules read JSX, so your config must parse it: use `typescript-eslint` for `.ts` and `.tsx`, or set `languageOptions.parserOptions.ecmaFeatures.jsx` for `.jsx`.
+
+## Use
+
+```js
+// eslint.config.js
+import panux from '@panux-ui/eslint-plugin';
+
+export default [panux.configs.recommended];
+```
+
+`panux.configs.recommended` sets no `files` glob and no parser, so put it AFTER your own TypeScript or JSX parser config (for example typescript-eslint's); on its own, ESLint reports the file as ignored and no rule runs. It is one flat config object. It registers the plugin under the namespace `panux` and turns the rules below on as errors. To pick rules yourself:
+
+```js
+import panux from '@panux-ui/eslint-plugin';
+
+export default [
+  {
+    plugins: { panux },
+    rules: { 'panux/blockquote-parts': 'warn' },
+  },
+];
+```
+
+From CommonJS, the plugin is `require('@panux-ui/eslint-plugin').default`.
+
+## Rules
+
+| Rule                     | Recommended | What it catches                                                                                              |
+| ------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------ |
+| `panux/blockquote-parts` | error       | A `Blockquote.Caption` that is not a child of a `Blockquote.Root`, and an `asChild` child with the wrong tag |
+
+Per-rule documentation, with incorrect and correct examples and the cases a rule does not report, is in the repository at `packages/eslint-plugin/docs/rules/<name>.md`. The documentation URL in each rule's metadata points at `https://panux-ui.design/docs/rules/<name>`. The docs site has no rules section yet, so that address does not resolve until one is added. Each rule also lists, in `meta.docs.components`, the slugs of the components it covers (`['blockquote']` for this one); the docs site reads that from the built plugin to list the rule on each component's entry in its machine-readable spec.
+
+## Imports the rules understand
+
+Named, aliased, namespace and subpath imports from `@panux-ui/react` and `@panux-ui/react/<subpath>`. A component that happens to be named `Blockquote` but is imported from somewhere else is ignored.
+
+## Security
+
+The rules read only the syntax tree of the file being linted. They do not evaluate code, make network requests, read other files or write files.
+
+## Dependencies
+
+One runtime dependency, `@typescript-eslint/utils` (exact version), and peer dependencies on `eslint` `^9.0.0` and `typescript` `>=4.8.4 <6.1.0` (the range `@typescript-eslint/utils` requires).

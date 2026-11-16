@@ -14,6 +14,11 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
+    "@panux-ui/eslint-plugin#test": {
+      "dependsOn": ["^build"],
+      "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "../react/src/**", "../../apps/docs/app/components/**"]
+    },
     "size": {
       "dependsOn": ["build"],
       "outputs": []

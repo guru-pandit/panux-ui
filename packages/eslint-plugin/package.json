@@ -1,7 +1,15 @@
 {
   "name": "@panux-ui/eslint-plugin",
   "version": "0.0.0",
-  "description": "Panux UI misuse detection lint rules.",
+  "description": "Lint rules that catch provable misuse of Panux UI components.",
+  "keywords": [
+    "eslint",
+    "eslintplugin",
+    "eslint-plugin",
+    "panux-ui",
+    "react",
+    "lint"
+  ],
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -16,16 +24,27 @@
     },
     "./package.json": "./package.json"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "@typescript-eslint/utils": "8.65.0"
+  },
+  "peerDependencies": {
+    "eslint": "^9.0.0",
+    "typescript": ">=4.8.4 <6.1.0"
+  },
   "devDependencies": {
+    "eslint": "^9.39.5",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.65.0",
     "vitest": "^4.1.10"
   }
 }
