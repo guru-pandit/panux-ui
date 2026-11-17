@@ -31,7 +31,7 @@ import panux from '@panux-ui/eslint-plugin';
 export default [
   {
     plugins: { panux },
-    rules: { 'panux/blockquote-parts': 'warn' },
+    rules: { 'panux/blockquote-parts': 'warn', 'panux/icon-button-label': 'error' },
   },
 ];
 ```
@@ -40,15 +40,16 @@ From CommonJS, the plugin is `require('@panux-ui/eslint-plugin').default`.
 
 ## Rules
 
-| Rule                     | Recommended | What it catches                                                                                              |
-| ------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `panux/blockquote-parts` | error       | A `Blockquote.Caption` that is not a child of a `Blockquote.Root`, and an `asChild` child with the wrong tag |
+| Rule                      | Recommended | What it catches                                                                                                                                                                          |
+| ------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `panux/blockquote-parts`  | error       | A `Blockquote.Caption` that is not a child of a `Blockquote.Root`, and an `asChild` child with the wrong tag                                                                             |
+| `panux/icon-button-label` | error       | An `IconButton` or `CloseButton` with a missing, empty or non-text `label`, and a `Button` that holds only an icon and has no accessible name (`aria-label`, `aria-labelledby`, `title`) |
 
-Per-rule documentation, with incorrect and correct examples and the cases a rule does not report, is in the repository at `packages/eslint-plugin/docs/rules/<name>.md`. The documentation URL in each rule's metadata points at `https://panux-ui.design/docs/rules/<name>`. The docs site has no rules section yet, so that address does not resolve until one is added. Each rule also lists, in `meta.docs.components`, the slugs of the components it covers (`['blockquote']` for this one); the docs site reads that from the built plugin to list the rule on each component's entry in its machine-readable spec.
+Per-rule documentation, with incorrect and correct examples and the cases a rule does not report, is in the repository at `packages/eslint-plugin/docs/rules/<name>.md`. The documentation URL in each rule's metadata points at `https://panux-ui.design/docs/rules/<name>`. The docs site has no rules section yet, so that address does not resolve until one is added. Each rule also lists, in `meta.docs.components`, the slugs of the components it covers (`['blockquote']` for `blockquote-parts`, `['icon-button', 'close-button', 'button']` for `icon-button-label`); the docs site reads that from the built plugin to list the rule on each component's entry in its machine-readable spec.
 
 ## Imports the rules understand
 
-Named, aliased, namespace and subpath imports from `@panux-ui/react` and `@panux-ui/react/<subpath>`. A component that happens to be named `Blockquote` but is imported from somewhere else is ignored.
+Named, aliased, namespace and subpath imports from `@panux-ui/react` and `@panux-ui/react/<subpath>`. A component that happens to be named `Blockquote` or `IconButton` but is imported from somewhere else is ignored.
 
 ## Security
 

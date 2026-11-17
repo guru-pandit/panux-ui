@@ -476,12 +476,16 @@ describe('blockquote-parts: file types and configuration as a consumer sees them
   });
 
   it('every rule reports a docs url and declares a message for every id it can emit', () => {
-    for (const rule of Object.values(panux.rules)) {
+    // Keyed by rule: the ids a rule can emit are its own, so a second rule in the
+    // plugin has its own entry here instead of being held to the Blockquote ids.
+    const messageIds: Record<string, string[]> = {
+      'blockquote-parts': ['asChildTagMismatch', 'captionOutsideRoot'],
+      'icon-button-label': ['emptyLabel', 'iconOnlyButtonNoName', 'labelNotText', 'missingLabel'],
+    };
+    expect(Object.keys(panux.rules).sort()).toEqual(Object.keys(messageIds).sort());
+    for (const [name, rule] of Object.entries(panux.rules)) {
       expect(rule.meta.docs?.url).toMatch(/^https:\/\/panux-ui\.design\/docs\/rules\//);
-      expect(Object.keys(rule.meta.messages).sort()).toEqual([
-        'asChildTagMismatch',
-        'captionOutsideRoot',
-      ]);
+      expect(Object.keys(rule.meta.messages).sort()).toEqual(messageIds[name]);
     }
   });
 

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import panux, { rules, version } from './index';
@@ -6,6 +6,7 @@ import pkg from '../package.json';
 
 const rulesDir = fileURLToPath(new URL('./rules/', import.meta.url));
 const docsDir = fileURLToPath(new URL('../docs/rules/', import.meta.url));
+const readme = readFileSync(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
 
 const ruleFiles = readdirSync(rulesDir)
   .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
@@ -38,7 +39,10 @@ describe('plugin entry', () => {
     const { recommended } = panux.configs;
     expect(Array.isArray(recommended)).toBe(false);
     expect(recommended.plugins?.panux).toBe(panux);
-    expect(recommended.rules).toEqual({ 'panux/blockquote-parts': 'error' });
+    expect(recommended.rules).toEqual({
+      'panux/blockquote-parts': 'error',
+      'panux/icon-button-label': 'error',
+    });
   });
 
   it('enables every rule in the recommended config', () => {
@@ -46,6 +50,15 @@ describe('plugin entry', () => {
       .map((id) => id.replace(/^panux\//, ''))
       .sort();
     expect(enabled).toEqual(Object.keys(rules).sort());
+  });
+
+  it('lists every rule in the README rule table as recommended, and no rule that does not exist', () => {
+    const rows = [...readme.matchAll(/^\| `panux\/([a-z-]+)` +\| (\w+) +\|/gm)].map((m) => [
+      m[1],
+      m[2],
+    ]);
+    expect(rows.map(([name]) => name).sort()).toEqual(Object.keys(rules).sort());
+    for (const [, recommended] of rows) expect(recommended).toBe('error');
   });
 
   it('points each rule at a docs url under the docs site rules path', () => {
@@ -67,5 +80,10 @@ describe('plugin entry', () => {
         expect(slug, `${name}: component slug`).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
     }
     expect(rules['blockquote-parts'].meta.docs?.components).toEqual(['blockquote']);
+    expect(rules['icon-button-label'].meta.docs?.components).toEqual([
+      'icon-button',
+      'close-button',
+      'button',
+    ]);
   });
 });

@@ -1,7 +1,8 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { createRule } from '../utils/createRule';
-import { elementOf, partNameOf, type PartId } from '../utils/compounds';
-import { asChildValue, intrinsicTag, meaningfulChildren, walkJsxAncestors } from '../utils/jsx';
+import { blockquoteImportTable, elementOf, partNameOf, type PartId } from '../utils/compounds';
+import { asChildValue } from '../utils/attributes';
+import { intrinsicTag, meaningfulChildren, walkJsxAncestors } from '../utils/jsx';
 import { createPanuxImports } from '../utils/panuxImports';
 
 type MessageIds = 'captionOutsideRoot' | 'asChildTagMismatch';
@@ -50,7 +51,7 @@ export const blockquoteParts = createRule<[], MessageIds>({
   defaultOptions: [],
   create(context) {
     const sourceCode = context.sourceCode;
-    const imports = createPanuxImports(sourceCode);
+    const imports = createPanuxImports(sourceCode, blockquoteImportTable);
 
     function partOf(element: TSESTree.JSXElement): PartId | undefined {
       return imports.resolveJsxName(element.openingElement.name);

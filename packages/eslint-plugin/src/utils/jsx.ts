@@ -141,37 +141,6 @@ export function intrinsicTag(element: TSESTree.JSXElement): string | undefined {
   return /^[a-z][a-z0-9]*$/.test(name.name) ? name.name : undefined;
 }
 
-/**
- * The value `asChild` ends up with: `true` for `asChild` and `asChild={true}`,
- * `false` for no attribute or `asChild={false}`, and `undefined` when it is not
- * provable. The last attribute wins, as in JSX: a spread after the last explicit
- * `asChild` (or any spread when there is none) may set it, so it is unknown.
- */
-export function asChildValue(element: TSESTree.JSXElement): boolean | undefined {
-  let value: boolean | undefined = false;
-  for (const attribute of element.openingElement.attributes) {
-    if (attribute.type === AST_NODE_TYPES.JSXSpreadAttribute) {
-      value = undefined;
-      continue;
-    }
-    if (attribute.name.type !== AST_NODE_TYPES.JSXIdentifier || attribute.name.name !== 'asChild') {
-      continue;
-    }
-    if (attribute.value === null) {
-      value = true;
-    } else if (
-      attribute.value.type === AST_NODE_TYPES.JSXExpressionContainer &&
-      attribute.value.expression.type === AST_NODE_TYPES.Literal &&
-      typeof attribute.value.expression.value === 'boolean'
-    ) {
-      value = attribute.value.expression.value;
-    } else {
-      value = undefined;
-    }
-  }
-  return value;
-}
-
 /** The meaningful children of an element: whitespace-only text and JSX comments are skipped. */
 export function meaningfulChildren(element: TSESTree.JSXElement): TSESTree.JSXChild[] {
   return element.children.filter((child) => {

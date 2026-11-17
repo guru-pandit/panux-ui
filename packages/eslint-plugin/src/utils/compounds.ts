@@ -1,3 +1,5 @@
+import type { ImportTable } from './panuxImports';
+
 /**
  * The presentational compounds the rules know about: for each part, the
  * intrinsic element the component renders when `asChild` is off. This table is
@@ -40,3 +42,21 @@ export function partNameOf(id: PartId): BlockquotePartName {
 export function elementOf(id: PartId): string {
   return BLOCKQUOTE_PARTS[partNameOf(id)];
 }
+
+/**
+ * The Blockquote compound as an import table: `Blockquote.Root` and the flat
+ * `BlockquoteRoot` export both resolve to the part id; anything else (an
+ * unknown part, a deeper member path, another export) does not.
+ */
+export const blockquoteImportTable: ImportTable<PartId> = {
+  resolve(segments) {
+    const [exported, part, ...extra] = segments;
+    if (exported === undefined || extra.length > 0) return undefined;
+    if (exported === COMPOUND_NAME) {
+      return part !== undefined && isPartName(part) ? partIdOf(part) : undefined;
+    }
+    if (part !== undefined) return undefined;
+    const flat = PART_NAMES.find((name) => flatExportName(name) === exported);
+    return flat ? partIdOf(flat) : undefined;
+  },
+};

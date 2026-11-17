@@ -1,7 +1,7 @@
 import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
-import { asChildValue, intrinsicTag, walkJsxAncestors } from './jsx';
+import { intrinsicTag, walkJsxAncestors } from './jsx';
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
 /**
@@ -115,24 +115,6 @@ describe('walkJsxAncestors', () => {
     expect(walk('const a = <section><C><p><Probe /></p></C></section>;')).toEqual([
       'handed-off:p,C,section',
     ]);
-  });
-});
-
-describe('asChildValue', () => {
-  const value = (code: string): string[] => run(code, (e) => String(asChildValue(e)));
-  it.each<[string, string, string]>([
-    ['absent', '<Probe />', 'false'],
-    ['bare', '<Probe asChild />', 'true'],
-    ['true literal', '<Probe asChild={true} />', 'true'],
-    ['false literal', '<Probe asChild={false} />', 'false'],
-    ['an expression', '<Probe asChild={flag} />', 'undefined'],
-    ['asChild then a spread', '<Probe asChild {...p} />', 'undefined'],
-    ['a spread alone', '<Probe {...p} />', 'undefined'],
-    ['a spread then asChild', '<Probe {...p} asChild />', 'true'],
-    ['asChild, a spread, asChild={false}', '<Probe asChild {...p} asChild={false} />', 'false'],
-    ['an unrelated attribute after a spread', '<Probe asChild {...p} id="a" />', 'undefined'],
-  ])('%s', (_title, code, expected) => {
-    expect(value(`const a = ${code};`)).toEqual([expected]);
   });
 });
 

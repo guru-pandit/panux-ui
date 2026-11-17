@@ -1,13 +1,4 @@
 import { ASTUtils, AST_NODE_TYPES, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
-import {
-  COMPOUND_NAME,
-  PART_NAMES,
-  flatExportName,
-  isPartName,
-  partIdOf,
-  type PartId,
-} from './compounds';
-
 const PACKAGE = '@panux-ui/react';
 
 /** The package entry and every subpath of it (`@panux-ui/react/blockquote`). */
@@ -17,14 +8,28 @@ export function isPanuxReactSource(source: string): boolean {
 
 type Binding = { kind: 'named'; imported: string } | { kind: 'namespace' };
 
-export interface PanuxImports {
+/**
+ * What a rule knows about the package's exports. `resolve` receives the
+ * segments of a name read from `@panux-ui/react`: the exported name followed by
+ * the member names written after it (`['Blockquote', 'Root']` for
+ * `<Blockquote.Root>`, `['IconButton']` for `<IconButton>`; a namespace import
+ * contributes no segment of its own). It returns the rule's canonical id for
+ * that export, or undefined when it is not one the rule is about. The table is
+ * the only part that differs between rules: the compound table lives in
+ * `compounds.ts`, the plain component table in `components.ts`.
+ */
+export interface ImportTable<Id extends string> {
+  resolve(segments: readonly string[]): Id | undefined;
+}
+
+export interface PanuxImports<Id extends string> {
   /**
-   * Resolves a JSX element name to a canonical part id, or undefined when the
-   * name is not a Panux part: a component that only happens to be called
-   * `Blockquote` but is not imported from `@panux-ui/react` (or a subpath), a
-   * shadowing local binding, or any name that is not a Blockquote part.
+   * Resolves a JSX element name to the table's canonical id, or undefined when
+   * the name is not one the table lists: a component that only happens to share
+   * a name but is not imported from `@panux-ui/react` (or a subpath), a
+   * shadowing local binding, or any name the table does not know.
    */
-  resolveJsxName(name: TSESTree.JSXTagNameExpression): PartId | undefined;
+  resolveJsxName(name: TSESTree.JSXTagNameExpression): Id | undefined;
 }
 
 function flattenName(name: TSESTree.JSXTagNameExpression): string[] | undefined {
@@ -58,21 +63,10 @@ function collectBindings(program: TSESTree.Program): Map<TSESTree.Node, Binding>
   return bindings;
 }
 
-function resolveSegments(binding: Binding, rest: string[]): PartId | undefined {
-  // Segments after the binding. A namespace import adds one leading segment
-  // (`P.Blockquote.Root`, `P.BlockquoteRoot`); a named one starts at the export.
-  const segments = binding.kind === 'namespace' ? rest : [binding.imported, ...rest];
-  const [exported, part, ...extra] = segments;
-  if (exported === undefined || extra.length > 0) return undefined;
-  if (exported === COMPOUND_NAME) {
-    return part !== undefined && isPartName(part) ? partIdOf(part) : undefined;
-  }
-  if (part !== undefined) return undefined;
-  const flat = PART_NAMES.find((name) => flatExportName(name) === exported);
-  return flat ? partIdOf(flat) : undefined;
-}
-
-export function createPanuxImports(sourceCode: Readonly<TSESLint.SourceCode>): PanuxImports {
+export function createPanuxImports<Id extends string>(
+  sourceCode: Readonly<TSESLint.SourceCode>,
+  table: ImportTable<Id>,
+): PanuxImports<Id> {
   const bindings = collectBindings(sourceCode.ast);
 
   return {
@@ -85,7 +79,10 @@ export function createPanuxImports(sourceCode: Readonly<TSESLint.SourceCode>): P
       const definition = variable?.defs[0];
       if (!definition || definition.type !== 'ImportBinding') return undefined;
       const binding = bindings.get(definition.node);
-      return binding ? resolveSegments(binding, rest) : undefined;
+      if (!binding) return undefined;
+      // A namespace import adds one leading segment (`P.Blockquote.Root`,
+      // `P.IconButton`); a named one starts at the export.
+      return table.resolve(binding.kind === 'namespace' ? rest : [binding.imported, ...rest]);
     },
   };
 }

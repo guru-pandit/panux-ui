@@ -866,7 +866,8 @@ describe('the real repository', () => {
       join(repoRoot, 'packages', 'eslint-plugin', 'dist', 'index.cjs'),
     );
     const rules = (built.default ?? built).rules;
-    const inSpec = spec.components.flatMap((c) => c.lintRules).sort();
+    // A rule that covers several components appears once per component.
+    const inSpec = [...new Set(spec.components.flatMap((c) => c.lintRules))].sort();
     assert.deepEqual(
       inSpec,
       Object.keys(rules)
@@ -885,6 +886,14 @@ describe('the real repository', () => {
     assert.deepEqual(spec.components.find((c) => c.slug === 'blockquote').lintRules, [
       'panux/blockquote-parts',
     ]);
+    // icon-button-label covers the three buttons through its declared components.
+    for (const slug of ['icon-button', 'close-button', 'button']) {
+      assert.deepEqual(
+        spec.components.find((c) => c.slug === slug).lintRules,
+        ['panux/icon-button-label'],
+        slug,
+      );
+    }
   });
 
   it('component CSS variables equal the declarations in the built stylesheets', () => {

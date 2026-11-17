@@ -39,6 +39,8 @@ afterAll(() => {
   rmSync(outDir, { recursive: true, force: true });
 });
 
+const RECOMMENDED = { 'panux/blockquote-parts': 'error', 'panux/icon-button-label': 'error' };
+
 const probe = `
   const plugin = NS.default ?? NS;
   const out = {
@@ -57,8 +59,11 @@ describe('the built plugin entry', { timeout: 30_000 }, () => {
   it('has the files the package.json exports point at', () => {
     expect(pkg.exports['.'].import).toBe('./dist/index.js');
     expect(pkg.exports['.'].require).toBe('./dist/index.cjs');
-    expect(readFileSync(join(outDir, 'index.js'), 'utf8')).toContain('blockquote-parts');
-    expect(readFileSync(join(outDir, 'index.cjs'), 'utf8')).toContain('blockquote-parts');
+    for (const file of ['index.js', 'index.cjs']) {
+      const code = readFileSync(join(outDir, file), 'utf8');
+      expect(code).toContain('blockquote-parts');
+      expect(code).toContain('icon-button-label');
+    }
   });
 
   it('loads as ESM with a default export and the named rules and version', () => {
@@ -69,8 +74,8 @@ describe('the built plugin entry', { timeout: 30_000 }, () => {
     expect(out.keys).toContain('default');
     expect(out.keys).toContain('rules');
     expect(out.keys).toContain('version');
-    expect(out.ruleNames).toEqual(['blockquote-parts']);
-    expect(out.recommendedRules).toEqual({ 'panux/blockquote-parts': 'error' });
+    expect(out.ruleNames).toEqual(['blockquote-parts', 'icon-button-label']);
+    expect(out.recommendedRules).toEqual(RECOMMENDED);
     expect(out.sameObject).toBe(true);
     expect(out.named).toBe(true);
     expect(out.version).toBe(pkg.version);
@@ -83,8 +88,8 @@ describe('the built plugin entry', { timeout: 30_000 }, () => {
     writeFileSync(script, `const NS = require(${JSON.stringify(file)});\n${probe}`);
     const out = JSON.parse(runNode([script]));
     expect(out.keys).toContain('default');
-    expect(out.ruleNames).toEqual(['blockquote-parts']);
-    expect(out.recommendedRules).toEqual({ 'panux/blockquote-parts': 'error' });
+    expect(out.ruleNames).toEqual(['blockquote-parts', 'icon-button-label']);
+    expect(out.recommendedRules).toEqual(RECOMMENDED);
     expect(out.sameObject).toBe(true);
     expect(out.version).toBe(pkg.version);
   });

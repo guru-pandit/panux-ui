@@ -1,0 +1,234 @@
+import { ASTUtils, AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import {
+  asChildValue,
+  findAttribute,
+  hasSpread,
+  spreadAfter,
+  staticNonTextKind,
+  staticStringOfExpression,
+  staticStringValue,
+} from '../utils/attributes';
+import {
+  BUTTON_COMPONENTS,
+  BUTTON_NAME_ATTRIBUTES,
+  buttonImportTable,
+  type ButtonComponentName,
+} from '../utils/components';
+import { createRule } from '../utils/createRule';
+import { intrinsicTag, meaningfulChildren } from '../utils/jsx';
+import { createPanuxImports } from '../utils/panuxImports';
+
+type MessageIds = 'missingLabel' | 'emptyLabel' | 'labelNotText' | 'iconOnlyButtonNoName';
+
+/**
+ * Elements whose content may give an svg (and so the button around it) an
+ * accessible name, or that pull content from somewhere the rule cannot see: a
+ * `title` (judged separately when it is provably empty), a `text`, a
+ * `foreignObject`, and a `use`, which instantiates another element by reference
+ * and so may bring a `title` or `text` of its own.
+ */
+const NAMING_SVG_TAGS = new Set(['title', 'text', 'foreignObject', 'use']);
+
+/** True for `{' '}` and `{''}`: an expression child that is provably only whitespace. */
+function isBlankExpression(child: TSESTree.Node): boolean {
+  return (
+    child.type === AST_NODE_TYPES.JSXExpressionContainer &&
+    child.expression.type !== AST_NODE_TYPES.JSXEmptyExpression &&
+    staticStringOfExpression(child.expression)?.trim() === ''
+  );
+}
+
+/** A child that renders nothing visible: whitespace text, `{' '}` and `{''}`. */
+function isBlankChild(child: TSESTree.JSXChild): boolean {
+  if (child.type === AST_NODE_TYPES.JSXText) return child.value.trim() === '';
+  return isBlankExpression(child);
+}
+
+/**
+ * True when an svg `title` provably names nothing: written with no spread and no
+ * `children` or `dangerouslySetInnerHTML` attribute, and holding no text and no
+ * expression other than blank ones (`<title />`, `<title></title>`).
+ */
+function isEmptyTitle(title: TSESTree.JSXElement): boolean {
+  if (hasSpread(title)) return false;
+  if (findAttribute(title, 'children') || findAttribute(title, 'dangerouslySetInnerHTML')) {
+    return false;
+  }
+  return title.children.every(
+    (child) =>
+      isBlankChild(child) ||
+      (child.type === AST_NODE_TYPES.JSXExpressionContainer &&
+        child.expression.type === AST_NODE_TYPES.JSXEmptyExpression),
+  );
+}
+
+/** A plain svg child tag: lowercase first letter, camelCase allowed (`linearGradient`). */
+function svgChildTag(element: TSESTree.JSXElement): string | undefined {
+  const name = element.openingElement.name;
+  if (name.type !== AST_NODE_TYPES.JSXIdentifier) return undefined;
+  return /^[a-z][a-zA-Z0-9]*$/.test(name.name) ? name.name : undefined;
+}
+
+/**
+ * The attributes that name a Button when they have a value: a native `title`
+ * names the button when nothing else does. A provably empty or whitespace-only
+ * value names nothing (the accessible name computation skips it), so it counts
+ * as absent; a value the rule cannot read counts as present.
+ */
+const NAME_ATTRIBUTES = [...BUTTON_NAME_ATTRIBUTES, 'title'];
+
+/** Attributes that set a Button's content as a prop, which this rule cannot see through. */
+const CONTENT_ATTRIBUTES = ['children', 'dangerouslySetInnerHTML'];
+
+function hasNameAttribute(element: TSESTree.JSXElement, name: string): boolean {
+  const attribute = findAttribute(element, name);
+  if (!attribute) return false;
+  return staticStringValue(attribute)?.trim() !== '';
+}
+
+/**
+ * True when an svg element provably contributes no accessible name: it is
+ * written with plain attributes (no spread, no aria-label or aria-labelledby),
+ * and everything inside it is a plain intrinsic element other than a `title`
+ * with content, a `text`, a `foreignObject` or a `use`, with no text and no
+ * expression other than a blank one. A `title` written empty (`<title />`,
+ * `<title></title>`) names nothing and does not stop the judgement. Anything the
+ * rule cannot see through (a component inside the svg, an expression, a
+ * fragment, a `use`) makes the answer "unknown", so the result is false.
+ */
+function svgHasNoName(svg: TSESTree.JSXElement): boolean {
+  if (hasSpread(svg)) return false;
+  if (findAttribute(svg, 'aria-label') || findAttribute(svg, 'aria-labelledby')) return false;
+  return svg.children.every((child) => {
+    if (isBlankChild(child)) return true;
+    if (child.type !== AST_NODE_TYPES.JSXElement) return false;
+    const tag = svgChildTag(child);
+    if (tag === undefined) return false;
+    if (tag === 'title') return isEmptyTitle(child);
+    if (NAMING_SVG_TAGS.has(tag)) return false;
+    return svgHasNoName(child);
+  });
+}
+
+/**
+ * Reports provable accessibility misuse of the icon-only buttons and stays
+ * silent whenever it cannot prove the misuse from the one file it is linting
+ * (policy OQ11).
+ *
+ * `missingLabel` is `IconButton` or `CloseButton` with no `label` attribute and
+ * no spread attribute, since a spread may carry it. `emptyLabel` is the same
+ * two components with a `label` that is provably empty or whitespace-only: a
+ * string literal, an expression container holding one, or a template literal
+ * without expressions. `labelNotText` is a `label` that is certainly not a
+ * string: the bare attribute (`label`), `label={true}`, `label={false}`,
+ * `label={null}`, a numeric literal, or `label={undefined}` where `undefined`
+ * is the global. A variable, a conditional or a template with expressions is
+ * unknown and silent, and so is a spread written after the `label`, which may
+ * override it.
+ *
+ * `iconOnlyButtonNoName` is a plain `Button` with no way to name it that is
+ * provably icon-only: no `aria-label`, `aria-labelledby` or `title` with a
+ * value (a provably empty or whitespace-only one names nothing and counts as
+ * absent), no `children` or `dangerouslySetInnerHTML` attribute, no spread
+ * attribute, `asChild` provably off (with `asChild` the child is the button, so
+ * its own name counts), and children that are absent or exactly one intrinsic
+ * `svg` that has no `title` with content, no text, no `use` and no aria-label.
+ * Blank children (`{' '}`, `{''}`, whitespace) are ignored. A child that is an
+ * expression, a component, a fragment or text is unknown or named and is
+ * silent.
+ *
+ * Names are resolved through imports from `@panux-ui/react` and its subpaths
+ * (named, aliased, namespace); a non-Panux `IconButton` is ignored.
+ */
+export const iconButtonLabel = createRule<[], MessageIds>({
+  name: 'icon-button-label',
+  meta: {
+    type: 'problem',
+    docs: {
+      components: ['icon-button', 'close-button', 'button'],
+      description:
+        'Require an accessible name on icon-only buttons: a non-empty label on IconButton and CloseButton, and an aria-label or aria-labelledby on a Button that holds only an icon.',
+    },
+    messages: {
+      missingLabel:
+        '{{name}} holds only an icon, so its accessible name is its required `label` prop, and none is passed. Add a label that says what the button does, such as label="Close".',
+      emptyLabel:
+        'The `label` of {{name}} is empty, so the button has no accessible name. Write what the button does, such as "Close".',
+      labelNotText:
+        'The `label` of {{name}} is {{kind}}, not text, so the button has no accessible name. Pass a string that says what the button does, such as label="Close".',
+      iconOnlyButtonNoName:
+        '{{name}} holds only an icon and has no accessible name. Add `aria-label` or `aria-labelledby`, put text in it, or use IconButton, which requires a `label`.',
+    },
+    schema: [],
+  },
+  defaultOptions: [],
+  create(context) {
+    const sourceCode = context.sourceCode;
+    const imports = createPanuxImports(sourceCode, buttonImportTable);
+
+    /** `undefined` is the global when no scope in the chain declares a variable of that name. */
+    function isGlobalUndefined(identifier: TSESTree.Identifier): boolean {
+      const variable = ASTUtils.findVariable(sourceCode.getScope(identifier), 'undefined');
+      return !variable || variable.defs.length === 0;
+    }
+
+    function checkLabel(element: TSESTree.JSXElement, labelProp: string, name: string): void {
+      const attribute = findAttribute(element, labelProp);
+      if (!attribute) {
+        // A spread attribute may carry the label.
+        if (hasSpread(element)) return;
+        context.report({
+          node: element.openingElement.name,
+          messageId: 'missingLabel',
+          data: { name },
+        });
+        return;
+      }
+      // A spread after the label may override it.
+      if (spreadAfter(element, attribute)) return;
+      const kind = staticNonTextKind(attribute, isGlobalUndefined);
+      if (kind !== undefined) {
+        context.report({ node: attribute, messageId: 'labelNotText', data: { name, kind } });
+        return;
+      }
+      const value = staticStringValue(attribute);
+      if (value === undefined || value.trim() !== '') return;
+      context.report({ node: attribute, messageId: 'emptyLabel', data: { name } });
+    }
+
+    function checkButton(element: TSESTree.JSXElement, name: string): void {
+      if (hasSpread(element)) return;
+      // With asChild the child is the button: its own name counts.
+      if (asChildValue(element) !== false) return;
+      if (NAME_ATTRIBUTES.some((attribute) => hasNameAttribute(element, attribute))) return;
+      if (CONTENT_ATTRIBUTES.some((attribute) => findAttribute(element, attribute))) return;
+      const children = meaningfulChildren(element).filter((child) => !isBlankChild(child));
+      const [only] = children;
+      const iconOnly =
+        children.length === 0 ||
+        (children.length === 1 &&
+          only?.type === AST_NODE_TYPES.JSXElement &&
+          intrinsicTag(only) === 'svg' &&
+          svgHasNoName(only));
+      if (!iconOnly) return;
+      context.report({
+        node: element.openingElement.name,
+        messageId: 'iconOnlyButtonNoName',
+        data: { name },
+      });
+    }
+
+    return {
+      JSXElement(element) {
+        const id: ButtonComponentName | undefined = imports.resolveJsxName(
+          element.openingElement.name,
+        );
+        if (!id) return;
+        const name = sourceCode.getText(element.openingElement.name);
+        const { labelProp } = BUTTON_COMPONENTS[id];
+        if (labelProp === undefined) checkButton(element, name);
+        else checkLabel(element, labelProp, name);
+      },
+    };
+  },
+});
