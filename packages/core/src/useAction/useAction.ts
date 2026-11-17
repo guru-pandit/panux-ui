@@ -16,7 +16,11 @@ export interface UseActionOptions {
    * stays until `reset` or the next `run`.
    */
   resetAfter?: number;
-  /** Called once per state change, with the new state. */
+  /**
+   * Called once per state change, with the new state, after the hook's own
+   * state and reset timer are settled. If it throws, the error is re-thrown
+   * asynchronously (see `useAction`) and the lifecycle carries on unharmed.
+   */
   onStateChange?: (state: ActionState) => void;
 }
 
@@ -54,6 +58,14 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
  * `idle` after that many milliseconds; the timer is cleared by `reset`, by a new `run` and on
  * unmount, and nothing sets state after unmount.
  *
+ * A consumer callback that throws (`onStateChange`) never corrupts the
+ * lifecycle: the state, the reset timer and the handler's promise are already
+ * settled when it is called, and the error is re-thrown asynchronously from a
+ * microtask, so it surfaces as an uncaught error (`window.onerror`,
+ * `uncaughtException`) exactly as if it had been thrown from an event handler,
+ * and `run` still never rejects. A handler that throws, rejects or returns a
+ * thenable whose `then` throws (or whose `then` getter throws) goes to `error`.
+ *
  * The hook does not announce, sets no attributes and has no strings.
  * Components compose it with `announce()` from `@panux-ui/core/announce` for
  * screen-reader feedback and expose `state` as `data-state` for styling.
@@ -87,6 +99,22 @@ export function useAction<Args extends unknown[] = []>(
     }
   }, []);
 
+  // A throwing consumer callback must not leave the lifecycle half-updated
+  // (stuck pending, a skipped reset timer, an orphaned handler promise), and
+  // swallowing it would hide the bug. So it is re-thrown from a microtask: that
+  // reports it as an uncaught error in every runtime that supports React 19
+  // (`reportError` is missing from Node, `queueMicrotask` is in all of them),
+  // without unwinding through `run`, which must never reject.
+  const notify = useCallback((state: ActionState) => {
+    try {
+      onStateChangeRef.current?.(state);
+    } catch (error) {
+      queueMicrotask(() => {
+        throw error;
+      });
+    }
+  }, []);
+
   const transition = useCallback(
     (state: ActionState, error?: unknown) => {
       if (!mountedRef.current) return;
@@ -100,7 +128,6 @@ export function useAction<Args extends unknown[] = []>(
           ? previous
           : { state, error: nextError },
       );
-      if (changed) onStateChangeRef.current?.(state);
       const delay = normalizeDelay(resetAfterRef.current);
       if ((state === 'success' || state === 'error') && delay !== undefined) {
         timerRef.current = setTimeout(() => {
@@ -108,8 +135,10 @@ export function useAction<Args extends unknown[] = []>(
           transition('idle');
         }, delay);
       }
+      // Last: state and timer are settled before consumer code runs.
+      if (changed) notify(state);
     },
-    [clearTimer],
+    [clearTimer, notify],
   );
 
   useEffect(() => {
@@ -144,13 +173,16 @@ export function useAction<Args extends unknown[] = []>(
       };
 
       let returned: void | PromiseLike<void>;
+      let thenable: boolean;
       try {
         returned = handlerRef.current(...args);
+        // Inside the try: reading `then` can throw (a hostile getter, a Proxy).
+        thenable = isThenable(returned);
       } catch (error) {
         return Promise.resolve(fail(error));
       }
 
-      if (!isThenable(returned)) {
+      if (!thenable) {
         // Synchronous handler: nothing to wait for, so the state stays idle.
         transition('idle');
         return Promise.resolve({ status: 'success' });

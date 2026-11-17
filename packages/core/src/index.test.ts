@@ -3,12 +3,15 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import pkg from '../package.json';
 import {
+  ActionButton,
   announce,
+  getButtonStateProps,
   getLayers,
   invariant,
   isTopLayer,
   Portal,
   pushLayer,
+  shouldBlockClick,
   Slot,
   useAction,
   useControllableState,
@@ -26,6 +29,9 @@ describe('@panux-ui/core barrel', () => {
     expect(typeof Slot).toBe('object'); // forwardRef component
     expect(typeof Portal).toBe('function');
     expect(typeof VisuallyHidden).toBe('object'); // forwardRef component
+    expect(typeof ActionButton).toBe('object'); // forwardRef component
+    expect(typeof getButtonStateProps).toBe('function');
+    expect(typeof shouldBlockClick).toBe('function');
     expect(typeof announce).toBe('function');
     expect(typeof pushLayer).toBe('function');
     expect(typeof isTopLayer).toBe('function');

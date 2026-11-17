@@ -12,6 +12,11 @@ export {
   type VisuallyHiddenProps,
 } from './VisuallyHidden/VisuallyHidden';
 
+export { ActionButton, type ActionButtonProps } from './ActionButton/ActionButton';
+
+export { getButtonStateProps, shouldBlockClick } from './buttonState/buttonState';
+export type { ButtonState, ButtonStateOptions, ButtonStateProps } from './buttonState/buttonState';
+
 export { announce } from './announce/announce';
 export type { AnnounceOptions } from './announce/announce';
 

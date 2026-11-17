@@ -413,3 +413,178 @@ describe('useAction', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 });
+
+/**
+ * Collects errors re-thrown from a microtask (`queueMicrotask(() => { throw e })`)
+ * instead of letting them fail the run as uncaught exceptions. Everything else
+ * queued still runs.
+ */
+function captureAsyncErrors(): unknown[] {
+  const errors: unknown[] = [];
+  const real = globalThis.queueMicrotask.bind(globalThis);
+  vi.spyOn(globalThis, 'queueMicrotask').mockImplementation((callback) =>
+    real(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }),
+  );
+  return errors;
+}
+
+describe('useAction hostile thenables', () => {
+  it('a then getter that throws goes to error, and run still resolves', async () => {
+    const boom = new Error('getter');
+    const hostile = {
+      get then(): never {
+        throw boom;
+      },
+    };
+    const { result } = renderHook(() => useAction(() => hostile as unknown as PromiseLike<void>));
+    let outcome!: Promise<unknown>;
+    act(() => {
+      outcome = result.current.run();
+    });
+    await act(async () => {
+      await outcome;
+    });
+    await expect(outcome).resolves.toEqual({ status: 'error', error: boom });
+    expect(result.current.state).toBe('error');
+    expect(result.current.error).toBe(boom);
+  });
+
+  it('a thenable whose then throws goes to error', async () => {
+    const boom = new Error('then');
+    const thenable = {
+      then(): never {
+        throw boom;
+      },
+    };
+    const { result } = renderHook(() => useAction(() => thenable as unknown as PromiseLike<void>));
+    let outcome!: Promise<unknown>;
+    act(() => {
+      outcome = result.current.run();
+    });
+    await act(async () => {
+      await outcome;
+    });
+    await expect(outcome).resolves.toEqual({ status: 'error', error: boom });
+    expect(result.current.state).toBe('error');
+  });
+});
+
+describe('useAction consumer callbacks that throw', () => {
+  async function drive(
+    handler: () => PromiseLike<void> | void,
+    onStateChange: (state: ActionState) => void,
+  ) {
+    const hook = renderHook(() => useAction(handler, { resetAfter: 1000, onStateChange }));
+    let outcome!: Promise<unknown>;
+    act(() => {
+      outcome = hook.result.current.run();
+    });
+    return { ...hook, outcome: () => outcome };
+  }
+
+  it('onStateChange throwing on pending: still pending, then success, timer scheduled, error re-thrown once', async () => {
+    vi.useFakeTimers();
+    const errors = captureAsyncErrors();
+    const boom = new Error('cb-pending');
+    const d = deferred();
+    const { result, outcome } = await drive(
+      () => d.promise,
+      (state) => {
+        if (state === 'pending') throw boom;
+      },
+    );
+    expect(result.current.state).toBe('pending');
+    await act(async () => {
+      d.resolve();
+      await outcome();
+    });
+    await expect(outcome()).resolves.toEqual({ status: 'success' });
+    expect(result.current.state).toBe('success');
+    expect(errors).toEqual([boom]);
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.state).toBe('idle');
+  });
+
+  it('onStateChange throwing on success: run resolves, the reset timer is scheduled, error re-thrown once', async () => {
+    vi.useFakeTimers();
+    const errors = captureAsyncErrors();
+    const boom = new Error('cb-success');
+    const d = deferred();
+    const { result, outcome } = await drive(
+      () => d.promise,
+      (state) => {
+        if (state === 'success') throw boom;
+      },
+    );
+    await act(async () => {
+      d.resolve();
+      await outcome();
+    });
+    await expect(outcome()).resolves.toEqual({ status: 'success' });
+    expect(result.current.state).toBe('success');
+    expect(errors).toEqual([boom]);
+    expect(vi.getTimerCount()).toBe(1);
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.state).toBe('idle');
+  });
+
+  it('onStateChange throwing on error: run resolves with the handler error, not the callback error', async () => {
+    vi.useFakeTimers();
+    const errors = captureAsyncErrors();
+    const boom = new Error('cb-error');
+    const failure = new Error('handler');
+    const d = deferred();
+    const { result, outcome } = await drive(
+      () => d.promise,
+      (state) => {
+        if (state === 'error') throw boom;
+      },
+    );
+    await act(async () => {
+      d.reject(failure);
+      await outcome();
+    });
+    await expect(outcome()).resolves.toEqual({ status: 'error', error: failure });
+    expect(result.current.state).toBe('error');
+    expect(result.current.error).toBe(failure);
+    expect(errors).toEqual([boom]);
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('a throwing callback with a synchronously throwing handler: run does not reject', async () => {
+    const errors = captureAsyncErrors();
+    const boom = new Error('cb');
+    const failure = new Error('sync');
+    const { result } = renderHook(() =>
+      useAction(
+        () => {
+          throw failure;
+        },
+        {
+          onStateChange: () => {
+            throw boom;
+          },
+        },
+      ),
+    );
+    let outcome!: Promise<unknown>;
+    act(() => {
+      outcome = result.current.run();
+    });
+    await act(async () => {
+      await outcome;
+    });
+    await expect(outcome).resolves.toEqual({ status: 'error', error: failure });
+    expect(errors).toEqual([boom]);
+  });
+});

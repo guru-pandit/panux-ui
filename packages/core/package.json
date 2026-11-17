@@ -14,6 +14,11 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./action-button": {
+      "types": "./dist/action-button.d.ts",
+      "import": "./dist/action-button.js",
+      "require": "./dist/action-button.cjs"
+    },
     "./announce": {
       "types": "./dist/announce.d.ts",
       "import": "./dist/announce.js",
@@ -33,6 +38,11 @@
       "types": "./dist/visually-hidden.d.ts",
       "import": "./dist/visually-hidden.js",
       "require": "./dist/visually-hidden.cjs"
+    },
+    "./button-state": {
+      "types": "./dist/button-state.d.ts",
+      "import": "./dist/button-state.js",
+      "require": "./dist/button-state.cjs"
     },
     "./layer-stack": {
       "types": "./dist/layer-stack.d.ts",
