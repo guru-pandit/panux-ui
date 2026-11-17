@@ -19,19 +19,11 @@
   --soft-radius: calc(var(--panux-radius-lg) * 2.5);
 
   container-type: inline-size;
-  /* No panel of its own: the page surface behind this element is Fumadocs'
-     (the theme sync aligns MODE, not palette), so a canvas fill here would
-     show as a visible slab. Text pairings are re-checked by axe on the page. */
+  /* No panel of its own: the page surface behind this element is the docs
+     shell (its palette maps onto the Panux tokens), so a canvas fill here
+     would be a redundant slab. Text pairings are re-checked by axe on the page. */
   color: var(--panux-fg-default);
   font-family: var(--panux-font-family-ui);
-}
-
-.lead {
-  margin: 0 0 var(--panux-space-6);
-  max-inline-size: 40rem;
-  color: var(--panux-fg-muted);
-  font-size: var(--panux-font-size-lg);
-  line-height: 1.5;
 }
 
 .searchWrap {

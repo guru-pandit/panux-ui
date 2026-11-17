@@ -140,12 +140,16 @@ describe('docs CSS bridges', () => {
     );
   });
 
-  it('fumadocs-theme.css hides only the un-landmarked LayoutTabs strip and scopes the muted-foreground override to non-dark', () => {
+  it('fumadocs-theme.css hides only the un-landmarked LayoutTabs strip and scopes the palette mapping to the three html theme classes (never a bare :root)', () => {
     const css = read('app/fumadocs-theme.css').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toMatch(
       /#nd-docs-layout > \[class\*='\[grid-area:main\]'\]\[class\*='items-end'\]\s*\{\s*display: none;\s*\}/,
     );
-    expect(css).toMatch(/:root:not\(\.dark\)\s*\{\s*--color-fd-muted-foreground:/);
+    expect(css).toMatch(/html\.light,\s*html\.contrast\s*\{[^}]*--color-fd-background:/);
+    expect(css).toMatch(/html\.dark\s*\{[^}]*--color-fd-background:/);
+    expect(css).toMatch(
+      /:root:not\(\.light\):not\(\.dark\):not\(\.contrast\)\s*\{\s*--color-fd-muted-foreground:/,
+    );
     expect(css).not.toMatch(/^:root,/m);
   });
 });

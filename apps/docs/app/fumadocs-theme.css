@@ -1,40 +1,130 @@
 /*
- * Overrides Fumadocs' own theme tokens (`--color-fd-*`, its Tailwind v4
- * custom-property theme — see fumadocs-ui/dist/style.css) for the docs
- * site's shell chrome (nav, sidebar, search). This is separate from
- * @panux-ui/tokens' `--panux-*` contract.
+ * Maps Fumadocs' own theme tokens (`--color-fd-*`, its Tailwind v4
+ * custom-property theme, see fumadocs-ui/dist/style.css) onto the Panux
+ * palette, so the docs shell chrome (nav, sidebar, TOC, search dialog,
+ * callouts, code-block chrome) shares the landing page's surfaces and text
+ * colours in all three themes. This file is separate from @panux-ui/tokens'
+ * `--panux-*` contract: it only reads it.
  *
- * The two are synced by MODE, not by palette: `next-themes` (through
- * Fumadocs' `RootProvider`) puts `light | dark | contrast` on `<html>` as a
- * class, and `DocsThemeBridge` drives Panux's `ThemeProvider` from the same
- * value (app/docsTheme.ts, app/DocsThemeBridge.tsx). Fumadocs only knows
- * `.dark`; `html.contrast` carries no `.dark`, so the chrome renders
- * Fumadocs' light palette in `contrast`, consistent with `contrast` using the
- * light primitive palette (packages/tokens/src/primitives/colors.ts).
- * Fumadocs' chrome and Panux's tokens remain two palettes, which is why a few
- * docs surfaces still carry their own `--panux-bg-*` background next to
- * `--panux-fg-*` (see PageHeaderControls.module.css).
+ * Sync is by MODE: `next-themes` (through Fumadocs' `RootProvider`) puts
+ * `light | dark | contrast` on `<html>` as a class, and `DocsThemeBridge`
+ * drives Panux's `ThemeProvider` from the same value (app/docsTheme.ts,
+ * app/DocsThemeBridge.tsx). The mapping lives on `html.light`, `html.dark`
+ * and `html.contrast`, NOT on `.panux-ui-theme`, because the search dialog is
+ * portalled to `<body>`, outside the ThemeProvider root, and the `--panux-*`
+ * custom properties only exist inside that root. For the same reason the
+ * values below are the literal token values (each comment names the token it
+ * mirrors) rather than `var(--panux-*)`, which would resolve to nothing on
+ * `html`. app/fumadocsContract.test.ts reads the compiled token CSS and fails
+ * when a value here drifts from its token (test: 'every --color-fd-* value
+ * mirrors the Panux token it names, in all three themes').
  *
- * `--color-fd-muted-foreground` (Fumadocs' light default: `hsl(0, 0%, 45.1%)`)
- * failed WCAG 2.2 AA color-contrast (design-system.md's 4.5:1 merge gate)
- * against every light background it's actually paired with on the docs site:
- * the full search trigger's label text (`text-fd-muted-foreground` on
- * `bg-fd-secondary/50` blended over `bg-fd-background` — 4.20:1), its
- * `<kbd>` hotkey hint (same foreground on `bg-fd-background` — 4.35:1),
- * and this project's own page-description paragraph
- * (`.text-fd-muted-foreground`, e.g. apps/docs/content/docs/components/
- * index.mdx's frontmatter `description` — 4.34:1). `hsl(0, 0%, 42%)`
- * clears all three real pairings with margin (4.72:1 / 4.89:1 / 4.72:1 —
- * verified against actual computed hex, not guessed from the lightness
- * delta) while staying visually a near-miss adjustment, not a redesign.
+ * Teal (`--panux-accent-*`) is the only interactive accent: `primary` is the
+ * teal TEXT step (`--panux-accent-text`, the darker teal, because Fumadocs
+ * paints links and the active nav item as `text-fd-primary` on a tinted
+ * `bg-fd-primary/10` over the sidebar card, which the brighter solid step
+ * missed by 0.04:1), `ring` is the teal focus ring, and `accent` (hover /
+ * active highlight) is neutral gray.
+ * Pink is never used here (design-system.md, Pink usage). The status colours
+ * (callouts) use each scale's `-text` token, not a Fumadocs hue.
  *
- * The override is scoped to `:root:not(.dark)`. Fumadocs' own dark value
- * (`hsla(0, 0%, 70%, 0.8)`) already clears 4.5:1 against its dark
- * backgrounds, and an unscoped override (the light-mode value) on a dark surface measured
- * 3.52:1 in an OS-dark baseline.
+ * Measured WCAG 2.2 contrast of every pairing the chrome actually uses
+ * (computed from these hex values; opaque, with the alpha pairings
+ * composited the way Fumadocs paints them; the same table is asserted by
+ * fumadocsContract.test.ts in the test titled 'every documented chrome
+ * pairing meets its WCAG threshold in all three themes'):
+ *
+ *   pairing                                  light   dark   contrast  needs
+ *   foreground on background                 16.96   16.28   16.96    4.5
+ *   foreground on muted / card / popover     16.25+  13.71+  16.25+   4.5
+ *   foreground on accent                     15.27   12.37   15.27    4.5
+ *   muted-foreground on background            5.19    9.11   16.96    4.5
+ *   muted-foreground on muted / card          4.97    7.67+  16.25    4.5
+ *   muted-foreground on popover               5.19    7.67   16.96    4.5
+ *   muted-foreground on accent                4.68    6.92   15.27    4.5
+ *   muted-foreground on secondary/50 on bg    4.93    8.39   16.10    4.5
+ *   primary on background (links, active)     5.89   13.51    5.89    4.5
+ *   primary on muted / card / popover         5.64+  11.38+   5.64+   4.5
+ *   primary on accent                         5.30   10.27    5.30    4.5
+ *   primary on primary/10 on bg               5.11   10.99    5.11    4.5
+ *   primary on primary/10 on card (active nav) 4.88  10.01    4.88    4.5
+ *   primary-foreground on primary             6.04   13.18    6.04    4.5
+ *   status text on card (success is lowest)   4.75+   9.26+    4.75+   4.5
+ *   ring on background / card / popover / accent  4.80+ 7.71+  4.80+   3
+ *
+ * Borders (`--color-fd-border`: 1.70 / 2.06 / 2.32 on the background) are
+ * decorative separators; no control in the chrome relies on one as its only
+ * boundary (inputs and buttons are filled or carry text), so no 3:1 border
+ * requirement applies. Re-measure after any change to this mapping.
+ *
+ * Fumadocs' `contrast` handling: it only knows `.dark`; `html.contrast`
+ * carries no `.dark`, so everything Fumadocs styles through `.dark ...`
+ * selectors keeps its light form there, matching `contrast` using the light
+ * primitive palette (packages/tokens/src/primitives/colors.ts).
  */
-:root:not(.dark) {
-  --color-fd-muted-foreground: hsl(0, 0%, 42%);
+html.light,
+html.contrast {
+  --color-fd-background: #fcfcfc; /* --panux-bg-canvas */
+  --color-fd-foreground: #1a1a1a; /* --panux-fg-default */
+  --color-fd-muted: #f7f7f7; /* --panux-bg-subtle */
+  --color-fd-muted-foreground: #6b6b6b; /* --panux-fg-muted (light) */
+  --color-fd-card: #f7f7f7; /* --panux-bg-subtle */
+  --color-fd-card-foreground: #1a1a1a; /* --panux-fg-default */
+  --color-fd-popover: #fcfcfc; /* --panux-bg-canvas */
+  --color-fd-popover-foreground: #1a1a1a; /* --panux-fg-default */
+  --color-fd-border: #c4c4c4; /* --panux-border-default (light) */
+  --color-fd-primary: #0b6f65; /* --panux-accent-text */
+  --color-fd-primary-foreground: #ffffff; /* --panux-fg-onaccent */
+  --color-fd-secondary: #f0f0f0; /* --panux-neutral-bg */
+  --color-fd-secondary-foreground: #1a1a1a; /* --panux-fg-default */
+  --color-fd-accent: #f0f0f0; /* --panux-neutral-bg */
+  --color-fd-accent-foreground: #1a1a1a; /* --panux-fg-default */
+  --color-fd-ring: #0f766e; /* --panux-focusring */
+  --color-fd-error: #c22626; /* --panux-danger-text */
+  --color-fd-success: #157f3b; /* --panux-success-text */
+  --color-fd-warning: #92400e; /* --panux-warning-text */
+  --color-fd-info: #0b6f65; /* --panux-accent-text */
+  --color-fd-idea: #92400e; /* --panux-warning-text */
+}
+
+/* Contrast mode raises the muted text to full strength and darkens borders, as the Panux contrast theme does. */
+html.contrast {
+  --color-fd-muted-foreground: #1a1a1a; /* --panux-fg-muted (contrast) */
+  --color-fd-border: #a8a8a8; /* --panux-border-default (contrast) */
+}
+
+html.dark {
+  --color-fd-background: #111111; /* --panux-bg-canvas */
+  --color-fd-foreground: #eeeeee; /* --panux-fg-default */
+  --color-fd-muted: #222222; /* --panux-bg-overlay */
+  --color-fd-muted-foreground: #b4b4b4; /* --panux-fg-muted */
+  --color-fd-card: #191919; /* --panux-bg-subtle */
+  --color-fd-card-foreground: #eeeeee; /* --panux-fg-default */
+  --color-fd-popover: #222222; /* --panux-bg-overlay */
+  --color-fd-popover-foreground: #eeeeee; /* --panux-fg-default */
+  --color-fd-border: #484848; /* --panux-border-default */
+  --color-fd-primary: #7deddc; /* --panux-accent-text */
+  --color-fd-primary-foreground: #0b1615; /* --panux-fg-onaccent */
+  --color-fd-secondary: #222222; /* --panux-neutral-bg */
+  --color-fd-secondary-foreground: #eeeeee; /* --panux-fg-default */
+  --color-fd-accent: #2a2a2a; /* --panux-neutral-bghover */
+  --color-fd-accent-foreground: #eeeeee; /* --panux-fg-default */
+  --color-fd-ring: #2dd4bf; /* --panux-focusring */
+  --color-fd-error: #fca5a5; /* --panux-danger-text */
+  --color-fd-success: #86efac; /* --panux-success-text */
+  --color-fd-warning: #fcd34d; /* --panux-warning-text */
+  --color-fd-info: #7deddc; /* --panux-accent-text */
+  --color-fd-idea: #fcd34d; /* --panux-warning-text */
+}
+
+/*
+ * Before the theme class lands (no JS, or the first paint ahead of
+ * `next-themes`' script) Fumadocs' own palette applies; its muted text
+ * (`hsl(0, 0%, 45.1%)`) misses 4.5:1 on its light surfaces, so the light
+ * fallback uses the Panux muted text.
+ */
+:root:not(.light):not(.dark):not(.contrast) {
+  --color-fd-muted-foreground: #6b6b6b; /* --panux-fg-muted (light) */
 }
 
 /*
@@ -91,14 +181,14 @@
 }
 
 /*
- * The active search result is highlighted with `bg-fd-accent`
- * (`hsla(0, 0%, 82%, 50%)` in light and contrast), and its breadcrumb line
- * keeps `text-fd-muted-foreground text-xs` on top of that. Measured in
- * Chromium on the production build against the composited colours:
- * 4.27:1 in light and contrast, 4.43:1 in dark, under WCAG 2.2 AA's 4.5:1 for
- * small text (the idle breadcrumb is 5.11 / 5.58, the row's own text and its
- * highlighted match are 12+). On the active row only, the breadcrumb takes the
- * accent's own foreground. app/fumadocsContract.test.ts pins this rule and the Fumadocs classes it targets, in the test titled:
+ * The active search result is highlighted with `bg-fd-accent`, and its
+ * breadcrumb line keeps `text-fd-muted-foreground text-xs` on top of that.
+ * Under Fumadocs' own translucent accent that measured 4.27:1 in light and
+ * contrast and 4.43:1 in dark, under WCAG 2.2 AA's 4.5:1 for small text. The
+ * mapped accent is an opaque Panux neutral (muted-foreground on accent: 4.68 /
+ * 6.92 / 15.27), so the pairing passes by itself and this rule stays as a
+ * guard: on the active row only, the breadcrumb takes the accent's own
+ * foreground (12+ in every theme). app/fumadocsContract.test.ts pins this rule and the Fumadocs classes it targets, in the test titled:
  * 'the active search result breadcrumb takes the accent foreground so it clears 4.5:1 on the highlight'
  */
 [data-docs-search='list'] [role='option'][aria-selected='true'] .text-fd-muted-foreground {

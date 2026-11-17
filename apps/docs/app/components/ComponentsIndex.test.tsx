@@ -48,7 +48,7 @@ describe('ComponentsIndex', () => {
     );
   });
 
-  it('groups cards into one headed section per category, with the true count in the lead', () => {
+  it('groups cards into one headed section per category, and no redundant lead sentence', () => {
     render(<ComponentsIndex />);
     const categories = Array.from(new Set(componentRegistry.map((entry) => entry.category)));
     for (const cat of categories) {
@@ -57,9 +57,8 @@ describe('ComponentsIndex', () => {
       expect(within(section).getAllByRole('link')).toHaveLength(expected);
       expect(within(section).getByRole('heading', { level: 2, name: cat })).toBeInTheDocument();
     }
-    expect(
-      screen.getByText(new RegExp(`^${componentRegistry.length} components in ${categories.length}`)),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/Every preview is the real component/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ in \d+ categories\./)).not.toBeInTheDocument();
   });
 
   it('announces the visible count politely and updates it as the search narrows', async () => {
@@ -190,5 +189,18 @@ describe('ComponentsIndex', () => {
     expect(root?.querySelectorAll('a, button, input, [href], [tabindex]')).toHaveLength(0);
     // The prose typography on the MDX page styles these elements; opt out, as Example does.
     expect(root?.closest('.not-prose')).not.toBeNull();
+  });
+
+  it('draws outline-only previews (Aspect Ratio, Container, Box) with a solid teal stroke, not a faint dashed one', () => {
+    render(<ComponentsIndex />);
+    for (const slug of ['aspect-ratio', 'container', 'box']) {
+      const card = screen.getAllByRole('link').find((el) => el.getAttribute('href') === `/docs/components/${slug}`)!;
+      const strokes = Array.from(card.querySelectorAll<HTMLElement>('[style]')).map((el) => el.getAttribute('style') ?? '').filter((style) => /border: /.test(style));
+      expect(strokes.length, slug).toBeGreaterThan(0);
+      for (const style of strokes) {
+        expect(style, slug).toContain('2px solid var(--panux-accent-solid)');
+        expect(style, slug).not.toContain('dashed');
+      }
+    }
   });
 });

@@ -42,9 +42,13 @@ import type { CSSProperties } from 'react';
  * single link is the only focusable/announced target, per docs-page-pattern.md.
  */
 
+// A solid teal stroke over a translucent teal fill: the stroke alone carries
+// >= 3:1 against every category tint (checked in light, dark and contrast), so
+// outline-only previews (Aspect Ratio, Box, Container, Grid) never fade into
+// the tile.
 const swatchStyle: CSSProperties = {
-  background: 'var(--panux-accent-bg)',
-  border: '1px dashed var(--panux-accent-border)',
+  background: 'color-mix(in srgb, var(--panux-accent-solid) 28%, transparent)',
+  border: '2px solid var(--panux-accent-solid)',
   borderRadius: 'var(--panux-radius-sm)',
 };
 

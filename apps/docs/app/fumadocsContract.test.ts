@@ -228,3 +228,127 @@ describe('fumadocs-ui contract', () => {
     );
   });
 });
+
+describe('fumadocs palette bridge (app/fumadocs-theme.css)', () => {
+  type Theme = 'light' | 'dark' | 'contrast';
+  const themes: Theme[] = ['light', 'dark', 'contrast'];
+
+  const bridgeCss = readFileSync(resolve(process.cwd(), 'app/fumadocs-theme.css'), 'utf8').replace(/\r\n/g, '\n');
+  // The compiled token contract, one `--panux-*: #hex` map per theme.
+  const tokenCss = readFileSync(resolve(process.cwd(), '../../packages/tokens/dist/index.css'), 'utf8');
+  const tokens: Record<Theme, Record<string, string>> = { light: {}, dark: {}, contrast: {} };
+  for (const m of tokenCss.matchAll(
+    /\.panux-ui-theme(?:\[data-theme=(\w+)\]|:not\(\[data-theme\]\))[^{]*\{([^}]*)\}/g,
+  )) {
+    const theme = (m[1] ?? 'light') as Theme;
+    for (const d of m[2]!.matchAll(/--panux-([\w-]+):\s*(#[0-9a-fA-F]{6})/g)) {
+      tokens[theme][d[1]!] = d[2]!.toLowerCase();
+    }
+  }
+
+  // The `--color-fd-*` blocks, keyed by selector, as { name: { value, token } }.
+  type Decl = { value: string; token: string };
+  const blocks: Record<string, Record<string, Decl>> = {};
+  for (const m of bridgeCss.matchAll(
+    /\n(html\.light,\nhtml\.contrast|html\.contrast|html\.dark) \{([^}]*)\}/g,
+  )) {
+    const decls: Record<string, Decl> = {};
+    for (const d of m[2]!.matchAll(/--color-fd-([\w-]+):\s*(#[0-9a-fA-F]{6});\s*\/\*\s*--panux-([\w-]+)/g)) {
+      decls[d[1]!] = { value: d[2]!.toLowerCase(), token: d[3]! };
+    }
+    blocks[m[1]!] = decls;
+  }
+  const shared = blocks['html.light,\nhtml.contrast']!;
+  const effective: Record<Theme, Record<string, Decl>> = {
+    light: shared,
+    dark: blocks['html.dark']!,
+    contrast: { ...shared, ...blocks['html.contrast'] },
+  };
+
+  const channel = (hex: string, i: number) => {
+    const v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = (hex: string) => 0.2126 * channel(hex, 0) + 0.7152 * channel(hex, 1) + 0.0722 * channel(hex, 2);
+  const ratio = (a: string, b: string) => {
+    const [x, y] = [luminance(a), luminance(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  /** `fg` painted at `alpha` over `bg`, as an opaque hex. */
+  const blend = (fg: string, bg: string, alpha: number) =>
+    '#' +
+    [0, 1, 2]
+      .map((i) =>
+        Math.round(
+          parseInt(fg.slice(1 + i * 2, 3 + i * 2), 16) * alpha + parseInt(bg.slice(1 + i * 2, 3 + i * 2), 16) * (1 - alpha),
+        )
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('');
+
+  it('maps every --color-fd-* variable on html.light, html.dark and html.contrast', () => {
+    const required = [
+      'background', 'foreground', 'muted', 'muted-foreground', 'card', 'card-foreground', 'popover',
+      'popover-foreground', 'border', 'primary', 'primary-foreground', 'secondary', 'secondary-foreground',
+      'accent', 'accent-foreground', 'ring', 'error', 'success', 'warning', 'info', 'idea',
+    ];
+    for (const theme of themes) {
+      for (const name of required) expect(effective[theme][name], `${theme}: --color-fd-${name}`).toBeDefined();
+    }
+  });
+
+  it('every --color-fd-* value mirrors the Panux token it names, in all three themes', () => {
+    for (const theme of themes) {
+      for (const [name, decl] of Object.entries(effective[theme])) {
+        expect(tokens[theme][decl.token], `${theme}: token --panux-${decl.token} exists`).toBeDefined();
+        expect(decl.value, `${theme}: --color-fd-${name} vs --panux-${decl.token}`).toBe(tokens[theme][decl.token]);
+      }
+    }
+  });
+
+  it('keeps teal as the only interactive accent and never maps pink', () => {
+    for (const theme of themes) {
+      expect(effective[theme].primary!.token).toBe('accent-text');
+      expect(effective[theme].ring!.token).toBe('focusring');
+      for (const decl of Object.values(effective[theme])) expect(decl.token).not.toMatch(/pink|magenta/);
+    }
+  });
+
+  it('every documented chrome pairing meets its WCAG threshold in all three themes', () => {
+    for (const theme of themes) {
+      const c = (name: string) => effective[theme][name]!.value;
+      const check = (fg: string, bg: string, min = 4.5) =>
+        expect(ratio(c(fg), c(bg)), `${theme}: ${fg} on ${bg}`).toBeGreaterThanOrEqual(min);
+      for (const surface of ['background', 'muted', 'card', 'popover', 'accent']) {
+        check('foreground', surface);
+        check('muted-foreground', surface);
+        check('primary', surface);
+        check('ring', surface, 3);
+      }
+      check('card-foreground', 'card');
+      check('popover-foreground', 'popover');
+      check('secondary-foreground', 'secondary');
+      check('accent-foreground', 'accent');
+      check('primary-foreground', 'primary');
+      for (const status of ['error', 'success', 'warning', 'info', 'idea']) {
+        check(status, 'background');
+        check(status, 'card');
+      }
+      // Alpha pairings, composited the way Fumadocs paints them.
+      expect(
+        ratio(c('muted-foreground'), blend(c('secondary'), c('background'), 0.5)),
+        `${theme}: muted-foreground on secondary/50`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        ratio(c('primary'), blend(c('primary'), c('background'), 0.1)),
+        `${theme}: primary on primary/10`,
+      ).toBeGreaterThanOrEqual(4.5);
+      // The active sidebar item: text-fd-primary on bg-fd-primary/10 over the sidebar's card surface.
+      expect(
+        ratio(c('primary'), blend(c('primary'), c('card'), 0.1)),
+        `${theme}: primary on primary/10 over card (active nav)`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

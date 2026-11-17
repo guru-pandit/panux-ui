@@ -52,11 +52,6 @@ export function ComponentsIndex() {
 
   return (
     <div className={styles.root}>
-      <p className={styles.lead}>
-        {countLabel(componentRegistry.length)} in {categories.length} categories. Every preview is
-        the real component.
-      </p>
-
       <div className={styles.searchWrap}>
         <label htmlFor={searchId} className={styles.srOnly}>
           Search components
