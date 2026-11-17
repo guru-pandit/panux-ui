@@ -33,7 +33,6 @@ export function SaveButton({ save }: { save: () => Promise<void> }) {
   );
 }`;
 
-const GRID_COLUMNS = Array.from({ length: 12 }, (_, index) => index);
 
 function CodeBlock({ label, code, html }: { label: string; code: string; html: string }) {
   return (
@@ -101,12 +100,6 @@ export default async function HomePage() {
     <div className={styles.page}>
       <SiteHeader />
       <main className={styles.main}>
-        <div className={styles.gridlines} aria-hidden="true">
-          {GRID_COLUMNS.map((column) => (
-            <span key={column} />
-          ))}
-        </div>
-
         <div className={styles.wrap}>
           <section className={styles.hero} aria-labelledby="hero-title">
             <div className={styles.heroCopy}>
