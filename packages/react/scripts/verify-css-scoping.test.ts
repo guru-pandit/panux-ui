@@ -82,6 +82,8 @@ const componentDirs = readdirSync(srcDir, { withFileTypes: true })
 const COMPOSES: Record<string, string[]> = {
   Highlight: ['Mark'],
   IconButton: ['Button'],
+  // CloseButton imports IconButton directly; Button reaches it through IconButton.
+  CloseButton: ['IconButton'],
 };
 
 for (const [composer, composed] of Object.entries(COMPOSES)) {
@@ -2173,6 +2175,84 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     expect([...bodies][0]).toBe(
       '{--panux-button-bg: var(--panux-danger-solid); --panux-button-bg-hover: var(--panux-danger-solid); --panux-button-fg: var(--panux-fg-ondanger); --panux-button-border-color: transparent;}',
     );
+  });
+
+  // =========================================================================
+  // CloseButton (Buttons, B1) — real-build guards against the
+  // compiled `close-button.css` / `close-button.js`. CloseButton composes
+  // IconButton, which composes Button (COMPOSES above lists only the direct
+  // import; the rules it re-emits are IconButton's and Button's), so
+  // close-button.css holds those rule sets first and CloseButton's own rule
+  // last; the guards read CloseButton's own chunk (after its vanilla-extract
+  // chunk comment). Each was mutation-tested when written.
+  // =========================================================================
+
+  /** CloseButton's own compiled chunk of close-button.css (comments removed). */
+  function closeButtonOwnCss(): string {
+    const raw = readFileSync(join(outDir, 'close-button.css'), 'utf-8');
+    const marker = raw.indexOf('CloseButton.css.ts.vanilla.css');
+    if (marker < 0) throw new Error('close-button.css has no CloseButton.css.ts chunk');
+    return raw
+      .slice(marker)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .trim();
+  }
+
+  it("CloseButton's built CSS sizes only its own X glyph, at seven eighths of Button's icon size, on both axes (C-G1)", () => {
+    const rules = Array.from(
+      closeButtonOwnCss().matchAll(/(?:^|\n)([^{}\n]+)\{([^}]*)\}/g),
+      (m) => ({
+        selector: (m[1] ?? '').trim(),
+        body: (m[2] ?? '').replace(/\s+/g, ' ').trim(),
+      }),
+    );
+    expect(rules).toHaveLength(1);
+    expect(rules[0]?.selector).toMatch(
+      /^\.panux-close-button-[a-z0-9]+ svg\[data-panux-close-glyph\]$/,
+    );
+    expect(rules[0]?.body).toBe(
+      'inline-size: calc(var(--panux-button-icon-size) * 0.875); block-size: calc(var(--panux-button-icon-size) * 0.875);',
+    );
+  });
+
+  it("CloseButton's built CSS declares no custom property of its own and reads only Button's icon size (C-G2)", () => {
+    const css = closeButtonOwnCss();
+    expect(Array.from(css.matchAll(/(?:^|[\s{;])(--[a-zA-Z0-9-]+)\s*:/gm))).toEqual([]);
+    expect(css).not.toContain('--panux-close-button');
+    expect(Array.from(css.matchAll(/var\((--[\w-]+)\)/g), (m) => m[1])).toEqual([
+      '--panux-button-icon-size',
+      '--panux-button-icon-size',
+    ]);
+  });
+
+  it("CloseButton's built CSS uses logical properties only: no physical edge, size or alignment property or value (C-G3)", () => {
+    const css = closeButtonOwnCss();
+    const properties = Array.from(css.matchAll(/(?:^|[\s{;])([a-z-]+)\s*:/gm)).map(
+      (m) => m[1] ?? '',
+    );
+    expect(properties.length).toBeGreaterThanOrEqual(2);
+    const physical = properties.filter(
+      (name) =>
+        !name.startsWith('--') &&
+        (/(?:^|-)(?:left|right|top|bottom)(?:-|$)/.test(name) ||
+          /^(?:min-|max-)?(?:width|height)$/.test(name) ||
+          /^(?:margin|padding)-(?:left|right|top|bottom)$/.test(name)),
+    );
+    expect(physical).toEqual([]);
+    expect(css).not.toMatch(/:\s*(left|right)\s*;/);
+  });
+
+  it("CloseButton's glyph rule is anchored on the recipe debug-id class (panux-close-button-<hash>), which the built module emits, and no emitted class is named undefined (C-G4)", () => {
+    const match = /\.(panux-close-button-[a-z0-9]+) svg\[data-panux-close-glyph\]/.exec(
+      closeButtonOwnCss(),
+    );
+    expect(match?.[1], 'the glyph rule is anchored on the debug-id class').toBeTruthy();
+    expect(readFileSync(join(outDir, 'close-button.js'), 'utf-8')).toContain(
+      match?.[1] ?? 'missing',
+    );
+    for (const name of ['close-button.css', 'index.css']) {
+      expect(readFileSync(join(outDir, name), 'utf-8'), name).not.toMatch(/\.[\w-]*undefined/);
+    }
   });
 
   // =========================================================================

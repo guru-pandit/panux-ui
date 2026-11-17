@@ -28,6 +28,7 @@ export {
 } from './Blockquote/Blockquote';
 export { Box, type BoxProps } from './Box/Box';
 export { Button, type ButtonProps } from './Button/Button';
+export { CloseButton, type CloseButtonProps } from './CloseButton/CloseButton';
 export { Stack, type StackProps } from './Stack/Stack';
 export { Container, type ContainerProps } from './Container/Container';
 export { Center, type CenterProps } from './Center/Center';

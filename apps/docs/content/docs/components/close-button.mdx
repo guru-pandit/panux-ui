@@ -1,0 +1,272 @@
+---
+title: Close Button
+description: A dismiss button that draws an X, with a required accessible label and ghost, neutral defaults, for dialogs, toasts, tags and panels.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/CloseButton/CloseButton.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/CloseButton/CloseButton.css.ts
+---
+
+```tsx
+import { CloseButton } from '@panux-ui/react';
+```
+
+```tsx
+<CloseButton label="Close" />
+```
+
+## Usage
+
+`CloseButton` is the dismiss control: an [`IconButton`](/docs/components/icon-button) that draws an X. It renders a real `IconButton`, which renders a real `Button`, so it takes every `IconButton` prop: the `variant`, `size`, `colorScheme` and `radius` axes, `asChild`, the action lifecycle (`onAction`, `state`, `onStateChange`, `resetAfter`) and every DOM prop. Like `Button` it renders on the server when you pass neither `onAction` nor `state`.
+
+Two things differ from `IconButton`. The X is built in and replaceable (see [Custom Glyph](#custom-glyph)), and `variant` and `colorScheme` default to `ghost` and `neutral`, so a close button stays quiet next to the content it dismisses.
+
+The `label` prop is required in the type and has no default. It becomes the button's `aria-label`, which is its only accessible name. The library holds no message table and ships no English string for it: write the name yourself (`Close`, `Dismiss notification`) and translate it. An empty or whitespace-only label logs `IconButton`'s development warning once ('an empty label logs the IconButton development warning once'). There is no `as` prop and no `aria-label` prop. An `aria-labelledby` on the same element is still allowed and wins over `label` by the normal accessible-name rules ('an aria-labelledby on the element takes precedence over the label as the accessible name').
+
+<CloseButtonUsageExample />
+
+`type` is `"button"` (from `Button`), so a close button inside a form never submits it.
+
+Close Button is meant for the dismiss control of a Dialog, a Toast or a Tag, and those components are not built yet, so no page links to a finished one. Today the demos on this page use it on a plain panel and in a list of removable filters. When those components arrive they will hold a close button; it is not wired to anything: it calls whatever `onClick` or `onAction` you give it, and nothing else.
+
+## Examples
+
+### Sizes
+
+Use the `size` prop to change the size of the square. It is `Button`'s `size`: `sm`, `md` (default) or `lg`. The X is drawn at seven eighths of the icon size, so it scales with the button.
+
+<CloseButtonSizesExample />
+
+### Variants
+
+Use the `variant` prop to change the visual weight: `solid`, `subtle`, `outline` or `ghost`. Unlike `Button` and `IconButton`, the default is `ghost`.
+
+<CloseButtonVariantsExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the semantic color: `accent`, `neutral`, `danger`, `success` or `warning`. Unlike `Button` and `IconButton`, the default is `neutral`. The grid below renders every `variant` against every `colorScheme`; every value you pass overrides the default ('every passed variant and colorScheme overrides the defaults').
+
+<CloseButtonColorsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius: `none`, `sm`, `md` (default), `lg` or `full`.
+
+<CloseButtonRadiusExample />
+
+### Disabled
+
+Use the `disabled` prop to disable the button. It behaves as on `Button`: a native disabled button with `data-disabled` that ignores clicks ('is disabled with data-disabled and ignores clicks'), and in the contrast theme the same dashed border as a disabled `Button`. See [Button's Disabled section](/docs/components/button#disabled) for the disabled-link caveat, which applies to an `asChild` close button.
+
+<CloseButtonDisabledExample />
+
+### Custom Glyph
+
+Pass `children` to replace the built-in X with another icon. Empty children give the X: `undefined`, `null`, `true`, `false`, an empty string, an empty fragment or an array of only those. Anything else replaces it, including the number `0` and a whitespace-only string (`' '`). A custom icon should be an `<svg>` with `aria-hidden="true"` and `focusable="false"`, like any `IconButton` child, so the name stays `label`. The recipe sizes any descendant `<svg>` to `--panux-button-icon-size`, and a custom icon is not shrunk: the seven-eighths rule applies only to the built-in X, which the recipe finds by its own `data-panux-close-glyph` attribute ('a custom child replaces the X').
+
+With `asChild`, the X is never injected: the single child element is the button, so it must contain its own icon. `asChild` with no children renders nothing, and `asChild` with a child that is not an element (text, for instance) draws nothing and logs one development warning from `Slot`.
+
+<CloseButtonCustomGlyphExample />
+
+### Lifecycle
+
+Use the `state` prop to set the displayed lifecycle state: `idle`, `pending`, `success` or `error`. The status layers show only their glyph (a ring, a check and, for `error`, an exclamation mark, with the danger tint of `IconButton`: shape and color, never color alone); the `pendingLabel`, `successLabel` and `errorLabel` props are not rendered (no text node exists in the layers) but are announced politely when the state changes. The built-in X is not part of the name, and the labels never join it ('renders no status label text in the %s state, keeps the name, and the X is aria-hidden'). The buttons below are forced into each state through the controlled `state` prop and pass the status labels, which are not rendered (a forced state never announces on mount; the [Async Action](#async-action) demo shows the announcements). See [Icon Button's Lifecycle section](/docs/components/icon-button#lifecycle) for the full description.
+
+<CloseButtonLifecycleExample />
+
+### Async Action
+
+Use the `onAction` prop to run a handler on click, as on `Button`: a promise makes the button `pending` and then `success` or `error` ([Button's Async Action section](/docs/components/button#async-action) has the full rules). This suits a dismissal that has to be saved first. The line under the buttons (`AnnouncerReadout` in the Code tab) reads the real `[data-panux-announcer]` region (docs scaffolding, not part of `CloseButton`: leave it out of your own code).
+
+<CloseButtonAsyncActionExample />
+
+### Dismissible Panel
+
+The usual job: a panel with a close button in its corner that hides it. `CloseButton` does not hide anything itself; the page owns the state. It also does not move focus. When the panel disappears, the focused element disappears with it and focus falls back to the page, which is the consumer's job to fix: here the page moves focus to the button that brings the notice back, and back to the close button when the notice is shown again.
+
+<CloseButtonDismissiblePanelExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `CloseButton`. It scales every `--panux-control-height-*` token inside the provider, and the box is square at that height. Both axes are floored at `--panux-target-min`, which is `max(24px, 1.5rem)` and becomes `max(44px, 2.75rem)` under a coarse pointer (`@media (pointer: coarse)`), so on a touch device the controls grow visibly to at least 44px on both axes. The readout is each button's measured width and height. Each pane is a real nested `ThemeProvider` that follows the theme of this site. In the Code tab, `BoxReadout` (the measurement) and `useSiteMode` (the site's current theme, passed to each pane) are docs scaffolding: the buttons themselves are plain `CloseButton`s.
+
+<CloseButtonDensityExample />
+
+### Ref
+
+`CloseButton` forwards its ref to the underlying DOM node: an `HTMLButtonElement`, or the child element with `asChild`.
+
+```tsx
+const ref = useRef<HTMLButtonElement>(null);
+<CloseButton ref={ref} label="Close" />;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipes' shape and how you'd extend them once ejection ships; there's no working `npx panux add close-button` command today.
+
+```bash
+npx panux add close-button
+```
+
+`CloseButton.css.ts` has no variant axes and declares no variables. Its one rule sizes the built-in X: `Button` already sizes every descendant `<svg>` to `--panux-button-icon-size`, and this rule draws the X, found by its own `data-panux-close-glyph` attribute, at seven eighths of that, because two crossed strokes look heavier than a solid icon at the same size. A custom child is never touched. The `ghost` and `neutral` defaults are prop defaults in `CloseButton.tsx`, not recipe `defaultVariants`: `CloseButton` passes them down to `IconButton`, and the recorded exception to "defaults live in the recipe" is this component (`api-conventions.md`, Buttons Family Decisions). The whole recipe is:
+
+```ts
+// CloseButton.css.ts
+import { globalStyle } from '@vanilla-extract/css';
+import { recipe } from '@vanilla-extract/recipes';
+import { buttonVars } from '../Button/Button.css';
+
+export const closeButtonRecipe = recipe({ base: {} }, 'close-button');
+
+globalStyle(`${closeButtonRecipe.classNames.base} svg[data-panux-close-glyph]`, {
+  inlineSize: `calc(${buttonVars.iconSize} * 0.875)`,
+  blockSize: `calc(${buttonVars.iconSize} * 0.875)`,
+});
+```
+
+The variant, size and radius axes and the colors all belong to `Button`'s recipe, so the first three changes below are edits there, and the fourth is the one in `CloseButton.tsx`.
+
+### Adding a new variant
+
+A new `variant` is a new step on `Button`'s `variant` axis, plus its colors: see [Button's Customization](/docs/components/button#adding-a-new-variant). `CloseButtonProps` takes its `variant` type from `ButtonProps`, so it accepts the new value with no edit:
+
+```tsx
+{/* Illustrative: `dashed` is not a shipped variant today. */}
+<CloseButton variant="dashed" label="Close" />
+```
+
+### Adding a new size
+
+A new size is a new step on `Button`'s `size` axis ([Button's Customization](/docs/components/button#adding-a-new-size)). The square and the X follow the new height and icon size with no change:
+
+```tsx
+{/* Illustrative: `xl` is not a shipped size today. */}
+<CloseButton size="xl" label="Close" />
+```
+
+### Changing the default size
+
+The default size is `Button`'s `defaultVariants.size` in `Button.css.ts`, and `CloseButton.tsx` sets no size default ('defaults to variant ghost and colorScheme neutral, with Button defaults for size and radius'). Changing it changes every bare `CloseButton`:
+
+```ts
+// Button.css.ts
+defaultVariants: {
+  variant: 'solid',
+  size: 'sm', // was 'md'
+  colorScheme: 'accent',
+  radius: 'md',
+},
+```
+
+### Changing the default variant
+
+This is the one default that lives in a `.tsx` file. `CloseButton.tsx` destructures `variant = 'ghost'` and `colorScheme = 'neutral'`, and passes both to `IconButton`. To make every bare close button `subtle`, change the destructured default (the `@default` tag in its JSDoc, which the props table prints, must change with it; the props-table generator stops with an error if they disagree):
+
+```tsx
+// CloseButton.tsx
+export type CloseButtonProps = Omit<IconButtonProps, 'children' | 'variant' | 'colorScheme'> & {
+  /**
+   * @default 'subtle'
+   */
+  variant?: ButtonProps['variant'];
+  // ...
+};
+
+export const CloseButton = forwardRef<HTMLButtonElement, CloseButtonProps>(function CloseButton(
+  { variant = 'subtle', colorScheme = 'neutral', className, children, asChild, ...rest },
+  ref,
+) {
+  // ...
+});
+```
+
+```tsx
+<CloseButton label="Close" /> {/* now renders as a subtle button */}
+```
+
+## Props
+
+<PropsTable component="CloseButton" />
+
+`CloseButton` takes every `IconButton` prop (so every `Button` prop except `aria-label`) and the required `label`, plus optional `children` for a custom glyph. `variant` and `colorScheme` are redeclared with their own `@default` tags (`ghost` and `neutral`), where `Button` and `IconButton` default to `solid` and `accent`. `size` and `radius` keep `Button`'s defaults, set in `Button.css.ts`'s `defaultVariants`. `resetAfter` defaults to `2000`. There is no `as`, `loading`, `startIcon` or `endIcon` prop.
+
+## Data Attributes
+
+`CloseButton` has no data attributes of its own. It renders `IconButton`, which renders `Button`, so it emits `Button`'s two, which the spec generator lists for it through `@composes icon-button`. The built-in X carries one more attribute, `data-panux-close-glyph`, on the `<svg>`: it is an internal hook for the recipe (the `data-panux-*` namespace is reserved), not a styling hook for consumers.
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-state` | `idle`, `pending`, `success`, `error` | Always. It is `idle` when the button is uncontrolled (on the server and on the first render), otherwise the `state` prop. |
+| `data-disabled` | `""` | `disabled` is set, on a native button and on an `asChild` link alike. |
+
+See [Button's Data Attributes](/docs/components/button#data-attributes) for the full rules.
+
+## CSS Variables
+
+`CloseButton` declares no component-tier variables. It reads `Button`'s `--panux-button-*` variables, which you set per instance (see [Styling](#styling)); the full table with defaults is [Button's CSS Variables](/docs/components/button#css-variables). The two this component adds a rule for:
+
+| Token | How `CloseButton` uses it |
+|---|---|
+| `--panux-button-height` | Both the block size and the inline size of the square (from `IconButton`). |
+| `--panux-button-icon-size` | The built-in X is drawn at 0.875 times this size. A custom child is drawn at this size. |
+
+## Keyboard Interactions
+
+`CloseButton` renders a native `<button>` (or the `asChild` element), so keyboard behavior is the browser's and is inherited from `Button` through `@composes icon-button`.
+
+| Key | Behavior |
+|---|---|
+| `Enter` | Activates the button, running `onClick` and then `onAction`. |
+| `Space` | Activates the button on key release, running `onClick` and then `onAction`. |
+
+This table matches `CloseButton.test.tsx`'s 'activates with Enter and Space'. `Tab` and `Shift+Tab` move focus to and from a button as for any native control. A disabled native button is not focusable. `CloseButton` does not handle `Escape`: closing a dialog or a toast on `Escape` is the job of that component, not of its close button.
+
+## Accessibility
+
+- **Role and name.** A native `<button>` has the `button` role. Its name is `label`, set as `aria-label` ('has the label as its accessible name, and the glyph adds nothing to it'). The built-in X is `aria-hidden` and not focusable. An `aria-labelledby` on the element wins over it.
+- **The label is required, with no default.** Nothing checks that the text describes the action, and the library cannot translate it: pass a translated string. Name what is being dismissed when more than one close button can be on screen (`Dismiss release notice`, not `Close` repeated), since a screen-reader user hears only the name.
+- **Focus after dismissal is yours.** `CloseButton` does not move focus, restore it, or hide anything. When the dismissed content (and the button with it) is removed, move focus to a sensible element, as the Dismissible Panel and the removable-filters demos do. A dialog normally restores focus to its trigger; a plain panel does not.
+- **Status text is announced, not shown.** As for `IconButton`: the `pendingLabel`, `successLabel` and `errorLabel` text is announced politely through `announce()` and is not rendered. The name does not change across states. The `error` state draws an exclamation mark and the danger tint (shape and color, as for `IconButton`).
+- **Target size (WCAG 2.5.8).** Both axes have a floor of `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer. The X is drawn smaller than the box, so the hit area is larger than the glyph.
+- **Forced colors, reduced motion and focus ring.** These are `Button`'s: the border is `ButtonText` in forced-colors mode (and the X, drawn in `currentColor`, follows the text color), the pending ring stops spinning under `prefers-reduced-motion: reduce`, and `:focus-visible` shows the shared focus ring.
+- **Screen-reader behavior is unverified.** The tests check the attributes, the focus behavior and the announcer text with axe-core and jsdom. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader.
+
+## Composition
+
+A list of removable filters. Each row holds a name and a small `CloseButton` whose `label` names the filter it removes (`Remove filter Design`), so the names are distinct for a screen-reader user. Removing a filter is local state, and the page moves focus: to the button that takes the removed row's place (the previous row's when the last row goes), and to the list itself when no row is left. The last button restores the list and moves focus to the first row, because it disables itself once every filter is back. A built Tag component will cover this pattern later; today this is a plain list.
+
+<CloseButtonCompositionExample />
+
+## Styling
+
+- **`className`**: every component spreads `className` after its own resolved recipe classes, so yours is applied with them. Use it for a property the recipes never set (here a `scale` and a `transition` on the X):
+
+<CloseButtonClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`IconButtonDemos.module.css`) via `className={styles.grow}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.grow svg {
+  transition: scale 160ms ease;
+}
+
+.grow:hover svg {
+  scale: 1.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grow svg {
+    transition: none;
+  }
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance, you'll eject the recipes with `npx panux add close-button` and edit them directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any `--panux-button-*` token (see [CSS Variables](#css-variables)) with an inline `style` on one instance. If you change `--panux-button-bg`, set `--panux-button-fg` to a color that keeps the X readable on it:
+
+<CloseButtonStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/CloseButton)

@@ -8,6 +8,7 @@ import {
   Box,
   Button,
   Center,
+  CloseButton,
   Code,
   Container,
   Em,
@@ -412,6 +413,60 @@ function IconButtonThumbnail() {
   );
 }
 
+// The built-in X, drawn once for every close button in the thumbnail below.
+const closeGlyph = (
+  <svg
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.75}
+    strokeLinecap="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path d="M4.25 4.25 11.75 11.75M11.75 4.25 4.25 11.75" />
+  </svg>
+);
+
+function CloseButtonThumbnail() {
+  // A dismissible notice, the way a close button is used. The card is one
+  // anchor, so each close button is `asChild` on a <span>: the real recipe and
+  // the real ghost and neutral prop defaults. An asChild child replaces the
+  // built-in X (under asChild the X is never injected), so the X is drawn here.
+  // The whole preview is aria-hidden: the labels sit on generic spans, which
+  // must never reach the accessibility tree; the card's one anchor names it.
+  return (
+    <div aria-hidden="true" style={{ ...wrapperStyle, flexDirection: 'column', gap: 8 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '6px 6px 6px 12px',
+          border: '1px solid var(--panux-border-default)',
+          borderRadius: 'var(--panux-radius-md)',
+          background: 'var(--panux-bg-canvas)',
+          color: 'var(--panux-fg-default)',
+          fontSize: 13,
+        }}
+      >
+        <span>Saved</span>
+        <CloseButton asChild label="Close" size="sm">
+          <span>{closeGlyph}</span>
+        </CloseButton>
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <CloseButton asChild label="Close" variant="subtle">
+          <span>{closeGlyph}</span>
+        </CloseButton>
+        <CloseButton asChild label="Close" variant="outline" radius="full">
+          <span>{closeGlyph}</span>
+        </CloseButton>
+      </div>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -435,6 +490,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   prose: ProseThumbnail,
   text: TextThumbnail,
   button: ButtonThumbnail,
+  'close-button': CloseButtonThumbnail,
   'icon-button': IconButtonThumbnail,
   announce: AnnounceThumbnail,
 };

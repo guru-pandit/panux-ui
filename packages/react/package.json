@@ -50,6 +50,11 @@
       "import": "./dist/center.js",
       "require": "./dist/center.cjs"
     },
+    "./close-button": {
+      "types": "./dist/close-button.d.ts",
+      "import": "./dist/close-button.js",
+      "require": "./dist/close-button.cjs"
+    },
     "./code": {
       "types": "./dist/code.d.ts",
       "import": "./dist/code.js",

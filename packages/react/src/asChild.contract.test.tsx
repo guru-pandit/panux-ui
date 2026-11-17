@@ -10,6 +10,7 @@ import { BlockquoteCaption, BlockquoteContent, BlockquoteRoot } from './Blockquo
 import { Box } from './Box/Box';
 import { Button } from './Button/Button';
 import { Center } from './Center/Center';
+import { CloseButton } from './CloseButton/CloseButton';
 import { Code } from './Code/Code';
 import { Container } from './Container/Container';
 import { Em } from './Em/Em';
@@ -83,6 +84,11 @@ const table: Record<string, Row> = {
   // `aria-label={undefined}` must still not erase it.
   IconButton: {
     C: IconButton as unknown as AnyComponent,
+    props: { label: 'x' },
+    ariaLabel: 'x',
+  },
+  CloseButton: {
+    C: CloseButton as unknown as AnyComponent,
     props: { label: 'x' },
     ariaLabel: 'x',
   },

@@ -132,6 +132,12 @@
     "description": "A native button with variant, size, colorScheme, and radius axes and an async action lifecycle (idle, pending, success, error) with polite status announcements."
   },
   {
+    "slug": "close-button",
+    "name": "Close Button",
+    "category": "Buttons",
+    "description": "A dismiss button that draws an X, with a required accessible label and ghost, neutral defaults, for dialogs, toasts, tags and panels."
+  },
+  {
     "slug": "icon-button",
     "name": "Icon Button",
     "category": "Buttons",
