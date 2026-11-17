@@ -1,152 +1,279 @@
 /*
- * /docs/components index card grid — responsive 4/3/2/1 columns at
- * xl/lg/md/sm per .claude/context/docs-page-pattern.md §2. Breakpoints are
- * literal px (no breakpoint token scale in @panux-ui/tokens yet — same
- * documented gap as Container.css.ts's maxWidth steps; promote both
- * together if/when a breakpoint scale lands).
+ * /docs/components index, in the landing page's "Product stage" voice: a
+ * large soft search field, a sticky bar of category pills, and soft rounded
+ * stage tiles whose live preview sits on a category tint. Colours, radii and
+ * spacing come from --panux-* tokens, so it follows light, dark and contrast.
+ * Teal (--panux-accent-*) is the only interactive accent. Logical properties
+ * throughout, so it mirrors in RTL.
+ *
+ * Columns respond to the width of the content column (container query), not
+ * the viewport: the docs sidebar and TOC rail take a variable share of it.
  *
  * Focus ring: this file reads `--panux-focusring*` directly instead of
- * importing @panux-ui/react's internal `styles/focusRing.css.ts` — that
- * file is deliberately NOT exported from the package (see
- * .claude/context/coding-standards.md §File Structure), so apps/docs, like
- * any other consumer, can only reach the ring via its public CSS variables.
- * Do not "fix" this by exporting focusRing.css.ts from the package barrel.
+ * importing @panux-ui/react's internal `styles/focusRing.css.ts` (not
+ * exported from the package; see .claude/context/coding-standards.md section
+ * File Structure). Do not "fix" this by exporting it from the package barrel.
  */
+
+.root {
+  --soft-radius: calc(var(--panux-radius-lg) * 2.5);
+
+  container-type: inline-size;
+  /* No panel of its own: the page surface behind this element is Fumadocs'
+     (the theme sync aligns MODE, not palette), so a canvas fill here would
+     show as a visible slab. Text pairings are re-checked by axe on the page. */
+  color: var(--panux-fg-default);
+  font-family: var(--panux-font-family-ui);
+}
+
+.lead {
+  margin: 0 0 var(--panux-space-6);
+  max-inline-size: 40rem;
+  color: var(--panux-fg-muted);
+  font-size: var(--panux-font-size-lg);
+  line-height: 1.5;
+}
+
+.searchWrap {
+  margin-block-end: var(--panux-space-6);
+}
+
+.searchInput {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  padding: var(--panux-space-3) var(--panux-space-6);
+  border: 1px solid var(--panux-border-subtle);
+  border-radius: var(--panux-radius-full);
+  background: var(--panux-bg-overlay);
+  box-shadow: var(--panux-shadow-sm);
+  color: var(--panux-fg-default);
+  font: inherit;
+  font-size: var(--panux-font-size-md);
+}
+
+.searchInput::placeholder {
+  color: var(--panux-fg-muted);
+}
+
+.searchInput:focus-visible,
+.pill:focus-visible,
+.card:focus-visible {
+  outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  outline-offset: var(--panux-focusring-offset);
+}
+
+/* ----- Category pills ----- */
+
+.pillBar {
+  position: sticky;
+  inset-block-start: var(--fd-nav-height, 0px);
+  z-index: 5;
+  margin-block-end: var(--panux-space-4);
+  padding-block: var(--panux-space-3);
+  /* Opaque so cards scroll beneath it; matches the Fumadocs page surface. */
+  background: var(--color-fd-background, var(--panux-bg-canvas));
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--panux-space-2);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--panux-space-2);
+  min-block-size: var(--panux-target-min);
+  padding-inline: var(--panux-space-4);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-full);
+  background: var(--panux-bg-canvas);
+  color: var(--panux-fg-default);
+  font: inherit;
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
+  cursor: pointer;
+}
+
+.pill:hover {
+  background: var(--panux-bg-subtle);
+}
+
+.pill[aria-pressed='true'] {
+  background: var(--panux-fg-default);
+  border-color: var(--panux-fg-default);
+  color: var(--panux-bg-canvas);
+}
+
+.pillCount {
+  opacity: 0.8;
+}
+
+.status {
+  margin: 0;
+  color: var(--panux-fg-muted);
+  font-size: var(--panux-font-size-sm);
+}
+
+/* ----- Sections and tiles ----- */
+
+.section {
+  margin-block-start: var(--panux-space-12);
+}
+
+.sectionTitle {
+  margin: 0 0 var(--panux-space-6);
+  font-size: var(--panux-font-size-3xl);
+  font-weight: var(--panux-font-weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--panux-fg-default);
+}
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: var(--panux-space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--panux-space-6);
 }
 
-@media (min-width: 640px) {
+@container (min-width: 34rem) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1024px) {
+@container (min-width: 44rem) {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1280px) {
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 .card {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--panux-border-default);
-  border-radius: var(--panux-radius-md);
-  overflow: hidden;
-  text-decoration: none;
+  gap: var(--panux-space-4);
+  min-inline-size: 0;
+  padding: var(--panux-space-3) var(--panux-space-3) var(--panux-space-5);
+  border: 1px solid var(--panux-border-subtle);
+  border-radius: var(--soft-radius);
+  background: var(--panux-bg-overlay);
   color: inherit;
-  background: var(--panux-bg-canvas);
-  transition: border-color var(--panux-duration-fast) var(--panux-easing-standard);
+  text-decoration: none;
+  box-shadow: var(--panux-shadow-sm);
+  transition:
+    transform var(--panux-duration-fast) var(--panux-easing-standard),
+    box-shadow var(--panux-duration-fast) var(--panux-easing-standard);
 }
 
-.card:hover {
-  border-color: var(--panux-accent-border);
-}
-
+.card:hover,
 .card:focus-visible {
-  outline: var(--panux-focusring-width) solid var(--panux-focusring);
-  outline-offset: var(--panux-focusring-offset);
+  transform: translateY(-4px);
+  box-shadow: var(--panux-shadow-lg);
 }
 
 .thumbnail {
+  display: grid;
+  place-items: center;
   aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: calc(var(--soft-radius) - var(--panux-space-3));
   background: var(--panux-bg-subtle);
-  border-bottom: 1px solid var(--panux-border-default);
+  pointer-events: none;
+}
+
+.tintAccent {
+  background: var(--panux-accent-bg);
+}
+.tintSuccess {
+  background: var(--panux-success-bg);
+}
+.tintWarning {
+  background: var(--panux-warning-bg);
+}
+.tintNeutral {
+  background: var(--panux-neutral-bg);
 }
 
 .body {
-  padding: var(--panux-space-4);
   display: flex;
   flex-direction: column;
   gap: var(--panux-space-1);
+  padding-inline: var(--panux-space-3);
 }
 
 .name {
   margin: 0;
-  font-size: var(--panux-font-size-md);
+  font-size: var(--panux-font-size-lg);
   font-weight: var(--panux-font-weight-semibold);
   color: var(--panux-fg-default);
+}
+
+.card:hover .name,
+.card:focus-visible .name {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .description {
   margin: 0;
   font-size: var(--panux-font-size-sm);
+  line-height: 1.5;
   color: var(--panux-fg-muted);
-}
-
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--panux-space-2);
-  align-items: center;
-  margin-bottom: var(--panux-space-6);
-}
-
-.searchInput {
-  flex: 1 1 240px;
-  padding: var(--panux-space-2) var(--panux-space-3);
-  border: 1px solid var(--panux-border-default);
-  border-radius: var(--panux-radius-sm);
-  background: var(--panux-bg-canvas);
-  color: var(--panux-fg-default);
-  font-size: var(--panux-font-size-sm);
-}
-
-.searchInput:focus-visible {
-  outline: var(--panux-focusring-width) solid var(--panux-focusring);
-  outline-offset: var(--panux-focusring-offset);
-}
-
-.categorySelect {
-  padding: var(--panux-space-2) var(--panux-space-3);
-  border: 1px solid var(--panux-border-default);
-  border-radius: var(--panux-radius-sm);
-  background: var(--panux-bg-canvas);
-  color: var(--panux-fg-default);
-  font-size: var(--panux-font-size-sm);
-}
-
-.categorySelect:focus-visible {
-  outline: var(--panux-focusring-width) solid var(--panux-focusring);
-  outline-offset: var(--panux-focusring-offset);
 }
 
 .empty {
+  margin: var(--panux-space-8) 0;
+  padding: var(--panux-space-8);
+  border-radius: var(--soft-radius);
+  background: var(--panux-bg-subtle);
   color: var(--panux-fg-muted);
-  font-size: var(--panux-font-size-sm);
-  padding: var(--panux-space-6) 0;
-  /* Explicit background, kept on purpose: the theme sync (DocsThemeBridge)
-     aligns the MODE of Fumadocs' chrome and Panux's tokens, not their
-     palettes — the page surface behind this element is still Fumadocs'
-     `bg-fd-background`, not `--panux-bg-canvas`. `--panux-fg-muted` is only
-     contrast-proven against the `--panux-bg-*` family (see
-     packages/tokens/src/primitives/colors.test.ts), so this element supplies
-     that exact background itself. Same reason as PageHeaderControls'
-     `.link` and ComponentDemos' ContainerSwatch/ContainerGuttersExample. */
-  background-color: var(--panux-bg-canvas);
+  font-size: var(--panux-font-size-md);
+  text-align: center;
+}
+
+/* ----- Contexts ----- */
+
+:global(.panux-ui-theme[data-theme='contrast']) .card,
+:global(.panux-ui-theme[data-theme='contrast']) .searchInput,
+:global(.panux-ui-theme[data-theme='contrast']) .pill {
+  border: 2px solid var(--panux-fg-default);
+}
+
+@media (forced-colors: active) {
+  .card,
+  .searchInput,
+  .pill {
+    border: 2px solid CanvasText;
+  }
+  .pill[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+  .card:hover,
+  .card:focus-visible {
+    transform: none;
+  }
 }
 
 /*
- * Standard visually-hidden pattern (WebAIM's, not the deprecated
- * `clip: rect(...)` shorthand alone) — content is announced by screen
- * readers but never visible or hit-testable. Used for the search/category
- * filter's `<label>`s, whose visible affordance is the input's placeholder,
- * not a rendered label.
+ * Standard visually-hidden pattern: announced by screen readers, never
+ * visible or hit-testable. Used for the search field's label, whose visible
+ * affordance is the placeholder.
  */
 .srOnly {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  inline-size: 1px;
+  block-size: 1px;
   padding: 0;
   margin: -1px;
   overflow: hidden;

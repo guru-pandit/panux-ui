@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { componentRegistry } from '../../lib/component-registry';
@@ -9,7 +9,9 @@ import { ComponentsIndex } from './ComponentsIndex';
  * new client-side surface with no coverage before this pass. Focused on:
  *   - default render matches the real registry (one card per entry)
  *   - search field has an accessible name and actually filters
- *   - category select has an accessible name and actually filters
+ *   - category pills form a named group, report aria-pressed and filter
+ *   - sections group the cards by category, in registry order, with counts
+ *   - results count is announced politely (role="status")
  *   - "no results" state is announced as text, not just an empty grid
  *   - exactly one focusable element (the card's own link) per card — the
  *     thumbnail must not be independently tab-reachable
@@ -35,9 +37,38 @@ describe('ComponentsIndex', () => {
     expect(screen.getByRole('searchbox', { name: /search components/i })).toBeInTheDocument();
   });
 
-  it('exposes an accessible name for the category filter', () => {
+  it('exposes the category pills as a named group, with All pressed by default', () => {
     render(<ComponentsIndex />);
-    expect(screen.getByRole('combobox', { name: /filter by category/i })).toBeInTheDocument();
+    const group = screen.getByRole('group', { name: /filter by category/i });
+    const categories = Array.from(new Set(componentRegistry.map((entry) => entry.category)));
+    expect(within(group).getAllByRole('button')).toHaveLength(categories.length + 1);
+    expect(within(group).getByRole('button', { name: /^All/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('groups cards into one headed section per category, with the true count in the lead', () => {
+    render(<ComponentsIndex />);
+    const categories = Array.from(new Set(componentRegistry.map((entry) => entry.category)));
+    for (const cat of categories) {
+      const section = screen.getByRole('region', { name: cat });
+      const expected = componentRegistry.filter((entry) => entry.category === cat).length;
+      expect(within(section).getAllByRole('link')).toHaveLength(expected);
+      expect(within(section).getByRole('heading', { level: 2, name: cat })).toBeInTheDocument();
+    }
+    expect(
+      screen.getByText(new RegExp(`^${componentRegistry.length} components in ${categories.length}`)),
+    ).toBeInTheDocument();
+  });
+
+  it('announces the visible count politely and updates it as the search narrows', async () => {
+    const user = userEvent.setup();
+    render(<ComponentsIndex />);
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent(`Showing ${componentRegistry.length} components`);
+    await user.type(screen.getByRole('searchbox', { name: /search components/i }), 'polymorphic');
+    expect(status).toHaveTextContent('Showing 1 component');
   });
 
   it('filters the card grid as the user types in search', async () => {
@@ -78,9 +109,10 @@ describe('ComponentsIndex', () => {
   it('filters the card grid by category', async () => {
     const user = userEvent.setup();
     render(<ComponentsIndex />);
-    const select = screen.getByRole('combobox', { name: /filter by category/i });
 
-    await user.selectOptions(select, 'Typography');
+    const pill = screen.getByRole('button', { name: /^Typography/ });
+    await user.click(pill);
+    expect(pill).toHaveAttribute('aria-pressed', 'true');
 
     const links = screen.getAllByRole('link');
     const typographySlugs = componentRegistry
@@ -97,9 +129,8 @@ describe('ComponentsIndex', () => {
     const user = userEvent.setup();
     render(<ComponentsIndex />);
     const search = screen.getByRole('searchbox', { name: /search components/i });
-    const select = screen.getByRole('combobox', { name: /filter by category/i });
 
-    await user.selectOptions(select, 'Typography');
+    await user.click(screen.getByRole('button', { name: /^Typography/ }));
     await user.type(search, 'container'); // Layout-only term, wrong category
 
     expect(screen.queryAllByRole('link')).toHaveLength(0);

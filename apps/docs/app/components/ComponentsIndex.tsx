@@ -7,96 +7,133 @@ import { ComponentThumbnail } from './ComponentThumbnails';
 import styles from './ComponentsIndex.module.css';
 
 /**
- * The `/docs/components` index — a searchable, filterable card grid, one
- * card per `component-registry.ts` entry, sorted alphabetically across
- * categories (the sidebar does the category grouping; this index doesn't
- * re-group). See .claude/context/docs-page-pattern.md §2.
- *
- * A component in `packages/react/src/` with no entry here can't happen by
- * construction — `generate-docs-meta.mjs` fails the build if a component
- * directory has no registry entry, and this component reads that same
- * registry directly (see component-registry.ts's header comment for why the
- * registry itself stays plain-data/JSON-backed).
+ * The `/docs/components` index: a large search field, a sticky bar of
+ * category pills (with counts) and one section per category, each a grid of
+ * soft stage tiles. Every tile is one link to the component's page and holds
+ * a live miniature of the real component. Everything is read from
+ * `component-registry.ts`; nothing here is a hand-typed list. A component in
+ * `packages/react/src/` with no entry there can't happen by construction:
+ * `generate-docs-meta.mjs` fails the build if a component directory has no
+ * registry entry. See .claude/context/docs-page-pattern.md section 2.
  */
 
-// Derived once from the module-level `componentRegistry` constant — not
-// recomputed per render, so this belongs at module scope rather than behind
-// a `useMemo` with an empty dependency array (coding-standards.md §React
-// Idioms: `useMemo` is for measurably expensive work or a dependency-identity
-// contract, not a value that never changes across renders in the first place).
-const categories = Array.from(new Set(componentRegistry.map((entry) => entry.category))).sort();
+// Derived once from the module-level registry constant, in canonical order
+// (the registry is authored grouped by category, in sidebar order).
+const categories = Array.from(new Set(componentRegistry.map((entry) => entry.category)));
+
+const TINT_CLASSES = [
+  styles.tintAccent,
+  styles.tintSuccess,
+  styles.tintWarning,
+  styles.tintNeutral,
+];
+
+function countLabel(count: number): string {
+  return `${count} ${count === 1 ? 'component' : 'components'}`;
+}
 
 export function ComponentsIndex() {
   const searchId = useId();
-  const categoryId = useId();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string>('all');
 
-  const entries = useMemo(() => {
+  // Entries matching the search text, in registry (canonical) order.
+  const matches = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return componentRegistry
-      .filter((entry) => category === 'all' || entry.category === category)
-      .filter(
-        (entry) =>
-          normalizedQuery === '' ||
-          entry.name.toLowerCase().includes(normalizedQuery) ||
-          entry.description.toLowerCase().includes(normalizedQuery),
-      )
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [query, category]);
+    return componentRegistry.filter(
+      (entry) =>
+        normalizedQuery === '' ||
+        entry.name.toLowerCase().includes(normalizedQuery) ||
+        entry.description.toLowerCase().includes(normalizedQuery),
+    );
+  }, [query]);
+
+  const visible = matches.filter((entry) => category === 'all' || entry.category === category);
 
   return (
-    <div>
-      <div className={styles.controls}>
-        <div>
-          <label htmlFor={searchId} className={styles.srOnly}>
-            Search components
-          </label>
-          <input
-            id={searchId}
-            type="search"
-            placeholder="Search components…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className={styles.searchInput}
-          />
-        </div>
-        <div>
-          <label htmlFor={categoryId} className={styles.srOnly}>
-            Filter by category
-          </label>
-          <select
-            id={categoryId}
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-            className={styles.categorySelect}
+    <div className={styles.root}>
+      <p className={styles.lead}>
+        {countLabel(componentRegistry.length)} in {categories.length} categories. Every preview is
+        the real component.
+      </p>
+
+      <div className={styles.searchWrap}>
+        <label htmlFor={searchId} className={styles.srOnly}>
+          Search components
+        </label>
+        <input
+          id={searchId}
+          type="search"
+          placeholder="Search components…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className={styles.searchInput}
+        />
+      </div>
+
+      <div className={styles.pillBar}>
+        <div role="group" aria-label="Filter by category" className={styles.pills}>
+          <button
+            type="button"
+            aria-pressed={category === 'all'}
+            onClick={() => setCategory('all')}
+            className={styles.pill}
           >
-            <option value="all">All categories</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+            All <span className={styles.pillCount}>{matches.length}</span>
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              aria-pressed={category === cat}
+              onClick={() => setCategory(cat)}
+              className={styles.pill}
+            >
+              {cat}{' '}
+              <span className={styles.pillCount}>
+                {matches.filter((entry) => entry.category === cat).length}
+              </span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {entries.length === 0 ? (
+      <p role="status" className={styles.status}>
+        {visible.length === 0 ? '' : `Showing ${countLabel(visible.length)}`}
+      </p>
+
+      {visible.length === 0 ? (
         <p className={styles.empty}>No components match &quot;{query}&quot;.</p>
       ) : (
-        <div className={styles.grid}>
-          {entries.map((entry) => (
-            <Link key={entry.slug} href={`/docs/components/${entry.slug}`} className={styles.card}>
-              <div className={styles.thumbnail} aria-hidden="true">
-                <ComponentThumbnail slug={entry.slug} />
+        categories.map((cat) => {
+          const entries = visible.filter((entry) => entry.category === cat);
+          if (entries.length === 0) return null;
+          const tint = TINT_CLASSES[categories.indexOf(cat) % TINT_CLASSES.length];
+          return (
+            <section key={cat} aria-labelledby={`${searchId}-${cat}`} className={styles.section}>
+              <h2 id={`${searchId}-${cat}`} className={styles.sectionTitle}>
+                {cat}
+              </h2>
+              <div className={styles.grid}>
+                {entries.map((entry) => (
+                  <Link
+                    key={entry.slug}
+                    href={`/docs/components/${entry.slug}`}
+                    className={styles.card}
+                  >
+                    <div className={`${styles.thumbnail} ${tint}`} aria-hidden="true">
+                      <ComponentThumbnail slug={entry.slug} />
+                    </div>
+                    <div className={styles.body}>
+                      <p className={styles.name}>{entry.name}</p>
+                      <p className={styles.description}>{entry.description}</p>
+                    </div>
+                  </Link>
+                ))}
               </div>
-              <div className={styles.body}>
-                <p className={styles.name}>{entry.name}</p>
-                <p className={styles.description}>{entry.description}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
+            </section>
+          );
+        })
       )}
     </div>
   );

@@ -6,7 +6,7 @@ import { ComponentsIndex } from './ComponentsIndex';
 
 /**
  * Zero-axe-violations gate for the `/docs/components` index — a new
- * client-side interactive surface (search + category filter + card grid)
+ * client-side interactive surface (search + category pills + sectioned card grid)
  * that shipped with no a11y test in this pass. `docs-page-pattern.md` and
  * CLAUDE.md's Accessibility section hold the docs site to the same
  * zero-violation bar as the component library itself, across every
@@ -28,8 +28,10 @@ describe('ComponentsIndex a11y', () => {
   it('has zero axe violations with a category filter applied', async () => {
     const user = userEvent.setup();
     const { container } = render(<ComponentsIndex />);
-    const select = container.querySelector('select')!;
-    await user.selectOptions(select, 'Typography');
+    const pill = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.startsWith('Typography'),
+    )!;
+    await user.click(pill);
     expect(await axe(container)).toHaveNoViolations();
   });
 });
