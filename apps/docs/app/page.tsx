@@ -1,26 +1,234 @@
-import { Container, Heading, Stack, Text } from '@panux-ui/react';
-import Image from 'next/image';
+import { Button, Heading } from '@panux-ui/react';
 import Link from 'next/link';
-import logoMark from '../public/brand/logo-mark.png';
-import { ThemeSwitcher } from './ThemeSwitcher';
+import { SUBLINE, TAGLINE } from '../scripts/lib/site.mjs';
+import { highlightCode } from '../lib/highlight';
+import { CopyButton } from './_landing/CopyButton';
+import { formatKilobytes, loadFacts } from './_landing/facts';
+import { LifecycleDemo } from './_landing/LifecycleDemo';
+import { SiteFooter } from './_landing/SiteFooter';
+import { SiteHeader } from './_landing/SiteHeader';
+import styles from './_landing/landing.module.css';
 
-export default function HomePage() {
+// This page stays a directive-free Server Component that imports from the
+// `@panux-ui/react` barrel: it is the fixture for
+// `scripts/verify-barrel-server-import.mjs`. Client islands live in
+// `app/_landing/` and import react subpaths only, never the barrel.
+
+const INSTALL_COMMAND = 'pnpm add @panux-ui/react @panux-ui/tokens';
+
+const USAGE_SOURCE = `import '@panux-ui/tokens/styles.css';
+import '@panux-ui/react/styles.css';
+import { Button } from '@panux-ui/react/button';
+
+export function SaveButton({ save }: { save: () => Promise<void> }) {
   return (
-    <Container as="main" size="md" style={{ paddingTop: 48, paddingBottom: 48 }}>
-      <Stack gap="md">
-        {/* Decorative: the visible heading below carries the name. */}
-        <Image src={logoMark} alt="" width={72} height={72} priority />
-        <Heading level={1} size="xl">
-          Panux UI
-        </Heading>
-        <Text size="lg" colorScheme="muted">
-          The container for your interface.
-        </Text>
-        <ThemeSwitcher />
-        <Text>
-          <Link href="/docs">Read the docs →</Link>
-        </Text>
-      </Stack>
-    </Container>
+    <Button
+      onAction={save}
+      pendingLabel="Saving…"
+      successLabel="Saved"
+      errorLabel="Save failed"
+    >
+      Save changes
+    </Button>
+  );
+}`;
+
+const GRID_COLUMNS = Array.from({ length: 12 }, (_, index) => index);
+
+function CodeBlock({ label, code, html }: { label: string; code: string; html: string }) {
+  return (
+    <div className={styles.codeBlock}>
+      <div className={styles.codeLabel}>
+        <span>{label}</span>
+        <CopyButton text={code} label={`Copy ${label}`} />
+      </div>
+      {/* Developer-authored source highlighted at build time by lib/highlight.ts. */}
+      <div className={styles.codeBody} dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
+  );
+}
+
+export default async function HomePage() {
+  const facts = loadFacts();
+  const [installHtml, usageHtml] = await Promise.all([
+    highlightCode(INSTALL_COMMAND, 'bash'),
+    highlightCode(USAGE_SOURCE, 'tsx'),
+  ]);
+  const largest = facts.size.largestJs;
+  const largestSubpath = largest ? largest.file.replace(/^dist\//, '').replace(/\.js$/, '') : null;
+  const lintRules = facts.lintRuleNames.join(', ');
+
+  const pillars = [
+    {
+      number: '01',
+      title: 'Lifecycle',
+      claim:
+        'Async work is a lifecycle, not a boolean. A handler named onAction may return a promise, and its outcome drives one data-state value, aria-busy and a polite announcement.',
+      evidence:
+        'Button, Icon Button and Close Button: onAction sets data-state to idle, pending, success or error.',
+    },
+    {
+      number: '02',
+      title: 'Contract',
+      claim:
+        'Props, parts, data attributes, CSS variables and keyboard maps are generated into one machine-readable spec that tools can read.',
+      evidence: `panux.spec.json and llms.txt are generated at build: ${facts.specEntryCount} entries. The ESLint plugin (${lintRules}) ships in the repo, not yet published.`,
+    },
+    {
+      number: '03',
+      title: 'Styling',
+      claim:
+        'Styling is documented CSS variables and data attributes. There is no style-prop surface and no runtime CSS.',
+      evidence: `${facts.cssVariableCount} CSS variables and ${facts.dataAttributeCount} data attributes, listed on each component page.`,
+    },
+    {
+      number: '04',
+      title: 'Context',
+      claim: 'Defaults adapt to where a component is used, without a prop for each case.',
+      evidence:
+        'Density, a 44 px minimum target on coarse pointers, container size tokens, forced colors, a contrast theme and reduced motion.',
+    },
+  ];
+
+  const stats = [
+    { label: 'Components documented', value: facts.componentCount },
+    { label: 'CSS variables listed', value: facts.cssVariableCount },
+    { label: 'Data attributes listed', value: facts.dataAttributeCount },
+    { label: 'Files with a size budget', value: facts.size.budgetedFileCount },
+  ];
+
+  return (
+    <div className={styles.page}>
+      <SiteHeader />
+      <main className={styles.main}>
+        <div className={styles.gridlines} aria-hidden="true">
+          {GRID_COLUMNS.map((column) => (
+            <span key={column} />
+          ))}
+        </div>
+
+        <div className={styles.wrap}>
+          <section className={styles.hero} aria-labelledby="hero-title">
+            <div className={styles.heroCopy}>
+              <Heading level={1} id="hero-title" className={styles.h1}>
+                {TAGLINE}
+              </Heading>
+              <p className={styles.subline}>{SUBLINE}</p>
+              <div className={styles.actions}>
+                <Button asChild size="lg">
+                  <Link href="/docs/get-started">Get started</Link>
+                </Button>
+                <Button asChild size="lg" variant="outline">
+                  <Link href="/docs/components">Browse components</Link>
+                </Button>
+              </div>
+            </div>
+            <div className={styles.heroDemo}>
+              <LifecycleDemo />
+            </div>
+          </section>
+        </div>
+
+        <section className={styles.section} aria-labelledby="pillars-title">
+          <div className={styles.wrap}>
+            <div className={styles.sectionHead}>
+              <p className={styles.eyebrow}>What it does</p>
+              <Heading level={2} id="pillars-title" className={styles.sectionTitle}>
+                Four things the components agree on
+              </Heading>
+            </div>
+            <ol className={styles.pillars}>
+              {pillars.map((pillar) => (
+                <li key={pillar.number} className={styles.pillar}>
+                  <span className={styles.pillarNumber}>{pillar.number}</span>
+                  <Heading level={3} className={styles.pillarTitle}>
+                    {pillar.title}
+                  </Heading>
+                  <p className={styles.pillarClaim}>{pillar.claim}</p>
+                  <p className={styles.pillarEvidence}>{pillar.evidence}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="inventory-title">
+          <div className={styles.wrap}>
+            <div className={styles.sectionHead}>
+              <p className={styles.eyebrow}>Inventory</p>
+              <Heading level={2} id="inventory-title" className={styles.sectionTitle}>
+                What ships today
+              </Heading>
+              <p className={styles.sectionLead}>
+                {facts.componentCount} components in {facts.categories.length} categories. Each has
+                a docs page with live examples and a props table generated from its TypeScript
+                types.
+              </p>
+            </div>
+            <dl className={styles.stats}>
+              {stats.map((stat) => (
+                <div key={stat.label} className={styles.stat}>
+                  <dt className={styles.statLabel}>{stat.label}</dt>
+                  <dd className={styles.statNumber}>{stat.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className={styles.categories}>
+              {facts.categories.map((category) => (
+                <div key={category.name} className={styles.categoryBlock}>
+                  <Heading level={3} className={styles.categoryTitle}>
+                    {category.name}
+                    <span className={styles.categoryCount}>{category.count}</span>
+                  </Heading>
+                  <ul className={styles.chipList}>
+                    {category.components.map((component) => (
+                      <li key={component.slug}>
+                        <Link className={styles.chip} href={component.href}>
+                          {component.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            {largest && largestSubpath ? (
+              <p className={styles.sizeNote}>
+                Every built file has a size budget that <code>pnpm size</code> enforces. The largest
+                component entry is <code>@panux-ui/react/{largestSubpath}</code> at{' '}
+                {formatKilobytes(largest.bytes)} (brotli).
+              </p>
+            ) : null}
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="install-title">
+          <div className={`${styles.wrap} ${styles.install}`}>
+            <div className={styles.installCopy}>
+              <p className={styles.eyebrow}>Get started</p>
+              <Heading level={2} id="install-title" className={styles.sectionTitle}>
+                Install and render a button
+              </Heading>
+              <p className={styles.preRelease}>Pre-release: not on npm yet</p>
+              <p className={styles.sectionLead}>
+                The packages are built in the repository and have not been published, so the install
+                command below does not resolve yet. Load both stylesheets, then import a component
+                from its own subpath.
+              </p>
+              <p className={styles.sectionLead}>
+                <Link className={styles.textLink} href="/docs/get-started">
+                  Read the get started guide
+                </Link>
+              </p>
+            </div>
+            <div className={styles.installCode}>
+              <CodeBlock label="install command" code={INSTALL_COMMAND} html={installHtml} />
+              <CodeBlock label="Button usage" code={USAGE_SOURCE} html={usageHtml} />
+            </div>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

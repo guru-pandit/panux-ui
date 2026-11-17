@@ -1,0 +1,139 @@
+import { ThemeProvider } from '@panux-ui/react';
+import type { ThemeMode } from '@panux-ui/tokens';
+import { render, screen, within } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { axe } from 'jest-axe';
+import { describe, expect, it, vi } from 'vitest';
+import { SUBLINE, TAGLINE } from '../../scripts/lib/site.mjs';
+import { loadFacts } from './facts';
+
+vi.mock('../../lib/highlight', () => ({
+  highlightCode: vi.fn(async (code: string) => `<pre class="shiki" tabindex="0"><code>${code}</code></pre>`),
+}));
+
+import HomePage from '../page';
+
+/** Voice test (design-system.md Voice): superlatives and hype words never appear in landing copy. */
+const BANNED_WORDS = [
+  'beautiful',
+  'blazing',
+  'magical',
+  'magic',
+  'seamless',
+  'seamlessly',
+  'powerful',
+  'effortless',
+  'effortlessly',
+  'stunning',
+  'delightful',
+  'revolutionary',
+  'cutting-edge',
+  'next-generation',
+  'world-class',
+  'best-in-class',
+  'supercharge',
+  'lightning',
+  'game-changing',
+  'robust',
+  'blazingly',
+];
+
+async function renderLanding(theme: ThemeMode = 'light') {
+  const page = await HomePage();
+  return render(<ThemeProvider theme={theme}>{page}</ThemeProvider>);
+}
+
+describe('landing page', () => {
+  it('has one h1 that is the tagline, with the subline from the same source beneath it', async () => {
+    await renderLanding();
+    const h1s = screen.getAllByRole('heading', { level: 1 });
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]).toHaveTextContent(TAGLINE);
+    expect(screen.getByText(SUBLINE)).toBeInTheDocument();
+  });
+
+  it('has the header, main and footer landmarks and a heading order that never skips a level', async () => {
+    await renderLanding();
+    expect(screen.getByRole('banner')).toBeInTheDocument();
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument();
+    const levels = screen.getAllByRole('heading').map((h) => Number(h.tagName.slice(1)));
+    expect(levels[0]).toBe(1);
+    levels.forEach((level, index) => {
+      if (index > 0) expect(level - (levels[index - 1] ?? 0)).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it('names the wordmark link exactly panux-ui and links the hero actions', async () => {
+    await renderLanding();
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('link', { name: 'panux-ui' })).toHaveAttribute('href', '/');
+    const getStarted = screen.getAllByRole('link', { name: 'Get started' });
+    expect(getStarted.length).toBeGreaterThanOrEqual(1);
+    for (const link of getStarted) expect(link).toHaveAttribute('href', '/docs/get-started');
+    expect(screen.getByRole('link', { name: 'Browse components' })).toHaveAttribute(
+      'href',
+      '/docs/components',
+    );
+  });
+
+  it('renders the four numbered pillars and an inventory taken from the registry', async () => {
+    await renderLanding();
+    const facts = loadFacts();
+    for (const title of ['Lifecycle', 'Contract', 'Styling', 'Context']) {
+      expect(screen.getByRole('heading', { level: 3, name: title })).toBeInTheDocument();
+    }
+    expect(screen.getByText('01')).toBeInTheDocument();
+    expect(screen.getByText('04')).toBeInTheDocument();
+    for (const category of facts.categories) {
+      for (const component of category.components) {
+        expect(screen.getByRole('link', { name: component.name })).toHaveAttribute(
+          'href',
+          component.href,
+        );
+      }
+    }
+    expect(
+      screen.getByText(`${facts.specEntryCount} entries`, { exact: false }),
+    ).toBeInTheDocument();
+  });
+
+  it('labels every install command pre-release and links no repository or licence', async () => {
+    await renderLanding();
+    expect(screen.getAllByText('Pre-release: not on npm yet').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('pnpm add @panux-ui/react @panux-ui/tokens')).toBeInTheDocument();
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(hrefs.some((href) => /github\.com/i.test(href ?? ''))).toBe(false);
+    expect(document.body.textContent).not.toMatch(/licen[cs]e/i);
+  });
+
+  it('contains no banned hype words', async () => {
+    await renderLanding();
+    const text = (document.body.textContent ?? '').toLowerCase();
+    for (const word of BANNED_WORDS) {
+      expect(text, `banned word: ${word}`).not.toMatch(new RegExp(`\\b${word}\\b`));
+    }
+  });
+
+  it('keeps app/page.tsx a directive-free Server Component with the barrel import', () => {
+    const source = readFileSync(join(process.cwd(), 'app', 'page.tsx'), 'utf8').trimStart();
+    expect(source).not.toMatch(/^['"]use (client|server)['"]/);
+    expect(source).toMatch(/from\s+['"]@panux-ui\/react['"]/);
+  });
+
+  it('has client islands that import react subpaths and never the barrel', () => {
+    for (const file of ['LifecycleDemo.tsx', 'CopyButton.tsx', 'liveDom.ts']) {
+      const source = readFileSync(join(process.cwd(), 'app', '_landing', file), 'utf8');
+      expect(source, file).not.toMatch(/from\s+['"]@panux-ui\/react['"]/);
+    }
+  });
+
+  it.each<ThemeMode>(['light', 'contrast'])(
+    'has zero axe violations in the %s theme (structure rules; contrast is checked in the browser)',
+    async (theme) => {
+      const { container } = await renderLanding(theme);
+      expect(await axe(container)).toHaveNoViolations();
+    },
+  );
+});

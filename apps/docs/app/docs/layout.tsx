@@ -1,32 +1,18 @@
-import Image from 'next/image';
-import logoMark from '../../public/brand/logo-mark.png';
 import { DocsLayout } from 'fumadocs-ui/layouts/docs';
 import type { ReactNode } from 'react';
 import { source } from '../../lib/source';
 import { PreviewDirectionToggle } from '../PreviewDirectionToggle';
 import { SectionTabs } from '../SectionTabs';
 import { ThemeSwitcher } from '../ThemeSwitcher';
+import { WordmarkContent } from '../_landing/Wordmark';
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <DocsLayout
       tree={source.pageTree}
       nav={{
-        title: (
-          // The mark is decorative: the visible "Panux UI" text beside it is the link's name.
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              whiteSpace: 'nowrap',
-              fontWeight: 600,
-            }}
-          >
-            <Image src={logoMark} alt="" width={24} height={24} />
-            Panux UI
-          </span>
-        ),
+        // The mark is decorative: the visible lowercase wordmark text is the link's name.
+        title: <WordmarkContent markSize={24} />,
       }}
       // Replaces Fumadocs' own theme switch, which is never rendered, with ours
       // (see app/ThemeSwitcher.tsx). Ours writes the same next-themes state
