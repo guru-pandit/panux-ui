@@ -48,6 +48,20 @@
 // domain is not live yet (nothing is deployed there), so those URLs do not
 // resolve until the first deploy.
 //
+// COMPOSITION: a `@composes <slug>` tag on a component (grammar in spec-schema.mjs)
+// says it renders another registry component, so the spec entry INHERITS that
+// component's `dataAttributes` and `keyboard` entries (not `cssVariables`, whose
+// attribution rule above ignores composed variables, and not `props`) and lists
+// the direct slugs under the optional `composes` key. `resolveComposes` applies it
+// after every component is built, transitively; an own entry wins, inherited
+// entries follow and carry the composing component's root part name. Inherited
+// entries never enter the two-way data-attribute guard below, which runs on the
+// tags written on each component itself: a composing component must still tag
+// exactly the attributes its own source emits. A root part with no element of its
+// own that composes exactly one component also inherits that component's root
+// element, and each composed slug's root export must appear as a JSX tag in the
+// composing component's source (a stale tag is a problem naming both).
+//
 // Fails loudly (non-zero exit, EVERY problem named, repo-relative paths only)
 // instead of falling back: dist missing, malformed JSDoc tag, a tag that does not
 // match the data attributes the source emits (two-way guard), a duplicate
@@ -64,6 +78,8 @@ import { DOCS_PAGE_PATTERN, isSlug, kebabCase } from './lib/slug.mjs';
 import {
   DATA_ATTRIBUTE_NAME,
   buildJsonSchema,
+  composesCycles,
+  parseComposesLine,
   parseDataAttributeLine,
   parseKeyboardLine,
   splitTagLines,
@@ -178,6 +194,19 @@ function elementOfNode(root) {
   return viaAs ?? viaSlot ?? viaJsx;
 }
 
+/** Every JSX tag name (`Button`, `Dialog.Root`, `svg`) used inside `root`. */
+function jsxTagNames(root, sf) {
+  const tags = new Set();
+  const visit = (node) => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      tags.add(node.tagName.getText(sf));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(root);
+  return tags;
+}
+
 /** The element a declaration's source text renders with `asChild` off, or null (see `elementOfNode`). */
 export function resolveElement(declarationText) {
   const sf = ts.createSourceFile(
@@ -218,7 +247,11 @@ export function scanSourceFile(file, text = readFileSync(file, 'utf8')) {
   const isExported = (node) =>
     ts.getModifiers(node)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
   const record = (name, node) =>
-    exports.set(name, { text: node.getText(sf), element: elementOfNode(node) });
+    exports.set(name, {
+      text: node.getText(sf),
+      element: elementOfNode(node),
+      tags: jsxTagNames(node, sf),
+    });
   for (const statement of sf.statements) {
     if (ts.isFunctionDeclaration(statement) && statement.name && isExported(statement)) {
       record(statement.name.text, statement);
@@ -421,6 +454,78 @@ function duplicateValues(values) {
 }
 
 /**
+ * Applies `@composes` to built component entries (each with its direct `composes`
+ * slugs, own `dataAttributes` and `keyboard`): returns new entries whose
+ * `dataAttributes` and `keyboard` are the component's own followed by what the
+ * components it composes carry (themselves already resolved, so composition is
+ * transitive). Collisions keep the earlier entry: own over inherited, then the
+ * composed components in slug order. A data attribute collides on its name, a
+ * keyboard entry on keys and part. An inherited entry takes the composing
+ * component's root part name. A composing component whose own root part has no
+ * fixed element (`element` is null) and that composes exactly one component takes
+ * that component's resolved root element, so IconButton and CloseButton report
+ * `button`. An unknown slug and a cycle are pushed to `problems` (naming the
+ * components involved) and contribute nothing.
+ */
+export function resolveComposes(components, problems) {
+  const bySlug = new Map(components.map((c) => [c.slug, c]));
+  const graph = new Map();
+  for (const c of components) {
+    const known = [];
+    for (const slug of c.composes ?? []) {
+      if (bySlug.has(slug)) known.push(slug);
+      else problems.push(`${c.slug}: @composes ${slug}, which is not a component in the spec`);
+    }
+    graph.set(c.slug, known);
+  }
+  for (const cycle of composesCycles(graph)) {
+    problems.push(`@composes cycle: ${cycle.join(' -> ')}`);
+  }
+  const resolved = new Map();
+  const active = new Set();
+  const resolve = (slug) => {
+    if (resolved.has(slug)) return resolved.get(slug);
+    const component = bySlug.get(slug);
+    // Only reached again through a cycle, which is already a problem: stop there.
+    if (active.has(slug)) return { dataAttributes: [], keyboard: [], element: null };
+    active.add(slug);
+    const rootPart = component.parts[0]?.name ?? 'Root';
+    const dataAttributes = [...component.dataAttributes];
+    const keyboard = [...component.keyboard];
+    const attributeNames = new Set(dataAttributes.map((a) => a.name));
+    const keySeen = new Set(keyboard.map((k) => `${k.keys}\0${k.part}`));
+    const composedSlugs = [...graph.get(slug)].sort();
+    let element = component.parts[0]?.element ?? null;
+    if (element === null && composedSlugs.length === 1) element = resolve(composedSlugs[0]).element;
+    for (const composed of composedSlugs) {
+      const inherited = resolve(composed);
+      for (const attribute of inherited.dataAttributes) {
+        if (attributeNames.has(attribute.name)) continue;
+        attributeNames.add(attribute.name);
+        dataAttributes.push({ ...attribute, part: rootPart });
+      }
+      for (const entry of inherited.keyboard) {
+        const key = `${entry.keys}\0${rootPart}`;
+        if (keySeen.has(key)) continue;
+        keySeen.add(key);
+        keyboard.push({ ...entry, part: rootPart });
+      }
+    }
+    active.delete(slug);
+    const result = { dataAttributes, keyboard, element };
+    resolved.set(slug, result);
+    return result;
+  };
+  return components.map((c) => {
+    const { element, ...inherited } = resolve(c.slug);
+    const [root, ...rest] = c.parts;
+    const parts =
+      root && root.element === null && element !== null ? [{ ...root, element }, ...rest] : c.parts;
+    return { ...c, ...inherited, parts };
+  });
+}
+
+/**
  * Builds the spec, llms.txt and JSON Schema. `pluginRules` defaults to the built
  * plugin's rules (`loadPluginRules`). Paths in messages are repo-relative.
  */
@@ -479,6 +584,7 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
   // Tags -> data attributes / keyboard maps per part, parsed strictly.
   const attributesOf = new Map();
   const keyboardOf = new Map();
+  const composesOf = new Map();
   for (const [exportName, table] of Object.entries(propsTables)) {
     const tags = table.tags ?? {};
     try {
@@ -492,6 +598,16 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
         exportName,
         splitTagLines(exportName, 'keyboard', tags.keyboard).map((line) =>
           parseKeyboardLine(exportName, line),
+        ),
+      );
+    } catch (error) {
+      problems.push(error.message);
+    }
+    try {
+      composesOf.set(
+        exportName,
+        splitTagLines(exportName, 'composes', tags.composes).map((line) =>
+          parseComposesLine(exportName, line),
         ),
       );
     } catch (error) {
@@ -646,6 +762,13 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
       }
     }
 
+    // Direct `@composes` slugs from every part's tags (validated one by one above).
+    const composed = def.partNames.flatMap((exportName) => composesOf.get(exportName) ?? []);
+    for (const slug of duplicateValues(composed))
+      problems.push(`${def.slug}: duplicate @composes ${slug}`);
+    if (composed.includes(def.slug)) problems.push(`${def.slug}: @composes itself`);
+    const composes = [...new Set(composed)].filter((slug) => slug !== def.slug).sort();
+
     return {
       name: def.displayName,
       slug: def.slug,
@@ -673,8 +796,29 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
         })),
       ),
       lintRules: lintBySlug.get(def.slug) ?? [],
+      ...(composes.length > 0 ? { composes } : {}),
     };
   });
+  // Every @composes slug must still be rendered: the composed component's root
+  // export has to appear as a JSX tag in the composing component's source, or the
+  // tag is stale (the component stopped rendering it) and would inherit for nothing.
+  for (const component of components) {
+    const def = definitions.find((d) => d.slug === component.slug);
+    const tags = new Set(
+      (def?.partNames ?? []).flatMap((exportName) => [
+        ...(declarationOf.get(exportName)?.tags ?? []),
+      ]),
+    );
+    for (const slug of component.composes ?? []) {
+      const rootExport = components.find((c) => c.slug === slug)?.parts[0]?.exportName;
+      if (rootExport && !tags.has(rootExport)) {
+        problems.push(
+          `${component.slug}: @composes ${slug}, but no <${rootExport}> element appears in its source (a stale tag)`,
+        );
+      }
+    }
+  }
+  const resolvedComponents = resolveComposes(components, problems);
 
   for (const exportName of Object.keys(propsTables)) {
     if (!claimedBy.has(exportName)) {
@@ -695,7 +839,7 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
       package: '@panux-ui/react',
       version: reactPkg.version,
       generatedFrom: 'docs build',
-      components,
+      components: resolvedComponents,
     },
     { categories: registry.map((entry) => entry.category) },
   );
@@ -758,6 +902,11 @@ export function buildLlmsTxt(spec) {
     '- Styling reads design tokens: CSS custom properties named `--panux-*` on a `.panux-ui-theme` root, which `ThemeProvider` renders. The mode is the `data-theme` attribute (`light`, `dark` or `contrast`).',
     '- `colorScheme` picks a semantic color role (for example `neutral`, `accent`, `danger`) that resolves to a token, so it follows the active theme.',
     '- Component state that needs a styling hook is exposed as a `data-*` attribute (listed per component under dataAttributes in the spec), not as a class name.',
+    ...(spec.components.some((c) => c.composes)
+      ? [
+          "- A component that renders another one (listed under `composes` in the spec) also lists that component's data attributes and keyboard entries, as they apply to its root element.",
+        ]
+      : []),
     '- Import a component from its subpath (for example `@panux-ui/react/text`) and load `@panux-ui/react/styles.css` once.',
     ...lintLines(spec),
     '',

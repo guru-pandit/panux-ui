@@ -24,7 +24,7 @@
 //     registry's categories (`validateSpec(..., { categories })`, verify-spec),
 //     not against a closed enum, so a new sidebar category needs no schema change.
 //
-// JSDOC TAG GRAMMAR (FD0 plan OQ13). Both tags go in a component's own JSDoc
+// JSDOC TAG GRAMMAR (FD0 plan OQ13, plus `@composes` from B1). The tags go in a component's own JSDoc
 // block (the comment on the exported component function or const), one tag per
 // line, never wrapped onto a second line. Repeat the tag for more entries.
 // react-docgen-typescript joins repeated tags of one name with a newline, which
@@ -58,6 +58,25 @@
 //   - Aliases and spaced forms are rejected with the canonical spelling named:
 //     `Esc`, `Return`, `Spacebar`, `Ctrl`, `Cmd`, `Option`, `Shift + Tab`, `shift+tab`.
 //
+//   @composes <slug>
+//     <slug>         ONE registry slug (`button`, `icon-button`): the component this
+//                    one renders. One slug per tag, one tag per line; repeat the tag
+//                    to compose more than one component. It declares that this
+//                    component INHERITS the composed component's documented
+//                    `dataAttributes` and `keyboard` entries in the spec. It does
+//                    not inherit `cssVariables` (a composed component's variables
+//                    are not this component's, see generate-spec.mjs) or `props`
+//                    (props come from this component's own props table).
+//                    Composition is transitive (CloseButton composes IconButton,
+//                    which composes Button, so CloseButton inherits both). An own
+//                    entry wins on a collision (the same data attribute name; the
+//                    same keys on the same part); inherited entries come after the
+//                    own ones and carry this component's root part name. An empty
+//                    tag, a value with spaces, an invalid slug, a duplicate, a self
+//                    reference, a slug that is not a component and a cycle are all
+//                    rejected. The spec lists the direct slugs, sorted, as the
+//                    optional `composes` array of the component entry.
+//
 // A malformed tag throws with the component and the offending line; nothing is
 // skipped silently. `data-panux-*` attributes are internal and are excluded
 // from the spec and from the source drift guard on both sides.
@@ -69,6 +88,7 @@
 // component's own `--panux-<slug>-*` variables are listed (generate-spec.mjs).
 import { z } from 'zod';
 import { SITE_URL } from './lib/site.mjs';
+import { isSlug, SLUG_PATTERN } from './lib/slug.mjs';
 
 export const SPEC_VERSION = 1;
 export const SPEC_PACKAGE = '@panux-ui/react';
@@ -76,7 +96,8 @@ export const SPEC_PACKAGE = '@panux-ui/react';
 export const SCHEMA_URL = `${SITE_URL}/panux.spec.schema.json`;
 
 export const DATA_ATTRIBUTE_NAME = /^data-(?!panux-)[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-const VALUE_TOKEN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+// A data-attribute value is a kebab token, the same grammar as a slug.
+const VALUE_TOKEN = SLUG_PATTERN;
 
 const MODIFIERS = ['Control', 'Alt', 'Shift', 'Meta'];
 const KEY_TOKEN = String.raw`(?:[A-Z][A-Za-z0-9]*|[0-9]|[/?.,;'\[\]=-])`;
@@ -150,6 +171,60 @@ export function parseDataAttributeLine(owner, line) {
     return { name, values, description };
   }
   return { name, description: rest.trim() };
+}
+
+/**
+ * Parses one `@composes` line (without the tag name) into the slug it names. The
+ * slug is validated with the shared slug rule before anyone uses it. Self
+ * reference, duplicates, unknown slugs and cycles need the whole component set and
+ * are checked in generate-spec.mjs.
+ */
+export function parseComposesLine(owner, line) {
+  if (/\s/.test(line)) {
+    return fail(owner, line, 'expected exactly one component slug; use one @composes tag per slug');
+  }
+  if (!isSlug(line)) {
+    return fail(
+      owner,
+      line,
+      `"${line}" is not a component slug (lowercase letters, digits and hyphens)`,
+    );
+  }
+  return line;
+}
+
+/**
+ * The cycles in a composition graph (`Map<slug, slug[]>`), each as a path that ends
+ * where it starts (`['a', 'b', 'a']`), one per distinct set of members, in a stable
+ * order. An edge to a slug that is not a key of the graph is ignored here (an
+ * unknown slug is reported separately).
+ */
+export function composesCycles(graph) {
+  const cycles = [];
+  const seen = new Set();
+  const state = new Map();
+  const stack = [];
+  const visit = (slug) => {
+    state.set(slug, 'active');
+    stack.push(slug);
+    for (const next of [...(graph.get(slug) ?? [])].sort()) {
+      if (!graph.has(next)) continue;
+      if (state.get(next) === 'active') {
+        const path = [...stack.slice(stack.indexOf(next)), next];
+        const key = [...new Set(path)].sort().join(',');
+        if (!seen.has(key)) {
+          seen.add(key);
+          cycles.push(path);
+        }
+      } else if (!state.has(next)) {
+        visit(next);
+      }
+    }
+    stack.pop();
+    state.set(slug, 'done');
+  };
+  for (const slug of [...graph.keys()].sort()) if (!state.has(slug)) visit(slug);
+  return cycles;
 }
 
 /** Throws (through `fail`) unless `keys` follows the normalised key grammar documented above. */
@@ -245,11 +320,11 @@ function buildSpecSchema(object) {
 
   const componentSchema = object({
     name: nonEmpty,
-    slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    slug: z.string().regex(SLUG_PATTERN),
     // Open string, null for a foundation without a sidebar category; checked
     // against the registry's categories, not a closed enum (policy above).
     category: nonEmpty.nullable(),
-    subpath: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    subpath: z.string().regex(SLUG_PATTERN),
     // The docs page's frontmatter `status` (same vocabulary as source.config.ts);
     // null when the page declares none (the Layout pages predate the field).
     status: z.enum(['stable', 'beta', 'experimental']).nullable(),
@@ -262,6 +337,10 @@ function buildSpecSchema(object) {
     cssVariables: z.array(cssVariableSchema),
     keyboard: z.array(keyboardSchema),
     lintRules: z.array(z.string().regex(/^panux\/[a-z0-9]+(-[a-z0-9]+)*$/)),
+    // Additive (B1; specVersion stays 1): the registry slugs of the components
+    // this one renders and inherits dataAttributes and keyboard from. Sorted, and
+    // present only when the component composes another.
+    composes: z.array(z.string().regex(SLUG_PATTERN)).min(1).optional(),
   });
 
   return object({

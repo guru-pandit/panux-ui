@@ -28,6 +28,7 @@
     "text",
     "---Buttons---",
     "button",
+    "icon-button",
     "---Utilities---",
     "announce"
   ]

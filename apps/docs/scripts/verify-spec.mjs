@@ -17,7 +17,9 @@
 //      carries its `$id`, and permits unknown keys (no additionalProperties:false);
 //   3. every registry component is in the spec, and no spec component with a
 //      category is missing from the registry; every docsUrl is SITE_URL plus a
-//      docsPath that is a docs page;
+//      docsPath that is a docs page; every `composes` slug of a component is
+//      a component in the spec and there is no composition cycle (the inherited
+//      entries themselves are not re-derived);
 //   4. llms.txt has the llmstxt.org shape (H1, blockquote, H2 sections in order),
 //      every registry component is linked exactly once, and EVERY Markdown link
 //      in the file (not only the first on a line) targets a docs page url or one
@@ -48,7 +50,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Buffer } from 'node:buffer';
 import { gzipSync } from 'node:zlib';
 import { SITE_URL } from './lib/site.mjs';
-import { buildJsonSchema, categoryIssues, servedSpecSchema, specSchema } from './spec-schema.mjs';
+import {
+  buildJsonSchema,
+  categoryIssues,
+  composesCycles,
+  servedSpecSchema,
+  specSchema,
+} from './spec-schema.mjs';
 
 export const MAX_SPEC_RAW_BYTES = 150_000;
 export const MAX_SPEC_GZIP_BYTES = 30_000;
@@ -164,6 +172,19 @@ export function checkBodies({ specText, llmsText, schemaText, registry, docsUrls
       if (!slugs.has(entry.slug)) fail(`registry component ${entry.slug} is missing from the spec`);
     const registrySlugs = new Set(registry.map((c) => c.slug));
     const allSlugs = [...slugs];
+    const composeGraph = new Map();
+    for (const c of spec.components ?? []) {
+      const direct = Array.isArray(c.composes)
+        ? c.composes.filter((s) => typeof s === 'string')
+        : [];
+      for (const slug of direct) {
+        if (!slugs.has(slug))
+          fail(`spec component ${c.slug} composes ${slug}, which is not in the spec`);
+      }
+      composeGraph.set(c.slug, direct);
+    }
+    for (const cycle of composesCycles(composeGraph))
+      fail(`spec composes cycle: ${cycle.join(' -> ')}`);
     for (const c of spec.components ?? []) {
       if (c.category && !registrySlugs.has(c.slug))
         fail(`spec component ${c.slug} has a category but is not in the registry`);

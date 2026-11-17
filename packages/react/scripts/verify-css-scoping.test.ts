@@ -81,6 +81,7 @@ const componentDirs = readdirSync(srcDir, { withFileTypes: true })
  */
 const COMPOSES: Record<string, string[]> = {
   Highlight: ['Mark'],
+  IconButton: ['Button'],
 };
 
 for (const [composer, composed] of Object.entries(COMPOSES)) {
@@ -2023,6 +2024,155 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     expect(js).toMatch(/from "@panux-ui\/core\/action-button"/);
     expect(js).not.toContain('useAction');
     expect(js).not.toContain('useControllableState');
+  });
+
+  // =========================================================================
+  // IconButton (Buttons, B1) — real-build guards against the
+  // compiled `icon-button.css` / `icon-button.js` / `index.css`. IconButton
+  // composes Button (COMPOSES above), so icon-button.css holds Button's whole
+  // rule set first and IconButton's own rules last; the guards below read
+  // IconButton's own chunk (after its vanilla-extract chunk comment) or the
+  // ordered rule list, never a class name that differs per build. Each was
+  // mutation-tested when written.
+  // =========================================================================
+
+  /** IconButton's own compiled chunk of icon-button.css (comments removed). */
+  function iconButtonOwnCss(): string {
+    const raw = readFileSync(join(outDir, 'icon-button.css'), 'utf-8');
+    const marker = raw.indexOf('IconButton.css.ts.vanilla.css');
+    if (marker < 0) throw new Error('icon-button.css has no IconButton.css.ts chunk');
+    return raw
+      .slice(marker)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .trim();
+  }
+
+  /** The root rule `.c.c { ... }` (the doubled class) of IconButton's own chunk. */
+  function iconButtonRoot(): { selector: string; className: string; body: string } {
+    const match = /(?:^|\n)(\.([\w-]+)\.\2)\s*\{([^}]*)\}/.exec(iconButtonOwnCss());
+    if (!match?.[1] || !match[2]) throw new Error('no doubled-class root rule in IconButton chunk');
+    return { selector: match[1], className: match[2], body: match[3] ?? '' };
+  }
+
+  it("IconButton's built CSS makes a square: inline-size from the button height var, min-inline-size from the target-min token, no inline padding (I-G1)", () => {
+    const { body } = iconButtonRoot();
+    expect(body).toMatch(/(?<![-a-z])inline-size:\s*var\(--panux-button-height\)\s*;/);
+    expect(body).toMatch(/(?<![-a-z])min-inline-size:\s*var\(--panux-target-min\)\s*;/);
+    expect(body).toMatch(/(?<![-a-z])padding-inline:\s*0\s*;/);
+  });
+
+  it("IconButton's built CSS declares no custom property of its own: it only reassigns Button's four color variables (error tint) and reads Button's height, the target-min token and the two danger tokens (I-G2)", () => {
+    const css = iconButtonOwnCss();
+    expect(
+      Array.from(css.matchAll(/(?:^|[\s{;])(--[a-zA-Z0-9-]+)\s*:/gm), (m) => m[1]).sort(),
+    ).toEqual([
+      '--panux-button-bg',
+      '--panux-button-bg-hover',
+      '--panux-button-border-color',
+      '--panux-button-fg',
+    ]);
+    expect(css).not.toContain('--panux-icon-button');
+    expect(Array.from(css.matchAll(/var\((--[\w-]+)\)/g), (m) => m[1]).sort()).toEqual([
+      '--panux-button-height',
+      '--panux-danger-solid',
+      '--panux-danger-solid',
+      '--panux-fg-ondanger',
+      '--panux-target-min',
+    ]);
+  });
+
+  it("IconButton's inline-size and padding-inline rule is keyed on the doubled root class, so it beats Button's single-class rule in any stylesheet order, and it follows Button's root rule in icon-button.css and index.css (I-G3)", () => {
+    // `.c.c` is specificity (0,2,0); Button's root rule is a single class (0,1,0).
+    const { selector } = iconButtonRoot();
+    expect(selector).toMatch(/^\.([\w-]+)\.\1$/);
+    for (const name of ['icon-button', 'index']) {
+      const rules = ruleList(readFileSync(join(outDir, `${name}.css`), 'utf-8'));
+      const own = rules.findIndex((rule) => rule.startsWith(`${selector}{`));
+      const buttonRoot = rules.findIndex(
+        (rule) =>
+          /^\.[\w-]+\{/.test(rule) && rule.includes('block-size: var(--panux-button-height)'),
+      );
+      expect(own, `${name}.css has the IconButton root rule`).toBeGreaterThan(-1);
+      expect(buttonRoot, `${name}.css has Button's root rule`).toBeGreaterThan(-1);
+      expect(own, `${name}.css orders IconButton after Button`).toBeGreaterThan(buttonRoot);
+    }
+  });
+
+  it("IconButton's built CSS uses logical properties only: no physical edge, size or alignment property or value (I-G4)", () => {
+    const css = iconButtonOwnCss();
+    const properties = Array.from(css.matchAll(/(?:^|[\s{;])([a-z-]+)\s*:/gm)).map(
+      (m) => m[1] ?? '',
+    );
+    // The three root declarations (the status-layer rule that added more is gone).
+    expect(properties.length).toBeGreaterThanOrEqual(3);
+    const physical = properties.filter(
+      (name) =>
+        !name.startsWith('--') &&
+        (/(?:^|-)(?:left|right|top|bottom)(?:-|$)/.test(name) ||
+          /^(?:min-|max-)?(?:width|height)$/.test(name) ||
+          /^(?:margin|padding)-(?:left|right|top|bottom)$/.test(name)),
+    );
+    expect(physical).toEqual([]);
+    expect(css).not.toMatch(/:\s*(left|right)\s*;/);
+  });
+
+  it("IconButton's root class carries the recipe debug id (panux-icon-button-<hash>), and no emitted class is named undefined (I-G5)", () => {
+    const { className } = iconButtonRoot();
+    expect(className).toMatch(/^panux-icon-button-[a-z0-9]+$/);
+    for (const name of ['icon-button.css', 'index.css']) {
+      expect(readFileSync(join(outDir, name), 'utf-8'), name).not.toMatch(/\.[\w-]*undefined/);
+    }
+  });
+
+  it("IconButton's built CSS has no rule on Button's status layers and no font-size or gap declaration: the label text is not rendered, not hidden, and the layers still reserve their size through visibility (I-G6)", () => {
+    const css = iconButtonOwnCss();
+    const { className } = iconButtonRoot();
+    // Exactly two rules, both on the doubled root: the square, and the error
+    // tint (I-G8). The old approach (a descendant rule
+    // `.root .layer { font-size: 0; gap: 0 }` on the three layers) must stay gone.
+    const selectors = Array.from(css.matchAll(/\n(\.[^{}\n]+?)\s*\{/g), (m) => m[1]?.trim());
+    expect(selectors).toEqual([
+      `.${className}.${className}`,
+      `.${className}.${className}[data-state=error]:not([data-disabled])`,
+    ]);
+    expect(css).not.toMatch(/font-size\s*:/);
+    expect(css).not.toMatch(/(?<![-a-z])gap\s*:/);
+    // The layers a glyph-only button relies on are still Button's hidden-until-active
+    // layers: they keep their box (visibility, not display: none), so no layout shift.
+    const buttonStylesheet = buttonCss();
+    expect(buttonStylesheet).toMatch(/\.panux-pending-[\w-]+\s*\{\s*visibility:\s*hidden/);
+    expect(buttonStylesheet).not.toMatch(/display:\s*none/);
+  });
+
+  /**
+   * I-G8 (D2, icon-only error visibility): the error state of an icon-only
+   * button is tinted, through exactly Button's four color variables, with the
+   * danger solid fill and fg.onDanger (the pairings gated in
+   * packages/tokens/src/primitives/colors.buttons.test.ts, 'icon-only error
+   * tint'). The rule is on the doubled root class plus [data-state=error], and
+   * `:not([data-disabled])` keeps a disabled button muted. Mutation: removing
+   * the recipe rule, or reading another token, fails this guard.
+   */
+  it("IconButton's built CSS tints the error state: danger solid fill and fg.onDanger on the doubled root, skipped when disabled, present in icon-button.css, close-button.css and index.css (I-G8)", () => {
+    const { className } = iconButtonRoot();
+    const selector = `.${className}.${className}[data-state=error]:not([data-disabled])`;
+    const bodies = new Set<string>();
+    for (const name of ['icon-button', 'close-button', 'index']) {
+      const rules = ruleList(readFileSync(join(outDir, `${name}.css`), 'utf-8'));
+      const found = rules.filter((rule) => rule.startsWith(`${selector}{`));
+      expect(found, `${name}.css has the error tint rule once`).toHaveLength(1);
+      const own = rules.findIndex((rule) => rule.startsWith(`${selector}{`));
+      const buttonRoot = rules.findIndex(
+        (rule) =>
+          /^\.[\w-]+\{/.test(rule) && rule.includes('block-size: var(--panux-button-height)'),
+      );
+      expect(own, `${name}.css orders the tint after Button's root`).toBeGreaterThan(buttonRoot);
+      bodies.add((found[0] ?? '').slice(selector.length));
+    }
+    expect(bodies.size).toBe(1);
+    expect([...bodies][0]).toBe(
+      '{--panux-button-bg: var(--panux-danger-solid); --panux-button-bg-hover: var(--panux-danger-solid); --panux-button-fg: var(--panux-fg-ondanger); --panux-button-border-color: transparent;}',
+    );
   });
 
   // =========================================================================

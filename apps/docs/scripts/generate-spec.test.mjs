@@ -38,16 +38,19 @@ import {
   loadPluginRules,
   mapLintRules,
   parseCssVariables,
+  resolveComposes,
   resolveElement,
   scanSourceFile,
   writeSpecFiles,
 } from './generate-spec.mjs';
 import { parseFrontmatter } from './lib/frontmatter.mjs';
 import { SITE_URL } from './lib/site.mjs';
-import { DOCS_PAGE_PATTERN, isSlug, kebabCase } from './lib/slug.mjs';
+import { DOCS_PAGE_PATTERN, SLUG_PATTERN, isSlug, kebabCase } from './lib/slug.mjs';
 import {
   SCHEMA_URL,
   buildJsonSchema,
+  composesCycles,
+  parseComposesLine,
   parseDataAttributeLine,
   parseKeyboardLine,
   servedSpecSchema,
@@ -934,10 +937,29 @@ describe('the real repository', () => {
         .filter((name) => !CONSUMER_APPLIED.has(name))
         .sort();
       const tagged = c.dataAttributes.map((d) => d.name).sort();
+      // A component with `composes` also lists the attributes it inherits: its page must
+      // document every one of its own (written on the component itself) and may add any
+      // inherited one (a page can say so in prose instead of repeating the table).
+      const inherited = new Set(
+        (c.composes ?? []).flatMap((slug) =>
+          spec.components.find((x) => x.slug === slug).dataAttributes.map((d) => d.name),
+        ),
+      );
       if (c.docsPath === '/docs/theming') {
         // The Theming page has no Data Attributes table; its prose must still name each one.
         for (const name of tagged)
           assert.ok(mdx.includes(name), `theming page never mentions ${name}`);
+        continue;
+      }
+      if (c.composes) {
+        assert.ok(
+          tagged.filter((name) => !inherited.has(name)).every((name) => documented.includes(name)),
+          `${c.slug}: its own tagged attributes are missing from the Data Attributes table`,
+        );
+        assert.ok(
+          documented.every((name) => tagged.includes(name)),
+          `${c.slug}: the Data Attributes table lists an attribute the spec does not`,
+        );
         continue;
       }
       assert.deepEqual(
@@ -1035,7 +1057,7 @@ describe('the real repository', () => {
 
   it('keeps the tags out of the props-table descriptions', () => {
     for (const [name, table] of Object.entries(propsTables)) {
-      assert.doesNotMatch(table.description ?? '', /@dataAttribute|@keyboard/, name);
+      assert.doesNotMatch(table.description ?? '', /@dataAttribute|@keyboard|@composes/, name);
     }
   });
 });
@@ -1171,6 +1193,9 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       // the contrast-theme disabled rule: an ancestor selector that READS the theme root's data-theme
       'Button/Button.css.ts data-theme',
       'Button/Button.tsx data-disabled',
+      // IconButton's error tint: a selector on Button's own data-state, skipped while data-disabled
+      'IconButton/IconButton.css.ts data-disabled',
+      'IconButton/IconButton.css.ts data-state',
       // selector for a hook the CONSUMER puts on their own markup
       'Prose/Prose.css.ts data-prose-ignore',
       // getAttribute read, and the text of a dev warning
@@ -2026,7 +2051,9 @@ describe('the strict generator schema, the permissive served schema, and the rou
         assert.notEqual(node.additionalProperties, false, `${path} forbids extra keys`);
         const required = new Set(node.required ?? []);
         for (const key of Object.keys(node.properties)) {
-          const optional = path.endsWith('dataAttributes[]') && key === 'values';
+          const optional =
+            (path.endsWith('dataAttributes[]') && key === 'values') ||
+            (path.endsWith('components[]') && key === 'composes');
           assert.equal(required.has(key), !optional, `${path}.${key} requiredness`);
         }
       }
@@ -2216,5 +2243,688 @@ describe('the schema files agree with each other', () => {
     const served = buildJsonSchema();
     assert.equal(served.$id, SCHEMA_URL);
     assert.deepEqual(Object.keys(served).slice(0, 3), ['$schema', '$id', 'title']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// @composes (B1): a component that renders another inherits its
+// dataAttributes and keyboard entries, not its cssVariables or props.
+// ---------------------------------------------------------------------------
+
+describe('@composes tag grammar', () => {
+  it('parses one registry slug', () => {
+    assert.equal(parseComposesLine('IconButton', 'button'), 'button');
+    assert.equal(parseComposesLine('CloseButton', 'icon-button'), 'icon-button');
+  });
+
+  for (const [title, line] of [
+    ['an empty value', ''],
+    ['two slugs on one line', 'button icon-button'],
+    ['two slugs joined by a comma', 'button,icon-button'],
+    ['an uppercase name', 'Button'],
+    ['a name with a space', 'icon button'],
+    ['a traversal', '../button'],
+    ['a path', 'a/b'],
+    ['an underscore', 'icon_button'],
+    ['a leading hyphen', '-button'],
+    ['a double hyphen', 'icon--button'],
+  ]) {
+    it(`rejects ${title}`, () => {
+      assert.throws(() => parseComposesLine('IconButton', line), /malformed JSDoc tag/);
+    });
+  }
+
+  it('rejects an empty tag block line through the shared splitter', () => {
+    assert.throws(() => splitTagLines('IconButton', 'composes', ''), /empty tag/);
+    assert.throws(() => splitTagLines('IconButton', 'composes', 'button\n'), /empty tag/);
+  });
+});
+
+describe('composesCycles', () => {
+  it('finds a two-member cycle once, as a closed path, and ignores unknown slugs', () => {
+    const graph = new Map([
+      ['a', ['b', 'ghost']],
+      ['b', ['a']],
+      ['c', ['a']],
+    ]);
+    assert.deepEqual(composesCycles(graph), [['a', 'b', 'a']]);
+  });
+
+  it('finds no cycle in a chain or a diamond', () => {
+    const graph = new Map([
+      ['close', ['icon']],
+      ['icon', ['button']],
+      ['button', []],
+      ['top', ['close', 'icon']],
+    ]);
+    assert.deepEqual(composesCycles(graph), []);
+  });
+});
+
+describe('@composes on fixtures', () => {
+  const BUTTON_TAGS = {
+    dataAttribute:
+      'data-state idle|pending The action state.\ndata-disabled Present when disabled.',
+    keyboard: 'Enter => Activates.\nSpace => Activates on key release.',
+  };
+  const BUTTON_SOURCE = `export const Button = forwardRef(function Button(p, r) {
+  const Comp = asChild ? Slot : 'button';
+  return <Comp ref={r} data-state="idle" data-disabled="" {...p} />;
+});
+`;
+  const ICON_SOURCE = `export const IconButton = forwardRef(function IconButton(p, r) {
+  return <Button ref={r} {...p} />;
+});
+`;
+  const CLOSE_SOURCE = `export const CloseButton = forwardRef(function CloseButton(p, r) {
+  return <IconButton ref={r} {...p} />;
+});
+`;
+  const entry = (slug, name) => ({ slug, name, category: 'Layout', description: `A ${slug}.` });
+
+  /** Button <- IconButton <- CloseButton, each overridable; tables are Button, IconButton, CloseButton. */
+  function composeFixture({
+    button = BUTTON_TAGS,
+    icon = { composes: 'button' },
+    close = { composes: 'icon-button' },
+    sources = {},
+    css = {},
+  } = {}) {
+    return makeFixture({
+      components: [
+        entry('button', 'Button'),
+        entry('icon-button', 'Icon Button'),
+        entry('close-button', 'Close Button'),
+      ],
+      tables: {
+        Button: defaultTable(button),
+        IconButton: defaultTable(icon),
+        CloseButton: defaultTable(close),
+      },
+      sources: {
+        'Button/Button.tsx': BUTTON_SOURCE,
+        'IconButton/IconButton.tsx': ICON_SOURCE,
+        'CloseButton/CloseButton.tsx': CLOSE_SOURCE,
+        ...sources,
+      },
+      css,
+    });
+  }
+  const by = (spec, slug) => spec.components.find((c) => c.slug === slug);
+
+  it('IconButton composing Button inherits data-state, data-disabled, Enter and Space on its root part', () => {
+    const { spec } = build(composeFixture());
+    const icon = by(spec, 'icon-button');
+    assert.deepEqual(
+      icon.dataAttributes.map((d) => [d.name, d.part]),
+      [
+        ['data-state', 'Root'],
+        ['data-disabled', 'Root'],
+      ],
+    );
+    assert.deepEqual(icon.dataAttributes[0].values, ['idle', 'pending']);
+    assert.deepEqual(
+      icon.keyboard.map((k) => [k.keys, k.part, k.action]),
+      [
+        ['Enter', 'Root', 'Activates.'],
+        ['Space', 'Root', 'Activates on key release.'],
+      ],
+    );
+    assert.deepEqual(icon.composes, ['button']);
+  });
+
+  it('only a composing component carries the composes key, and it is the last key of its entry', () => {
+    const { spec } = build(composeFixture());
+    assert.equal('composes' in by(spec, 'button'), false);
+    const keys = Object.keys(by(spec, 'icon-button'));
+    assert.equal(keys[keys.length - 1], 'composes');
+    assert.deepEqual(by(spec, 'close-button').composes, ['icon-button']);
+  });
+
+  it('an own entry wins on a name or keys collision; inherited entries come after the own ones', () => {
+    const fixture = composeFixture({
+      icon: {
+        composes: 'button',
+        dataAttribute: 'data-state own|other The own state.\ndata-shape Present when round.',
+        keyboard: 'Enter => Own enter.',
+      },
+      sources: {
+        'IconButton/IconButton.tsx': `export const IconButton = forwardRef(function IconButton(p, r) {
+  return <Button ref={r} data-state="own" data-shape="" {...p} />;
+});
+`,
+      },
+    });
+    const icon = by(build(fixture).spec, 'icon-button');
+    assert.deepEqual(
+      icon.dataAttributes.map((d) => [d.name, d.description]),
+      [
+        ['data-state', 'The own state.'],
+        ['data-shape', 'Present when round.'],
+        ['data-disabled', 'Present when disabled.'],
+      ],
+    );
+    assert.deepEqual(icon.dataAttributes[0].values, ['own', 'other']);
+    assert.deepEqual(
+      icon.keyboard.map((k) => [k.keys, k.action]),
+      [
+        ['Enter', 'Own enter.'],
+        ['Space', 'Activates on key release.'],
+      ],
+    );
+  });
+
+  it("is transitive: CloseButton gets its own, then IconButton's (own, then Button's) entries", () => {
+    const fixture = composeFixture({
+      icon: { composes: 'button', dataAttribute: 'data-shape Present when round.' },
+      close: { composes: 'icon-button', dataAttribute: 'data-glyph Present with the X.' },
+      sources: {
+        'IconButton/IconButton.tsx': `export const IconButton = forwardRef(function IconButton(p, r) {
+  return <Button ref={r} data-shape="" {...p} />;
+});
+`,
+        'CloseButton/CloseButton.tsx': `export const CloseButton = forwardRef(function CloseButton(p, r) {
+  return <IconButton ref={r} data-glyph="" {...p} />;
+});
+`,
+      },
+    });
+    const close = by(build(fixture).spec, 'close-button');
+    assert.deepEqual(
+      close.dataAttributes.map((d) => [d.name, d.part]),
+      [
+        ['data-glyph', 'Root'],
+        ['data-shape', 'Root'],
+        ['data-state', 'Root'],
+        ['data-disabled', 'Root'],
+      ],
+    );
+    assert.deepEqual(
+      close.keyboard.map((k) => k.keys),
+      ['Enter', 'Space'],
+    );
+    assert.deepEqual(close.composes, ['icon-button'], 'only the direct slug is listed');
+  });
+
+  it("the inherited part is the composing component's root part name, not the composed one's", () => {
+    const fixture = makeFixture({
+      components: [entry('button', 'Button'), entry('card', 'Card')],
+      tables: {
+        Button: defaultTable(BUTTON_TAGS),
+        CardRoot: defaultTable({ composes: 'button' }),
+        CardBody: defaultTable(),
+      },
+      sources: {
+        'Button/Button.tsx': BUTTON_SOURCE,
+        'Card/Card.tsx': `export const CardRoot = forwardRef(function CardRoot(p, r) { return <Button ref={r} {...p} /> });
+export const CardBody = forwardRef(function CardBody(p, r) { const Comp = asChild ? Slot : 'div'; return <Comp /> });`,
+      },
+    });
+    const card = by(build(fixture).spec, 'card');
+    assert.deepEqual([...new Set(card.dataAttributes.map((d) => d.part))], ['Root']);
+    assert.deepEqual([...new Set(card.keyboard.map((k) => k.part))], ['Root']);
+  });
+
+  it('lists several composes slugs sorted, inherits in that order, and is byte-identical across two runs', () => {
+    const fixture = makeFixture({
+      components: [entry('alpha', 'Alpha'), entry('button', 'Button'), entry('card', 'Card')],
+      tables: {
+        Alpha: defaultTable({ dataAttribute: 'data-alpha Present.' }),
+        Button: defaultTable(BUTTON_TAGS),
+        Card: defaultTable({ composes: 'button\nalpha' }),
+      },
+      sources: {
+        'Alpha/Alpha.tsx': `export const Alpha = forwardRef(function Alpha(p, r) { return <div data-alpha="" /> });`,
+        'Button/Button.tsx': BUTTON_SOURCE,
+        'Card/Card.tsx': `export const Card = forwardRef(function Card(p, r) { return <Button ref={r} {...p}><Alpha /></Button> });`,
+      },
+    });
+    const first = build(fixture);
+    const second = build(fixture);
+    const card = by(first.spec, 'card');
+    assert.deepEqual(card.composes, ['alpha', 'button']);
+    assert.deepEqual(
+      card.dataAttributes.map((d) => d.name),
+      ['data-alpha', 'data-state', 'data-disabled'],
+    );
+    assert.equal(JSON.stringify(first.spec), JSON.stringify(second.spec));
+    assert.equal(first.llms, second.llms);
+    assert.equal(
+      JSON.stringify(build(composeFixture()).spec),
+      JSON.stringify(build(composeFixture()).spec),
+    );
+  });
+
+  it('does NOT inherit cssVariables: composed variables stay with the component that declares them', () => {
+    const { spec } = build(
+      composeFixture({
+        css: {
+          button: '.b{--panux-button-height:2rem;--panux-button-pad:1rem}',
+          'icon-button': '.i{--panux-button-height:2.5rem;--panux-icon-button-gap:1px}',
+        },
+      }),
+    );
+    assert.deepEqual(
+      by(spec, 'button').cssVariables.map((v) => v.name),
+      ['--panux-button-height', '--panux-button-pad'],
+    );
+    assert.deepEqual(
+      by(spec, 'icon-button').cssVariables.map((v) => v.name),
+      ['--panux-icon-button-gap'],
+    );
+    assert.deepEqual(by(spec, 'close-button').cssVariables, []);
+  });
+
+  it('does NOT inherit props: parts keep their own props table', () => {
+    const fixture = composeFixture({
+      icon: { composes: 'button' },
+    });
+    const tablesPath = join(fixture.docsRoot, '.generated', 'props-tables.json');
+    const tables = JSON.parse(readFileSync(tablesPath, 'utf8'));
+    tables.Button.props.pending = {
+      type: 'boolean',
+      required: false,
+      defaultValue: null,
+      description: 'Only on Button.',
+    };
+    writeFileSync(tablesPath, JSON.stringify(tables));
+    const { spec } = build(fixture);
+    assert.ok('pending' in by(spec, 'button').parts[0].props);
+    assert.deepEqual(Object.keys(by(spec, 'icon-button').parts[0].props), ['size', 'open']);
+  });
+
+  it('rejects an unknown slug, naming both components', () => {
+    const fixture = composeFixture({ icon: { composes: 'ghost-button' } });
+    assert.throws(
+      () => build(fixture),
+      /icon-button: @composes ghost-button, which is not a component/,
+    );
+  });
+
+  it('rejects a stale @composes tag: the composed root export is no longer rendered, naming both components', () => {
+    const fixture = composeFixture({
+      sources: {
+        'IconButton/IconButton.tsx': `export const IconButton = forwardRef(function IconButton(p, r) {
+  return <button ref={r} {...p} />;
+});
+`,
+      },
+    });
+    assert.throws(
+      () => build(fixture),
+      /icon-button: @composes button, but no <Button> element appears in its source/,
+    );
+  });
+
+  it('a tag in a comment or a string is not a rendered element, and a member tag of another name does not satisfy the check', () => {
+    const fixture = composeFixture({
+      sources: {
+        'CloseButton/CloseButton.tsx': `// <IconButton> was here
+export const CloseButton = forwardRef(function CloseButton(p, r) {
+  return <Other.IconButton ref={r} title="<IconButton />" {...p} />;
+});
+`,
+      },
+    });
+    assert.throws(
+      () => build(fixture),
+      /close-button: @composes icon-button, but no <IconButton> element appears/,
+    );
+  });
+
+  it("inherits the root element from the single composed component when its own is null (IconButton and CloseButton report 'button')", () => {
+    const { spec } = build(composeFixture());
+    assert.deepEqual(
+      ['button', 'icon-button', 'close-button'].map((slug) => by(spec, slug).parts[0].element),
+      ['button', 'button', 'button'],
+    );
+  });
+
+  it('an own element wins over the inherited one, and several composed components inherit none', () => {
+    const own = build(
+      composeFixture({
+        sources: {
+          'IconButton/IconButton.tsx': `export const IconButton = forwardRef(function IconButton(p, r) {
+  return <span><Button ref={r} {...p} /></span>;
+});
+`,
+        },
+      }),
+    ).spec;
+    assert.equal(by(own, 'icon-button').parts[0].element, 'span');
+    assert.equal(by(own, 'close-button').parts[0].element, 'span', 'inherited transitively');
+    const fixture = makeFixture({
+      components: [entry('alpha', 'Alpha'), entry('button', 'Button'), entry('card', 'Card')],
+      tables: {
+        Alpha: defaultTable({}),
+        Button: defaultTable(BUTTON_TAGS),
+        Card: defaultTable({ composes: 'button\nalpha' }),
+      },
+      sources: {
+        'Alpha/Alpha.tsx': `export const Alpha = forwardRef(function Alpha(p, r) { return <div /> });`,
+        'Button/Button.tsx': BUTTON_SOURCE,
+        'Card/Card.tsx': `export const Card = forwardRef(function Card(p, r) { return <Button ref={r} {...p}><Alpha /></Button> });`,
+      },
+    });
+    assert.equal(by(build(fixture).spec, 'card').parts[0].element, null);
+  });
+
+  it('the schema reads its slug grammar from the one SLUG_PATTERN, not a copy', () => {
+    const schema = buildJsonSchema();
+    const patterns = new Set();
+    const collect = (node) => {
+      if (node && typeof node === 'object') {
+        if (typeof node.pattern === 'string') patterns.add(node.pattern);
+        Object.values(node).forEach(collect);
+      }
+    };
+    collect(schema);
+    assert.ok(patterns.has(SLUG_PATTERN.source));
+    assert.equal(isSlug('icon-button'), true);
+    assert.equal(
+      readFileSync(join(import.meta.dirname, 'spec-schema.mjs'), 'utf8').includes(
+        '/^[a-z0-9]+(-[a-z0-9]+)*$/',
+      ),
+      false,
+      'spec-schema.mjs declares no copy of the slug regex',
+    );
+  });
+
+  it('rejects a cycle, naming it', () => {
+    const fixture = composeFixture({
+      button: { ...BUTTON_TAGS, composes: 'close-button' },
+    });
+    assert.throws(
+      () => build(fixture),
+      /@composes cycle: button -> close-button -> icon-button -> button/,
+    );
+  });
+
+  it('rejects a two-component cycle once', () => {
+    const fixture = makeFixture({
+      components: [entry('aaa', 'Aaa'), entry('bbb', 'Bbb')],
+      tables: {
+        Aaa: defaultTable({ composes: 'bbb' }),
+        Bbb: defaultTable({ composes: 'aaa' }),
+      },
+      sources: {
+        'Aaa/Aaa.tsx': `export const Aaa = forwardRef(function Aaa(p, r) { return <Bbb {...p} /> });`,
+        'Bbb/Bbb.tsx': `export const Bbb = forwardRef(function Bbb(p, r) { return <Aaa {...p} /> });`,
+      },
+    });
+    assert.throws(
+      () => build(fixture),
+      (error) => {
+        const cycles = error.message.match(/@composes cycle: [a-z> -]+/g) ?? [];
+        assert.deepEqual(cycles, ['@composes cycle: aaa -> bbb -> aaa']);
+        return true;
+      },
+    );
+  });
+
+  it('rejects a self reference, a duplicate, two slugs on one line, an empty tag and a bad slug', () => {
+    assert.throws(
+      () => build(composeFixture({ icon: { composes: 'icon-button' } })),
+      /icon-button: @composes itself/,
+    );
+    assert.throws(
+      () => build(composeFixture({ icon: { composes: 'button\nbutton' } })),
+      /icon-button: duplicate @composes button/,
+    );
+    assert.throws(
+      () => build(composeFixture({ icon: { composes: 'button icon-button' } })),
+      /IconButton: malformed JSDoc tag "button icon-button"/,
+    );
+    assert.throws(
+      () => build(composeFixture({ icon: { composes: '' } })),
+      /IconButton: malformed JSDoc tag "@composes": empty tag/,
+    );
+    for (const bad of ['Button', '../button', 'icon button'])
+      assert.throws(
+        () => build(composeFixture({ icon: { composes: bad } })),
+        /IconButton: malformed JSDoc tag/,
+        bad,
+      );
+  });
+
+  it('a slug is validated before use: a traversal never reaches the resolver', () => {
+    assert.throws(
+      () => build(composeFixture({ icon: { composes: '../../etc/passwd' } })),
+      (error) => {
+        assert.match(error.message, /not a component slug/);
+        assert.doesNotMatch(error.message, /which is not a component in the spec/);
+        return true;
+      },
+    );
+  });
+
+  it('inherited entries are exempt from the same-file emission guard', () => {
+    // IconButton emits neither data-state nor data-disabled, yet inherits both.
+    const icon = by(build(composeFixture()).spec, 'icon-button');
+    assert.deepEqual(
+      icon.dataAttributes.map((d) => d.name),
+      ['data-state', 'data-disabled'],
+    );
+  });
+
+  it('a tag written directly on a composing component must still be emitted in its own file', () => {
+    const fixture = composeFixture({
+      icon: { composes: 'button', dataAttribute: 'data-shape Present when round.' },
+    });
+    assert.throws(
+      () => build(fixture),
+      /IconButton\/IconButton\.tsx has a @dataAttribute tag for data-shape but never emits it/,
+    );
+  });
+
+  it('a composing component that emits an attribute nobody tagged still fails the guard', () => {
+    const fixture = composeFixture({
+      sources: {
+        'IconButton/IconButton.tsx': `export const IconButton = forwardRef(function IconButton(p, r) {
+  return <Button ref={r} data-shape="" {...p} />;
+});
+`,
+      },
+    });
+    assert.throws(
+      () => build(fixture),
+      /IconButton\/IconButton\.tsx emits data-shape but no @dataAttribute tag documents it/,
+    );
+  });
+
+  it('the inherited attribute names are not enough to excuse an emitted one that is untagged', () => {
+    // data-state is inherited, but the file emits it itself without tagging it: still a problem.
+    const fixture = composeFixture({
+      sources: {
+        'IconButton/IconButton.tsx': `export const IconButton = forwardRef(function IconButton(p, r) {
+  return <Button ref={r} data-state="x" {...p} />;
+});
+`,
+      },
+    });
+    assert.throws(
+      () => build(fixture),
+      /IconButton\/IconButton\.tsx emits data-state but no @dataAttribute tag documents it/,
+    );
+  });
+
+  it('the strict generator schema accepts composes; the served schema permits unknown keys beside it', () => {
+    const { spec, jsonSchema } = build(composeFixture());
+    assert.equal(specSchema.safeParse(spec).success, true);
+    const withExtra = JSON.parse(JSON.stringify(spec));
+    withExtra.components[1].futureKey = 1;
+    assert.equal(specSchema.safeParse(withExtra).success, false, 'strict rejects an unknown key');
+    assert.equal(servedSpecSchema.safeParse(withExtra).success, true, 'served permits it');
+    const componentSchema = jsonSchema.properties.components.items;
+    assert.ok('composes' in componentSchema.properties);
+    assert.equal(componentSchema.required.includes('composes'), false, 'composes is optional');
+    assert.equal(spec.specVersion, 1);
+    for (const bad of [['Button'], [], ['a b'], 'button'])
+      assert.equal(
+        specSchema.safeParse({
+          ...spec,
+          components: [{ ...spec.components[1], composes: bad }],
+        }).success,
+        false,
+        JSON.stringify(bad),
+      );
+  });
+
+  it('llms.txt mentions composition only when a component composes another', () => {
+    const composed = build(composeFixture()).llms;
+    assert.match(composed, /A component that renders another one \(listed under `composes`/);
+    assert.doesNotMatch(build(makeFixture()).llms, /`composes`/);
+  });
+});
+
+describe('resolveComposes (unit)', () => {
+  const part = (name) => ({ name });
+  const base = (slug, rest = {}) => ({
+    slug,
+    parts: [part('Root')],
+    dataAttributes: [],
+    keyboard: [],
+    ...rest,
+  });
+
+  it('does not mutate its input and renames the part of inherited entries', () => {
+    const button = base('button', {
+      dataAttributes: [{ name: 'data-state', part: 'Trigger', description: 'S.' }],
+      keyboard: [{ keys: 'Enter', part: 'Trigger', action: 'A.' }],
+    });
+    const icon = base('icon-button', { composes: ['button'] });
+    const problems = [];
+    const [, resolvedIcon] = resolveComposes([button, icon], problems);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(resolvedIcon.dataAttributes, [
+      { name: 'data-state', part: 'Root', description: 'S.' },
+    ]);
+    assert.deepEqual(resolvedIcon.keyboard, [{ keys: 'Enter', part: 'Root', action: 'A.' }]);
+    assert.deepEqual(icon.dataAttributes, [], 'the input entry is untouched');
+    assert.equal(button.dataAttributes[0].part, 'Trigger');
+  });
+
+  it('terminates on a cycle and reports it', () => {
+    const problems = [];
+    resolveComposes([base('a', { composes: ['b'] }), base('b', { composes: ['a'] })], problems);
+    assert.deepEqual(problems, ['@composes cycle: a -> b -> a']);
+  });
+
+  it('reports an unknown slug naming the composing component and the slug', () => {
+    const problems = [];
+    resolveComposes([base('a', { composes: ['nope'] })], problems);
+    assert.deepEqual(problems, ['a: @composes nope, which is not a component in the spec']);
+  });
+
+  it('inherits in slug order whatever order the direct slugs arrive in (review gap)', () => {
+    const attr = (name) => ({ name, part: 'Root', description: `${name}.` });
+    const a = base('aaa', { dataAttributes: [attr('data-a')] });
+    const z = base('zzz', { dataAttributes: [attr('data-z')] });
+    const card = base('card', { composes: ['zzz', 'aaa'] });
+    const resolved = resolveComposes([z, card, a], []).find((c) => c.slug === 'card');
+    assert.deepEqual(
+      resolved.dataAttributes.map((d) => d.name),
+      ['data-a', 'data-z'],
+    );
+  });
+
+  it("names the composing component's own first part on inherited entries, whatever it is called (review gap)", () => {
+    const button = base('button', {
+      dataAttributes: [{ name: 'data-state', part: 'Root', description: 'S.' }],
+      keyboard: [{ keys: 'Enter', part: 'Root', action: 'A.' }],
+    });
+    const card = base('card', { composes: ['button'], parts: [part('Frame'), part('Body')] });
+    const resolved = resolveComposes([button, card], []).find((c) => c.slug === 'card');
+    assert.equal(resolved.dataAttributes[0].part, 'Frame');
+    assert.equal(resolved.keyboard[0].part, 'Frame');
+  });
+});
+
+describe('composesCycles ordering (review gap)', () => {
+  it('reports several cycles in slug order, whatever order the edges were written in', () => {
+    const graph = new Map([
+      ['a', ['c', 'b']],
+      ['b', ['a']],
+      ['c', ['a']],
+    ]);
+    assert.deepEqual(composesCycles(graph), [
+      ['a', 'b', 'a'],
+      ['a', 'c', 'a'],
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// @composes family-review gap tests (B1): input shape edge cases and the
+// inheritance order through three levels.
+// ---------------------------------------------------------------------------
+
+describe('@composes input shapes and ordering (review gaps)', () => {
+  const entry = (slug, name) => ({ slug, name, category: 'Layout', description: `A ${slug}.` });
+  const TAGS = {
+    dataAttribute: 'data-state idle|pending The state.\ndata-disabled Present when disabled.',
+    keyboard: 'Enter => Activates.',
+  };
+  const SRC = {
+    button: `export const Button = forwardRef(function Button(p, r) { return <button data-state="idle" data-disabled="" {...p} /> });`,
+    icon: `export const IconButton = forwardRef(function IconButton(p, r) { return <Button {...p} /> });`,
+    close: `export const CloseButton = forwardRef(function CloseButton(p, r) { return <IconButton {...p} /> });`,
+  };
+  const fixtureWith = (composes) =>
+    makeFixture({
+      components: [
+        entry('button', 'Button'),
+        entry('icon-button', 'Icon Button'),
+        entry('close-button', 'Close Button'),
+      ],
+      tables: {
+        Button: defaultTable(TAGS),
+        IconButton: defaultTable({ composes }),
+        CloseButton: defaultTable({ composes: 'icon-button' }),
+      },
+      sources: {
+        'Button/Button.tsx': SRC.button,
+        'IconButton/IconButton.tsx': SRC.icon,
+        'CloseButton/CloseButton.tsx': SRC.close,
+      },
+    });
+
+  it('a CRLF line ending and trailing spaces on the tag value resolve to the same slug', () => {
+    for (const value of ['button\r', 'button   ', '  button', 'button \r']) {
+      const { spec } = build(fixtureWith(value));
+      assert.deepEqual(spec.components.find((c) => c.slug === 'icon-button').composes, ['button']);
+    }
+  });
+
+  it('CRLF between two composes lines yields two slugs, and a stray blank CRLF line is an empty tag', () => {
+    assert.throws(
+      () => build(fixtureWith('button\r\n\r\nalpha')),
+      /malformed JSDoc tag "@composes": empty tag|not a component/,
+    );
+  });
+
+  it('an uppercase slug is rejected (slugs are lowercase)', () => {
+    assert.throws(() => build(fixtureWith('Button')), /malformed JSDoc tag/);
+  });
+
+  it('a three-level chain gives CloseButton the attributes in Button order, once each, on its own Root part', () => {
+    const close = build(fixtureWith('button')).spec.components.find(
+      (c) => c.slug === 'close-button',
+    );
+    assert.deepEqual(
+      close.dataAttributes.map((d) => [d.name, d.part]),
+      [
+        ['data-state', 'Root'],
+        ['data-disabled', 'Root'],
+      ],
+    );
+    assert.deepEqual(close.composes, ['icon-button']);
+  });
+
+  it('the composes key is absent for a component that composes nothing, in the spec and in the written JSON', () => {
+    const { spec } = build(fixtureWith('button'));
+    const button = spec.components.find((c) => c.slug === 'button');
+    assert.equal('composes' in button, false);
+    assert.doesNotMatch(JSON.stringify(button), /composes/);
   });
 });

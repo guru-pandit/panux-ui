@@ -298,6 +298,33 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
     }
   });
 
+  // IconButton composes Button through a direct sibling-module import (not the
+  // barrel), so Button is inlined into icon-button.* like Mark into highlight.*:
+  // no own-output import, no directive, and the same core subpaths as Button
+  // plus warn. It is not a client entry (the client list above is unchanged).
+  it('icon-button is server-importable: no "use client", no own-output import (Button is inlined), and only the Button core subpaths plus warn', () => {
+    expect(entries).toContain('icon-button');
+    for (const format of ['esm', 'cjs'] as const) {
+      const code = readFileSync(join(outDir, `icon-button.${EXT[format]}`), 'utf8');
+      expect(hasDirective(code), `icon-button.${EXT[format]} has a directive`).toBe(false);
+      expect(
+        specifiers(code, format).filter((specifier) => specifier.startsWith('.')),
+        `${format} own-output imports`,
+      ).toEqual([]);
+      expect(
+        specifiers(code, format)
+          .filter((specifier) => specifier.startsWith('@panux-ui/core'))
+          .sort(),
+        `${format} core imports`,
+      ).toEqual([
+        '@panux-ui/core/action-button',
+        '@panux-ui/core/button-state',
+        '@panux-ui/core/slot',
+        '@panux-ui/core/warn',
+      ]);
+    }
+  });
+
   // clientEntryExternalsPlugin tracks "use client" only (like its Limits note says),
   // so no built output may open with "use server" either.
   it('no built entry carries a "use server" directive', () => {

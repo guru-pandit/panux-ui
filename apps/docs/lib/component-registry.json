@@ -132,6 +132,12 @@
     "description": "A native button with variant, size, colorScheme, and radius axes and an async action lifecycle (idle, pending, success, error) with polite status announcements."
   },
   {
+    "slug": "icon-button",
+    "name": "Icon Button",
+    "category": "Buttons",
+    "description": "A square icon-only button with a required accessible label, Button's four style axes and Button's async action lifecycle."
+  },
+  {
     "slug": "announce",
     "name": "Announce",
     "category": "Utilities",

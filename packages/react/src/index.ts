@@ -38,6 +38,7 @@ export { Float, type FloatProps } from './Float/Float';
 export { Grid, type GridProps } from './Grid/Grid';
 export { Group, type GroupProps } from './Group/Group';
 export { Highlight, type HighlightProps } from './Highlight/Highlight';
+export { IconButton, type IconButtonProps } from './IconButton/IconButton';
 export { Link, type LinkProps } from './Link/Link';
 export { Mark, type MarkProps } from './Mark/Mark';
 export { Prose, type ProseProps } from './Prose/Prose';

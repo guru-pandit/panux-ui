@@ -1,0 +1,10 @@
+---
+'@panux-ui/react': minor
+---
+
+Add `IconButton` (also at `@panux-ui/react/icon-button`): a square, icon-only `Button`. It takes every `Button` prop (the `variant`, `size`, `colorScheme` and `radius` axes with `Button`'s defaults, `asChild`, the action lifecycle `onAction`, `state`, `onStateChange`, `resetAfter` and the status labels, and all DOM props) and adds one required prop, `label`, which becomes the `aria-label` and so the accessible name. `aria-label` is omitted from the props type (and `label` wins if one slips through untyped) and there is no `as` prop; an `aria-labelledby` on the element still takes precedence over `label`. An empty or whitespace-only `label` logs a development warning. The children are the icon and should be `aria-hidden`.
+
+- The box is a square: `inline-size` reads `--panux-button-height` and `min-inline-size` reads `--panux-target-min`, so the hit area is at least the target-size minimum on both axes, and `padding-inline` is zero. The rule is keyed on a doubled root class so it beats `Button`'s padding in any stylesheet order. IconButton adds no `--panux-icon-button-*` variables: it uses `Button`'s `--panux-button-*` variables.
+- With the lifecycle, the pending, success and error layers draw only their glyph (a ring, a check or, for error, an exclamation mark), and the error state is also tinted with the danger solid fill, so a failure reads in shape and in color. `pendingLabel`, `successLabel` and `errorLabel` are never drawn (`IconButton` marks its `Button` as icon-only through the reserved `data-panux-icon-only` attribute, so no status text node exists); they are still announced politely to screen readers. A disabled button keeps its muted look.
+- No `"use client"` directive: like `Button` it renders on the server, and `Button`'s own `data-state` and `data-disabled` attributes are inherited. Exported from the barrel with `IconButtonProps`.
+- A `@composes button` JSDoc tag on the component declares in the docs spec that it inherits `Button`'s data attributes and keyboard entries (a comment-only change in the published source).

@@ -1,0 +1,101 @@
+/*
+ * Layout for the Icon Button and Close Button demos (IconButtonDemos.tsx,
+ * CloseButtonDemos.tsx). Docs scaffolding only, apart from `.turn`, which is
+ * the real consumer class passed through `className` in
+ * IconButtonClassNameStylingExample. The colour grid, density panes and cells
+ * come from ButtonDemos.module.css.
+ */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--panux-space-3);
+  padding: var(--panux-space-2) var(--panux-space-3);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+  background-color: var(--panux-bg-canvas);
+  color: var(--panux-fg-default);
+}
+
+.rowName {
+  flex: 1;
+  min-inline-size: 8rem;
+  font-size: var(--panux-font-size-md);
+}
+
+.list {
+  display: grid;
+  gap: var(--panux-space-2);
+  inline-size: 100%;
+  max-inline-size: 26rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel {
+  position: relative;
+  inline-size: 100%;
+  max-inline-size: 26rem;
+  box-sizing: border-box;
+  padding: var(--panux-space-4);
+  padding-inline-end: var(--panux-space-10);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+  background-color: var(--panux-bg-subtle);
+  color: var(--panux-fg-default);
+}
+
+.panelTitle {
+  margin: 0 0 var(--panux-space-1);
+  font-size: var(--panux-font-size-md);
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+.panelBody {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-muted);
+}
+
+.panelClose {
+  position: absolute;
+  inset-block-start: var(--panux-space-2);
+  inset-inline-end: var(--panux-space-2);
+}
+
+/*
+ * Backing stylesheet for `IconButtonClassNameStylingExample`: a real consumer
+ * class passed through `className`. `transition` and `rotate` are properties
+ * IconButton's recipe never sets, so the override needs no extra specificity.
+ */
+.turn svg {
+  transition: rotate 160ms ease;
+}
+
+.turn:hover svg {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn svg {
+    transition: none;
+  }
+}
+
+/*
+ * Backing stylesheet for `CloseButtonClassNameStylingExample`, the same idea as
+ * `.turn`: `scale` and `transition` are not set by the recipe.
+ */
+.grow svg {
+  transition: scale 160ms ease;
+}
+
+.grow:hover svg {
+  scale: 1.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grow svg {
+    transition: none;
+  }
+}

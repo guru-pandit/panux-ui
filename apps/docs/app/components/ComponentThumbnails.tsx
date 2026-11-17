@@ -17,6 +17,7 @@ import {
   Group,
   Heading,
   Highlight,
+  IconButton,
   Link,
   Mark,
   Prose,
@@ -370,6 +371,47 @@ function ButtonThumbnail() {
   );
 }
 
+function IconButtonThumbnail() {
+  // Same reason as ButtonThumbnail: the card is one anchor, so `asChild` onto a
+  // <span> keeps the real IconButton recipe (square box, fill, radius) with no
+  // second interactive element. The glyphs are plain aria-hidden strokes.
+  const glyph = {
+    viewBox: '0 0 16 16',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+    focusable: false,
+  };
+  return (
+    <div aria-hidden="true" style={{ ...wrapperStyle, gap: 10 }}>
+      <IconButton asChild label="Add item" size="lg">
+        <span>
+          <svg {...glyph}>
+            <path d="M8 3v10M3 8h10" />
+          </svg>
+        </span>
+      </IconButton>
+      <IconButton asChild label="Favorite" variant="outline">
+        <span>
+          <svg {...glyph}>
+            <path d="M8 13.5S2.5 10 2.5 6.2A2.9 2.9 0 0 1 8 4.9a2.9 2.9 0 0 1 5.5 1.3C13.5 10 8 13.5 8 13.5Z" />
+          </svg>
+        </span>
+      </IconButton>
+      <IconButton asChild label="Delete" variant="subtle" colorScheme="danger" size="sm">
+        <span>
+          <svg {...glyph}>
+            <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8h5.8l.6-8" />
+          </svg>
+        </span>
+      </IconButton>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -393,6 +435,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   prose: ProseThumbnail,
   text: TextThumbnail,
   button: ButtonThumbnail,
+  'icon-button': IconButtonThumbnail,
   announce: AnnounceThumbnail,
 };
 

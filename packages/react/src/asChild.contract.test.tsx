@@ -18,6 +18,7 @@ import { Float } from './Float/Float';
 import { Grid } from './Grid/Grid';
 import { Group } from './Group/Group';
 import { Heading } from './Heading/Heading';
+import { IconButton } from './IconButton/IconButton';
 import { Link } from './Link/Link';
 import { Mark } from './Mark/Mark';
 import { Prose } from './Prose/Prose';
@@ -76,6 +77,14 @@ const table: Record<string, Row> = {
   'Button (lifecycle)': {
     C: Button as unknown as AnyComponent,
     props: { onAction: () => {} },
+  },
+  // IconButton and CloseButton compose Button and own aria-label (it is their
+  // required `label`), so their row expects the label, not the probe. A child's
+  // `aria-label={undefined}` must still not erase it.
+  IconButton: {
+    C: IconButton as unknown as AnyComponent,
+    props: { label: 'x' },
+    ariaLabel: 'x',
   },
   // Blockquote is a compound: one row per part, since each part has its own
   // `asChild ? Slot` occurrence (the completeness guard below counts them).
@@ -321,14 +330,45 @@ describe('asChild contract matrix: completeness guard', () => {
     // single-element component with two documented modes (Text, Heading) may
     // have more rows than occurrences, never fewer.
     const occurrences = new Map<string, number>();
+    const sources = new Map<string, string[]>();
     for (const dir of readdirSync(srcDir, { withFileTypes: true }).filter((e) => e.isDirectory())) {
       for (const file of readdirSync(resolve(srcDir, dir.name))) {
         if (!file.endsWith('.tsx') || /\.(test|stories|a11y\.test)\.tsx$/.test(file)) continue;
         const source = readFileSync(resolve(srcDir, dir.name, file), 'utf8');
+        sources.set(dir.name, [...(sources.get(dir.name) ?? []), source]);
         const count = source.split('asChild ? Slot').length - 1;
         if (count > 0) occurrences.set(dir.name, (occurrences.get(dir.name) ?? 0) + count);
       }
     }
+    // Second rule: a component that renders no Slot of its own but forwards
+    // asChild to a composed component needs a row too (IconButton composes
+    // Button, CloseButton composes IconButton). Forwarding is either the
+    // explicit `asChild={asChild}` or inheriting the composed component's props
+    // type (`import { type <X>Props } from '../<X>/<X>'`, so asChild arrives in
+    // the rest props). A prose mention of asChild (Highlight, which uses Mark
+    // but documents "No asChild") is neither. It runs to a fixed point so a
+    // chain of compositions is covered.
+    const forwarders = new Set<string>();
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const [name, texts] of sources) {
+        if (occurrences.has(name) || forwarders.has(name)) continue;
+        const forwards = texts.some((text) => {
+          if (text.includes('asChild={asChild}')) return true;
+          return Array.from(text.matchAll(/import \{([^}]*)\} from '\.\.\/(\w+)\/\w+'/g)).some(
+            (m) =>
+              /\btype \w+Props\b/.test(m[1]!) &&
+              m[2] !== name &&
+              (occurrences.has(m[2]!) || forwarders.has(m[2]!)),
+          );
+        });
+        if (forwards) {
+          forwarders.add(name);
+          changed = true;
+        }
+      }
+    }
+    for (const name of forwarders) occurrences.set(name, 1);
     const rowsByDir = new Map<string, number>();
     for (const key of Object.keys(table)) {
       const dir = key.replace(/ \(.*\)$/, '');

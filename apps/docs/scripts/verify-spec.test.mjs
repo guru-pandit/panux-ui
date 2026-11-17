@@ -90,6 +90,43 @@ describe('verify-spec checkBodies', () => {
     );
   });
 
+  it('accepts a valid composes (a slug that is a spec component, no cycle)', () => {
+    const text = mutated((s) => {
+      s.components.find((c) => c.slug === 'heading').composes = ['text'];
+    });
+    assert.deepEqual(check({ specText: text }), []);
+  });
+
+  it('rejects a composes slug that is not a component in the spec', () => {
+    const text = mutated((s) => {
+      s.components.find((c) => c.slug === 'heading').composes = ['ghost-button'];
+    });
+    assert.match(
+      check({ specText: text }).join('\n'),
+      /spec component heading composes ghost-button, which is not in the spec/,
+    );
+  });
+
+  it('rejects a composition cycle, naming it', () => {
+    const text = mutated((s) => {
+      s.components.find((c) => c.slug === 'heading').composes = ['text'];
+      s.components.find((c) => c.slug === 'text').composes = ['heading'];
+    });
+    assert.match(
+      check({ specText: text }).join('\n'),
+      /spec composes cycle: heading -> text -> heading/,
+    );
+  });
+
+  it('rejects a composes value the schema forbids (an invalid slug, an empty list)', () => {
+    for (const bad of [['Text'], [], 'text']) {
+      const text = mutated((s) => {
+        s.components.find((c) => c.slug === 'heading').composes = bad;
+      });
+      assert.match(check({ specText: text }).join('\n'), /spec schema/, JSON.stringify(bad));
+    }
+  });
+
   it('rejects a cssVariables entry the built CSS does not declare, or declares differently', () => {
     const unknown = mutated((s) => {
       s.components.find((c) => c.slug === 'blockquote').cssVariables[0].name =

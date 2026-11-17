@@ -95,6 +95,11 @@
       "import": "./dist/highlight.js",
       "require": "./dist/highlight.cjs"
     },
+    "./icon-button": {
+      "types": "./dist/icon-button.d.ts",
+      "import": "./dist/icon-button.js",
+      "require": "./dist/icon-button.cjs"
+    },
     "./link": {
       "types": "./dist/link.d.ts",
       "import": "./dist/link.js",

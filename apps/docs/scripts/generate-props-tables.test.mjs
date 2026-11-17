@@ -445,6 +445,43 @@ describe('generate-props-tables.mjs — component-level spec tags', () => {
     assert.deepEqual(table.Widget.tags, {});
     assert.ok(!('see' in table.Tagged.tags), 'other tags are not carried');
   });
+
+  const composingSource = [
+    `import { forwardRef, type ComponentPropsWithoutRef } from 'react';`,
+    ``,
+    `export type ComposerProps = ComponentPropsWithoutRef<'button'> & {`,
+    `  /** A prop. */`,
+    `  size?: 'sm' | 'md';`,
+    `};`,
+    ``,
+    `/**`,
+    ` * A component that renders another one, described in prose.`,
+    ` *`,
+    ` * @composes button`,
+    ` * @composes icon-button`,
+    ` * @keyboard Enter => Activates.`,
+    ` */`,
+    `export const Composer = forwardRef<HTMLButtonElement, ComposerProps>(function Composer({ size, ...props }, ref) {`,
+    `  return <button ref={ref} {...props} />;`,
+    `});`,
+    ``,
+  ].join('\n');
+
+  it('carries @composes through one slug per line and keeps it out of the description', () => {
+    const { scriptPath, outputPath } = makeFixture({ Composer: composingSource });
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `stderr: ${result.stderr}`);
+    const table = JSON.parse(readFileSync(outputPath, 'utf8'));
+    assert.deepEqual(table.Composer.tags, {
+      keyboard: 'Enter => Activates.',
+      composes: 'button\nicon-button',
+    });
+    assert.equal(
+      table.Composer.description,
+      'A component that renders another one, described in prose.',
+    );
+    assert.doesNotMatch(table.Composer.description, /@composes/);
+  });
 });
 
 describe('generate-props-tables.mjs — spec tags on awkward input (M1c test review)', () => {

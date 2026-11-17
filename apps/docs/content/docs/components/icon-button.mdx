@@ -1,0 +1,300 @@
+---
+title: Icon Button
+description: A square icon-only button with a required accessible label, Button's four style axes and Button's async action lifecycle.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/IconButton/IconButton.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/IconButton/IconButton.css.ts
+---
+
+```tsx
+import { IconButton } from '@panux-ui/react';
+```
+
+```tsx
+<IconButton label="Add item">
+  <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16">
+    {/* the icon */}
+  </svg>
+</IconButton>
+```
+
+## Usage
+
+`IconButton` is a [`Button`](/docs/components/button) with a square box and no visible text. It renders a real `Button`, so it takes `Button`'s `variant`, `size`, `colorScheme` and `radius` axes, `asChild`, the action lifecycle (`onAction`, `state`, `onStateChange`, `resetAfter`) and every DOM prop, and it keeps `Button`'s defaults (`solid`, `md`, `accent`, `md` radius). Like `Button`, it renders on the server when you pass neither `onAction` nor `state`.
+
+The `label` prop is required in the type. It becomes the button's `aria-label`, which is its only accessible name: an icon has no text of its own. Write what the button does (`Close`, `Copy link`), not what the icon looks like. The icon is the child and is decorative, so give the `<svg>` `aria-hidden="true"` and `focusable="false"`, as every demo on this page does.
+
+<IconButtonUsageExample />
+
+There is no `as` prop and no `aria-label` prop: the type omits `aria-label`, so the name always comes from `label`, and `label` is written after the rest of the props, so an `aria-label` that arrives untyped never wins ('an aria-label that arrives untyped never wins: label is written last'). An `aria-labelledby` on the same element is still allowed and still takes precedence over `label`, as it does for any element ('an aria-labelledby on the element takes precedence over the label as the accessible name'). `IconButton` draws no tooltip: the `label` is not shown to a sighted user.
+
+If `label` is empty or only whitespace (an untyped call site can still pass one), `IconButton` logs one development warning (it starts with "IconButton needs a non-empty" and names the fix) and renders a button with no name ('warns once in development when the label is empty or whitespace-only, naming the fix'). It does not throw and it does not invent a name.
+
+## Examples
+
+### Sizes
+
+Use the `size` prop to change the size of the square. It is `Button`'s `size`: the width and the height are both the control height, so every step (and the density scale, see [Density](#density)) gives a square. `md` is the default.
+
+<IconButtonSizesExample />
+
+### Variants
+
+Use the `variant` prop to change the visual weight: `solid` (default), `subtle`, `outline` or `ghost`, with the same meaning as on `Button`. The hover and disabled rules are `Button`'s.
+
+<IconButtonVariantsExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the semantic color: `accent` (default), `neutral`, `danger`, `success` or `warning`. The grid below renders every `variant` against every `colorScheme`.
+
+<IconButtonColorsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius: `none`, `sm`, `md` (default), `lg` or `full`. With `full` the square becomes a circle.
+
+<IconButtonRadiusExample />
+
+### Disabled
+
+Use the `disabled` prop to disable the button. It behaves as on `Button`: a native disabled button, `data-disabled`, no hover change, out of the tab order, and in the contrast theme the same dashed border as a disabled `Button`. See [Button's Disabled section](/docs/components/button#disabled) for the disabled-link caveat, which applies unchanged to an `asChild` `IconButton`.
+
+<IconButtonDisabledExample />
+
+### Lifecycle
+
+Use the `state` prop to set the displayed lifecycle state: `idle`, `pending`, `success` or `error`. In the lifecycle form the button draws one status layer per state in a single grid cell, as `Button` does: a spinning ring for `pending`, a check for `success` and, because an icon-only button has no text to say what failed, an exclamation mark for `error` (a `Button` with text draws a cross there).
+
+An icon-only button has no room for text, so the status layers show only their glyph. The `pendingLabel`, `successLabel` and `errorLabel` props are not rendered: `IconButton` marks its `Button` as icon-only, so no text node is created in the layers (a visible `Adding item` next to an `aria-label` of `Add item` would fail WCAG 2.5.3 Label in Name, and `aria-hidden` does not stop axe-core counting it). The label is still announced politely through `announce()` when the state changes, exactly as for `Button` ('announces the status labels politely through the real region'). The accessible name stays `label` in every state ('renders no status label text in the %s state: glyph layers only, aria-hidden, name stays the label'). State is carried by the glyph shape, not by color alone: the ring, the check and the exclamation mark are three different shapes. The `error` state is also tinted with the danger color (the solid danger fill with the on-danger text color, whatever the `variant` and `colorScheme`), so a failure reads in shape and in color. A disabled button keeps its muted look, and in forced-colors mode the fill is dropped and the exclamation mark remains.
+
+The four buttons below are forced into each state through the controlled `state` prop and pass the status labels, which are not rendered (a forced state never announces on mount, so nothing is spoken either; the [Async Action](#async-action) demo shows the announcements). Under `prefers-reduced-motion: reduce` the ring stops spinning and stays as a static open ring.
+
+<IconButtonLifecycleExample />
+
+### Async Action
+
+Use the `onAction` prop to run a handler on click. If it returns a promise, the button is `pending` until it settles, then `success` or `error`, and returns to `idle` after `resetAfter` milliseconds (default `2000`). The rules (`onClick` first, a rejection swallowed into `error`, `aria-busy` and `aria-disabled` while pending, never the native `disabled`) are `Button`'s; see [Button's Async Action section](/docs/components/button#async-action) for the full description, which this component does not repeat. The line under the buttons below (`AnnouncerReadout` in the Code tab) reads the real `[data-panux-announcer]` region (docs scaffolding, not part of `IconButton`: leave it out of your own code): the text appears about 100 ms after the state changes and is cleared after 7 seconds.
+
+<IconButtonAsyncActionExample />
+
+### Grouped
+
+Compose icon buttons with [`Group`](/docs/components/group), the horizontal cluster. Give the group `role="group"` and an `aria-label` so a screen reader announces what the cluster is for. This is a plain group, not a toolbar: there is no roving focus, every button is its own tab stop. The zoom buttons below disable at the limits, so a disabled button leaves the tab order at that point.
+
+<IconButtonGroupedExample />
+
+### As Link
+
+Use `asChild` to put `IconButton`'s styling and behavior on a single child, such as an anchor or a router link. `label` is still required and becomes the `aria-label` of the child ('asChild keeps the anchor child (href) and gives it the aria-label, with no type'). No default `type` is set, and the lifecycle layers are not drawn (a child element cannot receive them).
+
+<IconButtonAsLinkExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `IconButton`. It scales every `--panux-control-height-*` token inside the provider, and because the width reads the same `--panux-button-height` as the height, the square scales with it. The readout is each button's measured width and height, so what the page says is what the browser lays out. In the Code tab, `BoxReadout` (the measurement) and `useSiteMode` (the site's current theme, passed to each pane) are docs scaffolding: the buttons themselves are plain `IconButton`s.
+
+`IconButton` also floors both axes at `--panux-target-min`: `min-block-size` (from `Button`) and `min-inline-size` (set by `IconButton`, because an icon-only control has no label to widen it). That variable is `max(24px, 1.5rem)`, and `max(44px, 2.75rem)` under a coarse pointer (`@media (pointer: coarse)`), so on a touch device the controls grow visibly to at least 44px on both axes, whatever the density.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`.
+
+<IconButtonDensityExample />
+
+### Ref
+
+`IconButton` forwards its ref to the underlying DOM node: an `HTMLButtonElement`, or the child element with `asChild`.
+
+```tsx
+const ref = useRef<HTMLButtonElement>(null);
+<IconButton ref={ref} label="Add item">
+  <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16">
+    {/* the icon */}
+  </svg>
+</IconButton>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipes' shape and how you'd extend them once ejection ships; there's no working `npx panux add icon-button` command today.
+
+```bash
+npx panux add icon-button
+```
+
+`IconButton.css.ts` holds a small recipe of its own, and it has no variant axes. It does two things: it makes the box square, and it tints the `error` state. The colors, radius, height and icon size are `Button`'s `--panux-button-*` variables, set by `Button`'s own `variant`, `size`, `colorScheme` and `radius` classes, which `IconButton` passes through unchanged ('has no variant axes of its own: its size axis is Button size, so every Button step composes'). So the four changes below are edits to `Button.css.ts`, which `IconButton` picks up with no change of its own. The complete `IconButton` recipe is:
+
+```ts
+// IconButton.css.ts
+import { colorVars, staticVars } from '@panux-ui/tokens';
+import { recipe } from '@vanilla-extract/recipes';
+import { buttonVars } from '../Button/Button.css';
+
+export const iconButtonRecipe = recipe(
+  {
+    base: {
+      selectors: {
+        '&&': {
+          inlineSize: buttonVars.height,
+          minInlineSize: staticVars.target.min,
+          paddingInline: 0,
+        },
+        '&&[data-state="error"]:not([data-disabled])': {
+          vars: {
+            [buttonVars.bg]: colorVars.danger.solid,
+            [buttonVars.bgHover]: colorVars.danger.solid,
+            [buttonVars.fg]: colorVars.fg.onDanger,
+            [buttonVars.borderColor]: 'transparent',
+          },
+        },
+      },
+    },
+  },
+  'icon-button',
+);
+```
+
+The selectors start with `&&` (the root class twice, specificity `(0,2,0)` against `Button`'s `(0,1,0)`) so the square and the error tint win whatever order the stylesheets load in. The status-layer text is not rendered at all: `IconButton` marks its `Button` as icon-only (see [Lifecycle](#lifecycle)). The same recipe also tints the `error` state, with a second doubled-class rule on `[data-state="error"]` that reassigns `Button`'s `--panux-button-bg`, `--panux-button-bg-hover`, `--panux-button-fg` and `--panux-button-border-color` to the danger solid fill, the on-danger text color and a transparent border.
+
+### Adding a new variant
+
+A new `variant` is a new step on `Button`'s `variant` axis, plus its colors. Add it in `Button.css.ts` as described in [Button's Customization](/docs/components/button#adding-a-new-variant), and widen the `variant` union in `Button.tsx`. `IconButton` takes its `variant` type from `ButtonProps`, so it accepts the new value with no edit:
+
+```tsx
+{/* Illustrative: `dashed` is not a shipped variant today. */}
+<IconButton variant="dashed" label="Add item">
+  <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16">
+    {/* the icon */}
+  </svg>
+</IconButton>
+```
+
+### Adding a new size
+
+A new size is a new step on `Button`'s `size` axis: the height, inline padding, gap, font size and icon size variables, as in [Button's Customization](/docs/components/button#adding-a-new-size). The `IconButton` square follows the new height with no change, because `inline-size` reads `--panux-button-height`:
+
+```tsx
+{/* Illustrative: `xl` is not a shipped size today. */}
+<IconButton size="xl" label="Add item">
+  <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16">
+    {/* the icon */}
+  </svg>
+</IconButton>
+```
+
+### Changing the default size
+
+The default size is `Button`'s `defaultVariants.size` in `Button.css.ts`, never a prop default in `IconButton.tsx` (it destructures none). Changing it changes every bare `IconButton` too ('passes every variant, colorScheme and radius step to Button and keeps Button defaults'):
+
+```ts
+// Button.css.ts
+defaultVariants: {
+  variant: 'solid',
+  size: 'lg', // was 'md'
+  colorScheme: 'accent',
+  radius: 'md',
+},
+```
+
+### Changing the default variant
+
+The same applies to `variant`: it is `Button`'s `defaultVariants.variant`. Making it `ghost` there makes every bare `Button` and `IconButton` a ghost button. To change it for `IconButton` alone, you would add a default in `IconButton.tsx`, which is what `CloseButton` does (see [Close Button](/docs/components/close-button#changing-the-default-variant)); the library's own rule is that defaults live in the recipe, with `CloseButton` the recorded exception.
+
+```ts
+// Button.css.ts
+defaultVariants: {
+  variant: 'ghost', // was 'solid'
+  size: 'md',
+  colorScheme: 'accent',
+  radius: 'md',
+},
+```
+
+## Props
+
+<PropsTable component="IconButton" />
+
+`IconButton` takes every `Button` prop except `aria-label`, plus the required `label`. The `variant`, `size`, `colorScheme` and `radius` defaults shown come from `Button`'s `@default` tags; the real defaults live in `Button.css.ts`'s `defaultVariants`. `resetAfter` defaults to `2000`. `IconButton` has no `as`, `loading`, `startIcon` or `endIcon` prop, on purpose. Because `IconButtonProps` is `Omit<ButtonProps, 'aria-label'>` plus `label`, the table lists the inherited `Button` props alongside `label`.
+
+## Data Attributes
+
+`IconButton` has no data attributes of its own. It renders `Button`, so it emits `Button`'s two, which the spec generator lists for it through `@composes button`.
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-state` | `idle`, `pending`, `success`, `error` | Always. It is `idle` when the button is uncontrolled (on the server and on the first render), otherwise the `state` prop. |
+| `data-disabled` | `""` | `disabled` is set, on a native button and on an `asChild` link alike. |
+
+Beyond these, `Button` sets `aria-busy="true"` and `aria-disabled="true"` while `pending`. See [Button's Data Attributes](/docs/components/button#data-attributes) for the full rules, including that a `data-state` you pass is not applied.
+
+## CSS Variables
+
+`IconButton` declares no component-tier variables. It reads `Button`'s `--panux-button-*` variables, which you set per instance (see [Styling](#styling)); the full table with defaults is [Button's CSS Variables](/docs/components/button#css-variables). The ones that matter most here:
+
+| Token | How `IconButton` uses it |
+|---|---|
+| `--panux-button-height` | Both the block size and the inline size, so the box is square. |
+| `--panux-button-icon-size` | Width and height of the `<svg>` child and of the pending ring. |
+| `--panux-button-radius` | Corner radius. |
+| `--panux-button-bg`, `--panux-button-bg-hover`, `--panux-button-fg`, `--panux-button-border-color` | Colors, set by `variant` and `colorScheme`, and reassigned to the danger solid fill by the recipe in the `error` state. |
+| `--panux-button-padding-inline` | Not used: the recipe sets `padding-inline` to `0`, so changing it has no effect. |
+
+## Keyboard Interactions
+
+`IconButton` renders a native `<button>` (or the `asChild` element), so keyboard behavior is the browser's and is inherited from `Button` through `@composes button`.
+
+| Key | Behavior |
+|---|---|
+| `Enter` | Activates the button, running `onClick` and then `onAction`. |
+| `Space` | Activates the button on key release, running `onClick` and then `onAction`. |
+
+This table matches `IconButton.test.tsx`'s 'activates with Enter and Space'. `Tab` and `Shift+Tab` move focus to and from a button as for any native control, and a `pending` button stays focusable ('the displayed state follows the controlled state prop, and a forced pending button stays focusable'). A disabled native button is not focusable.
+
+## Accessibility
+
+- **Role and name.** A native `<button>` has the `button` role. Its name is `label`, set as `aria-label`, and an `aria-labelledby` on the element wins over it by the normal accessible-name rules. The icon child is decorative: with `label` set, the `<svg>` cannot change the name, and `aria-hidden` keeps a decorative svg out of the tree for assistive technology that walks into it, so set it.
+- **The label is required, and nothing checks the text.** The type requires a string, and an empty or whitespace-only one logs a development warning. It cannot check that the text describes the action, and it cannot translate it: pass a translated string. There is no built-in English string.
+- **Status text is announced, not shown.** In the lifecycle form the `pendingLabel`, `successLabel` and `errorLabel` text is not rendered (so no visible text can differ from the `aria-label`, WCAG 2.5.3 Label in Name), but it is announced politely through the global `announce()` region when the state changes, as for `Button`. Nothing is announced if you pass no labels. The accessible name does not change across states.
+- **Pending is busy, not disabled.** As on `Button`: `aria-busy="true"` and `aria-disabled="true"` and never the native `disabled`, so focus stays on the button.
+- **Not by color alone.** `pending`, `success` and `error` each draw a different shape (ring, check, exclamation mark), and `error` adds the danger tint on top of its shape, so the shape never depends on color.
+- **Target size (WCAG 2.5.8).** The hit area is the visual box. Both axes have a floor of `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer.
+- **Forced colors, reduced motion and focus ring.** These are `Button`'s: the border is `ButtonText` in forced-colors mode, the pending ring stops spinning under `prefers-reduced-motion: reduce`, and `:focus-visible` shows the shared focus ring.
+- **Screen-reader behavior is unverified.** The tests check the attributes, the focus behavior and the announcer text with axe-core and jsdom. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader.
+
+## Composition
+
+A list of documents where each row has a favorite toggle and an async delete. The favorite button is a ghost icon button with `aria-pressed`: its `label` stays the same and the pressed state is carried by the attribute and a filled heart. The delete button's `onAction` runs for 700 ms and removes the row when it resolves, and `pendingLabel` and `successLabel` are announced rather than drawn. The last button restores the list.
+
+<IconButtonCompositionExample />
+
+## Styling
+
+- **`className`**: every component spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here a `transition` and a `rotate` on the icon). `IconButton`'s size rule is a doubled-class selector at specificity `(0,2,0)`, so a `className` that sets `inline-size` loses to it: use a selector with two classes, or set `--panux-button-height` instead:
+
+<IconButtonClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`IconButtonDemos.module.css`) via `className={styles.turn}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.turn svg {
+  transition: rotate 160ms ease;
+}
+
+.turn:hover svg {
+  rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn svg {
+    transition: none;
+  }
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance, you'll eject the recipes with `npx panux add icon-button` and edit them directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any `--panux-button-*` token (see [CSS Variables](#css-variables)) with an inline `style` on one instance. Because the width and height both read `--panux-button-height`, raising it grows the square. If you change `--panux-button-bg`, set `--panux-button-fg` to a color that keeps the icon readable on it:
+
+<IconButtonStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/IconButton)
