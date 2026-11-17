@@ -73,7 +73,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { parseFrontmatter } from './lib/frontmatter.mjs';
-import { SITE_URL } from './lib/site.mjs';
+import { SITE_URL, SUBLINE, TAGLINE } from './lib/site.mjs';
 import { DOCS_PAGE_PATTERN, isSlug, kebabCase } from './lib/slug.mjs';
 import {
   DATA_ATTRIBUTE_NAME,
@@ -86,8 +86,7 @@ import {
   validateSpec,
 } from './spec-schema.mjs';
 
-export const TAGLINE = 'The container for your interface.';
-export const SUBLINE = 'Components that own their state and expose a contract you can lint.';
+export { SUBLINE, TAGLINE };
 
 /**
  * Public components that have a props table but no registry card. Each lists its

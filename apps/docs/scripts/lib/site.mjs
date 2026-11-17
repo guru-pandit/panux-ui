@@ -11,3 +11,15 @@
 // points at an address that does not resolve until the first deploy. The
 // constant, not each URL, is what changes if the origin ever differs.
 export const SITE_URL = 'https://panux-ui.design';
+
+// The one source for the product line. Layout metadata, /llms.txt and the
+// landing page all read these; nothing else spells the tagline as code.
+export const TAGLINE = 'The container for your interface.';
+export const SUBLINE = 'Components that own their state and expose a contract you can lint.';
+
+// Deploy switches, flipped by hand at launch (one edit each).
+// REPO_PUBLIC: the GitHub repository is public, so the site may link to it.
+export const REPO_PUBLIC = false;
+// ROBOTS_INDEXABLE: crawlers may index the site. While false, robots.txt
+// disallows everything and the page metadata says noindex.
+export const ROBOTS_INDEXABLE = false;

@@ -121,3 +121,16 @@
     outline-offset: -2px;
   }
 }
+
+/*
+ * Docs typefaces (app/fonts.ts, next/font). Fumadocs reads `--font-sans` /
+ * `--font-mono` from its `@theme` layer; an unlayered `html` rule wins over
+ * it, so the docs chrome and prose use Inter and code uses Geist Mono. The
+ * `--panux-*` token contract is untouched.
+ */
+html {
+  --font-sans: var(--docs-font-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono: var(--docs-font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', monospace;
+}

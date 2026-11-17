@@ -8,20 +8,26 @@ import '@panux-ui/tokens/styles.css';
 // for them was ever loaded.
 import '@panux-ui/react/styles.css';
 import type { Metadata } from 'next';
+import { ROBOTS_INDEXABLE, SITE_URL, SUBLINE, TAGLINE } from '../scripts/lib/site.mjs';
 import { RootProvider } from 'fumadocs-ui/provider/next';
 import 'fumadocs-ui/style.css';
 import type { ReactNode } from 'react';
 import { DocsThemeBridge } from './DocsThemeBridge';
 import { PanuxSearchDialogLazy } from './components/PanuxSearchDialogLazy';
 import { rootProviderTheme } from './docsTheme';
+import { fontMono, fontSans } from './fonts';
 import './fumadocs-theme.css';
 import './preview-direction.css';
 import { PreviewDirectionScript } from './PreviewDirectionScript';
 import './shiki.css';
 
 export const metadata: Metadata = {
-  title: 'Panux UI',
-  description: 'The container for your interface.',
+  metadataBase: new URL(SITE_URL),
+  title: { default: 'Panux UI', template: '%s | Panux UI' },
+  description: `${TAGLINE} ${SUBLINE}`,
+  alternates: { canonical: './' },
+  openGraph: { siteName: 'Panux UI', type: 'website' },
+  robots: ROBOTS_INDEXABLE ? { index: true, follow: true } : { index: false, follow: false },
 };
 
 /**
@@ -45,7 +51,11 @@ export const metadata: Metadata = {
  */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${fontSans.variable} ${fontMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <PreviewDirectionScript />
       </head>

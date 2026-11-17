@@ -4,6 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import RootLayout from './layout';
 
+// next/font/google is resolved by Next's SWC transform, which vitest does not run.
+vi.mock('next/font/google', () => {
+  const font = (variable: string) => () => ({ variable, className: `${variable}-class` });
+  return { Inter: font('inter-var'), Geist_Mono: font('mono-var') };
+});
+
+
 /**
  * Wiring guards for the docs shell files that cannot be rendered in jsdom
  * (`app/docs/layout.tsx` needs the generated page tree and DocsLayout;
