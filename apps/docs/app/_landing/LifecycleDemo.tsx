@@ -11,52 +11,23 @@ const ERROR_LABEL = 'Save failed';
 
 type Outcome = 'succeed' | 'fail';
 
-/**
- * A line-diagram leader drawn between a callout label and the specimen frame:
- * a tick at the label end, a hairline, a dot at the frame end. Decorative.
- */
-function Leader() {
+function Chip({ name, value, wide }: { name: string; value: string; wide?: boolean }) {
   return (
-    <svg className={styles.leader} aria-hidden="true" focusable="false" height="16">
-      <line className={styles.leaderTick} x1="0.5" y1="3" x2="0.5" y2="13" />
-      <line className={styles.leaderLine} x1="0" y1="8" x2="100%" y2="8" />
-      <circle className={styles.leaderDot} cx="100%" cy="8" r="3" />
-    </svg>
-  );
-}
-
-function Callout({
-  name,
-  value,
-  note,
-  end,
-}: {
-  name: string;
-  value: string;
-  note?: string;
-  /** True when the callout sits in the second grid column. */
-  end?: boolean;
-}) {
-  return (
-    <li className={end ? `${styles.callout} ${styles.calloutEnd}` : styles.callout}>
-      <span className={styles.calloutText}>
-        <code className={styles.calloutName}>{name}</code>
-        <span className={styles.calloutValue}>{value}</span>
-        {note ? <span className={styles.calloutNote}>{note}</span> : null}
-      </span>
-      <Leader />
+    <li className={wide ? `${styles.chipStatus} ${styles.chipStatusWide}` : styles.chipStatus}>
+      <code className={styles.chipName}>{name}</code>
+      <span className={styles.chipValue}>{value}</span>
     </li>
   );
 }
 
 /**
- * The hero specimen: a real `Button` with an `onAction` that settles after a
- * short delay, framed by anatomy callouts. Every value in a callout is read
- * back from the live DOM (the button's own `data-state` and `aria-busy`
- * attributes, its rendered height, and the text in the polite live region that
- * `announce()` writes), so the diagram reports what the element does. Nothing
- * runs on its own: the action starts when the button is pressed, and the next
- * result (success or failure) is the visitor's choice.
+ * The hero stage: a real `Button` with an `onAction` that settles after a
+ * short delay, shown big on a soft surface with a status strip beneath it.
+ * Every value in the strip is read back from the live DOM (the button's own
+ * `data-state` and `aria-busy` attributes, its rendered height, and the text in
+ * the polite live region that `announce()` writes), so the strip reports what
+ * the element does. Nothing runs on its own: the action starts when the button
+ * is pressed, and the next result (success or failure) is the visitor's choice.
  */
 export function LifecycleDemo({ delayMs = 1200 }: { delayMs?: number }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -80,11 +51,11 @@ export function LifecycleDemo({ delayMs = 1200 }: { delayMs?: number }) {
   };
 
   return (
-    <div className={styles.lifecycle}>
-      <div className={styles.specimen}>
-        <span className={styles.specimenCorner} aria-hidden="true" />
+    <div className={styles.stage}>
+      <div className={styles.stageButton}>
         <Button
           ref={buttonRef}
+          size="lg"
           onAction={runAction}
           pendingLabel={PENDING_LABEL}
           successLabel={SUCCESS_LABEL}
@@ -95,48 +66,44 @@ export function LifecycleDemo({ delayMs = 1200 }: { delayMs?: number }) {
         </Button>
       </div>
 
-      <fieldset className={styles.outcome}>
-        <legend className={styles.outcomeLegend}>Result of the next press</legend>
-        <label className={styles.outcomeOption} htmlFor={`${groupId}-succeed`}>
-          <input
-            id={`${groupId}-succeed`}
-            type="radio"
-            name={`${groupId}-outcome`}
-            checked={outcome === 'succeed'}
-            onChange={() => choose('succeed')}
-          />
-          Succeed
-        </label>
-        <label className={styles.outcomeOption} htmlFor={`${groupId}-fail`}>
-          <input
-            id={`${groupId}-fail`}
-            type="radio"
-            name={`${groupId}-outcome`}
-            checked={outcome === 'fail'}
-            onChange={() => choose('fail')}
-          />
-          Fail
-        </label>
+      <fieldset className={styles.segmented}>
+        <legend className={styles.segmentedLegend}>Result of the next press</legend>
+        <div className={styles.segmentedTrack}>
+          <label className={styles.segment} htmlFor={`${groupId}-succeed`}>
+            <input
+              className={styles.segmentInput}
+              id={`${groupId}-succeed`}
+              type="radio"
+              name={`${groupId}-outcome`}
+              checked={outcome === 'succeed'}
+              onChange={() => choose('succeed')}
+            />
+            <span className={styles.segmentFace}>Succeed</span>
+          </label>
+          <label className={styles.segment} htmlFor={`${groupId}-fail`}>
+            <input
+              className={styles.segmentInput}
+              id={`${groupId}-fail`}
+              type="radio"
+              name={`${groupId}-outcome`}
+              checked={outcome === 'fail'}
+              onChange={() => choose('fail')}
+            />
+            <span className={styles.segmentFace}>Fail</span>
+          </label>
+        </div>
       </fieldset>
 
-      <ul className={styles.callouts} aria-label="What the button exposes right now">
-        <Callout name="data-state" value={dataState} note="Read from the element." />
-        <Callout
-          name="aria-busy"
-          value={ariaBusy ?? 'absent'}
-          note="Set while the action is pending."
-        />
-        <Callout
-          name="--panux-control-height-md"
+      <ul className={styles.status} aria-label="What the button exposes right now">
+        <Chip name="data-state" value={dataState} />
+        <Chip name="aria-busy" value={ariaBusy ?? 'absent'} />
+        <Chip
+          name="--panux-control-height-lg"
           value={height === null ? 'measuring' : `${height}px`}
-          note="Token behind the button height, measured."
-          end
         />
-        <Callout
+        <Chip
           name="polite announcer"
           value={announced === '' ? 'empty' : `"${announced}"`}
-          note={`Messages: "${PENDING_LABEL}", "${SUCCESS_LABEL}", "${ERROR_LABEL}".`}
-          end
         />
       </ul>
     </div>

@@ -33,6 +33,83 @@ export function SaveButton({ save }: { save: () => Promise<void> }) {
   );
 }`;
 
+const LIFECYCLE_STATES = ['idle', 'pending', 'success', 'error'] as const;
+
+/** The four lifecycle states as real Buttons forced through the `state` prop. Inert: they illustrate, they are not controls. */
+function LifecycleVisual() {
+  return (
+    <ul className={styles.stateList} aria-label="The four lifecycle states">
+      {LIFECYCLE_STATES.map((state) => (
+        <li key={state} className={styles.stateItem}>
+          <div inert>
+            <Button
+              size="sm"
+              state={state}
+              pendingLabel="Saving…"
+              successLabel="Saved"
+              errorLabel="Save failed"
+            >
+              Save
+            </Button>
+          </div>
+          <span className={styles.visualCaption}>{state}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ContractVisual({ entryCount }: { entryCount: number }) {
+  return (
+    <ul className={styles.variableList} aria-label="Generated files">
+      <li>
+        <code className={styles.variableName}>panux.spec.json</code>
+      </li>
+      <li>
+        <code className={styles.variableName}>llms.txt</code>
+      </li>
+      <li className={styles.visualCaption}>{entryCount} spec entries, generated at build</li>
+    </ul>
+  );
+}
+
+const SAMPLE_VARIABLES = [
+  '--panux-accent-solid',
+  '--panux-bg-canvas',
+  '--panux-radius-md',
+  '--panux-space-4',
+  '--panux-control-height-md',
+];
+
+function StylingVisual() {
+  return (
+    <ul className={styles.variableList} aria-label="Sample documented CSS variables">
+      {SAMPLE_VARIABLES.map((name) => (
+        <li key={name}>
+          <code className={styles.variableName}>{name}</code>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const DENSITIES = ['compact', 'comfortable'] as const;
+
+/** The same Button under two real `data-density` values: the height follows the density token. */
+function ContextVisual() {
+  return (
+    <ul className={styles.stateList} aria-label="The same button at two densities">
+      {DENSITIES.map((density) => (
+        <li key={density} className={styles.stateItem}>
+          <div data-density={density} inert>
+            <Button>Save</Button>
+          </div>
+          <span className={styles.visualCaption}>{density}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function CodeBlock({ label, code, html }: { label: string; code: string; html: string }) {
   return (
@@ -65,6 +142,7 @@ export default async function HomePage() {
         'Async work is a lifecycle, not a boolean. A handler named onAction may return a promise, and its outcome drives one data-state value, aria-busy and a polite announcement.',
       evidence:
         'Button, Icon Button and Close Button: onAction sets data-state to idle, pending, success or error.',
+      visual: <LifecycleVisual />,
     },
     {
       number: '02',
@@ -72,6 +150,7 @@ export default async function HomePage() {
       claim:
         'Props, parts, data attributes, CSS variables and keyboard maps are generated into one machine-readable spec that tools can read.',
       evidence: `panux.spec.json and llms.txt are generated at build: ${facts.specEntryCount} entries. The ESLint plugin (${lintRules}) ships in the repo, not yet published.`,
+      visual: <ContractVisual entryCount={facts.specEntryCount} />,
     },
     {
       number: '03',
@@ -79,6 +158,7 @@ export default async function HomePage() {
       claim:
         'Styling is documented CSS variables and data attributes. There is no style-prop surface and no runtime CSS.',
       evidence: `${facts.cssVariableCount} CSS variables and ${facts.dataAttributeCount} data attributes, listed on each component page.`,
+      visual: <StylingVisual />,
     },
     {
       number: '04',
@@ -86,6 +166,7 @@ export default async function HomePage() {
       claim: 'Defaults adapt to where a component is used, without a prop for each case.',
       evidence:
         'Density, a 44 px minimum target on coarse pointers, container size tokens, forced colors, a contrast theme and reduced motion.',
+      visual: <ContextVisual />,
     },
   ];
 
@@ -116,7 +197,8 @@ export default async function HomePage() {
                 </Button>
               </div>
             </div>
-            <div className={styles.heroDemo}>
+            <div className={styles.heroStage}>
+              <span className={styles.blob} aria-hidden="true" />
               <LifecycleDemo />
             </div>
           </section>
@@ -124,21 +206,21 @@ export default async function HomePage() {
 
         <section className={styles.section} aria-labelledby="pillars-title">
           <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <p className={styles.eyebrow}>What it does</p>
-              <Heading level={2} id="pillars-title" className={styles.sectionTitle}>
-                Four things the components agree on
-              </Heading>
-            </div>
+            <Heading level={2} id="pillars-title" className={styles.sectionTitle}>
+              Four things the components agree on
+            </Heading>
             <ol className={styles.pillars}>
               {pillars.map((pillar) => (
                 <li key={pillar.number} className={styles.pillar}>
-                  <span className={styles.pillarNumber}>{pillar.number}</span>
-                  <Heading level={3} className={styles.pillarTitle}>
-                    {pillar.title}
-                  </Heading>
-                  <p className={styles.pillarClaim}>{pillar.claim}</p>
-                  <p className={styles.pillarEvidence}>{pillar.evidence}</p>
+                  <div className={styles.pillarCopy}>
+                    <span className={styles.pillarNumber}>{pillar.number}</span>
+                    <Heading level={3} className={styles.pillarTitle}>
+                      {pillar.title}
+                    </Heading>
+                    <p className={styles.pillarClaim}>{pillar.claim}</p>
+                    <p className={styles.pillarEvidence}>{pillar.evidence}</p>
+                  </div>
+                  <div className={styles.pillarVisual}>{pillar.visual}</div>
                 </li>
               ))}
             </ol>
@@ -147,17 +229,13 @@ export default async function HomePage() {
 
         <section className={styles.section} aria-labelledby="inventory-title">
           <div className={styles.wrap}>
-            <div className={styles.sectionHead}>
-              <p className={styles.eyebrow}>Inventory</p>
-              <Heading level={2} id="inventory-title" className={styles.sectionTitle}>
-                What ships today
-              </Heading>
-              <p className={styles.sectionLead}>
-                {facts.componentCount} components in {facts.categories.length} categories. Each has
-                a docs page with live examples and a props table generated from its TypeScript
-                types.
-              </p>
-            </div>
+            <Heading level={2} id="inventory-title" className={styles.sectionTitle}>
+              What ships today
+            </Heading>
+            <p className={styles.sectionLead}>
+              {facts.componentCount} components in {facts.categories.length} categories. Each has a
+              docs page with live examples and a props table generated from its TypeScript types.
+            </p>
             <dl className={styles.stats}>
               {stats.map((stat) => (
                 <div key={stat.label} className={styles.stat}>
@@ -166,12 +244,15 @@ export default async function HomePage() {
                 </div>
               ))}
             </dl>
-            <div className={styles.categories}>
+            <div className={styles.tiles}>
               {facts.categories.map((category) => (
-                <div key={category.name} className={styles.categoryBlock}>
-                  <Heading level={3} className={styles.categoryTitle}>
+                <div
+                  key={category.name}
+                  className={category.count > 8 ? `${styles.tile} ${styles.tileWide}` : styles.tile}
+                >
+                  <Heading level={3} className={styles.tileTitle}>
                     {category.name}
-                    <span className={styles.categoryCount}>{category.count}</span>
+                    <span className={styles.tileCount}>{category.count}</span>
                   </Heading>
                   <ul className={styles.chipList}>
                     {category.components.map((component) => (
@@ -195,28 +276,29 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className={styles.section} aria-labelledby="install-title">
-          <div className={`${styles.wrap} ${styles.install}`}>
-            <div className={styles.installCopy}>
-              <p className={styles.eyebrow}>Get started</p>
-              <Heading level={2} id="install-title" className={styles.sectionTitle}>
-                Install and render a button
-              </Heading>
-              <p className={styles.preRelease}>Pre-release: not on npm yet</p>
-              <p className={styles.sectionLead}>
-                The packages are built in the repository and have not been published, so the install
-                command below does not resolve yet. Load both stylesheets, then import a component
-                from its own subpath.
-              </p>
-              <p className={styles.sectionLead}>
-                <Link className={styles.textLink} href="/docs/get-started">
-                  Read the get started guide
-                </Link>
-              </p>
-            </div>
-            <div className={styles.installCode}>
-              <CodeBlock label="install command" code={INSTALL_COMMAND} html={installHtml} />
-              <CodeBlock label="Button usage" code={USAGE_SOURCE} html={usageHtml} />
+        <section className={styles.installSection} aria-labelledby="install-title">
+          <div className={styles.wrap}>
+            <div className={styles.install}>
+              <div className={styles.installCopy}>
+                <Heading level={2} id="install-title" className={styles.installTitle}>
+                  Install and render a button
+                </Heading>
+                <p className={styles.preRelease}>Pre-release: not on npm yet</p>
+                <p className={styles.installText}>
+                  The packages are built in the repository and have not been published, so the
+                  install command below does not resolve yet. Load both stylesheets, then import a
+                  component from its own subpath.
+                </p>
+                <p className={styles.installText}>
+                  <Link className={styles.installLink} href="/docs/get-started">
+                    Read the get started guide
+                  </Link>
+                </p>
+              </div>
+              <div className={styles.installCode}>
+                <CodeBlock label="install command" code={INSTALL_COMMAND} html={installHtml} />
+                <CodeBlock label="Button usage" code={USAGE_SOURCE} html={usageHtml} />
+              </div>
             </div>
           </div>
         </section>

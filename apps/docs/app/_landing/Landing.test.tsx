@@ -99,6 +99,22 @@ describe('landing page', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the pillar visuals as real Buttons: four forced states and two real densities', async () => {
+    const { container } = await renderLanding();
+    const states = within(screen.getByRole('list', { name: 'The four lifecycle states' }));
+    for (const state of ['idle', 'pending', 'success', 'error']) {
+      expect(container.querySelector(`[data-state="${state}"]`), state).toBeInTheDocument();
+      expect(states.getByText(state)).toBeInTheDocument();
+    }
+    const densities = container.querySelectorAll('[data-density]');
+    expect([...densities].map((node) => node.getAttribute('data-density'))).toEqual([
+      'compact',
+      'comfortable',
+    ]);
+    for (const node of densities) expect(node.querySelector('button')).not.toBeNull();
+    expect(screen.getByText('--panux-accent-solid')).toBeInTheDocument();
+  });
+
   it('labels every install command pre-release and links no repository or licence', async () => {
     await renderLanding();
     expect(screen.getAllByText('Pre-release: not on npm yet').length).toBeGreaterThanOrEqual(2);
