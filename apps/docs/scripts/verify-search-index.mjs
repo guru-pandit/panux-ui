@@ -24,11 +24,14 @@
 //      forced-colors active-result outline.
 //
 // Size ceilings (deviation from the plan's 400 KB raw, recorded in PROGRESS):
-// the measured baseline after disabling Orama's sort index is about 1.52 MB raw
-// and 267 KB gzipped for 26 pages (Orama's term-frequency and radix-tree data
-// dominate; no content choice gets the raw body under 400 KB). The 400 KB limit
-// is therefore applied to the gzipped size, which is what a browser downloads,
-// and a raw ceiling with headroom catches runaway growth.
+// the measured baseline after disabling Orama's sort index is about 2.13 MB raw
+// and 379 KB gzipped for 30 pages (2,127,885 B and 378,662 B in the 2026-11-17
+// build; Orama's term-frequency and radix-tree data dominate; no content choice
+// gets the raw body under 400 KB). The 400 KB limit is therefore applied to the
+// gzipped size, which is what a browser downloads, and a raw ceiling with
+// headroom catches runaway growth. Today the raw ceiling (2.5 MB) leaves about
+// 372 KB of headroom and the gzip ceiling (400 KiB, 409,600 B) about 31 KB, so
+// the gzip figure is the one that a few more pages will reach first.
 //
 // Run after `next build` (the docs `build` script does). Exits non-zero with a
 // message naming every failed expectation.
@@ -42,7 +45,7 @@ const bodyPath = join(root, '.next', 'server', 'app', 'api', 'search.body');
 const contentDir = join(root, 'content', 'docs');
 const cssDir = join(root, '.next', 'static', 'chunks');
 
-export const MAX_RAW_BYTES = 2_000_000;
+export const MAX_RAW_BYTES = 2_500_000;
 export const MAX_GZIP_BYTES = 400 * 1024;
 
 const KNOWN_HEADINGS = ['/docs/components/text#sizes', '/docs/components/text#props'];

@@ -6,6 +6,7 @@ import {
   Bleed,
   Blockquote,
   Box,
+  Button,
   Center,
   Code,
   Container,
@@ -348,6 +349,27 @@ function AnnounceThumbnail() {
   );
 }
 
+function ButtonThumbnail() {
+  // The card is one anchor, so a real <button> here would nest interactive
+  // content. `asChild` onto a <span> keeps the real Button recipe (fill, ring,
+  // radius, size tokens) without a second interactive element.
+  return (
+    <div style={{ ...wrapperStyle, flexDirection: 'column', gap: 10 }}>
+      <Button asChild>
+        <span>Publish</span>
+      </Button>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Button asChild size="sm" variant="outline">
+          <span>Save</span>
+        </Button>
+        <Button asChild size="sm" variant="ghost" colorScheme="neutral">
+          <span>Cancel</span>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -370,6 +392,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   mark: MarkThumbnail,
   prose: ProseThumbnail,
   text: TextThumbnail,
+  button: ButtonThumbnail,
   announce: AnnounceThumbnail,
 };
 

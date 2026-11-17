@@ -40,6 +40,11 @@
       "import": "./dist/box.js",
       "require": "./dist/box.cjs"
     },
+    "./button": {
+      "types": "./dist/button.d.ts",
+      "import": "./dist/button.js",
+      "require": "./dist/button.cjs"
+    },
     "./center": {
       "types": "./dist/center.d.ts",
       "import": "./dist/center.js",

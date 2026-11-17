@@ -60,7 +60,7 @@ export function ThemeProviderUncontrolledExample() {
   );
 }
 
-// --- Density demo (theming/index.mdx §Density). No Button exists yet, so the
+// --- Density demo (theming/index.mdx §Density). The Button page has its own density demo; here the
 // swatches are plain boxes sized from the real `--panux-control-height-*`
 // tokens; the readout is each swatch's measured (computed) height, so what the
 // page says is what the browser lays out.

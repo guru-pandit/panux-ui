@@ -1,0 +1,352 @@
+---
+title: Button
+description: A native button with variant, size, colorScheme, and radius axes and an async action lifecycle (idle, pending, success, error) with polite status announcements.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Button/Button.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Button/Button.css.ts
+---
+
+```tsx
+import { Button } from '@panux-ui/react';
+```
+
+```tsx
+<Button>Save changes</Button>
+```
+
+## Usage
+
+`Button` renders a native `<button>` with four style axes (`variant`, `size`, `colorScheme`, `radius`). It is the first component with an action lifecycle: give it an `onAction` handler that returns a promise and it moves through `idle`, `pending`, then `success` or `error`, drawing a status layer for each state without changing its width. Without `onAction` or `state` it is a plain styled button that a Server Component can render.
+
+<ButtonUsageExample />
+
+`type` defaults to `"button"`, not the browser's `"submit"`, so a button inside a form does not submit it unless you pass `type="submit"`. With `asChild` the child is not necessarily a button, so no default `type` is set.
+
+There is no `as` prop, no `startIcon` or `endIcon` prop and no `loading` prop. Icons are ordinary children, the element is changed with `asChild`, and the lifecycle is `onAction` and `state`. There is no `responsive` prop either: no axis takes a per-breakpoint value.
+
+## Examples
+
+### Sizes
+
+Use the `size` prop to change the control height, inline padding, gap, type size and icon size. `md` is the default. The height reads the density-aware `--panux-control-height-*` token and never falls under the minimum target size (see [Density](#density)).
+
+<ButtonSizesExample />
+
+### Variants
+
+Use the `variant` prop to change the visual weight. `solid` (default) is a filled button in the color scheme's solid color. `subtle` is the scheme's light background with default text. `outline` is transparent with a border and text in the scheme color, and `ghost` is the same without the border. On hover, `outline` and `ghost` fill with the scheme's light background, `subtle` moves to the scheme's hover background, and `solid` keeps its fill and gains an inset ring in its text color. A disabled button has no hover change: `solid` and `subtle` take a neutral surface, while `outline` and `ghost` stay transparent and only their text fades (see [Disabled](#disabled)).
+
+The `solid` hover has no fill change on purpose. The `warning` and `neutral` solid hover tokens fail the 4.5:1 text contrast against their text color, so a darker fill is not available for every scheme; the ring marks the hover with no new color pairing.
+
+<ButtonVariantsExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the semantic color: `accent` (default), `neutral`, `danger`, `success` or `warning`. It paints a different part of each variant: the fill of `solid`, the light background of `subtle`, and the text and border of `outline` and `ghost`. `neutral` has no hue to carry text, so its `outline` and `ghost` text is the default text color and its `outline` border is the muted foreground color. The grid below renders every `variant` against every `colorScheme`.
+
+<ButtonColorsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius, read from the radius tokens. `md` is the default.
+
+<ButtonRadiusExample />
+
+### With Icon
+
+Icons are children. Put an `<svg>` before or after the label (or both) and the recipe sizes it from `--panux-button-icon-size` (set by `size`) and keeps it from shrinking. The row uses `gap`, which is a logical property of the flex row, and every padding is `padding-inline`, so nothing is mirrored by hand: the second row below sits in an explicit `dir="rtl"` wrapper and reverses by itself (the arrow glyph is an ordinary `<svg>` and does not mirror; use a direction-aware icon where the arrow matters). The wrapper pins the direction, so the docs **RTL** preview toggle does not change that row. An icon-only button is a separate component, [`IconButton`](/docs/components/icon-button), not a `Button` with no label.
+
+An icon that carries no meaning of its own takes `aria-hidden="true"` and `focusable="false"`, as in the code below, so the accessible name stays the label text.
+
+<ButtonWithIconExample />
+
+### Disabled
+
+Use the `disabled` prop to disable the button. A native button gets the `disabled` attribute and `data-disabled`, and the text fades to the muted foreground color with no hover change. `solid` and `subtle` also switch to a quiet neutral surface, while `outline` and `ghost` stay transparent: only their text fades, and an `outline` border becomes the default border color. In the **contrast** theme the faded text is no cue (it maps the muted foreground to the default one), so every disabled variant also gets a visible dashed border in the default foreground color, a cue that does not rely on color. A disabled native button leaves the tab order, as any native disabled control does.
+
+A link is different. With `asChild` the child is usually an `<a href>`, which has no native disabled state. `Button` sets `aria-disabled="true"` and `data-disabled` on it and prevents the click, but the link stays focusable and keeps its `href`, so a middle click and the context menu's open-in-new-tab still reach the `href`: drop the `href` for a disabled link. The child's own `onClick` runs before `Button`'s guard (the click handlers are merged and the child's runs first), so it cannot be stopped by `disabled`: the counter below goes up on every click while the navigation is still prevented. In development, a disabled `asChild` button also logs one warning. To remove the link properly, drop its `href` or render a native `<button>` instead.
+
+<ButtonDisabledExample />
+
+### Lifecycle
+
+Use the `state` prop to set the displayed lifecycle state: `idle`, `pending`, `success` or `error`. Setting `state` (or `onAction`) switches the button to its lifecycle form, which draws the label (the children) plus one status layer per state in a single grid cell: a spinning ring for `pending`, a check for `success` and a cross for `error`, each with the optional `pendingLabel`, `successLabel` or `errorLabel`. The box is as wide as the widest layer, so it never changes size when the state changes. State is never carried by color alone: each state has its own shape and text.
+
+The four buttons below are forced into each state through the controlled `state` prop. Under `prefers-reduced-motion: reduce` the ring stops spinning and stays as a static open ring.
+
+<ButtonLifecycleExample />
+
+### Async Action
+
+Use the `onAction` prop to run a handler on click. It is called after `onClick` and only if `onClick` did not call `event.preventDefault()`. If it returns a promise, the button is `pending` until it settles, then `success` (resolved) or `error` (rejected or thrown), and it returns to `idle` after `resetAfter` milliseconds (default `2000`). `resetAfter` of `0`, a negative number, `NaN`, `Infinity` or anything above `2147483647` (the largest timer delay) keeps the state until the next click that runs `onAction`. A handler that returns synchronously leaves the state at `idle` and returns an earlier `success` or `error` to `idle`.
+
+A rejection is swallowed by design: the rejected promise becomes the `error` state and is not re-thrown. Handle and report an error inside your handler if you need more than the state (a log, a toast, a message). Send the cause to the user through `errorLabel` or your own UI.
+
+While `pending`, the button sets `aria-busy="true"` and `aria-disabled="true"`, and never the native `disabled` attribute, so focus stays on it. A click while pending is prevented and calls neither `onClick` nor `onAction`, so a double click runs the action once. With `asChild` the child's own `onClick` still runs while pending; only the default action and `onAction` are blocked.
+
+The labels are props with no defaults. When the displayed state changes to `pending`, `success` or `error` and the matching label is a non-empty string, the label is announced politely through `announce()` (a visually hidden live region at the end of `document.body`). With no label nothing is announced, and a button's first render never announces. Pass translated strings. The line under the buttons below reads the real `[data-panux-announcer]` region (docs scaffolding, not part of `Button`): the text appears about 100 ms after the state changes and is cleared after 7 seconds.
+
+<ButtonAsyncActionExample />
+
+### Reserved Width
+
+The status layers share one grid cell with the label, so the button is as wide as the widest of them from the first render, and the width does not change between states. The readouts below record the smallest and largest width each button has had since it mounted; click a button and the two numbers stay equal. A long `pendingLabel` makes the idle button wide, because its layer is already reserving the space.
+
+<ButtonReservedWidthExample />
+
+### Grouped
+
+Compose buttons with [`Group`](/docs/components/group), the horizontal cluster. The first row mixes variants (a ghost, an outline and a solid action) and the second shows `gap="lg"`. `Button` has no attached or segmented style of its own; an attached `ButtonGroup` is out of scope for this component.
+
+<ButtonGroupedExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, the state starts at `idle` and follows `onAction`. There is no `defaultState`. Controlled, `state` is the displayed state: `data-state`, `aria-busy` and the layers always follow the prop, `onAction` still runs, and the transitions it causes (including the `resetAfter` return to `idle`) are reported through `onStateChange` without changing what is displayed until you pass the new value back. The click guard also follows the action that is in flight: a controlled `state` held at `idle` does not allow a second click to run `onClick` or `onAction` again while the first action is still pending. `onStateChange` is called with each state the action lifecycle moves to (pending, success, error, and the timed return to idle), in both modes. It is not called when you change `state` yourself.
+
+The prop is named `state`, not `value`, because `value` is the native form attribute of a `<button>`. This is the one controlled prop in the library that does not follow the `value` / `defaultValue` / `onValueChange` naming.
+
+The right button below is fully controlled: its `state` and `onStateChange` round-trip through React state, and the four small buttons force a state. Moving between having neither `onAction` nor `state` and having either remounts the button (and loses focus), because it changes between its plain and lifecycle forms. Toggling one while the other stays set does not. With `onAction` set, passing `state` and later leaving it out warns once in development ('warns once when it switches from controlled to uncontrolled').
+
+<ButtonControlledUncontrolledExample />
+
+### As Link
+
+Use `asChild` to render `Button`'s styling and behavior onto a single child, such as an anchor or a router link. The recipe class, `data-state`, and the ref are merged onto the child, and the child's own props and handlers are kept. No default `type` is set. With `asChild` the lifecycle layers are not drawn (a child element cannot receive them), but `data-state` and `aria-busy` are still set. The merge is the shared `Slot`, which lets a child's own defined `data-state`, `aria-busy` or `aria-disabled` win: the rule that a consumer cannot override `data-state` holds for props passed to `Button` itself.
+
+<ButtonAsLinkExample />
+
+### Form Submit
+
+A native submit button submits on every click, so a fast double click sends the form twice. A `Button` with `onAction` ignores a click while it is pending (the click is prevented, so the implicit form submit does not happen again) and submits once per run. This is a client-side convenience, not a server guarantee: make the server endpoint idempotent or deduplicate it. The left form has no `onAction`, so it counts every click; the right one is guarded ('a double click and Enter inside a form submit once'). Double-click each button to compare.
+
+<ButtonFormSubmitExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `Button`. `density` scales every `--panux-control-height-*` token inside the provider (`compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x), and a control never goes under the 24 CSS pixel minimum target size. The readout is each button's measured height, so what the page says is what the browser lays out. The recipe also sets `min-block-size: var(--panux-target-min)`, which is `max(24px, 1.5rem)` and becomes `max(44px, 2.75rem)` under a coarse pointer (`@media (pointer: coarse)`). On a touch device the controls therefore grow visibly, to at least 44px high, whatever the density.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site (a dark site gives dark panes), with its own `density`.
+
+<ButtonDensityExample />
+
+### Server Rendering
+
+With neither `onAction` nor `state`, `Button` renders the plain element (or the child with `asChild`) and uses no hook, so it can be rendered by a Server Component and sends no event-handler JavaScript of its own. This page's `ButtonServerDemos.tsx` has no `'use client'` directive, imports `Button` from its subpath and renders it with `asChild`, and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it. The lifecycle form is a client component (`ActionButton` in `@panux-ui/core`), so it is used only when you pass `onAction` or `state`.
+
+<ButtonServerRenderedExample />
+
+### Ref
+
+`Button` forwards its ref to the underlying DOM node: an `HTMLButtonElement`, or the child element with `asChild`.
+
+```tsx
+const ref = useRef<HTMLButtonElement>(null);
+<Button ref={ref}>Save</Button>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add button` command today.
+
+```bash
+npx panux add button
+```
+
+`Button.css.ts` holds the recipe: four variant axes (`variant`, `size`, `colorScheme`, `radius`), a compound variant for each `variant` and `colorScheme` pair, and `defaultVariants`. The colors are assigned only by the compound variants, so a new `variant` also needs its colors. The public unions in `Button.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`Button.css.test.ts` pins the unions to the recipe keys).
+
+### Adding a new variant
+
+A `dashed` variant is an outline button with a dashed border. Add the name to `Variant`, to `variantNames` and to `colors()`, and give the axis a step:
+
+```ts
+// Button.css.ts
+type Variant = 'solid' | 'subtle' | 'outline' | 'ghost' | 'dashed';
+
+function colors(variant: Variant, s: (typeof schemes)[Scheme]) {
+  switch (variant) {
+    // ...existing solid, subtle, outline and ghost cases
+    case 'dashed':
+      return { bg: 'transparent', bgHover: s.bg, fg: s.text, borderColor: s.border };
+  }
+}
+
+const variantNames: Variant[] = ['solid', 'subtle', 'outline', 'ghost', 'dashed'];
+
+export const buttonRecipe = recipe({
+  base: root,
+  variants: {
+    variant: {
+      // ...existing steps
+      dashed: { borderStyle: 'dashed' },
+    },
+    // ...existing size, colorScheme and radius axes
+  },
+  // ...existing compoundVariants (built from variantNames x schemeNames) and defaultVariants
+});
+```
+
+```tsx
+// Button.tsx
+variant?: 'solid' | 'subtle' | 'outline' | 'ghost' | 'dashed';
+```
+
+```tsx
+{/* Illustrative: `dashed` is not a shipped Button variant today. */}
+<Button variant="dashed">Add item</Button>
+```
+
+### Adding a new size
+
+A size is five component variables: the height, inline padding, gap, font size and icon size. An `xl` step that reads the density-aware height of `lg` and scales it:
+
+```ts
+// Button.css.ts
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [buttonVars.height]: `calc(${staticVars.control.height.lg} * 1.25)`,
+      [buttonVars.paddingInline]: staticVars.space['8'],
+      [buttonVars.gap]: staticVars.space['3'],
+      [buttonVars.fontSize]: staticVars.font.size.xl,
+      [buttonVars.iconSize]: staticVars.font.size['2xl'],
+    },
+  },
+},
+```
+
+```tsx
+// Button.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Button size today. */}
+<Button size="xl">Get started</Button>
+```
+
+### Changing the default size
+
+Set the default in the recipe, never as a prop default in `Button.tsx`, or the recipe and the component drift out of sync. `Button.tsx` does not destructure a default for `size`, so changing `defaultVariants.size` changes every bare `<Button>`:
+
+```ts
+// Button.css.ts
+defaultVariants: {
+  variant: 'solid',
+  size: 'lg', // was 'md'
+  colorScheme: 'accent',
+  radius: 'md',
+},
+```
+
+```tsx
+<Button>Save changes</Button> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+The same applies to `variant`. This makes every bare button an outline button:
+
+```ts
+// Button.css.ts
+defaultVariants: {
+  variant: 'outline', // was 'solid'
+  size: 'md',
+  colorScheme: 'accent',
+  radius: 'md',
+},
+```
+
+```tsx
+<Button>Cancel</Button> {/* now renders as an outline button */}
+```
+
+## Props
+
+<PropsTable component="Button" />
+
+`variant`, `size`, `colorScheme` and `radius` show a real default above because `Button.tsx` documents each with a `@default` JSDoc tag. The actual default lives in `Button.css.ts`'s `defaultVariants`, never as a prop default in the component. `resetAfter` is the one prop with a default in the component (`2000`). `state` has no `defaultState` counterpart. `Button` extends the standard `<button>` props with one change: `disabled` is redeclared (see [Disabled](#disabled)). `Button` has no `as`, `loading`, `startIcon` or `endIcon` prop, on purpose.
+
+## Data Attributes
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-state` | `idle`, `pending`, `success`, `error` | Always. It is `idle` when the button is uncontrolled (on the server and on the first render), otherwise the `state` prop. On the plain path (no `onAction`, no `state`) it is always `idle`. A `data-state` you pass to `Button` is not applied: the real state wins ('a consumer data-state cannot override the real state'). With `asChild`, `Slot` lets the child's own defined `data-state` win. |
+| `data-disabled` | `""` | `disabled` is set, on a native button and on an `asChild` link alike. |
+
+The state layers read `data-state` from the button itself, never from a class name. Beyond these, `Button` sets `aria-busy="true"` and `aria-disabled="true"` while `pending`, and `aria-disabled="true"` on a disabled `asChild` link (see [Accessibility](#accessibility)). Style a state with `button[data-state="success"]` or `[data-disabled]`.
+
+## CSS Variables
+
+`Button` ships eleven component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling)). Every default reads a semantic token, never a primitive, so a theme change moves the button with no edit.
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/button.css`. The `variant`, `size`, `colorScheme` and `radius` classes then reassign some of them (for example `size="lg"` sets `--panux-button-height` to `var(--panux-control-height-lg)`), and a disabled button reassigns the color tokens (a neutral fill for `solid` and `subtle`, a transparent fill for `outline` and `ghost`). An inline `style` still wins over all of them.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-button-bg` | `var(--panux-accent-solid)` | Background color at rest. |
+| `--panux-button-bg-hover` | `var(--panux-accent-solid)` | Background color on `:hover`. The same as the rest color for `solid`, which marks hover with an inset ring instead. |
+| `--panux-button-fg` | `var(--panux-fg-onaccent)` | Text and icon color, and the color of the `solid` hover ring. |
+| `--panux-button-border-color` | `transparent` | Border color. The hairline border is on every variant, so a button keeps an edge in forced-colors mode. |
+| `--panux-button-radius` | `var(--panux-radius-md)` | Corner radius. |
+| `--panux-button-height` | `var(--panux-control-height-md)` | Block size. A floor of `--panux-target-min` always applies. |
+| `--panux-button-padding-inline` | `var(--panux-space-4)` | Inline padding. |
+| `--panux-button-gap` | `var(--panux-space-2)` | Gap between an icon and the label, and inside each status layer. |
+| `--panux-button-font-size` | `var(--panux-font-size-md)` | Label font size. |
+| `--panux-button-font-weight` | `var(--panux-font-weight-medium)` | Label font weight. |
+| `--panux-button-icon-size` | `var(--panux-font-size-lg)` | Width and height of an `<svg>` child and of the pending ring. |
+
+## Keyboard Interactions
+
+`Button` renders a native `<button>` (or the `asChild` element), so keyboard behavior is the browser's.
+
+| Key | Behavior |
+|---|---|
+| `Enter` | Activates the button, running `onClick` and then `onAction`. |
+| `Space` | Activates the button on key release, running `onClick` and then `onAction`. |
+
+This table matches `Button.test.tsx`'s 'activates with Enter (keydown) and Space (keyup) on the native button'. `Tab` and `Shift+Tab` move focus to and from a button as for any native control. A `pending` button stays focusable ('keeps focus on the button through pending, success and the return to idle'), and a click or key press on it is ignored ('a second click while pending calls neither onClick nor onAction'). A disabled native button is not focusable. `Enter` and `Space` do nothing on an `asChild` anchor that is not a button, beyond what the browser does for it: `Space` does not activate a link.
+
+## Accessibility
+
+- **Role and name.** A native `<button>` has the `button` role and takes its name from its content, which is the `children` only. The status layers are `aria-hidden`, and the label layer is faded, not hidden, so the accessible name does not change across states ('the accessible name never changes across idle, pending and success'). The visible status text (the `pendingLabel`, `successLabel` or `errorLabel` shown while pending, success or error) is therefore not part of the accessible name, a brief label-in-name difference: the name stays the original label. (axe-core's label-content-name-mismatch rule applies only to a name set by `aria-label` or `aria-labelledby`, so it does not report this; do not read that as a pass of WCAG 2.5.3.) `IconButton` and `CloseButton` render no status text at all, so they have no such difference.
+- **Pending is busy, not disabled.** While `pending` the button sets `aria-busy="true"` and `aria-disabled="true"` and never the native `disabled` attribute, so focus stays on it and a screen-reader user is not dropped to the page. A click on it is prevented.
+- **Announcements are opt-in.** Nothing is announced unless you pass `pendingLabel`, `successLabel` or `errorLabel` ('announces nothing without labels, and not on first render'). A label is announced politely, through the global `announce()` region, when the displayed state becomes that state. The text of the visible layers is `aria-hidden`, so it is not read twice. There are no built-in strings: pass translated text. A message already scheduled when the button unmounts is still spoken.
+- **Not by color alone.** `pending`, `success` and `error` each draw a different shape (ring, check, cross), plus the label if you set one.
+- **Target size (WCAG 2.5.8).** The visual box is the hit area. The block size has a floor of `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer. `Button` sets no minimum inline size; a very short label with small padding can be narrower than the target, so keep a real label.
+- **Disabled link.** `aria-disabled` does not remove a link from the tab order or stop its own `onClick`. Prefer a native disabled button, or drop the `href` (see [Disabled](#disabled)).
+- **Forced colors.** Under `@media (forced-colors: active)` the border is `ButtonText` (`Highlight` on hover) and a disabled button is `GrayText`. These rules are in the compiled `button.css`.
+- **Reduced motion.** Under `prefers-reduced-motion: reduce` the pending ring stops spinning and stays as a static open ring.
+- **Focus ring.** `:focus-visible` shows the shared focus ring, the same as every other control.
+- **Screen-reader behavior is unverified.** The tests check the attributes, the focus behavior and the announcer text with axe-core and jsdom. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader.
+
+## Composition
+
+A form with a text field, a ghost reset button and a submit button that runs an async save. The submit button's `onAction` makes it ignore a second click while it saves, `pendingLabel` and `successLabel` announce the progress, and the width is reserved, so the row does not move.
+
+<ButtonCompositionExample />
+
+## Styling
+
+- **`className`**: every component spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here `text-transform` and `letter-spacing`):
+
+<ButtonClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`ButtonDemos.module.css`) via `className={styles.shout}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.shout {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add button` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the eleven tokens (see [CSS Variables](#css-variables)) with an inline `style` on one instance, no recipe ejection needed. If you change `--panux-button-bg`, set `--panux-button-fg` to a color that keeps the text readable on it:
+
+<ButtonStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Button)

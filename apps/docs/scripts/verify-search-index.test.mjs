@@ -136,9 +136,17 @@ describe('verify-search-index', () => {
   });
 
   it('fails when the raw body exceeds the raw ceiling', () => {
-    const { status, output } = run({ body: bodyFor(goodDocs(), { pad: 'x'.repeat(2_100_000) }) });
+    const { status, output } = run({ body: bodyFor(goodDocs(), { pad: 'x'.repeat(2_600_000) }) });
     assert.equal(status, 1);
-    assert.match(output, /raw size \d+ B exceeds 2000000 B/);
+    assert.match(output, /raw size \d+ B exceeds 2500000 B/);
+  });
+
+  it('accepts a raw body above the old 2.0 MB ceiling and under the raised 2.5 MB one (the raise is real)', () => {
+    for (const size of [2_100_000, 2_450_000]) {
+      const { status, output } = run({ body: bodyFor(goodDocs(), { pad: 'x'.repeat(size) }) });
+      assert.equal(status, 0, output);
+      assert.doesNotMatch(output, /raw size/);
+    }
   });
 
   it('fails when the gzipped body exceeds the gzip ceiling', () => {

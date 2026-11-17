@@ -262,6 +262,42 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
     }
   });
 
+  // Button is a server entry that renders a client primitive: it imports
+  // `@panux-ui/core/action-button` (a "use client" module in another package)
+  // and so reaches it as a client reference, plus the server-safe
+  // `@panux-ui/core/button-state` and `slot`, while it has no directive itself
+  // and is not a client entry. The list of client entries stays exactly
+  // ['announce', 'theme-provider'] (asserted above).
+  it('button is server-importable: no "use client", and it imports the client primitive @panux-ui/core/action-button (a client reference), not the barrel', () => {
+    expect(entries).toContain('button');
+    for (const format of ['esm', 'cjs'] as const) {
+      const file = join(outDir, `button.${EXT[format]}`);
+      const code = readFileSync(file, 'utf8');
+      expect(hasDirective(code), `button.${EXT[format]} has a directive`).toBe(false);
+      const core = specifiers(code, format).filter((specifier) =>
+        specifier.startsWith('@panux-ui/core'),
+      );
+      expect(core.sort(), `${format} core imports`).toEqual([
+        '@panux-ui/core/action-button',
+        '@panux-ui/core/button-state',
+        '@panux-ui/core/slot',
+      ]);
+      // The server-safe state module is not a client module (no directive), so
+      // the plain path runs on the server; only the primitive is a reference.
+      expect(
+        hasDirective(
+          readFileSync(resolveCoreSpecifier('@panux-ui/core/button-state', format), 'utf8'),
+        ),
+      ).toBe(false);
+      // The primitive really is a client module: the walk stops there as a reference.
+      expect(
+        hasDirective(
+          readFileSync(resolveCoreSpecifier('@panux-ui/core/action-button', format), 'utf8'),
+        ),
+      ).toBe(true);
+    }
+  });
+
   // clientEntryExternalsPlugin tracks "use client" only (like its Limits note says),
   // so no built output may open with "use server" either.
   it('no built entry carries a "use server" directive', () => {

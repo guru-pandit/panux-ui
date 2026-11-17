@@ -56,3 +56,31 @@ describe('ProseDemos.tsx stays a server module (the BQ8-2 proof for Prose)', () 
     expect(proseSource).not.toMatch(/\sref=\{/);
   });
 });
+
+/**
+ * G5 pin for Button: `ButtonServerDemos.tsx` is the end-to-end proof that a
+ * `Button` with no `onAction` and no `state` (including `asChild`) renders in a
+ * Server Component. Same reasoning as above.
+ */
+const buttonSource = readFileSync(join(__dirname, 'ButtonServerDemos.tsx'), 'utf8');
+
+describe('ButtonServerDemos.tsx stays a server module (the G5 proof for Button)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(buttonSource).not.toMatch(directive);
+  });
+
+  it('imports the button subpath and renders it with asChild', () => {
+    expect(buttonSource).toMatch(/from '@panux-ui\/react\/button'/);
+    expect(buttonSource).toMatch(/<Button asChild/);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(buttonSource).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(buttonSource).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(buttonSource).not.toMatch(/\sref=\{/);
+  });
+
+  it('never sets onAction or state, which would switch Button to its client form', () => {
+    expect(buttonSource).not.toMatch(/\b(onAction|state)=/);
+  });
+});

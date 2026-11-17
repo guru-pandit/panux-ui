@@ -126,6 +126,12 @@
     "description": "Inline/block text with token-driven size, weight, and colorScheme variants."
   },
   {
+    "slug": "button",
+    "name": "Button",
+    "category": "Buttons",
+    "description": "A native button with variant, size, colorScheme, and radius axes and an async action lifecycle (idle, pending, success, error) with polite status announcements."
+  },
+  {
     "slug": "announce",
     "name": "Announce",
     "category": "Utilities",

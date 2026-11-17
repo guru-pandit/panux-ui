@@ -5,6 +5,7 @@ import {
   AspectRatio,
   Bleed,
   Box,
+  Button,
   Center,
   Code,
   Container,
@@ -1893,13 +1894,6 @@ const announceCellStyle: CSSProperties = {
 
 const announceButtonStyle: CSSProperties = {
   justifySelf: 'start',
-  font: 'inherit',
-  padding: 'var(--panux-space-1) var(--panux-space-3)',
-  color: 'var(--panux-fg-default)',
-  background: 'var(--panux-bg-subtle)',
-  border: '1px solid var(--panux-border-default)',
-  borderRadius: 'var(--panux-radius-sm)',
-  cursor: 'pointer',
 };
 
 export function AnnounceUsageExample() {
@@ -1908,9 +1902,15 @@ export function AnnounceUsageExample() {
   return (
     <Example>
       <div style={announceCellStyle}>
-        <button type="button" style={announceButtonStyle} onClick={() => setCount(count + 1)}>
+        <Button
+          size="sm"
+          variant="outline"
+          colorScheme="neutral"
+          style={announceButtonStyle}
+          onClick={() => setCount(count + 1)}
+        >
           Save draft
-        </button>
+        </Button>
         <Text as="p" size="sm" aria-hidden="true">
           Live region holds: {regionText === '' ? '(empty)' : `"${regionText}"`}
         </Text>
@@ -1931,9 +1931,15 @@ export function AnnouncePolitenessExample() {
         <Text as="p" size="sm">
           politeness=&quot;polite&quot;
         </Text>
-        <button type="button" style={announceButtonStyle} onClick={() => setPoliteCount(politeCount + 1)}>
+        <Button
+          size="sm"
+          variant="outline"
+          colorScheme="neutral"
+          style={announceButtonStyle}
+          onClick={() => setPoliteCount(politeCount + 1)}
+        >
           Announce politely
-        </button>
+        </Button>
         <Text as="p" size="sm" aria-hidden="true">
           Live region holds: {polite.regionText === '' ? '(empty)' : `"${polite.regionText}"`}
         </Text>
@@ -1945,9 +1951,15 @@ export function AnnouncePolitenessExample() {
         <Text as="p" size="sm">
           politeness=&quot;assertive&quot;
         </Text>
-        <button type="button" style={announceButtonStyle} onClick={() => setAssertiveCount(assertiveCount + 1)}>
+        <Button
+          size="sm"
+          variant="outline"
+          colorScheme="neutral"
+          style={announceButtonStyle}
+          onClick={() => setAssertiveCount(assertiveCount + 1)}
+        >
           Announce assertively
-        </button>
+        </Button>
         <Text as="p" size="sm" aria-hidden="true">
           Live region holds: {assertive.regionText === '' ? '(empty)' : `"${assertive.regionText}"`}
         </Text>
@@ -1972,9 +1984,15 @@ export function AnnounceClearAfterExample() {
         <Text as="p" size="sm">
           clearAfter=&#123;2000&#125;
         </Text>
-        <button type="button" style={announceButtonStyle} onClick={() => setShortCount(shortCount + 1)}>
+        <Button
+          size="sm"
+          variant="outline"
+          colorScheme="neutral"
+          style={announceButtonStyle}
+          onClick={() => setShortCount(shortCount + 1)}
+        >
           Announce
-        </button>
+        </Button>
         <Text as="p" size="sm" aria-hidden="true">
           Live region holds: {short.regionText === '' ? '(empty)' : `"${short.regionText}"`}
         </Text>
@@ -1986,9 +2004,15 @@ export function AnnounceClearAfterExample() {
         <Text as="p" size="sm">
           default (7000 ms)
         </Text>
-        <button type="button" style={announceButtonStyle} onClick={() => setDefaultCount(defaultCount + 1)}>
+        <Button
+          size="sm"
+          variant="outline"
+          colorScheme="neutral"
+          style={announceButtonStyle}
+          onClick={() => setDefaultCount(defaultCount + 1)}
+        >
           Announce
-        </button>
+        </Button>
         <Text as="p" size="sm" aria-hidden="true">
           Live region holds: {byDefault.regionText === '' ? '(empty)' : `"${byDefault.regionText}"`}
         </Text>
@@ -2000,9 +2024,15 @@ export function AnnounceClearAfterExample() {
         <Text as="p" size="sm">
           clearAfter=&#123;0&#125; (never)
         </Text>
-        <button type="button" style={announceButtonStyle} onClick={() => setNeverCount(neverCount + 1)}>
+        <Button
+          size="sm"
+          variant="outline"
+          colorScheme="neutral"
+          style={announceButtonStyle}
+          onClick={() => setNeverCount(neverCount + 1)}
+        >
           Announce
-        </button>
+        </Button>
         <Text as="p" size="sm" aria-hidden="true">
           Live region holds: {never.regionText === '' ? '(empty)' : `"${never.regionText}"`}
         </Text>
@@ -2025,9 +2055,15 @@ export function AnnounceSameMessageExample() {
         <Text as="p" size="sm">
           Same string every time
         </Text>
-        <button type="button" style={announceButtonStyle} onClick={() => setSameCount(sameCount + 1)}>
+        <Button
+          size="sm"
+          variant="outline"
+          colorScheme="neutral"
+          style={announceButtonStyle}
+          onClick={() => setSameCount(sameCount + 1)}
+        >
           Press ({sameCount})
-        </button>
+        </Button>
         <Text as="p" size="sm" aria-hidden="true">
           Live region holds: {same.regionText === '' ? '(empty)' : `"${same.regionText}"`}
         </Text>
@@ -2039,9 +2075,15 @@ export function AnnounceSameMessageExample() {
         <Text as="p" size="sm">
           New string every time
         </Text>
-        <button type="button" style={announceButtonStyle} onClick={() => setChangedCount(changedCount + 1)}>
+        <Button
+          size="sm"
+          variant="outline"
+          colorScheme="neutral"
+          style={announceButtonStyle}
+          onClick={() => setChangedCount(changedCount + 1)}
+        >
           Press ({changedCount})
-        </button>
+        </Button>
         <Text as="p" size="sm" aria-hidden="true">
           Live region holds: {changed.regionText === '' ? '(empty)' : `"${changed.regionText}"`}
         </Text>

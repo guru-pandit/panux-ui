@@ -1627,6 +1627,405 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   });
 
   // =========================================================================
+  // Button (Buttons, B1) — real-build guards against the compiled
+  // `button.css` / `button.js`. Every guard was mutation-tested when written.
+  // The rules are read by their compiled shape, never by a class name (the hash differs per build).
+  // =========================================================================
+
+  const BUTTON_VARS = [
+    '--panux-button-bg',
+    '--panux-button-bg-hover',
+    '--panux-button-border-color',
+    '--panux-button-fg',
+    '--panux-button-font-size',
+    '--panux-button-font-weight',
+    '--panux-button-gap',
+    '--panux-button-height',
+    '--panux-button-icon-size',
+    '--panux-button-padding-inline',
+    '--panux-button-radius',
+  ];
+
+  /** The compiled stylesheet with comments (the inlined source-map data URL) removed. */
+  function buttonCss(): string {
+    return readFileSync(join(outDir, 'button.css'), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+  }
+
+  it("Button's built CSS declares exactly the eleven --panux-button-* custom properties, hash-free, and reads each in a real declaration (B-G1)", () => {
+    const css = buttonCss();
+    const declared = new Set(
+      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-button-[a-zA-Z0-9-]+)\s*:/gm)).map((m) => m[1]),
+    );
+    expect(Array.from(declared).sort()).toEqual([...BUTTON_VARS].sort());
+    for (const name of BUTTON_VARS) {
+      // Read as `var(--name)` somewhere other than the right-hand side of a custom property.
+      const reads = css
+        .split('\n')
+        .filter((line) => line.includes(`var(${name})`) && !line.trim().startsWith('--'));
+      expect(reads.length, name).toBeGreaterThan(0);
+    }
+    expect(css).toMatch(/(?<![-a-z])padding-inline:\s*var\(--panux-button-padding-inline\)/);
+    expect(css).toMatch(/(?<![-a-z])block-size:\s*var\(--panux-button-height\)/);
+  });
+
+  it("Button's built CSS sizes the hit area as block-size from the height var plus min-block-size from the target-min token (B-G2)", () => {
+    const css = buttonCss();
+    const base = Array.from(
+      css.matchAll(/\{([^}]*block-size:\s*var\(--panux-button-height\)[^}]*)\}/g),
+    );
+    expect(base).toHaveLength(1);
+    expect(base[0]?.[1]).toMatch(/(?<![-a-z])min-block-size:\s*var\(--panux-target-min\)\s*;/);
+  });
+
+  it("Button's built CSS uses logical properties only: no physical edge, size or alignment property or value (B-G3)", () => {
+    const css = buttonCss();
+    const properties = Array.from(css.matchAll(/(?:^|[\s{;])([a-z-]+)\s*:/gm)).map(
+      (m) => m[1] ?? '',
+    );
+    const physical = properties.filter(
+      (name) =>
+        !name.startsWith('--') &&
+        (/(?:^|-)(?:left|right|top|bottom)(?:-|$)/.test(name) ||
+          /^(?:min-|max-)?(?:width|height)$/.test(name) ||
+          /^(?:margin|padding)-(?:left|right|top|bottom)$/.test(name)),
+    );
+    expect(physical).toEqual([]);
+    expect(css).not.toMatch(/:\s*(left|right)\s*;/);
+  });
+
+  it("Button's built CSS stops the pending ring under reduced motion with animation: none, and its animation period is a literal, not a duration token (B-G4)", () => {
+    const css = buttonCss();
+    const ring = css.match(/\.([\w-]+)\s*\{[^}]*animation:\s*([^;]+);/);
+    expect(ring?.[2]).toMatch(/^[\w-]+\s+0\.8s\s+linear\s+infinite$/);
+    expect(ring?.[2]).not.toContain('var(');
+    const reduced = css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/);
+    expect(reduced?.[1]).toBeDefined();
+    expect(reduced?.[1]).toContain(`.${ring?.[1]} {`);
+    expect(reduced?.[1]).toMatch(/animation:\s*none\s*;/);
+    expect(css).not.toMatch(/transition/);
+  });
+
+  it("Button's built CSS has a forced-colors block that keeps a visible border and maps disabled to GrayText (B-G5)", () => {
+    const css = buttonCss();
+    const block = css.match(FORCED_COLORS_BLOCK)?.[1] ?? '';
+    expect(block).toMatch(/border-color:\s*ButtonText\s*;/);
+    expect(block).toMatch(/(?<![-a-z])color:\s*GrayText\s*;/);
+    expect(block).toMatch(/border-color:\s*GrayText\s*;/);
+    expect(block).toMatch(/outline:[^;]*Highlight/);
+    // The transparent hairline border exists on every variant outside forced colors too.
+    expect(css).toMatch(/border-style:\s*solid\s*;/);
+    expect(css).toMatch(/border-width:\s*var\(--panux-borderwidth-hairline\)\s*;/);
+  });
+
+  it("Button's built CSS carries the shared focus ring and never removes an outline (B-G6)", () => {
+    const css = buttonCss();
+    expect(css).toMatch(
+      /:focus-visible\s*\{[^}]*outline:\s*var\(--panux-focusring-width\)\s+solid\s+var\(--panux-focusring\)/,
+    );
+    expect(css).not.toMatch(/outline:\s*(none|0)\b/);
+    expect(css).not.toMatch(/:focus\s*\{/);
+  });
+
+  it("Button's built CSS fades the label layer with opacity: 0 per non-idle state and never hides it with visibility, so the accessible name is stable (B-G7)", () => {
+    const css = buttonCss();
+    for (const state of ['pending', 'success', 'error']) {
+      const rules = Array.from(
+        css.matchAll(
+          new RegExp(`\\[data-state=${state}\\] > \\* > \\.[\\w-]+\\s*\\{([^}]*)\\}`, 'g'),
+        ),
+      ).map((m) => m[1]?.trim());
+      // Exactly two rules per state: the label's `opacity: 0` and its status layer's `visibility: visible`.
+      expect(rules.sort(), state).toEqual(['opacity: 0;', 'visibility: visible;']);
+    }
+    // No state-selected rule may carry visibility: hidden (that would drop the label from the accessibility tree).
+    for (const match of css.matchAll(/(\[data-state[^{]*)\{([^}]*)\}/g)) {
+      expect(match[2], match[1]).not.toMatch(/visibility:\s*hidden/);
+    }
+    // Inactive status layers keep their width: three layers are hidden at rest, none is display: none.
+    expect(css.match(/visibility:\s*hidden\s*;/g)).toHaveLength(3);
+    expect(css).not.toMatch(/display:\s*none/);
+  });
+
+  it("Button's built CSS reads only semantic tokens, never solidHover, and has no soft or muted-scheme names (B-G8)", () => {
+    const css = buttonCss();
+    expect(css).not.toMatch(/solidhover/i);
+    expect(css).not.toMatch(/soft|muted-?scheme/i);
+    // Every colour comes from a --panux-* token or a keyword; no hex literal.
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/\b(?:rgb|hsl)a?\(/);
+  });
+
+  it("Button's built CSS gives solid an inset hover ring on the same fill and a disabled button the neutral surface with no hover change, except outline and ghost, which stay transparent (B-G9)", () => {
+    const css = buttonCss();
+    expect(css).toMatch(
+      /:hover:not\(\[data-disabled\]\)\s*\{\s*box-shadow:\s*inset 0 0 0 var\(--panux-borderwidth-hairline\) var\(--panux-button-fg\);\s*\}/,
+    );
+    // The base disabled rule reassigns the vars (neutral fill, muted text), so base :hover reads the same fill.
+    // Outline and ghost override the fill back to transparent (B-G12).
+    const disabled = css.match(/\.[\w-]+\[data-disabled\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(disabled).toContain('--panux-button-bg: var(--panux-neutral-bg)');
+    expect(disabled).toContain('--panux-button-bg-hover: var(--panux-neutral-bg)');
+    expect(disabled).toContain('--panux-button-fg: var(--panux-fg-muted)');
+    expect(disabled).toContain('cursor: not-allowed');
+  });
+
+  // The class names come from the built `button.js` (the same output as the
+  // CSS), so no lookup depends on vitest and tsup hashing identically.
+  type ButtonBuilt = {
+    variants: Record<string, Record<string, string>>;
+    compounds: { when: Record<string, string>; className: string }[];
+  };
+
+  function buttonBuilt(): ButtonBuilt {
+    const js = readFileSync(join(outDir, 'button.js'), 'utf-8');
+    const head = new RegExp(
+      String.raw`var buttonRecipe\d*\s*=\s*\w+\(\{\s*defaultClassName:\s*"[^"]+",\s*variantClassNames:\s*(\{[\s\S]*?\}\s*\}),\s*defaultVariants:\s*\{[^}]*\},\s*compoundVariants:\s*(\[[\s\S]*?\]\s*\])\s*\}\)`,
+    ).exec(js);
+    if (!head) throw new Error('button.js has no buttonRecipe createRuntimeFn call');
+    const quote = (source: string) => source.replace(/([{,]\s*)([A-Za-z]+):/g, '$1"$2":');
+    const variants = JSON.parse(quote(head[1] ?? '{}')) as ButtonBuilt['variants'];
+    const compounds = (
+      JSON.parse(quote(head[2] ?? '[]')) as [Record<string, string>, string][]
+    ).map(([when, className]) => ({ when, className }));
+    return { variants, compounds };
+  }
+
+  /** Custom properties DECLARED by the one rule `.className { ... }` (a map, so a swapped value shows). */
+  function buttonRuleVars(css: string, className: string): Record<string, string> {
+    const body = new RegExp(String.raw`^\.${className}\s*\{([^}]*)\}`, 'm').exec(css)?.[1];
+    if (body === undefined) throw new Error(`no .${className} rule in button.css`);
+    return Object.fromEntries(
+      Array.from(body.matchAll(/(?:^|[\s{;])(--[a-zA-Z0-9-]+):\s*([^;]+);/gm)).map((m) => [
+        m[1],
+        m[2]?.trim(),
+      ]),
+    );
+  }
+
+  /** The root rule's class: the only rule that sizes the box with `block-size: var(--panux-button-height)`. */
+  function buttonRootClass(css: string): string {
+    const match = /\.([\w-]+)\s*\{[^}]*(?<![-a-z])block-size:\s*var\(--panux-button-height\)/.exec(
+      css,
+    );
+    if (!match?.[1]) throw new Error('no root rule in button.css');
+    return match[1];
+  }
+
+  /**
+   * B-G11 — the variant x colorScheme matrix, against the compiled compound
+   * rules: each of the 20 compound classes declares exactly the four colour vars
+   * the design gives it (fill, hover fill, text, border), so a swapped token (the
+   * neutral outline border, a ghost fill, a subtle text colour) fails by name.
+   * The token pairings themselves are gated in colors.buttons.test.ts; this
+   * proves the stylesheet uses them.
+   */
+  it("Button's built CSS maps every variant x colorScheme compound rule to its exact fill, hover fill, text and border tokens (B-G11)", () => {
+    const css = buttonCss();
+    const { compounds } = buttonBuilt();
+    expect(compounds).toHaveLength(20);
+    const scheme = {
+      accent: {
+        solid: 'accent-solid',
+        bg: 'accent-bg',
+        hover: 'accent-bghover',
+        text: 'accent-text',
+        on: 'fg-onaccent',
+        border: 'accent-solid',
+      },
+      neutral: {
+        solid: 'neutral-solid',
+        bg: 'neutral-bg',
+        hover: 'neutral-bghover',
+        text: 'fg-default',
+        on: 'fg-onneutral',
+        border: 'fg-muted',
+      },
+      danger: {
+        solid: 'danger-solid',
+        bg: 'danger-bg',
+        hover: 'danger-bghover',
+        text: 'danger-text',
+        on: 'fg-ondanger',
+        border: 'danger-solid',
+      },
+      success: {
+        solid: 'success-solid',
+        bg: 'success-bg',
+        hover: 'success-bghover',
+        text: 'success-text',
+        on: 'fg-onsuccess',
+        border: 'success-solid',
+      },
+      warning: {
+        solid: 'warning-solid',
+        bg: 'warning-bg',
+        hover: 'warning-bghover',
+        text: 'warning-text',
+        on: 'fg-onwarning',
+        border: 'warning-solid',
+      },
+    } as const;
+    const v = (token: string) => (token === 'transparent' ? token : `var(--panux-${token})`);
+    for (const { when, className } of compounds) {
+      const s = scheme[when.colorScheme as keyof typeof scheme];
+      const expected = {
+        solid: { bg: s.solid, hover: s.solid, fg: s.on, border: 'transparent' },
+        subtle: { bg: s.bg, hover: s.hover, fg: 'fg-default', border: 'transparent' },
+        outline: { bg: 'transparent', hover: s.bg, fg: s.text, border: s.border },
+        ghost: { bg: 'transparent', hover: s.bg, fg: s.text, border: 'transparent' },
+      }[when.variant as 'solid' | 'subtle' | 'outline' | 'ghost'];
+      expect(buttonRuleVars(css, className), `${when.variant} x ${when.colorScheme}`).toEqual({
+        '--panux-button-bg': v(expected.bg),
+        '--panux-button-bg-hover': v(expected.hover),
+        '--panux-button-fg': v(expected.fg),
+        '--panux-button-border-color': v(expected.border),
+      });
+    }
+  });
+
+  /**
+   * B-G12 — the size and radius steps and the variant-step rules, against the
+   * compiled CSS: each size step sets exactly its five vars, each radius step
+   * its one, the solid step alone carries the inset hover ring, and the outline
+   * and ghost steps alone keep a disabled button transparent (outline also gives
+   * it the default border). subtle emits no rule of its own (its colours come
+   * from the compounds), and neither does any step other than those named.
+   */
+  it("Button's built CSS gives each size and radius step exactly its vars, and only solid the hover ring and only outline and ghost the transparent disabled fill (B-G12)", () => {
+    const css = buttonCss();
+    const { variants } = buttonBuilt();
+    const sizes = {
+      sm: ['sm', 'space-3', 'space-2', 'sm', 'md'],
+      md: ['md', 'space-4', 'space-2', 'md', 'lg'],
+      lg: ['lg', 'space-6', 'space-3', 'lg', 'xl'],
+    } as const;
+    for (const [step, [h, pad, gap, font, icon]] of Object.entries(sizes)) {
+      expect(buttonRuleVars(css, variants.size?.[step] ?? ''), `size ${step}`).toEqual({
+        '--panux-button-height': `var(--panux-control-height-${h})`,
+        '--panux-button-padding-inline': `var(--panux-${pad})`,
+        '--panux-button-gap': `var(--panux-${gap})`,
+        '--panux-button-font-size': `var(--panux-font-size-${font})`,
+        '--panux-button-icon-size': `var(--panux-font-size-${icon})`,
+      });
+    }
+    for (const step of ['none', 'sm', 'md', 'lg', 'full']) {
+      expect(buttonRuleVars(css, variants.radius?.[step] ?? ''), `radius ${step}`).toEqual({
+        '--panux-button-radius': `var(--panux-radius-${step})`,
+      });
+    }
+    const rule = (selector: string) =>
+      Array.from(css.matchAll(new RegExp(String.raw`^\.([\w-]+)${selector}\s*\{([^}]*)\}`, 'gm')));
+    const ring = rule(String.raw`:hover:not\(\[data-disabled\]\)`);
+    expect(ring.map((m) => m[1])).toEqual([variants.variant?.solid]);
+    const disabledOf = (step: string) =>
+      rule(String.raw`\[data-disabled\]`).filter((m) => m[1] === variants.variant?.[step]);
+    const flat = (m: RegExpMatchArray | undefined) => m?.[2]?.replace(/\s+/g, ' ').trim();
+    expect(disabledOf('outline')).toHaveLength(1);
+    expect(flat(disabledOf('outline')[0])).toBe(
+      '--panux-button-bg: transparent; --panux-button-bg-hover: transparent; --panux-button-border-color: var(--panux-border-default);',
+    );
+    expect(disabledOf('ghost')).toHaveLength(1);
+    expect(flat(disabledOf('ghost')[0])).toBe(
+      '--panux-button-bg: transparent; --panux-button-bg-hover: transparent;',
+    );
+    // Solid keeps the neutral surface: no variant-level disabled rule.
+    expect(disabledOf('solid')).toHaveLength(0);
+    expect(css, 'subtle').not.toContain(variants.variant?.subtle ?? 'x');
+  });
+
+  /**
+   * B-G13 — the forced-colors block, rule by rule on the root class: the border
+   * is a system colour, hover (when enabled) highlights it, and a disabled
+   * button maps both text and border to GrayText. (B-G5 only proves each value
+   * appears somewhere in the block.)
+   */
+  it("Button's built CSS puts each forced-colors value on the right root selector (B-G13)", () => {
+    const css = buttonCss();
+    const root = buttonRootClass(css);
+    const block = css.match(FORCED_COLORS_BLOCK)?.[1] ?? '';
+    const body = (suffix: string) =>
+      new RegExp(String.raw`\.${root}${suffix}\s*\{([^}]*)\}`).exec(block)?.[1]?.trim();
+    expect(body('')).toBe('border-color: ButtonText;');
+    expect(body(String.raw`:hover:not\(\[data-disabled\]\)`)).toBe('border-color: Highlight;');
+    expect(body(String.raw`\[data-disabled\]`)?.replace(/\s+/g, ' ')).toBe(
+      'color: GrayText; border-color: GrayText;',
+    );
+    // Only the root and its focus ring are touched in forced colors.
+    expect(Array.from(block.matchAll(/^\s*\.[\w-]+[^{]*\{/gm))).toHaveLength(4);
+  });
+
+  /**
+   * B-G14 — the root rule's behavioural declarations and the two rules that hang
+   * off it: the pending cursor, the icon rule (sized from the icon var and never
+   * shrunk by the flex row), and the declarations a button needs to behave like
+   * one (no text selection on a double click, no wrapping label, a pointer).
+   */
+  it("Button's built CSS keeps the root's behavioural declarations, the pending cursor and the icon rule (B-G14)", () => {
+    const css = buttonCss();
+    const root = buttonRootClass(css);
+    const rootBody = new RegExp(String.raw`^\.${root}\s*\{([^}]*)\}`, 'm').exec(css)?.[1] ?? '';
+    for (const declaration of [
+      'display: inline-flex;',
+      'user-select: none;',
+      'white-space: nowrap;',
+      'cursor: pointer;',
+      'appearance: none;',
+      'box-sizing: border-box;',
+    ]) {
+      expect(rootBody, declaration).toContain(declaration);
+    }
+    const pending = new RegExp(
+      String.raw`^\.${root}\[data-state=pending\]\s*\{([^}]*)\}`,
+      'm',
+    ).exec(css)?.[1];
+    expect(pending?.trim()).toBe('cursor: progress;');
+    const icon = new RegExp(String.raw`^\.${root} :where\(svg\)\s*\{([^}]*)\}`, 'm').exec(css)?.[1];
+    expect(icon?.replace(/\s+/g, ' ').trim()).toBe(
+      'inline-size: var(--panux-button-icon-size); block-size: var(--panux-button-icon-size); flex-shrink: 0;',
+    );
+  });
+
+  it("Button's built CSS gives a disabled button a dashed visible edge in fg.default in the contrast theme only, present in button.css, icon-button.css, close-button.css and index.css (B-G15)", () => {
+    for (const name of ['button', 'icon-button', 'close-button', 'index']) {
+      const css = readFileSync(join(outDir, `${name}.css`), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const root = buttonRootClass(css);
+      // The mode scoping is an ancestor `data-theme=contrast` at zero specificity
+      // (`:where`), the doubled root class beats every variant's disabled vars.
+      const rule = new RegExp(
+        String.raw`^:where\(\[data-theme=contrast\]\) \.${root}\.${root}\[data-disabled\]\s*\{([^}]*)\}`,
+        'm',
+      ).exec(css)?.[1];
+      expect(rule, `${name}.css has the contrast-scoped disabled rule`).toBeDefined();
+      expect(rule).toMatch(/border-style:\s*dashed\s*;/);
+      expect(rule).toMatch(/--panux-button-border-color:\s*var\(--panux-fg-default\)\s*;/);
+      // Contrast is the only mode the dashed edge is scoped to: no other
+      // data-theme selector, and no unscoped dashed border, anywhere in the sheet.
+      const themed = css.match(/\[data-theme[^\]]*\]/g) ?? [];
+      expect(new Set(themed), `${name}.css`).toEqual(new Set(['[data-theme=contrast]']));
+      expect(css.match(/border-style:\s*dashed/g) ?? [], `${name}.css`).toHaveLength(1);
+    }
+  });
+
+  // A recipe called without a debug id names its compound-variant classes
+  // `undefined_...`. Class names are not API, but that string is a bug marker.
+  it("no class name in any built dist/*.css contains the substring 'undefined' (a recipe without a debug id)", () => {
+    const files = readdirSync(outDir).filter((name) => name.endsWith('.css'));
+    expect(files.length).toBeGreaterThan(10);
+    for (const name of files) {
+      const css = readFileSync(join(outDir, name), 'utf-8');
+      expect(css, name).not.toMatch(/\.[\w-]*undefined/);
+    }
+  });
+
+  it('button.js carries no "use client" directive and imports the lifecycle primitive from @panux-ui/core/action-button, never inlining it (B-G10)', () => {
+    const js = readFileSync(join(outDir, 'button.js'), 'utf-8');
+    expect(js).not.toMatch(/^["']use client["']/);
+    expect(js).toMatch(/from "@panux-ui\/core\/action-button"/);
+    expect(js).not.toContain('useAction');
+    expect(js).not.toContain('useControllableState');
+  });
+
+  // =========================================================================
   // Blockquote (Phase 2 Typography component 8 of 9) — real-build guards G1
   // through G14 plus one layout guard (plan item D7, a grid layout that works
   // with the caption first or last), from the approved Blockquote plan's test
@@ -2420,9 +2819,10 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
           if (name === 'is' || name === 'not' || name === 'has' || name === 'matches') {
             const highest = splitTopLevel(args, ',')
               .map(specificityOfComplex)
-              .reduce<Specificity>((max, next) => (compareSpecificity(next, max) > 0 ? next : max), [
-                0, 0, 0,
-              ]);
+              .reduce<Specificity>(
+                (max, next) => (compareSpecificity(next, max) > 0 ? next : max),
+                [0, 0, 0],
+              );
             total = addSpecificity(total, highest);
           } else {
             total = addSpecificity(total, [0, 1, 0]);
@@ -2469,8 +2869,15 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       expect(specificityOfComplex(selector), selector).toEqual(expected);
     }
     // The calculator really does tell the guarded forms apart.
-    expect(compareSpecificity(specificityOfComplex('.a.a > *'), specificityOfComplex('.a'))).toBeGreaterThan(0);
-    expect(compareSpecificity(specificityOfComplex(':where(.a) h1'), specificityOfComplex(':where(.a) :where(h1)'))).toBeGreaterThan(0);
+    expect(
+      compareSpecificity(specificityOfComplex('.a.a > *'), specificityOfComplex('.a')),
+    ).toBeGreaterThan(0);
+    expect(
+      compareSpecificity(
+        specificityOfComplex(':where(.a) h1'),
+        specificityOfComplex(':where(.a) :where(h1)'),
+      ),
+    ).toBeGreaterThan(0);
   });
 
   type ProseBuilt = { base: string; variants: Record<string, Record<string, string>> };
@@ -2593,7 +3000,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       );
     }
 
-    const rootRule = rules.find((rule) => rule.selector === `.${root}` && rule.conditions.length === 0);
+    const rootRule = rules.find(
+      (rule) => rule.selector === `.${root}` && rule.conditions.length === 0,
+    );
     expect(rootRule, 'root base rule').toBeDefined();
     expect(customProps(rootRule as CssRule).sort()).toEqual(PROSE_VARS);
     const seeded = Object.fromEntries((rootRule as CssRule).declarations);
@@ -2603,7 +3012,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
 
     for (const name of PROSE_VARS) {
       const read = rules.some((rule) =>
-        rule.declarations.some(([prop, value]) => !prop.startsWith('--') && value.includes(`var(${name}`)),
+        rule.declarations.some(
+          ([prop, value]) => !prop.startsWith('--') && value.includes(`var(${name}`),
+        ),
       );
       expect(read, `${name} is never read by a real declaration`).toBe(true);
     }
@@ -2635,7 +3046,8 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
           offenders.push(`${part} computes (${specificityOfPart(part)}), expected (${expected})`);
         }
         const pseudoElements = part.replace(/:where\(.*\)/, '').match(/::[a-z-]+/g) ?? [];
-        if (pseudoElements.some((p) => p !== '::marker')) offenders.push(`${part} has a pseudo-element`);
+        if (pseudoElements.some((p) => p !== '::marker'))
+          offenders.push(`${part} has a pseudo-element`);
       }
     }
     expect(offenders).toEqual([]);
@@ -2796,7 +3208,8 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   it('the compiled exclusion skips an island and everything inside it, including a Prose nested inside the island (documented v1 limit) (G-P6b)', () => {
     const { base: root } = proseBuiltRecipe();
     const rule = proseRules().find(
-      (r) => isTypographic(r, root) && typographicTarget(r, root) === 'h2' && r.conditions.length === 0,
+      (r) =>
+        isTypographic(r, root) && typographicTarget(r, root) === 'h2' && r.conditions.length === 0,
     );
     expect(rule, 'the h2 rule').toBeDefined();
     const selector = (rule as CssRule).selector;
@@ -2814,7 +3227,8 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       </div>
       <h2 id="outside">outside any root</h2>`,
     ).window;
-    const matches = (id: string): boolean => (document.getElementById(id) as Element).matches(selector);
+    const matches = (id: string): boolean =>
+      (document.getElementById(id) as Element).matches(selector);
 
     expect(matches('plain')).toBe(true);
     expect(matches('inside')).toBe(false);
@@ -2858,9 +3272,12 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
         )
           continue;
         if (/^overflow-[xy]$/.test(prop)) properties.push(`${rule.selector} { ${prop} }`);
-        if (/(^|-)(left|right|top|bottom)(-|$)/.test(prop)) properties.push(`${rule.selector} { ${prop} }`);
-        if (/^(min-|max-)?(width|height)$/.test(prop)) properties.push(`${rule.selector} { ${prop} }`);
-        if (prop !== 'vertical-align' && /\b(left|right)\b/.test(value)) values.push(`${prop}: ${value}`);
+        if (/(^|-)(left|right|top|bottom)(-|$)/.test(prop))
+          properties.push(`${rule.selector} { ${prop} }`);
+        if (/^(min-|max-)?(width|height)$/.test(prop))
+          properties.push(`${rule.selector} { ${prop} }`);
+        if (prop !== 'vertical-align' && /\b(left|right)\b/.test(value))
+          values.push(`${prop}: ${value}`);
       }
     }
     expect(properties).toEqual([]);
@@ -2903,7 +3320,10 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     const italics = rules.flatMap((rule) =>
       rule.declarations
         .filter(([prop]) => prop === 'font-style')
-        .map(([, value]) => [isTypographic(rule, root) ? typographicTarget(rule, root) : rule.selector, value]),
+        .map(([, value]) => [
+          isTypographic(rule, root) ? typographicTarget(rule, root) : rule.selector,
+          value,
+        ]),
     );
     expect(italics).toEqual([['em', 'italic']]);
   });
@@ -2927,8 +3347,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     const rules = proseRules().filter((rule) => isTypographic(rule, root));
     const forTarget = (target: string, media = ''): CssRule[] =>
       rules.filter(
-        (rule) =>
-          typographicTarget(rule, root) === target && rule.conditions.join(' ') === media,
+        (rule) => typographicTarget(rule, root) === target && rule.conditions.join(' ') === media,
       );
     const decl = (rule: CssRule | undefined): Record<string, string> =>
       Object.fromEntries(rule?.declarations ?? []);
@@ -2947,9 +3366,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       outline: 'var(--panux-focusring-width) solid var(--panux-focusring)',
       'outline-offset': 'var(--panux-focusring-offset)',
     });
-    expect(
-      decl(forTarget('a[href]:focus-visible', '@media (forced-colors: active)')[0]),
-    ).toEqual({
+    expect(decl(forTarget('a[href]:focus-visible', '@media (forced-colors: active)')[0])).toEqual({
       outline: 'var(--panux-focusring-width) solid Highlight',
       'outline-offset': 'var(--panux-focusring-offset)',
     });
@@ -3010,15 +3427,38 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     };
 
     const pairs: Array<{ name: string; targets: string[]; css: string; part?: BlockquotePart }> = [
-      { name: 'a[href] -> Link', targets: ['a[href]', 'a[href]:hover', 'a[href]:focus-visible'], css: 'link.css' },
+      {
+        name: 'a[href] -> Link',
+        targets: ['a[href]', 'a[href]:hover', 'a[href]:focus-visible'],
+        css: 'link.css',
+      },
       { name: ':not(pre) > code -> Code', targets: [':not(pre) > code'], css: 'code.css' },
       { name: 'mark -> Mark', targets: ['mark'], css: 'mark.css' },
       { name: 'em -> Em', targets: ['em'], css: 'em.css' },
-      { name: 'h1-h6 -> Heading', targets: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], css: 'heading.css' },
+      {
+        name: 'h1-h6 -> Heading',
+        targets: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
+        css: 'heading.css',
+      },
       { name: 'p -> Text', targets: ['p'], css: 'text.css' },
-      { name: 'blockquote -> Blockquote.Content', targets: ['blockquote'], css: 'blockquote.css', part: 'Content' },
-      { name: 'figure -> Blockquote.Root', targets: ['figure'], css: 'blockquote.css', part: 'Root' },
-      { name: 'figcaption -> Blockquote.Caption', targets: ['figcaption'], css: 'blockquote.css', part: 'Caption' },
+      {
+        name: 'blockquote -> Blockquote.Content',
+        targets: ['blockquote'],
+        css: 'blockquote.css',
+        part: 'Content',
+      },
+      {
+        name: 'figure -> Blockquote.Root',
+        targets: ['figure'],
+        css: 'blockquote.css',
+        part: 'Root',
+      },
+      {
+        name: 'figcaption -> Blockquote.Caption',
+        targets: ['figcaption'],
+        css: 'blockquote.css',
+        part: 'Caption',
+      },
     ];
 
     for (const { name, targets, css, part } of pairs) {
@@ -3073,7 +3513,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
    */
   it('Prose declares every UA/preflight-dependent property itself (G-P12)', () => {
     const { base: root } = proseBuiltRecipe();
-    const typed = proseRules().filter((rule) => isTypographic(rule, root) && rule.conditions.length === 0);
+    const typed = proseRules().filter(
+      (rule) => isTypographic(rule, root) && rule.conditions.length === 0,
+    );
     const declares = (element: string, props: string[]): boolean =>
       typed.some(
         (rule) =>
@@ -3082,7 +3524,26 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       );
 
     const expectations: Array<[string[], string[]]> = [
-      [['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'blockquote', 'figure', 'pre', 'dl', 'hr', 'li'], ['margin']],
+      [
+        [
+          'p',
+          'h1',
+          'h2',
+          'h3',
+          'h4',
+          'h5',
+          'h6',
+          'ul',
+          'ol',
+          'blockquote',
+          'figure',
+          'pre',
+          'dl',
+          'hr',
+          'li',
+        ],
+        ['margin'],
+      ],
       [['dd'], ['margin', 'margin-inline-start']],
       // `ol` is declared as `ol:not([type])` only (a typed list keeps the browser's
       // mapping of its `type` attribute, which an unconditional `ol` rule would override).
@@ -3116,13 +3577,33 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   it('Prose sets no color on running text: p, headings, lists, dd, dt and table cells inherit it (G-P12b)', () => {
     const { base: root } = proseBuiltRecipe();
     const typed = proseRules().filter((rule) => isTypographic(rule, root));
-    const running = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'th', 'td', 'strong', 'b', 'table'];
+    const running = [
+      'p',
+      'h1',
+      'h2',
+      'h3',
+      'h4',
+      'h5',
+      'h6',
+      'ul',
+      'ol',
+      'li',
+      'dl',
+      'dt',
+      'dd',
+      'th',
+      'td',
+      'strong',
+      'b',
+      'table',
+    ];
     const offenders: string[] = [];
     for (const rule of typed) {
       if (!rule.declarations.some(([prop]) => prop === 'color')) continue;
       const targets = splitTopLevel(typographicTarget(rule, root), ',');
       for (const element of running) {
-        if (targets.includes(element) && !rule.selector.includes('::marker')) offenders.push(element);
+        if (targets.includes(element) && !rule.selector.includes('::marker'))
+          offenders.push(element);
       }
     }
     expect(offenders).toEqual([]);
@@ -3147,7 +3628,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     for (const rule of rules) {
       for (const part of splitTopLevel(rule.selector, ',')) {
         const tokens = part.match(/\.[A-Za-z_][\w-]*/g) ?? [];
-        const owned = tokens.some((token) => token === `.${root}` || variantClasses.includes(token.slice(1)));
+        const owned = tokens.some(
+          (token) => token === `.${root}` || variantClasses.includes(token.slice(1)),
+        );
         if (!owned) leaks.push(part);
       }
     }
@@ -3211,7 +3694,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     };
     expect(Object.keys(variants).sort()).toEqual(Object.keys(expected).sort());
     for (const [axis, steps] of Object.entries(expected)) {
-      expect(Object.keys(variants[axis] ?? {}).sort(), `${axis} steps`).toEqual(Object.keys(steps).sort());
+      expect(Object.keys(variants[axis] ?? {}).sort(), `${axis} steps`).toEqual(
+        Object.keys(steps).sort(),
+      );
       for (const [value, assignments] of Object.entries(steps)) {
         const className = variants[axis]?.[value] as string;
         const matching = rules.filter((rule) => rule.selector === `.${className}`);
@@ -3221,7 +3706,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
         }
         expect(matching, `${axis}/${value} must emit exactly one rule`).toHaveLength(1);
         expect(matching[0]?.conditions).toEqual([]);
-        expect(Object.fromEntries(matching[0]?.declarations ?? []), `${axis}/${value}`).toEqual(assignments);
+        expect(Object.fromEntries(matching[0]?.declarations ?? []), `${axis}/${value}`).toEqual(
+          assignments,
+        );
         // Only custom-property assignments: a step never declares a real property.
         expect(matching[0]?.declarations.filter(([prop]) => !prop.startsWith('--'))).toEqual([]);
       }
@@ -3289,7 +3776,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   it('prose.js carries no "use client" directive and imports only @panux-ui/core/slot from core (RSC)', () => {
     const js = readFileSync(join(outDir, 'prose.js'), 'utf-8');
     expect(js).not.toMatch(/^["']use client["']/);
-    const specifiers = [...js.matchAll(/(?:import|export)[^;]*?from\s*["']([^"']+)["']/g)].map((m) => m[1]);
+    const specifiers = [...js.matchAll(/(?:import|export)[^;]*?from\s*["']([^"']+)["']/g)].map(
+      (m) => m[1],
+    );
     expect([...new Set(specifiers)].sort()).toEqual([
       '@panux-ui/core/slot',
       '@vanilla-extract/recipes/createRuntimeFn',
@@ -3304,7 +3793,10 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       js.replace(/\/\/# sourceMappingURL=.*$/m, '').trimEnd(),
     );
     expect(block, 'prose.js has a trailing export { ... } list').not.toBeNull();
-    const names = (block?.[1] ?? '').split(',').map((name) => name.trim()).filter(Boolean);
+    const names = (block?.[1] ?? '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean);
     expect(names).toEqual(['Prose']);
   });
 
@@ -3370,7 +3862,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
    */
   it('the Prose root rule declares exactly its inherited text properties and the measure cap: no margin, padding, display, width or background', () => {
     const { base: root } = proseBuiltRecipe();
-    const rootRule = proseRules().find((rule) => rule.selector === `.${root}` && rule.conditions.length === 0);
+    const rootRule = proseRules().find(
+      (rule) => rule.selector === `.${root}` && rule.conditions.length === 0,
+    );
     expect(rootRule, 'root base rule').toBeDefined();
     const real = (rootRule as CssRule).declarations.filter(([prop]) => !prop.startsWith('--'));
     expect(Object.fromEntries(real)).toEqual({
@@ -3415,25 +3909,162 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       ]);
     const table: Array<[string, string, Array<[string, string]>]> = [
       ['p', '', [['margin', '0']]],
-      ['h1', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h1-font-size)'], ['font-weight', 'var(--panux-font-weight-bold)'], ['line-height', 'var(--panux-font-lineheight-tight)'], ['letter-spacing', 'var(--panux-font-letterspacing-tight)']]],
-      ['h2', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h2-font-size)'], ['font-weight', 'var(--panux-font-weight-bold)'], ['line-height', 'var(--panux-font-lineheight-tight)'], ['letter-spacing', 'var(--panux-font-letterspacing-tight)']]],
-      ['h3', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h3-font-size)'], ['font-weight', 'var(--panux-font-weight-semibold)'], ['line-height', 'var(--panux-font-lineheight-snug)'], ['letter-spacing', 'var(--panux-font-letterspacing-tighter)']]],
-      ['h4', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h4-font-size)'], ['font-weight', 'var(--panux-font-weight-semibold)'], ['line-height', 'var(--panux-font-lineheight-snug)']]],
-      ['h5', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h5-font-size)'], ['font-weight', 'var(--panux-font-weight-semibold)'], ['line-height', 'var(--panux-font-lineheight-snug)']]],
-      ['h6', '', [['margin', '0'], ['font-size', 'var(--panux-prose-h6-font-size)'], ['font-weight', 'var(--panux-font-weight-semibold)'], ['line-height', 'var(--panux-font-lineheight-snug)']]],
-      ['a[href]', '', [['color', 'var(--panux-accent-text)'], ['text-decoration-line', 'underline'], ['text-decoration-thickness', 'var(--panux-borderwidth-hairline)'], ['text-underline-offset', 'var(--panux-font-underlineoffset-normal)']]],
+      [
+        'h1',
+        '',
+        [
+          ['margin', '0'],
+          ['font-size', 'var(--panux-prose-h1-font-size)'],
+          ['font-weight', 'var(--panux-font-weight-bold)'],
+          ['line-height', 'var(--panux-font-lineheight-tight)'],
+          ['letter-spacing', 'var(--panux-font-letterspacing-tight)'],
+        ],
+      ],
+      [
+        'h2',
+        '',
+        [
+          ['margin', '0'],
+          ['font-size', 'var(--panux-prose-h2-font-size)'],
+          ['font-weight', 'var(--panux-font-weight-bold)'],
+          ['line-height', 'var(--panux-font-lineheight-tight)'],
+          ['letter-spacing', 'var(--panux-font-letterspacing-tight)'],
+        ],
+      ],
+      [
+        'h3',
+        '',
+        [
+          ['margin', '0'],
+          ['font-size', 'var(--panux-prose-h3-font-size)'],
+          ['font-weight', 'var(--panux-font-weight-semibold)'],
+          ['line-height', 'var(--panux-font-lineheight-snug)'],
+          ['letter-spacing', 'var(--panux-font-letterspacing-tighter)'],
+        ],
+      ],
+      [
+        'h4',
+        '',
+        [
+          ['margin', '0'],
+          ['font-size', 'var(--panux-prose-h4-font-size)'],
+          ['font-weight', 'var(--panux-font-weight-semibold)'],
+          ['line-height', 'var(--panux-font-lineheight-snug)'],
+        ],
+      ],
+      [
+        'h5',
+        '',
+        [
+          ['margin', '0'],
+          ['font-size', 'var(--panux-prose-h5-font-size)'],
+          ['font-weight', 'var(--panux-font-weight-semibold)'],
+          ['line-height', 'var(--panux-font-lineheight-snug)'],
+        ],
+      ],
+      [
+        'h6',
+        '',
+        [
+          ['margin', '0'],
+          ['font-size', 'var(--panux-prose-h6-font-size)'],
+          ['font-weight', 'var(--panux-font-weight-semibold)'],
+          ['line-height', 'var(--panux-font-lineheight-snug)'],
+        ],
+      ],
+      [
+        'a[href]',
+        '',
+        [
+          ['color', 'var(--panux-accent-text)'],
+          ['text-decoration-line', 'underline'],
+          ['text-decoration-thickness', 'var(--panux-borderwidth-hairline)'],
+          ['text-underline-offset', 'var(--panux-font-underlineoffset-normal)'],
+        ],
+      ],
       ['a[href]:hover', '', [['text-decoration-thickness', 'var(--panux-borderwidth-thin)']]],
-      ['a[href]:focus-visible', '', [['outline', 'var(--panux-focusring-width) solid var(--panux-focusring)'], ['outline-offset', 'var(--panux-focusring-offset)']]],
+      [
+        'a[href]:focus-visible',
+        '',
+        [
+          ['outline', 'var(--panux-focusring-width) solid var(--panux-focusring)'],
+          ['outline-offset', 'var(--panux-focusring-offset)'],
+        ],
+      ],
       ['strong, b', '', [['font-weight', 'var(--panux-font-weight-semibold)']]],
       ['em', '', [['font-style', 'italic']]],
-      ['mark', '', [['background-color', 'var(--panux-warning-bg)'], ['color', 'var(--panux-fg-default)'], ['border-radius', 'var(--panux-radius-sm)'], ['padding-inline', 'var(--panux-space-1)']]],
-      [':not(pre) > code', '', [['font-family', 'var(--panux-font-family-mono)'], ['color', 'var(--panux-fg-default)'], ['background-color', 'var(--panux-bg-subtle)'], ['border-radius', 'var(--panux-radius-sm)'], ['padding-inline', 'var(--panux-space-2)'], ['border-width', 'var(--panux-borderwidth-hairline)'], ['border-style', 'solid'], ['border-color', 'transparent']]],
-      ['pre', '', [['margin', '0'], ['padding', 'var(--panux-space-4)'], ['background-color', 'var(--panux-bg-subtle)'], ['color', 'var(--panux-fg-default)'], ['border', 'var(--panux-borderwidth-hairline) solid var(--panux-border-default)'], ['border-radius', 'var(--panux-radius-md)'], ['overflow-x', 'auto'], ['font-family', 'var(--panux-font-family-mono)'], ['font-size', 'var(--panux-font-size-sm)'], ['line-height', 'var(--panux-font-lineheight-normal)']]],
+      [
+        'mark',
+        '',
+        [
+          ['background-color', 'var(--panux-warning-bg)'],
+          ['color', 'var(--panux-fg-default)'],
+          ['border-radius', 'var(--panux-radius-sm)'],
+          ['padding-inline', 'var(--panux-space-1)'],
+        ],
+      ],
+      [
+        ':not(pre) > code',
+        '',
+        [
+          ['font-family', 'var(--panux-font-family-mono)'],
+          ['color', 'var(--panux-fg-default)'],
+          ['background-color', 'var(--panux-bg-subtle)'],
+          ['border-radius', 'var(--panux-radius-sm)'],
+          ['padding-inline', 'var(--panux-space-2)'],
+          ['border-width', 'var(--panux-borderwidth-hairline)'],
+          ['border-style', 'solid'],
+          ['border-color', 'transparent'],
+        ],
+      ],
+      [
+        'pre',
+        '',
+        [
+          ['margin', '0'],
+          ['padding', 'var(--panux-space-4)'],
+          ['background-color', 'var(--panux-bg-subtle)'],
+          ['color', 'var(--panux-fg-default)'],
+          ['border', 'var(--panux-borderwidth-hairline) solid var(--panux-border-default)'],
+          ['border-radius', 'var(--panux-radius-md)'],
+          ['overflow-x', 'auto'],
+          ['font-family', 'var(--panux-font-family-mono)'],
+          ['font-size', 'var(--panux-font-size-sm)'],
+          ['line-height', 'var(--panux-font-lineheight-normal)'],
+        ],
+      ],
       ['pre > code', '', [['font-family', 'inherit']]],
-      ['blockquote', '', [['margin', '0'], ['font-family', 'var(--panux-font-family-ui)'], ['line-height', 'var(--panux-font-lineheight-normal)'], ['color', 'var(--panux-fg-muted)'], ['border-inline-start-width', 'var(--panux-borderwidth-thick)'], ['border-inline-start-style', 'solid'], ['border-inline-start-color', 'var(--panux-border-default)'], ['padding-inline-start', 'var(--panux-space-4)']]],
+      [
+        'blockquote',
+        '',
+        [
+          ['margin', '0'],
+          ['font-family', 'var(--panux-font-family-ui)'],
+          ['line-height', 'var(--panux-font-lineheight-normal)'],
+          ['color', 'var(--panux-fg-muted)'],
+          ['border-inline-start-width', 'var(--panux-borderwidth-thick)'],
+          ['border-inline-start-style', 'solid'],
+          ['border-inline-start-color', 'var(--panux-border-default)'],
+          ['padding-inline-start', 'var(--panux-space-4)'],
+        ],
+      ],
       ['figure', '', [['margin', '0']]],
-      ['figcaption', '', [['color', 'var(--panux-fg-muted)'], ['font-size', 'var(--panux-font-size-sm)']]],
-      ['ul, ol', '', [['margin', '0'], ['padding-inline-start', 'var(--panux-prose-list-indent)']]],
+      [
+        'figcaption',
+        '',
+        [
+          ['color', 'var(--panux-fg-muted)'],
+          ['font-size', 'var(--panux-font-size-sm)'],
+        ],
+      ],
+      [
+        'ul, ol',
+        '',
+        [
+          ['margin', '0'],
+          ['padding-inline-start', 'var(--panux-prose-list-indent)'],
+        ],
+      ],
       ['ul', '', [['list-style-type', 'disc']]],
       ['ul ul', '', [['list-style-type', 'circle']]],
       ['ul ul ul', '', [['list-style-type', 'square']]],
@@ -3442,27 +4073,125 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       ['li::marker', '', [['color', 'var(--panux-fg-muted)']]],
       ['dl', '', [['margin', '0']]],
       ['dt', '', [['font-weight', 'var(--panux-font-weight-semibold)']]],
-      ['dd', '', [['margin', '0'], ['padding-inline-start', 'var(--panux-prose-list-indent)']]],
-      ['hr', '', [['border', '0'], ['border-block-start', 'var(--panux-borderwidth-hairline) solid var(--panux-border-default)'], ['block-size', '0'], ['color', 'inherit'], ['margin', '0']]],
-      ['img, video', '', [['max-inline-size', '100%'], ['block-size', 'auto'], ['display', 'inline-block'], ['vertical-align', 'middle']]],
+      [
+        'dd',
+        '',
+        [
+          ['margin', '0'],
+          ['padding-inline-start', 'var(--panux-prose-list-indent)'],
+        ],
+      ],
+      [
+        'hr',
+        '',
+        [
+          ['border', '0'],
+          [
+            'border-block-start',
+            'var(--panux-borderwidth-hairline) solid var(--panux-border-default)',
+          ],
+          ['block-size', '0'],
+          ['color', 'inherit'],
+          ['margin', '0'],
+        ],
+      ],
+      [
+        'img, video',
+        '',
+        [
+          ['max-inline-size', '100%'],
+          ['block-size', 'auto'],
+          ['display', 'inline-block'],
+          ['vertical-align', 'middle'],
+        ],
+      ],
       ['figure > :where(img, video)', '', [['display', 'block']]],
       ['small', '', [['font-size', 'smaller']]],
-      ['sub, sup', '', [['font-size', 'smaller'], ['line-height', '0'], ['position', 'relative'], ['vertical-align', 'baseline']]],
+      [
+        'sub, sup',
+        '',
+        [
+          ['font-size', 'smaller'],
+          ['line-height', '0'],
+          ['position', 'relative'],
+          ['vertical-align', 'baseline'],
+        ],
+      ],
       ['sup', '', [['inset-block-start', '-0.5em']]],
       ['sub', '', [['inset-block-end', '-0.25em']]],
-      ['kbd', '', [['font-family', 'var(--panux-font-family-mono)'], ['padding-inline', 'var(--panux-space-1)'], ['border', 'var(--panux-borderwidth-hairline) solid var(--panux-border-default)'], ['border-block-end-width', 'var(--panux-borderwidth-thin)'], ['border-radius', 'var(--panux-radius-sm)'], ['background-color', 'var(--panux-bg-subtle)'], ['color', 'var(--panux-fg-default)']]],
-      ['table', '', [['border-collapse', 'collapse'], ['inline-size', '100%']]],
-      ['th, td', '', [['padding-block', 'var(--panux-space-2)'], ['padding-inline', 'var(--panux-space-3)'], ['border-block-end', 'var(--panux-borderwidth-hairline) solid var(--panux-border-default)'], ['text-align', 'start'], ['vertical-align', 'top']]],
+      [
+        'kbd',
+        '',
+        [
+          ['font-family', 'var(--panux-font-family-mono)'],
+          ['padding-inline', 'var(--panux-space-1)'],
+          ['border', 'var(--panux-borderwidth-hairline) solid var(--panux-border-default)'],
+          ['border-block-end-width', 'var(--panux-borderwidth-thin)'],
+          ['border-radius', 'var(--panux-radius-sm)'],
+          ['background-color', 'var(--panux-bg-subtle)'],
+          ['color', 'var(--panux-fg-default)'],
+        ],
+      ],
+      [
+        'table',
+        '',
+        [
+          ['border-collapse', 'collapse'],
+          ['inline-size', '100%'],
+        ],
+      ],
+      [
+        'th, td',
+        '',
+        [
+          ['padding-block', 'var(--panux-space-2)'],
+          ['padding-inline', 'var(--panux-space-3)'],
+          [
+            'border-block-end',
+            'var(--panux-borderwidth-hairline) solid var(--panux-border-default)',
+          ],
+          ['text-align', 'start'],
+          ['vertical-align', 'top'],
+        ],
+      ],
       ['th', '', [['font-weight', 'var(--panux-font-weight-semibold)']]],
-      ['caption', '', [['color', 'var(--panux-fg-muted)'], ['font-size', 'var(--panux-font-size-sm)'], ['caption-side', 'bottom'], ['text-align', 'start'], ['padding-block-start', 'var(--panux-space-2)']]],
+      [
+        'caption',
+        '',
+        [
+          ['color', 'var(--panux-fg-muted)'],
+          ['font-size', 'var(--panux-font-size-sm)'],
+          ['caption-side', 'bottom'],
+          ['text-align', 'start'],
+          ['padding-block-start', 'var(--panux-space-2)'],
+        ],
+      ],
       ['li + li', '', [['margin-block-start', 'var(--panux-space-2)']]],
-      [':where(li, blockquote, dd) > :where(* + *)', '', [['margin-block-start', 'var(--panux-prose-flow-space)']]],
+      [
+        ':where(li, blockquote, dd) > :where(* + *)',
+        '',
+        [['margin-block-start', 'var(--panux-prose-flow-space)']],
+      ],
       ['li > :where(ul, ol)', '', [['margin-block-start', 'var(--panux-space-2)']]],
       ['dd + dt', '', [['margin-block-start', 'var(--panux-space-2)']]],
       ['figure > * + figcaption', '', [['margin-block-start', 'var(--panux-space-2)']]],
       ['figcaption + *', '', [['margin-block-start', 'var(--panux-space-2)']]],
-      ['a[href]:focus-visible', '@media (forced-colors: active)', [['outline', 'var(--panux-focusring-width) solid Highlight'], ['outline-offset', 'var(--panux-focusring-offset)']]],
-      ['mark', '@media (forced-colors: active)', [['background-color', 'Mark'], ['color', 'MarkText']]],
+      [
+        'a[href]:focus-visible',
+        '@media (forced-colors: active)',
+        [
+          ['outline', 'var(--panux-focusring-width) solid Highlight'],
+          ['outline-offset', 'var(--panux-focusring-offset)'],
+        ],
+      ],
+      [
+        'mark',
+        '@media (forced-colors: active)',
+        [
+          ['background-color', 'Mark'],
+          ['color', 'MarkText'],
+        ],
+      ],
       ['pre', '@media print', [['white-space', 'pre-wrap']]],
     ];
     expect(actual).toEqual(table);
@@ -3631,14 +4360,17 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       counts.set(rule, (counts.get(rule) ?? 0) + 1);
     }
     expect(counts.size).toBeGreaterThan(100);
-    const repeated = [...counts].filter(([, count]) => count !== 1).map(([rule, count]) => `${count}x ${rule.slice(0, 120)}`);
+    const repeated = [...counts]
+      .filter(([, count]) => count !== 1)
+      .map(([rule, count]) => `${count}x ${rule.slice(0, 120)}`);
     expect(repeated).toEqual([]);
   });
 
   it("index.css carries Prose's root-scoped global rules and Mark's whole rule set, each exactly once (G6, named)", () => {
     const sheets = builtStylesheets();
     const indexRules = sheets.get('index') ?? [];
-    const occurrences = (rule: string) => indexRules.filter((candidate) => candidate === rule).length;
+    const occurrences = (rule: string) =>
+      indexRules.filter((candidate) => candidate === rule).length;
 
     // Prose styles descendants it does not render, through `globalStyle` selectors
     // scoped under its root class (`.<root> h1`, `.<root> a`, ...): those are the
@@ -3701,7 +4433,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     };
     expect(body('full').replace(/\s+/g, '')).toBe('max-width:none;');
     for (const size of ['sm', 'md', 'lg', 'xl']) {
-      expect(body(size).replace(/\s+/g, ''), size).toBe(`max-width:var(--panux-size-container-${size});`);
+      expect(body(size).replace(/\s+/g, ''), size).toBe(
+        `max-width:var(--panux-size-container-${size});`,
+      );
     }
   });
 

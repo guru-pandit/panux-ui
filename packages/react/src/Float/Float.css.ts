@@ -25,41 +25,46 @@ const OFFSET_TOKEN: Record<Offset, string> = {
  * actual style declaration is generated once per placement×offset pair
  * below rather than hand-duplicated 12 times.
  */
-export const floatRecipe = recipe({
-  base: {
-    position: 'absolute',
-  },
-  variants: {
-    placement: {
-      'top-start': {},
-      'top-end': {},
-      'bottom-start': {},
-      'bottom-end': {},
+export const floatRecipe = recipe(
+  {
+    base: {
+      position: 'absolute',
     },
-    offset: {
-      sm: {},
-      md: {},
-      lg: {},
-    },
-  },
-  compoundVariants: (Object.keys(CORNER_PULL) as Placement[]).flatMap((placement) =>
-    (Object.keys(OFFSET_TOKEN) as Offset[]).map((offset) => ({
-      variants: { placement, offset },
-      style: {
-        ...(placement.startsWith('top')
-          ? { insetBlockStart: OFFSET_TOKEN[offset] }
-          : { insetBlockEnd: OFFSET_TOKEN[offset] }),
-        ...(placement.endsWith('start')
-          ? { insetInlineStart: OFFSET_TOKEN[offset] }
-          : { insetInlineEnd: OFFSET_TOKEN[offset] }),
-        transform: CORNER_PULL[placement],
+    variants: {
+      placement: {
+        'top-start': {},
+        'top-end': {},
+        'bottom-start': {},
+        'bottom-end': {},
       },
-    })),
-  ),
-  defaultVariants: {
-    placement: 'top-end',
-    offset: 'sm',
+      offset: {
+        sm: {},
+        md: {},
+        lg: {},
+      },
+    },
+    compoundVariants: (Object.keys(CORNER_PULL) as Placement[]).flatMap((placement) =>
+      (Object.keys(OFFSET_TOKEN) as Offset[]).map((offset) => ({
+        variants: { placement, offset },
+        style: {
+          ...(placement.startsWith('top')
+            ? { insetBlockStart: OFFSET_TOKEN[offset] }
+            : { insetBlockEnd: OFFSET_TOKEN[offset] }),
+          ...(placement.endsWith('start')
+            ? { insetInlineStart: OFFSET_TOKEN[offset] }
+            : { insetInlineEnd: OFFSET_TOKEN[offset] }),
+          transform: CORNER_PULL[placement],
+        },
+      })),
+    ),
+    defaultVariants: {
+      placement: 'top-end',
+      offset: 'sm',
+    },
   },
-});
+  // A debug id: without one the compound-variant class names are generated as
+  // `undefined_...`. Class names are not API.
+  'float',
+);
 
 export type FloatVariants = RecipeVariants<typeof floatRecipe>;

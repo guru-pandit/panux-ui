@@ -13,8 +13,8 @@ describe('Float', () => {
   it('applies top-end/sm by default', () => {
     render(<Float data-testid="f">content</Float>);
     const el = screen.getByTestId('f');
-    expectClassPrefix(el, 'panux-placement-top-end');
-    expectClassPrefix(el, 'panux-offset-sm');
+    expectClassPrefix(el, 'panux-float-placement-top-end');
+    expectClassPrefix(el, 'panux-float-offset-sm');
   });
 
   it('applies an explicit placement/offset', () => {
@@ -24,8 +24,8 @@ describe('Float', () => {
       </Float>,
     );
     const el = screen.getByTestId('f');
-    expectClassPrefix(el, 'panux-placement-bottom-start');
-    expectClassPrefix(el, 'panux-offset-lg');
+    expectClassPrefix(el, 'panux-float-placement-bottom-start');
+    expectClassPrefix(el, 'panux-float-offset-lg');
   });
 
   it('renders as a different element via `as`', () => {

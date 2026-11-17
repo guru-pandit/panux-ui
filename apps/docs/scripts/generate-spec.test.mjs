@@ -777,13 +777,14 @@ describe('llms.txt', () => {
     assert.deepEqual(headings, [
       '### Layout',
       '### Typography',
+      '### Buttons',
       '### Utilities',
       '### Foundations',
     ]);
   });
 
   it('names no component outside the spec (nothing unbuilt is described)', () => {
-    assert.doesNotMatch(text, /Button|Dialog|onAction/);
+    assert.doesNotMatch(text, /Dialog|IconButton|CloseButton|Checkbox/);
   });
 });
 
@@ -992,17 +993,44 @@ describe('the real repository', () => {
       by('announce').parts.map((p) => p.element),
       ['span'],
     );
+    assert.deepEqual(
+      by('button').parts.map((p) => p.element),
+      ['button'],
+    );
+    assert.deepEqual(
+      by('button').dataAttributes.map((d) => d.name),
+      ['data-state', 'data-disabled'],
+    );
     assert.equal(
       by('heading').parts[0].element,
       null,
       'Heading renders h1 to h6 by level, not one fixed tag',
     );
-    for (const c of spec.components)
-      assert.deepEqual(
-        c.keyboard,
-        [],
-        `${c.slug}: all built components are native, no keyboard map`,
-      );
+    // Every other component is native with no keyboard map of its own; one that
+    // composes another (IconButton, CloseButton) carries only the composed entries.
+    for (const c of spec.components.filter((c) => c.slug !== 'button')) {
+      if (c.composes) {
+        assert.deepEqual(
+          c.keyboard.map((k) => [k.keys, k.part]),
+          by('button').keyboard.map((k) => [k.keys, 'Root']),
+          `${c.slug}: inherits exactly the keyboard entries of the components it composes`,
+        );
+      } else {
+        assert.deepEqual(
+          c.keyboard,
+          [],
+          `${c.slug}: all other built components are native, no keyboard map`,
+        );
+      }
+    }
+    assert.deepEqual(
+      by('button').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Enter', 'Root'],
+        ['Space', 'Root'],
+      ],
+      'Button documents the two keys of a native button with @keyboard tags',
+    );
   });
 
   it('keeps the tags out of the props-table descriptions', () => {
@@ -1137,6 +1165,12 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
     // sources (including .css.ts) so a data-* name emitted any other way fails
     // here until a person decides it is a read, a message or a real emission.
     const allowed = new Set([
+      // Button's own state and disabled hooks: emitted by Button.tsx and read by Button.css.ts selectors
+      'Button/Button.css.ts data-disabled',
+      'Button/Button.css.ts data-state',
+      // the contrast-theme disabled rule: an ancestor selector that READS the theme root's data-theme
+      'Button/Button.css.ts data-theme',
+      'Button/Button.tsx data-disabled',
       // selector for a hook the CONSUMER puts on their own markup
       'Prose/Prose.css.ts data-prose-ignore',
       // getAttribute read, and the text of a dev warning
@@ -1832,6 +1866,7 @@ describe('what the spec really contains today (claims in README, identity.md and
     const withVars = spec.components.filter((c) => c.cssVariables.length > 0).map((c) => c.slug);
     assert.deepEqual(withVars.sort(), [
       'blockquote',
+      'button',
       'code',
       'heading',
       'link',
@@ -1959,13 +1994,13 @@ describe('the strict generator schema, the permissive served schema, and the rou
     copy.components[0].category = 'Forms';
     validateSpec(copy);
     assert.throws(
-      () => validateSpec(copy, { categories: ['Layout', 'Typography', 'Utilities'] }),
+      () => validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Utilities'] }),
       /components\.0\.category: "Forms" is not a registry category/,
     );
-    validateSpec(copy, { categories: ['Layout', 'Typography', 'Utilities', 'Forms'] });
+    validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Utilities', 'Forms'] });
     const nullCategory = clone(spec);
     nullCategory.components[0].category = null;
-    validateSpec(nullCategory, { categories: ['Layout', 'Typography', 'Utilities'] });
+    validateSpec(nullCategory, { categories: ['Layout', 'Typography', 'Buttons', 'Utilities'] });
   });
 
   it("the generator's own check is strict but the SERVED schema permits unknown keys at every level (additive policy)", () => {

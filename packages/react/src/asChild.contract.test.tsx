@@ -8,6 +8,7 @@ import { AspectRatio } from './AspectRatio/AspectRatio';
 import { Bleed } from './Bleed/Bleed';
 import { BlockquoteCaption, BlockquoteContent, BlockquoteRoot } from './Blockquote/Blockquote';
 import { Box } from './Box/Box';
+import { Button } from './Button/Button';
 import { Center } from './Center/Center';
 import { Code } from './Code/Code';
 import { Container } from './Container/Container';
@@ -40,6 +41,12 @@ type AnyComponent = ComponentType<Record<string, unknown>>;
 interface Row {
   C: AnyComponent;
   props: Record<string, unknown>;
+  /**
+   * The aria-label the element must carry when the probe passes
+   * aria-label="probe". It is 'probe' unless the component owns the attribute:
+   * IconButton and CloseButton set aria-label from their required `label`.
+   */
+  ariaLabel?: string;
 }
 
 const table: Record<string, Row> = {
@@ -63,6 +70,13 @@ const table: Record<string, Row> = {
   Mark: { C: Mark as unknown as AnyComponent, props: {} },
   Code: { C: Code as unknown as AnyComponent, props: {} },
   Link: { C: Link as unknown as AnyComponent, props: { href: '/x', external: true } },
+  // Button renders its own Slot on the plain path; with `onAction` it renders ActionButton
+  // (core), which has its own asChild tests, so the lifecycle path gets a row too.
+  Button: { C: Button as unknown as AnyComponent, props: {} },
+  'Button (lifecycle)': {
+    C: Button as unknown as AnyComponent,
+    props: { onAction: () => {} },
+  },
   // Blockquote is a compound: one row per part, since each part has its own
   // `asChild ? Slot` occurrence (the completeness guard below counts them).
   'Blockquote (Root)': { C: BlockquoteRoot as unknown as AnyComponent, props: {} },
@@ -88,7 +102,7 @@ describe.each([
   ['undefined', undefined],
   ['null', null],
 ])('asChild contract matrix: child props set to %s', (_label, unset) => {
-  describe.each(Object.entries(table))('%s', (_name, { C, props }) => {
+  describe.each(Object.entries(table))('%s', (_name, { C, props, ariaLabel = 'probe' }) => {
     const childUnset = {
       className: unset,
       style: unset,
@@ -132,12 +146,13 @@ describe.each([
         </C>,
       );
       const el = slotted.getByTestId('host');
-      expect(el.getAttribute('aria-label')).toBe('probe');
+      expect(el.getAttribute('aria-label')).toBe(ariaLabel);
       expect(el.getAttribute('class')).toBe(plainClass);
       expect(el.getAttribute('style')).toBe(plainStyle);
       expect(dataAttributes(el)).toEqual(plainData);
       expect(plainClass).toContain('probe');
       expect(plainData['data-probe']).toBe('1');
+      expect(plainEl.getAttribute('aria-label')).toBe(ariaLabel);
     });
 
     it('fires the component onClick exactly once', async () => {
