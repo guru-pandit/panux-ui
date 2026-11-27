@@ -11,10 +11,13 @@ const ERROR_LABEL = 'Save failed';
 
 type Outcome = 'succeed' | 'fail';
 
-function Chip({ name, value, wide }: { name: string; value: string; wide?: boolean }) {
+function Chip({ name, value }: { name: string; value: string }) {
   return (
-    <li className={wide ? `${styles.chipStatus} ${styles.chipStatusWide}` : styles.chipStatus}>
-      <code className={styles.chipName}>{name}</code>
+    <li className={styles.chipStatus}>
+      {/* Token and attribute names are code, so they stay left to right in RTL. */}
+      <code className={styles.chipName} dir="ltr">
+        {name}
+      </code>
       <span className={styles.chipValue}>{value}</span>
     </li>
   );

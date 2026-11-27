@@ -291,11 +291,9 @@
   padding: var(--panux-space-2) var(--panux-space-3);
 }
 
-.chipStatusWide {
-  grid-column: 1 / -1;
-}
-
 .chipName {
+  unicode-bidi: isolate;
+  text-align: start;
   color: var(--panux-fg-muted);
   font-family: inherit;
   font-size: var(--panux-font-size-xs);
@@ -411,6 +409,7 @@
 
 .pillarVisual {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   min-inline-size: 0;
   min-block-size: 16rem;
@@ -419,11 +418,15 @@
   background: var(--panux-bg-subtle);
 }
 
+/* Two columns where the card is wide enough, one column in a narrow card
+   (the auto-fit minimum is capped at the card width, so nothing overflows). */
 .stateList {
   display: grid;
-  grid-template-columns: repeat(2, auto);
-  justify-content: center;
-  gap: var(--panux-space-8) var(--panux-space-10);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  justify-items: center;
+  inline-size: 100%;
+  max-inline-size: 22rem;
+  gap: var(--panux-space-8) var(--panux-space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -530,9 +533,8 @@
 .tile:nth-child(5n + 3) {
   background: var(--panux-warning-bg);
 }
-.tile:nth-child(5n + 4) {
-  background: var(--panux-neutral-bg);
-}
+/* Every fifth tile keeps the base --panux-bg-overlay, which equals
+   --panux-neutral-bg in all three themes, so no fourth tint rule is needed. */
 
 .tileTitle {
   display: flex;
@@ -708,6 +710,18 @@
   font-family: var(--docs-font-mono), var(--panux-font-family-mono);
   font-size: var(--panux-font-size-sm);
   line-height: var(--panux-font-lineheight-relaxed);
+}
+
+.copyGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--panux-space-2);
+}
+
+.copiedNote {
+  color: var(--panux-fg-default);
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
 }
 
 .copyButton {

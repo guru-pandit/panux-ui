@@ -130,6 +130,13 @@
   gap: var(--panux-space-6);
 }
 
+/*
+ * These two thresholds are container widths, not viewport widths, so they do
+ * not follow the breakpoints in media.md (sm 640px, md 768px, lg 1024px). The
+ * content column is narrower than the viewport by the docs sidebar and the
+ * table-of-contents rail: 34rem (544px) and 44rem (704px) of column are where
+ * two and three tiles of about 16rem fit, which happens at a wider viewport.
+ */
 @container (min-width: 34rem) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -143,6 +150,8 @@
 }
 
 .card {
+  /* A focused card scrolls clear of the sticky nav and category pill bar. */
+  scroll-margin-block-start: calc(var(--fd-nav-height, 0px) + 6rem);
   display: flex;
   flex-direction: column;
   gap: var(--panux-space-4);

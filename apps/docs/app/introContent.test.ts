@@ -1,39 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BANNED_WORDS } from '../lib/bannedWords';
 
 /**
  * Voice and honesty test for the four intro pages (docs-page-pattern.md
  * section 9): no internal process references and no hype words in prose.
- * The banned list mirrors the landing voice test (Landing.test.tsx).
+ * The banned list is shared with the landing voice test (lib/bannedWords.ts).
  */
 const PAGES = ['index.mdx', 'get-started/index.mdx', 'styling/index.mdx', 'theming/index.mdx'];
-
-const BANNED_WORDS = [
-  'beautiful',
-  'blazing',
-  'blazingly',
-  'magical',
-  'magic',
-  'seamless',
-  'seamlessly',
-  'powerful',
-  'effortless',
-  'effortlessly',
-  'stunning',
-  'delightful',
-  'revolutionary',
-  'cutting-edge',
-  'next-generation',
-  'world-class',
-  'best-in-class',
-  'supercharge',
-  'lightning',
-  'game-changing',
-  'robust',
-  'simply',
-  'just',
-];
 
 const INTERNAL = [
   { name: '.claude path', re: /\.claude\b/ },

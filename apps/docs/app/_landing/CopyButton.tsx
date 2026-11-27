@@ -5,8 +5,9 @@ import styles from './landing.module.css';
 
 /**
  * Copies a developer-authored string to the clipboard. The button keeps one
- * accessible name; the result is spoken through a separate polite status
- * element, so the name never changes under a screen-reader user's cursor.
+ * accessible name and its visible text ("Copy") stays inside that name; the
+ * result is spoken through a separate polite status element and shown as a
+ * transient, aria-hidden "Copied" note beside the button.
  */
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -26,13 +27,18 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   };
 
   return (
-    <>
+    <span className={styles.copyGroup}>
+      {copied ? (
+        <span className={styles.copiedNote} aria-hidden="true">
+          Copied
+        </span>
+      ) : null}
       <button type="button" className={styles.copyButton} onClick={copy} aria-label={label}>
-        <span aria-hidden="true">{copied ? 'Copied' : 'Copy'}</span>
+        <span aria-hidden="true">Copy</span>
       </button>
       <span role="status" className={styles.srOnly}>
         {copied ? 'Copied to clipboard' : ''}
       </span>
-    </>
+    </span>
   );
 }

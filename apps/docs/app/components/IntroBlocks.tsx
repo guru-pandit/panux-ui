@@ -92,13 +92,13 @@ export function BuiltInventory({ facts }: { facts?: LandingFacts }) {
         {categories.map((category) => (
           <li key={category.name} className={styles.tile}>
             <p className={styles.tileTitle}>
-              {category.name}
-              <span
-                className={styles.tileCount}
-                role="img"
-                aria-label={`${category.count} ${category.count === 1 ? 'component' : 'components'}`}
-              >
+              {category.name}{' '}
+              <span className={styles.tileCount}>
                 {category.count}
+                <span className={styles.srOnly}>
+                  {' '}
+                  {category.count === 1 ? 'component' : 'components'}
+                </span>
               </span>
             </p>
             <ul className={styles.chips} role="list">

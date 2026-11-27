@@ -102,7 +102,19 @@ describe('ComponentsIndex', () => {
     await user.type(search, 'zzz-does-not-exist-zzz');
 
     expect(screen.queryAllByRole('link')).toHaveLength(0);
-    expect(screen.getByText(/No components match/)).toBeInTheDocument();
+    // The one polite status carries the message, so it is announced and not duplicated.
+    expect(screen.getByRole('status')).toHaveTextContent('No components match "zzz-does-not-exist-zzz".');
+    expect(screen.getAllByText(/No components match/)).toHaveLength(1);
+  });
+
+  it('gives each category section a slugified heading id that its region points at', () => {
+    render(<ComponentsIndex />);
+    for (const region of screen.getAllByRole('region')) {
+      const heading = within(region).getByRole('heading', { level: 2 });
+      expect(heading.id).toMatch(/-[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(heading.id).not.toMatch(/\s/);
+      expect(region).toHaveAttribute('aria-labelledby', heading.id);
+    }
   });
 
   it('filters the card grid by category', async () => {

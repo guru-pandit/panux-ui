@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { SUBLINE, TAGLINE } from '../scripts/lib/site.mjs';
+import { CANVAS, MUTED, PINK, TEAL, TEXT } from './ogPalette';
 
 // One site-level Open Graph image, rendered once at build time. Per-page
 // images stay deferred (architecture.md, D-S3). Twitter picks this same image
@@ -10,16 +11,6 @@ export const dynamic = 'force-static';
 export const alt = `Panux UI. ${TAGLINE}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
-
-// Literal hex values on purpose: ImageResponse renders outside the CSS
-// cascade, so token variables do not resolve. They mirror the light-mode
-// canvas, text and accent tokens; the decorative pink is the mark's family and
-// is never text.
-const CANVAS = '#FCFCFC';
-const TEXT = '#18181B';
-const MUTED = '#52525B';
-const TEAL = '#0F766E';
-const PINK = '#EC4899';
 
 // No font file is installed locally (next/font fetches Inter into build
 // output as woff2, which ImageResponse cannot read), so this uses

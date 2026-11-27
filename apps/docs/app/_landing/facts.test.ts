@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ComponentRegistryEntry } from '../../lib/component-registry';
-import { deriveFacts, formatKilobytes, loadFacts } from './facts';
+import { deriveFacts, formatKilobytes, loadFacts, SAMPLE_VARIABLES } from './facts';
 
 const entry = (
   slug: string,
@@ -11,10 +11,14 @@ const entry = (
 
 const component = (
   slug: string,
-  counts: { attrs?: number; vars?: number; rules?: string[] } = {},
+  counts: { attrs?: number; vars?: number; rules?: string[]; states?: string[] } = {},
 ) => ({
   slug,
-  dataAttributes: Array.from({ length: counts.attrs ?? 0 }),
+  name: slug.toUpperCase(),
+  dataAttributes: [
+    ...Array.from({ length: counts.attrs ?? 0 }, () => ({ name: 'data-x' })),
+    ...(counts.states ? [{ name: 'data-state', values: counts.states }] : []),
+  ],
   cssVariables: Array.from({ length: counts.vars ?? 0 }),
   keyboard: [],
   lintRules: counts.rules ?? [],
@@ -26,7 +30,7 @@ describe('deriveFacts (fixtures)', () => {
     spec: {
       components: [
         component('a'),
-        component('c', { attrs: 2, vars: 3, rules: ['panux/x'] }),
+        component('c', { attrs: 2, vars: 3, rules: ['panux/x'], states: ['idle', 'pending', 'done'] }),
         component('d', { attrs: 1, vars: 1, rules: ['panux/x', 'panux/a'] }),
       ],
     },
@@ -54,16 +58,22 @@ describe('deriveFacts (fixtures)', () => {
 
   it('totals the spec entries, data attributes, CSS variables and distinct lint rules', () => {
     expect(facts.specEntryCount).toBe(3);
-    expect(facts.dataAttributeCount).toBe(3);
+    expect(facts.dataAttributeCount).toBe(4);
     expect(facts.cssVariableCount).toBe(4);
     expect(facts.lintRuleNames).toEqual(['panux/a', 'panux/x']);
   });
 
-  it('reads the size budgets, leaving the barrel out of the largest JS entry', () => {
+  it('reads the size budgets, leaving the barrel out of the largest budget', () => {
     expect(facts.size).toEqual({
       budgetedFileCount: 5,
-      jsEntryCount: 2,
-      largestJs: { file: 'dist/c.js', bytes: 1500 },
+      largestBudget: { file: 'dist/c.js', bytes: 1500 },
+    });
+  });
+
+  it('takes the lifecycle states and components from the data-state values that include pending', () => {
+    expect(facts.lifecycle).toEqual({
+      states: ['idle', 'pending', 'done'],
+      components: [{ slug: 'c', name: 'C' }],
     });
   });
 });
@@ -85,13 +95,34 @@ describe('loadFacts (real files)', () => {
     expect(facts.categories.reduce((n, c) => n + c.count, 0)).toBe(registry.length);
     expect(facts.specEntryCount).toBe(spec.components.length);
     expect(facts.size.budgetedFileCount).toBe(Object.keys(budgets).length);
-    expect(facts.size.largestJs?.bytes).toBe(
-      Math.max(
-        ...Object.entries(budgets)
-          .filter(([file]) => file.endsWith('.js') && file !== 'dist/index.js')
-          .map(([, bytes]) => bytes),
-      ),
+  });
+
+  it('reports the largest budget by sorting size-budgets.json, not by the implementation', () => {
+    const sorted = Object.entries(budgets)
+      .filter(([file]) => /^dist\/[^/]+\.js$/.test(file) && file !== 'dist/index.js')
+      .sort(([, a], [, b]) => b - a);
+    expect(sorted.length).toBeGreaterThan(0);
+    expect(facts.size.largestBudget).toEqual({ file: sorted[0]?.[0], bytes: sorted[0]?.[1] });
+  });
+
+  it('lists the lifecycle components exactly as the props tables name onAction', () => {
+    const tables = JSON.parse(
+      readFileSync(join(process.cwd(), '.generated', 'props-tables.json'), 'utf8'),
+    ) as Record<string, { props: Record<string, unknown> }>;
+    const withOnAction = Object.keys(tables).filter((name) => 'onAction' in tables[name]!.props);
+    const fromFacts = facts.lifecycle.components.map((c) => c.name.replace(/\s+/g, ''));
+    expect(fromFacts.sort()).toEqual(withOnAction.sort());
+    expect(facts.lifecycle.states).toEqual(['idle', 'pending', 'success', 'error']);
+  });
+
+  it('uses only sample variables that the token CSS defines', () => {
+    const tokens = readFileSync(
+      join(process.cwd(), '..', '..', 'packages', 'tokens', 'dist', 'index.css'),
+      'utf8',
     );
+    for (const name of SAMPLE_VARIABLES) {
+      expect(tokens, name).toMatch(new RegExp(`${name}:`));
+    }
   });
 
   it('links every inventory entry to its docs page', () => {

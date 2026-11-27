@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { SUBLINE, TAGLINE } from '../scripts/lib/site.mjs';
 import { highlightCode } from '../lib/highlight';
 import { CopyButton } from './_landing/CopyButton';
-import { formatKilobytes, loadFacts } from './_landing/facts';
+import { formatKilobytes, loadFacts, SAMPLE_VARIABLES } from './_landing/facts';
 import { LifecycleDemo } from './_landing/LifecycleDemo';
 import { SiteFooter } from './_landing/SiteFooter';
 import { SiteHeader } from './_landing/SiteHeader';
@@ -16,7 +16,9 @@ import styles from './_landing/landing.module.css';
 
 const INSTALL_COMMAND = 'pnpm add @panux-ui/react @panux-ui/tokens';
 
-const USAGE_SOURCE = `import '@panux-ui/tokens/styles.css';
+const USAGE_SOURCE = `'use client';
+
+import '@panux-ui/tokens/styles.css';
 import '@panux-ui/react/styles.css';
 import { Button } from '@panux-ui/react/button';
 
@@ -33,18 +35,16 @@ export function SaveButton({ save }: { save: () => Promise<void> }) {
   );
 }`;
 
-const LIFECYCLE_STATES = ['idle', 'pending', 'success', 'error'] as const;
-
 /** The four lifecycle states as real Buttons forced through the `state` prop. Inert: they illustrate, they are not controls. */
-function LifecycleVisual() {
+function LifecycleVisual({ states }: { states: readonly string[] }) {
   return (
     <ul className={styles.stateList} aria-label="The four lifecycle states">
-      {LIFECYCLE_STATES.map((state) => (
+      {states.map((state) => (
         <li key={state} className={styles.stateItem}>
           <div inert>
             <Button
               size="sm"
-              state={state}
+              state={state as 'idle' | 'pending' | 'success' | 'error'}
               pendingLabel="Saving…"
               successLabel="Saved"
               errorLabel="Save failed"
@@ -72,14 +72,6 @@ function ContractVisual({ entryCount }: { entryCount: number }) {
     </ul>
   );
 }
-
-const SAMPLE_VARIABLES = [
-  '--panux-accent-solid',
-  '--panux-bg-canvas',
-  '--panux-radius-md',
-  '--panux-space-4',
-  '--panux-control-height-md',
-];
 
 function StylingVisual() {
   return (
@@ -111,6 +103,12 @@ function ContextVisual() {
   );
 }
 
+/** "A, B and C" (or "A, B or C") from a list of names. */
+function joinNames(names: readonly string[], word: 'and' | 'or' = 'and'): string {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} ${word} ${names[names.length - 1]}`;
+}
+
 function CodeBlock({ label, code, html }: { label: string; code: string; html: string }) {
   return (
     <div className={styles.codeBlock}>
@@ -130,9 +128,11 @@ export default async function HomePage() {
     highlightCode(INSTALL_COMMAND, 'bash'),
     highlightCode(USAGE_SOURCE, 'tsx'),
   ]);
-  const largest = facts.size.largestJs;
+  const largest = facts.size.largestBudget;
   const largestSubpath = largest ? largest.file.replace(/^dist\//, '').replace(/\.js$/, '') : null;
   const lintRules = facts.lintRuleNames.join(', ');
+  const lifecycleNames = joinNames(facts.lifecycle.components.map((component) => component.name));
+  const lifecycleStates = joinNames(facts.lifecycle.states, 'or');
 
   const pillars = [
     {
@@ -140,9 +140,8 @@ export default async function HomePage() {
       title: 'Lifecycle',
       claim:
         'Async work is a lifecycle, not a boolean. A handler named onAction may return a promise, and its outcome drives one data-state value, aria-busy and a polite announcement.',
-      evidence:
-        'Button, Icon Button and Close Button: onAction sets data-state to idle, pending, success or error.',
-      visual: <LifecycleVisual />,
+      evidence: `${lifecycleNames}: onAction sets data-state to ${lifecycleStates}.`,
+      visual: <LifecycleVisual states={facts.lifecycle.states} />,
     },
     {
       number: '02',
@@ -157,7 +156,7 @@ export default async function HomePage() {
       title: 'Styling',
       claim:
         'Styling is documented CSS variables and data attributes. There is no style-prop surface and no runtime CSS.',
-      evidence: `${facts.cssVariableCount} CSS variables and ${facts.dataAttributeCount} data attributes, listed on each component page.`,
+      evidence: `${facts.cssVariableCount} CSS variables and ${facts.dataAttributeCount} data attributes, listed on the component and theming pages.`,
       visual: <StylingVisual />,
     },
     {
@@ -251,7 +250,7 @@ export default async function HomePage() {
                   className={category.count > 8 ? `${styles.tile} ${styles.tileWide}` : styles.tile}
                 >
                   <Heading level={3} className={styles.tileTitle}>
-                    {category.name}
+                    {category.name}{' '}
                     <span className={styles.tileCount}>{category.count}</span>
                   </Heading>
                   <ul className={styles.chipList}>
@@ -269,7 +268,7 @@ export default async function HomePage() {
             {largest && largestSubpath ? (
               <p className={styles.sizeNote}>
                 Every built file has a size budget that <code>pnpm size</code> enforces. The largest
-                component entry is <code>@panux-ui/react/{largestSubpath}</code> at{' '}
+                budget on a component entry is <code>@panux-ui/react/{largestSubpath}</code>, at{' '}
                 {formatKilobytes(largest.bytes)} (brotli).
               </p>
             ) : null}

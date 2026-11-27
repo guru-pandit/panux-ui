@@ -28,6 +28,13 @@ const TINT_CLASSES = [
   styles.tintNeutral,
 ];
 
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 function countLabel(count: number): string {
   return `${count} ${count === 1 ? 'component' : 'components'}`;
 }
@@ -93,20 +100,25 @@ export function ComponentsIndex() {
         </div>
       </div>
 
-      <p role="status" className={styles.status}>
-        {visible.length === 0 ? '' : `Showing ${countLabel(visible.length)}`}
+      {/* One polite status carries both the count and the empty message; the empty
+          state is styled as a panel below, and this element is the only place it is rendered. */}
+      <p
+        role="status"
+        className={visible.length === 0 ? `${styles.status} ${styles.empty}` : styles.status}
+      >
+        {visible.length === 0
+          ? `No components match "${query}".`
+          : `Showing ${countLabel(visible.length)}`}
       </p>
 
-      {visible.length === 0 ? (
-        <p className={styles.empty}>No components match &quot;{query}&quot;.</p>
-      ) : (
+      {visible.length === 0 ? null : (
         categories.map((cat) => {
           const entries = visible.filter((entry) => entry.category === cat);
           if (entries.length === 0) return null;
           const tint = TINT_CLASSES[categories.indexOf(cat) % TINT_CLASSES.length];
           return (
-            <section key={cat} aria-labelledby={`${searchId}-${cat}`} className={styles.section}>
-              <h2 id={`${searchId}-${cat}`} className={styles.sectionTitle}>
+            <section key={cat} aria-labelledby={`${searchId}-${slugify(cat)}`} className={styles.section}>
+              <h2 id={`${searchId}-${slugify(cat)}`} className={styles.sectionTitle}>
                 {cat}
               </h2>
               <div className={styles.grid}>

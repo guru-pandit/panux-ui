@@ -52,9 +52,13 @@ const swatchStyle: CSSProperties = {
   borderRadius: 'var(--panux-radius-sm)',
 };
 
+// The transparent outline is invisible normally but is drawn in a system colour
+// under forced colors, where the solid fill is replaced by the canvas colour and
+// the swatch would otherwise vanish.
 const solidSwatchStyle: CSSProperties = {
   background: 'var(--panux-accent-solid)',
   borderRadius: 'var(--panux-radius-sm)',
+  outline: '1px solid transparent',
 };
 
 const wrapperStyle: CSSProperties = {

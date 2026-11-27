@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { axe } from 'jest-axe';
 import { describe, expect, it, vi } from 'vitest';
+import { BANNED_WORDS } from '../../lib/bannedWords';
 import { SUBLINE, TAGLINE } from '../../scripts/lib/site.mjs';
 import { loadFacts } from './facts';
 
@@ -13,31 +14,6 @@ vi.mock('../../lib/highlight', () => ({
 }));
 
 import HomePage from '../page';
-
-/** Voice test (design-system.md Voice): superlatives and hype words never appear in landing copy. */
-const BANNED_WORDS = [
-  'beautiful',
-  'blazing',
-  'magical',
-  'magic',
-  'seamless',
-  'seamlessly',
-  'powerful',
-  'effortless',
-  'effortlessly',
-  'stunning',
-  'delightful',
-  'revolutionary',
-  'cutting-edge',
-  'next-generation',
-  'world-class',
-  'best-in-class',
-  'supercharge',
-  'lightning',
-  'game-changing',
-  'robust',
-  'blazingly',
-];
 
 async function renderLanding(theme: ThemeMode = 'light') {
   const page = await HomePage();
@@ -101,9 +77,10 @@ describe('landing page', () => {
 
   it('shows the pillar visuals as real Buttons: four forced states and two real densities', async () => {
     const { container } = await renderLanding();
-    const states = within(screen.getByRole('list', { name: 'The four lifecycle states' }));
-    for (const state of ['idle', 'pending', 'success', 'error']) {
-      expect(container.querySelector(`[data-state="${state}"]`), state).toBeInTheDocument();
+    const stateList = screen.getByRole('list', { name: 'The four lifecycle states' });
+    const states = within(stateList);
+    for (const state of loadFacts().lifecycle.states) {
+      expect(stateList.querySelector(`[data-state="${state}"]`), state).toBeInTheDocument();
       expect(states.getByText(state)).toBeInTheDocument();
     }
     const densities = container.querySelectorAll('[data-density]');
@@ -113,6 +90,16 @@ describe('landing page', () => {
     ]);
     for (const node of densities) expect(node.querySelector('button')).not.toBeNull();
     expect(screen.getByText('--panux-accent-solid')).toBeInTheDocument();
+  });
+
+  it('states the lifecycle components from the spec and calls the size figure a budget', async () => {
+    await renderLanding();
+    const facts = loadFacts();
+    expect(
+      screen.getByText(/onAction sets data-state to idle, pending, success or error/),
+    ).toHaveTextContent(facts.lifecycle.components[0]!.name);
+    expect(document.body.textContent).toMatch(/largest budget on a component entry/);
+    expect(screen.getByRole('heading', { level: 3, name: /^Layout \d+$/ })).toBeInTheDocument();
   });
 
   it('labels every install command pre-release and links no repository or licence', async () => {

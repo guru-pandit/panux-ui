@@ -17,7 +17,7 @@ Four steps take an empty React 19 app to a working `Button`. The packages are no
     npm install @panux-ui/react @panux-ui/tokens
     ```
 
-    `@panux-ui/tokens` holds the theme contract and the CSS variables every component reads. It is a peer of `@panux-ui/react`, so install both. `react` and `react-dom` `^19.0.0` are peer dependencies.
+    `@panux-ui/tokens` holds the theme contract and the CSS variables every component reads. It is a dependency of `@panux-ui/react`; install it explicitly because you import its stylesheet. `react` and `react-dom` `^19.0.0` are peer dependencies.
   </Step>
   <Step>
     ## Import both stylesheets
@@ -113,7 +113,7 @@ The docs site also serves the contract of `@panux-ui/react` as files that tools 
 - `/panux.spec.json` lists every component with its parts (and the element each renders), props (type, default, required, description), data attributes, `--panux-*` CSS variables, keyboard map and the lint rules that cover it. A component that renders another one also names it under `composes`, and lists that component's data attributes and keyboard entries too.
 - `/panux.spec.schema.json` is the JSON Schema of the spec, so a consumer can validate it.
 
-All three are generated at build time from the same sources as the props tables on each page: the props-table output (the TypeScript types and the component JSDoc, including the `@dataAttribute` and `@keyboard` tags), plus the built component CSS and the built eslint plugin's rules. They are served by this site only; they are not part of the npm package. Every URL inside them is absolute, on the `https://panux-ui.design` origin (the domain is not live yet, so those links do not resolve until the first deploy); each component in the spec also keeps its site-relative `docsPath`. The schema allows keys it does not list: a new key is an additive change that keeps `specVersion` 1, so a consumer ignores keys it does not know, and a breaking change would bump `specVersion` and be served from a versioned schema URL. The keyboard map is empty for every component so far, because every component built so far is a native element that keeps its native keyboard behavior. The spec lists the data attributes a component renders; a hook that you put on your own markup, such as the Prose `data-prose-ignore` opt-out, is documented on that component's page but not in the spec.
+All three are generated at build time from the same sources as the props tables on each page: the props-table output (the TypeScript types and the component JSDoc, including the `@dataAttribute` and `@keyboard` tags), plus the built component CSS and the built eslint plugin's rules. They are served by this site only; they are not part of the npm package. Every URL inside them is absolute, on the `https://panux-ui.design` origin (the domain is not live yet, so those links do not resolve until the first deploy); each component in the spec also keeps its site-relative `docsPath`. The schema allows keys it does not list: a new key is an additive change that keeps `specVersion` 1, so a consumer ignores keys it does not know, and a breaking change would bump `specVersion` and be served from a versioned schema URL. Button, Icon Button and Close Button document their keyboard map; the other components keep native keyboard behavior and list none. The spec lists the data attributes a component renders; a hook that you put on your own markup, such as the Prose `data-prose-ignore` opt-out, is documented on that component's page but not in the spec.
 
 ## CLI
 

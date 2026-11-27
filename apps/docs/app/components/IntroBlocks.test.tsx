@@ -88,8 +88,9 @@ describe('BuiltInventory', () => {
     render(<BuiltInventory facts={facts} />);
     expect(screen.getByRole('link', { name: 'A' })).toHaveAttribute('href', '/docs/components/a');
     expect(screen.getByRole('link', { name: 'C' })).toHaveAttribute('href', '/docs/components/c');
-    expect(screen.getByRole('img', { name: '2 components' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: '1 component' })).toBeInTheDocument();
+    const text = document.body.textContent ?? '';
+    expect(text).toMatch(/Layout\s*2\s*components/);
+    expect(text).toMatch(/Buttons\s*1\s*component(?!s)/);
   });
 
   it('uses the singular for one component in one category', () => {

@@ -205,6 +205,7 @@
 }
 
 .tileCount {
+  position: relative;
   min-inline-size: 2rem;
   padding: 0 var(--panux-space-2);
   border-radius: var(--panux-radius-full);
@@ -277,4 +278,17 @@
   .card:hover {
     transform: translateY(-2px);
   }
+}
+
+/* Visually hidden, still read by assistive technology (the count's unit word). */
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }

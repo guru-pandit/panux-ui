@@ -19,9 +19,15 @@ import { componentRegistry, type ComponentRegistryEntry } from '../../lib/compon
  * docs app root (the working directory of `next build` and of vitest).
  */
 
+interface SpecDataAttribute {
+  name: string;
+  values?: string[];
+}
+
 interface SpecComponent {
   slug: string;
-  dataAttributes: unknown[];
+  name: string;
+  dataAttributes: SpecDataAttribute[];
   cssVariables: unknown[];
   keyboard: unknown[];
   lintRules: string[];
@@ -53,11 +59,17 @@ export interface LandingFacts {
   size: {
     /** Files with a size budget (JS, CJS and CSS). */
     budgetedFileCount: number;
-    /** Budgeted ESM JS entries (one per `dist/<name>.js`, the barrel excluded). */
-    jsEntryCount: number;
-    /** The ESM JS entry with the largest budget, in bytes (brotli). */
-    largestJs: { file: string; bytes: number } | null;
+    /**
+     * The ESM JS entry (the barrel excluded) with the largest budget, in bytes
+     * (brotli). A budget is a limit, not a measured size.
+     */
+    largestBudget: { file: string; bytes: number } | null;
   };
+  /**
+   * The action lifecycle as the spec documents it: the `data-state` values and
+   * the components that render them (those with a `pending` state).
+   */
+  lifecycle: { states: string[]; components: { slug: string; name: string }[] };
 }
 
 export function deriveFacts(input: {
@@ -88,9 +100,20 @@ export function deriveFacts(input: {
   const jsEntries = Object.entries(budgets).filter(
     ([file]) => file.endsWith('.js') && file !== 'dist/index.js',
   );
-  let largestJs: LandingFacts['size']['largestJs'] = null;
+  let largestBudget: LandingFacts['size']['largestBudget'] = null;
   for (const [file, bytes] of jsEntries) {
-    if (largestJs === null || bytes > largestJs.bytes) largestJs = { file, bytes };
+    if (largestBudget === null || bytes > largestBudget.bytes) largestBudget = { file, bytes };
+  }
+
+  const lifecycleComponents: LandingFacts['lifecycle']['components'] = [];
+  let lifecycleStates: string[] = [];
+  for (const component of spec.components) {
+    const state = component.dataAttributes.find(
+      (attribute) => attribute.name === 'data-state' && attribute.values?.includes('pending'),
+    );
+    if (!state?.values) continue;
+    if (lifecycleStates.length === 0) lifecycleStates = [...state.values];
+    lifecycleComponents.push({ slug: component.slug, name: component.name });
   }
 
   return {
@@ -102,9 +125,9 @@ export function deriveFacts(input: {
     lintRuleNames: [...new Set(spec.components.flatMap((component) => component.lintRules))].sort(),
     size: {
       budgetedFileCount: Object.keys(budgets).length,
-      jsEntryCount: jsEntries.length,
-      largestJs,
+      largestBudget,
     },
+    lifecycle: { states: lifecycleStates, components: lifecycleComponents },
   };
 }
 
@@ -123,3 +146,12 @@ export function loadFacts(root: string = process.cwd()): LandingFacts {
 export function formatKilobytes(bytes: number): string {
   return `${(bytes / 1000).toFixed(1)} kB`;
 }
+
+/** Token names the landing page shows as examples; `facts.test.ts` checks each is defined in the token CSS. */
+export const SAMPLE_VARIABLES = [
+  '--panux-accent-solid',
+  '--panux-bg-canvas',
+  '--panux-radius-md',
+  '--panux-space-4',
+  '--panux-control-height-md',
+] as const;
