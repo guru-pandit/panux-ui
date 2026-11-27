@@ -1,9 +1,11 @@
 ---
 title: Theming
-description: ThemeProvider, data-theme mode switching, and the CSS variable token contract every component reads.
+description: ThemeProvider, the light, dark and contrast modes, density, and the CSS variable token contract every component reads.
 ---
 
-Every `@panux-ui/react` component reads its colors, spacing, and typography from CSS custom properties (`--panux-*`) scoped to a `.panux-ui-theme` root — `ThemeProvider` renders that root. Nothing is inline-styled with a literal color or px value; every visual decision is a token.
+Panux has three modes (light, dark and contrast), a density setting and one token contract. You pick a mode with `ThemeProvider` and every component follows it.
+
+Every `@panux-ui/react` component reads its colors, spacing, and typography from CSS custom properties (`--panux-*`) scoped to a `.panux-ui-theme` root, and `ThemeProvider` renders that root. Nothing is inline-styled with a literal color or px value; every visual decision is a token.
 
 ## `ThemeProvider`
 
@@ -109,15 +111,15 @@ colorVars.accent.solid; // "var(--panux-accent-solid)"
 staticVars.space['4']; // "var(--panux-space-4)"
 ```
 
-Component recipes (`<Component>.css.ts`) consume these — never a primitive scale directly and never a hardcoded hex/px value (`.claude/context/coding-standards.md` §Forbidden Patterns).
+Component recipes (`<Component>.css.ts`) consume these — never a primitive scale directly and never a hardcoded hex or px value.
 
 ### Why focus-ring color and geometry are split
 
-`colorVars.focusRing` (color) and `staticVars.focusRing.width`/`.offset` (geometry) are deliberately two separate top-level keys across the two contracts, not one. The ring's color is theme-mode dependent — light/dark/contrast each pick a different accent step — so it lives in the per-mode `colorVars` contract. Its width and offset don't vary by mode, so they live in the mode-independent `staticVars` contract instead. A component's recipe composes both: see `packages/react/src/styles/focusRing.css.ts`.
+`colorVars.focusRing` (color) and `staticVars.focusRing.width`/`.offset` (geometry) are deliberately two separate top-level keys across the two contracts, not one. The ring's color is theme-mode dependent — light/dark/contrast each pick a different accent step — so it lives in the per-mode `colorVars` contract. Its width and offset don't vary by mode, so they live in the mode-independent `staticVars` contract instead. A component's recipe composes both through one shared focus-ring style in the react package.
 
 ## Density
 
-`density` scales the height of every control beneath a `ThemeProvider`: `compact` is 0.875x, `comfortable` (the default) 1x and `spacious` 1.125x. It works through `--panux-density`, which the tokens `--panux-control-height-sm`, `-md` and `-lg` multiply into their base heights (`2rem`, `2.5rem` and `3rem`); components from Button (B1) onward read those tokens, so no component needs a size prop for it. Each pane below is its own `ThemeProvider density="..."`, and each swatch is sized from the real token, with its measured height beside it.
+`density` scales the height of every control beneath a `ThemeProvider`: `compact` is 0.875x, `comfortable` (the default) 1x and `spacious` 1.125x. It works through `--panux-density`, which the tokens `--panux-control-height-sm`, `-md` and `-lg` multiply into their base heights (`2rem`, `2.5rem` and `3rem`); components from `Button` onward read those tokens, so no component needs a size prop for it. Each pane below is its own `ThemeProvider density="..."`, and each swatch is sized from the real token, with its measured height beside it.
 
 ```tsx
 <ThemeProvider density="compact">

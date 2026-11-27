@@ -1,59 +1,101 @@
 ---
 title: Get Started
-description: Install Panux UI, wrap your app in ThemeProvider, and render your first component.
+description: Install Panux UI, load the two stylesheets, wrap your app in ThemeProvider, and render a Button with an async onAction handler.
 ---
 
-Panux UI ships as a set of scoped npm packages — `@panux-ui/react` is the one most consumers install.
+Four steps take an empty React 19 app to a working `Button`. The packages are not published yet, so the install step shows the command you will run.
 
-## Installation
+<Steps>
+  <Step>
+    ## Install
 
-```bash
-npm install @panux-ui/react @panux-ui/tokens
-```
+    <Callout type="warning" title="Pre-release: not on npm yet">
+      The packages are built in the repository and have not been published. This command does not resolve until the first release.
+    </Callout>
 
-`@panux-ui/tokens` is a peer of `@panux-ui/react` (the theme contract and CSS variable set every component reads) — install both together. `react`/`react-dom` `^19.0.0` are peer dependencies.
+    ```npm
+    npm install @panux-ui/react @panux-ui/tokens
+    ```
 
-## Add `ThemeProvider`
+    `@panux-ui/tokens` holds the theme contract and the CSS variables every component reads. It is a peer of `@panux-ui/react`, so install both. `react` and `react-dom` `^19.0.0` are peer dependencies.
+  </Step>
+  <Step>
+    ## Import both stylesheets
 
-Every `@panux-ui/react` component reads its colors, spacing, and typography from CSS variables scoped under a `.panux-ui-theme` root element. `ThemeProvider` renders that root and owns the current `theme` mode (`light` / `dark` / `contrast`):
+    Import them once, at your app root. The tokens stylesheet defines the `--panux-*` variables for the three themes. The react stylesheet holds the component styles.
 
-```tsx
-// app/layout.tsx (Next.js App Router)
-import { ThemeProvider } from '@panux-ui/react';
+    ```tsx
+    // app/layout.tsx
+    import '@panux-ui/tokens/styles.css';
+    import '@panux-ui/react/styles.css';
+    ```
+  </Step>
+  <Step>
+    ## Add ThemeProvider
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="en">
-      <body>
-        <ThemeProvider>{children}</ThemeProvider>
-      </body>
-    </html>
-  );
-}
-```
+    Every component reads its colors, spacing and typography from CSS variables scoped under a `.panux-ui-theme` root element. `ThemeProvider` renders that root and owns the current `theme` mode (`light`, `dark` or `contrast`):
 
-`ThemeProvider` also renders a small inline `ThemeScript` internally, so the stored choice (or, with nothing stored, the operating system's colour scheme) is applied before first paint, with no flash of the wrong theme on reload. The choice is saved only when the user changes it. See the [Theming](/docs/theming) tab for `data-theme`, controlled theme state, and runtime token overrides.
+    ```tsx
+    // app/layout.tsx (Next.js App Router)
+    import { ThemeProvider } from '@panux-ui/react';
 
-## Render your first component
+    export default function RootLayout({ children }: { children: React.ReactNode }) {
+      return (
+        <html lang="en">
+          <body>
+            <ThemeProvider>{children}</ThemeProvider>
+          </body>
+        </html>
+      );
+    }
+    ```
 
-```tsx
-import { Container, Heading, Stack, Text } from '@panux-ui/react';
+    `ThemeProvider` also renders a small inline `ThemeScript`, so the stored choice (or, with nothing stored, the operating system's colour scheme) is applied before first paint, with no flash of the wrong theme on reload. The choice is saved only when the user changes it. See [Theming](/docs/theming) for `data-theme`, controlled theme state and runtime token overrides.
+  </Step>
+  <Step>
+    ## Render a Button with onAction
 
-export default function Page() {
-  return (
-    <Container size="md">
-      <Stack gap="md">
-        <Heading level={1} size="xl">
-          Welcome
-        </Heading>
-        <Text colorScheme="muted">The container for your interface.</Text>
-      </Stack>
-    </Container>
-  );
-}
-```
+    An `onAction` handler can return a promise. The button is `pending` until it settles, then `success` or `error`, and each state is exposed as `data-state`. The handler is a function, so the component that passes it is a Client Component.
 
-Browse every available component on the [Components](/docs/components) tab, or jump straight to a category in the sidebar (Layout, Typography, …).
+    ```tsx
+    'use client';
+
+    import { Button } from '@panux-ui/react/button';
+
+    export function SaveButton({ save }: { save: () => Promise<void> }) {
+      return (
+        <Button
+          onAction={save}
+          pendingLabel="Saving…"
+          successLabel="Saved"
+          errorLabel="Save failed"
+        >
+          Save changes
+        </Button>
+      );
+    }
+    ```
+
+    The [Button page](/docs/components/button) shows each state live. Layout and text components compose the same way:
+
+    ```tsx
+    import { Container, Heading, Stack, Text } from '@panux-ui/react';
+
+    export default function Page() {
+      return (
+        <Container size="md">
+          <Stack gap="md">
+            <Heading level={1} size="xl">
+              Welcome
+            </Heading>
+            <Text colorScheme="muted">The container for your interface.</Text>
+          </Stack>
+        </Container>
+      );
+    }
+    ```
+  </Step>
+</Steps>
 
 ## Frameworks
 
@@ -75,6 +117,12 @@ All three are generated at build time from the same sources as the props tables 
 
 ## CLI
 
-> **Coming soon:** `@panux-ui/cli`'s `add` command isn't built yet — it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). `npx panux add <component>` doesn't work today.
+<Callout title="Not built yet">
+  `@panux-ui/cli`'s `add` command does not exist yet, so `npx panux add <component>` does not work today.
+</Callout>
 
-`@panux-ui/cli` will scaffold a consumer project and eject a component's recipe for local customization (`npx panux add <component>` — see the [Styling](/docs/styling) tab). The CLI package is part of the monorepo; its commands will be documented alongside the customization workflow they support rather than repeated here.
+`@panux-ui/cli` will scaffold a consumer project and eject a component's recipe for local customization (`npx panux add <component>`; see [Styling](/docs/styling#2-extending-the-recipe)). Its commands will be documented next to the customization workflow they support.
+
+## Next
+
+Browse every built component on the [Components](/docs/components) page, read how to change one in [Styling](/docs/styling), or set up modes and density in [Theming](/docs/theming).

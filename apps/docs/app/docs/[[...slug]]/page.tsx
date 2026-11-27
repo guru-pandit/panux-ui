@@ -6,6 +6,7 @@ import { demoComponents } from '../../../.generated/demo-components';
 import { ComponentsIndex } from '../../components/ComponentsIndex';
 import { DocsTocPopover } from '../../components/DocsTocPopover';
 import { PageHeaderControls } from '../../components/PageHeaderControls';
+import { BuiltInventory, SectionCard, SectionCards, Step, Steps } from '../../components/IntroBlocks';
 import { DocsTable, createDocsPre } from '../../components/mdxElements';
 import { PropsTable } from '../../components/PropsTable';
 import { source } from '../../../lib/source';
@@ -23,6 +24,12 @@ const staticMdxComponents = {
   table: DocsTable,
   PropsTable,
   ComponentsIndex,
+  // Intro-page blocks (components/IntroBlocks.tsx). Fumadocs' own `Callout` (in the defaults) is kept.
+  Steps,
+  Step,
+  SectionCards,
+  SectionCard,
+  BuiltInventory,
   ...demoComponents,
 };
 

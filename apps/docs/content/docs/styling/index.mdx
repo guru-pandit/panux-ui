@@ -1,9 +1,11 @@
 ---
 title: Styling
-description: Three ways to override a component's appearance — className, extending a recipe, and per-instance CSS variables.
+description: Three ways to change how a component looks. Use a className, an extended recipe, or a per-instance CSS variable.
 ---
 
-Every `@panux-ui/react` component's styling comes from a compile-time [vanilla-extract](https://vanilla-extract.style) recipe (`<Component>.css.ts`) — zero runtime CSS-in-JS, so applying a style needs no client JavaScript and costs no hydration, whether the component renders in a Server Component or a Client Component. There are three supported ways to override the result, in increasing order of how much you're changing.
+A Panux component has no style props. You change how it looks with a class, a copy of its recipe, or a CSS variable, and each of those is plain CSS.
+
+Every `@panux-ui/react` component's styling comes from a compile-time [vanilla-extract](https://vanilla-extract.style) recipe (`<Component>.css.ts`). There is no runtime CSS-in-JS, so applying a style needs no client JavaScript and costs no hydration, whether the component renders in a Server Component or a Client Component. There are three supported ways to override the result, in increasing order of how much you are changing.
 
 ## 1. `className`
 
@@ -27,7 +29,9 @@ Reach for a token (`var(--panux-space-2)`) instead of a literal value so your ov
 
 ## 2. Extending the recipe
 
-> **Coming soon:** `@panux-ui/cli`'s `add` command isn't built yet (see `.claude/context/architecture.md` §Execution Order) — `npx panux add container` below doesn't work today. This section describes the intended workflow once recipe ejection ships.
+<Callout title="Not built yet">
+  `@panux-ui/cli`'s `add` command does not exist yet, so `npx panux add container` below does not work today. This section describes the intended workflow once recipe ejection ships.
+</Callout>
 
 For a change you want to reuse across many instances — a new variant value, a different default — you'll eject the component's recipe into your own project with the CLI and edit it directly:
 

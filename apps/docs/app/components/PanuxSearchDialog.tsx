@@ -273,7 +273,8 @@ function SearchBody({ items, isLoading, failed, delayMs }: BodyProps) {
             }
           }}
         />
-        <SearchDialogClose />
+        {/* The visible text is Esc, so the accessible name starts with it (WCAG 2.5.3 Label in Name); the stock aria-label is "Close Search". */}
+        <SearchDialogClose aria-label="ESC, close search" />
         {/* Inside the header (absolutely positioned, so it takes no space) to keep the message or the list as the content's last child; Fumadocs' border classes depend on that. */}
         <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
           {announcement}

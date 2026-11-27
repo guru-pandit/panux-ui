@@ -1,0 +1,280 @@
+/*
+ * Blocks for the docs intro pages (home, get started, styling, theming):
+ * Steps, SectionCards and BuiltInventory. They share the landing
+ * page's "Product stage" look: soft rounded colour-block surfaces, no rules,
+ * large numerals. Colours, radii and spacing are --panux-* tokens only, so they
+ * follow the light, dark and contrast themes. Logical properties throughout, so
+ * everything mirrors in RTL.
+ */
+
+/* ----- Steps ----- */
+
+.steps {
+  --step-numeral: clamp(2.5rem, 1.5rem + 3vw, 3.75rem);
+
+  display: grid;
+  gap: var(--panux-space-12);
+  margin-block: var(--panux-space-8);
+  margin-inline: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: panux-step;
+}
+
+.step {
+  display: grid;
+  gap: var(--panux-space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  counter-increment: panux-step;
+}
+
+/* The numeral is a decorative counter: the list itself carries the numbering. */
+.step::before {
+  content: counter(panux-step);
+  content: counter(panux-step) / '';
+  color: var(--panux-fg-muted);
+  font-family: var(--docs-font-sans), var(--panux-font-family-ui);
+  font-optical-sizing: auto;
+  font-size: var(--step-numeral);
+  font-weight: var(--panux-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+@media (min-width: 40rem) {
+  .step {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    column-gap: var(--panux-space-6);
+  }
+}
+
+.stepBody {
+  min-inline-size: 0;
+}
+
+.stepBody > :first-child {
+  margin-block-start: 0;
+}
+
+.stepBody > :last-child {
+  margin-block-end: 0;
+}
+
+/* ----- SectionCards ----- */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--panux-space-4);
+  margin-block: var(--panux-space-8);
+  margin-inline: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardItem {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--panux-space-2);
+  min-inline-size: 0;
+  padding: var(--panux-space-6);
+  border: 1px solid transparent;
+  border-radius: calc(var(--panux-radius-lg) * 2);
+  background: var(--panux-bg-overlay);
+  color: var(--panux-fg-default);
+  text-decoration: none;
+}
+
+.cardItem:nth-child(4n + 1) .card {
+  background: var(--panux-accent-bg);
+}
+.cardItem:nth-child(4n + 2) .card {
+  background: var(--panux-success-bg);
+}
+.cardItem:nth-child(4n + 3) .card {
+  background: var(--panux-warning-bg);
+}
+.cardItem:nth-child(4n + 4) .card {
+  background: var(--panux-neutral-bg);
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--panux-space-3);
+  font-size: var(--panux-font-size-xl, 1.25rem);
+  font-weight: var(--panux-font-weight-semibold);
+  line-height: 1.2;
+}
+
+.cardArrow {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+:global([dir='rtl']) .cardArrow {
+  transform: scaleX(-1);
+}
+
+.cardText {
+  color: var(--panux-fg-default);
+  font-size: var(--panux-font-size-md);
+  line-height: var(--panux-font-lineheight-relaxed);
+}
+
+.card:hover .cardTitle {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.card:focus-visible,
+.chip:focus-visible {
+  outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  outline-offset: var(--panux-focusring-offset);
+}
+
+/* ----- BuiltInventory ----- */
+
+.inventory {
+  display: grid;
+  gap: var(--panux-space-4);
+  margin-block: var(--panux-space-8);
+}
+
+.inventorySummary {
+  margin: 0;
+  color: var(--panux-fg-default);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--panux-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--panux-space-4);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--panux-space-6);
+  border: 1px solid transparent;
+  border-radius: calc(var(--panux-radius-lg) * 2);
+  background: var(--panux-bg-overlay);
+  color: var(--panux-fg-default);
+}
+
+.tile:nth-child(4n + 1) {
+  background: var(--panux-accent-bg);
+}
+.tile:nth-child(4n + 2) {
+  background: var(--panux-success-bg);
+}
+.tile:nth-child(4n + 3) {
+  background: var(--panux-warning-bg);
+}
+.tile:nth-child(4n + 4) {
+  background: var(--panux-neutral-bg);
+}
+
+.tileTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--panux-space-3);
+  margin: 0;
+  font-size: var(--panux-font-size-xl, 1.25rem);
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+.tileCount {
+  min-inline-size: 2rem;
+  padding: 0 var(--panux-space-2);
+  border-radius: var(--panux-radius-full);
+  background: var(--panux-bg-canvas);
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
+  text-align: center;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--panux-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chipItem {
+  margin: 0;
+  padding: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2rem;
+  padding-inline: var(--panux-space-3);
+  border-radius: var(--panux-radius-full);
+  background: var(--panux-bg-canvas);
+  color: var(--panux-fg-default);
+  font-size: var(--panux-font-size-sm);
+  text-decoration: none;
+}
+
+.chip:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ----- Contexts ----- */
+
+/* Contrast theme: strong borders on every soft surface. */
+:global(.panux-ui-theme[data-theme='contrast']) .card,
+:global(.panux-ui-theme[data-theme='contrast']) .tile {
+  border: 2px solid var(--panux-fg-default);
+}
+
+@media (forced-colors: active) {
+  .card,
+  .tile {
+    border: 2px solid CanvasText;
+  }
+  .tileCount,
+  .chip {
+    border: 1px solid CanvasText;
+  }
+}
+
+@media (pointer: coarse) {
+  .chip {
+    min-block-size: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition: transform 120ms ease;
+  }
+  .card:hover {
+    transform: translateY(-2px);
+  }
+}

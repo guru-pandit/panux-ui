@@ -1,15 +1,38 @@
 ---
 title: Introduction
-description: Panux UI — the container for your interface.
+description: Panux UI is a React 19 component library built around async state, a contract that tools can check, and documented styling hooks.
 ---
 
-Panux UI is a production-grade, accessible, themeable React 19 (RSC / App Router ready) component library.
+Panux UI is a React 19 component library that works in Server Components and the Next.js App Router. It is pre-release: the packages are built in the repository and are not on npm yet.
+
+Every example on this site is the real component, rendered live, with the code beside it.
+
+## Four ideas
+
+- **[Async work is a lifecycle.](/docs/components/button)** An `onAction` handler can return a promise, and its outcome sets one `data-state` value (`idle`, `pending`, `success` or `error`), `aria-busy` and a polite announcement.
+- **[The contract is machine-readable.](/docs/get-started#machine-readable-spec)** Props, parts, data attributes and CSS variables are generated into `/panux.spec.json` and `/llms.txt`.
+- **[Styling is documented hooks.](/docs/styling)** You change a component through CSS variables and `data-*` attributes. There is no style-prop surface and no runtime CSS.
+- **[Defaults adapt to context.](/docs/theming#density)** Density, larger touch targets on coarse pointers, logical properties for RTL, forced colors, a contrast theme and reduced motion are handled without a prop for each case.
 
 ## Where to go next
 
-- **[Get Started](/docs/get-started)** — install `@panux-ui/react`, wire up `ThemeProvider`, render your first component.
-- **[Components](/docs/components)** — every shipped component, searchable, with a live preview and full docs page (Usage, Examples, Customization, Props, Accessibility, …).
-- **[Styling](/docs/styling)** — the three ways to override a component's appearance: `className`, extending a recipe, per-instance CSS variables.
-- **[Theming](/docs/theming)** — `ThemeProvider`, `data-theme` mode switching, and the token contract every component reads.
+<SectionCards>
+  <SectionCard href="/docs/get-started" title="Get started">
+    Install the packages, load the stylesheets, render a Button with `onAction`.
+  </SectionCard>
+  <SectionCard href="/docs/components" title="Components">
+    Every built component, with live examples, props tables and accessibility notes.
+  </SectionCard>
+  <SectionCard href="/docs/styling" title="Styling">
+    The three ways to change a component: a class, an extended recipe, a CSS variable.
+  </SectionCard>
+  <SectionCard href="/docs/theming" title="Theming">
+    `ThemeProvider`, the light, dark and contrast modes, and the token contract.
+  </SectionCard>
+</SectionCards>
 
-This docs site is itself built with `@panux-ui/react` (the primary dogfooding surface) through the real Fumadocs MDX pipeline (`fumadocs-mdx` + `fumadocs-core` + `fumadocs-ui`, on the Next.js 16 line — see `docs/adr/0001-styling-engine-and-rsc-strategy.md` for why this app runs a different Next major than the library itself). Components ship incrementally, one sidebar category (phase) at a time — see the [Components](/docs/components) tab for what's available today.
+## What is built today
+
+<BuiltInventory />
+
+More components are planned; a component is listed here only once it is built, tested and documented.

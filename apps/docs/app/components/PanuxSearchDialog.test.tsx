@@ -231,9 +231,18 @@ describe('PanuxSearchDialog focus return on dismiss', () => {
     const { user, trigger } = await setup();
     await user.click(trigger);
     await screen.findByRole('combobox');
-    await user.click(screen.getByRole('button', { name: 'Close Search' }));
+    await user.click(screen.getByRole('button', { name: 'ESC, close search' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(trigger).toHaveFocus();
+  });
+
+  it('the close button accessible name contains its visible text (label in name)', async () => {
+    const { user, trigger } = await setup();
+    await user.click(trigger);
+    await screen.findByRole('combobox');
+    const close = screen.getByRole('button', { name: /close search/i });
+    expect(close.textContent).toBe('ESC');
+    expect(close.getAttribute('aria-label')?.toLowerCase()).toContain((close.textContent ?? '').toLowerCase());
   });
 
   it('clicking the overlay closes the dialog and returns focus to the opener', async () => {

@@ -1,4 +1,5 @@
 import { defineConfig, defineDocs } from 'fumadocs-mdx/config';
+import { remarkNpm } from 'fumadocs-core/mdx-plugins';
 import { pageSchema } from 'fumadocs-core/source/schema';
 import { z } from 'zod';
 import { panuxShikiDark, panuxShikiLight } from './lib/shiki-theme';
@@ -54,6 +55,10 @@ export const docs = defineDocs({
  */
 export default defineConfig({
   mdxOptions: {
+    // A ```npm fence renders pnpm / npm / yarn / bun tabs (`CodeBlockTabs`, in the
+    // MDX components map through Fumadocs' defaults). The npm-to-yarn converter
+    // is fumadocs-core's own transitive dependency; it is never imported here.
+    remarkPlugins: [remarkNpm],
     rehypeCodeOptions: {
       themes: { light: panuxShikiLight, dark: panuxShikiDark },
       defaultColor: false,
