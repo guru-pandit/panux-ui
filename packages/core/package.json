@@ -24,6 +24,16 @@
       "import": "./dist/announce.js",
       "require": "./dist/announce.cjs"
     },
+    "./field": {
+      "types": "./dist/field.d.ts",
+      "import": "./dist/field.js",
+      "require": "./dist/field.cjs"
+    },
+    "./field-state": {
+      "types": "./dist/field-state.d.ts",
+      "import": "./dist/field-state.js",
+      "require": "./dist/field-state.cjs"
+    },
     "./slot": {
       "types": "./dist/slot.d.ts",
       "import": "./dist/slot.js",

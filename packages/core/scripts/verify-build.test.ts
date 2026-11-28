@@ -48,8 +48,8 @@ const subpaths = primitiveDirs.map(kebabCase);
 const entries = ['index', ...subpaths];
 
 /** Entries whose single source file declares "use client" (they use state, effects or refs-to-DOM). */
-const CLIENT_ENTRIES = ['action-button', 'portal', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
-const SERVER_SAFE_ENTRIES = ['announce', 'button-state', 'layer-stack', 'slot', 'visually-hidden', 'use-merged-refs', 'warn', 'index'];
+const CLIENT_ENTRIES = ['action-button', 'field', 'portal', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
+const SERVER_SAFE_ENTRIES = ['announce', 'button-state', 'field-state', 'layer-stack', 'slot', 'visually-hidden', 'use-merged-refs', 'warn', 'index'];
 
 function read(name: string, format: 'esm' | 'cjs'): string {
   return readFileSync(join(outDir, `${name}.${format === 'esm' ? 'js' : 'cjs'}`), 'utf8');
@@ -184,6 +184,24 @@ describe('@panux-ui/core real build output (G2)', () => {
       );
       expect(code).not.toContain('@panux-ui/core/announce@1');
       expect(code).not.toMatch(/composeRefs|cloneElement|new Set\(|setTimeout/);
+    });
+
+    it('field imports the shared entries instead of inlining them (one warned-set, one announcer, one controllable-state, one field-state)', () => {
+      const code = read('field', format);
+      expect(siblingImports(code, format)).toEqual(
+        ['announce', 'field-state', 'slot', 'use-controllable-state', 'use-merged-refs', 'warn'].sort(),
+      );
+      expect(code).not.toContain('@panux-ui/core/announce@1');
+      // The Slot is imported, never inlined (its markers are composeRefs and mergeProps; this entry's own cloneElement is the asChild lift helper).
+      expect(code).not.toMatch(/composeRefs|mergeProps|new Set\(/);
+      // The shared announcer is called, never copied: no live-region DOM work in this entry.
+      expect(code).not.toMatch(/data-panux-announcer|aria-live/);
+    });
+
+    it('field-state is server-safe and self-contained: it imports no sibling and no react', () => {
+      const code = read('field-state', format);
+      expect(siblingImports(code, format)).toEqual([]);
+      expect(code).not.toMatch(/["']react(\/[\w-]+)?["']/);
     });
 
     it('button-state imports ./warn instead of inlining warnOnce (one warned-set, shared by both Button render paths)', () => {
@@ -333,6 +351,16 @@ describe('@panux-ui/core real build output (G2)', () => {
       expect(code).not.toMatch(/["']react(\/[\w-]+)?["']/);
       expect(code).toMatch(/typeof document === ["']undefined["']/);
       expect(code).toContain('@panux-ui/core/announce@1');
+    },
+  );
+
+  it.each(['esm', 'cjs'] as const)(
+    'field-state.%s is server-safe: no directive, no react import, no hook',
+    (format) => {
+      const code = read('field-state', format);
+      expect(hasDirective(code)).toBe(false);
+      expect(code).not.toMatch(/["']react(\/[\w-]+)?["']/);
+      expect(code).not.toMatch(/\buse[A-Z]\w*\(/);
     },
   );
 

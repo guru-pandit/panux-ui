@@ -48,6 +48,12 @@
 // domain is not live yet (nothing is deployed there), so those URLs do not
 // resolve until the first deploy.
 //
+// CORE EMISSION: a react file emits the `data-*` names of its own JSX PLUS those of
+// every `@panux-ui/core` export it renders as a JSX element (lib/core-emission.mjs:
+// the export's own declaration unioned, to a fixed point, with the core functions it
+// calls), so a styled Field part is held to the attributes of the primitive under it.
+// The two-way guard below runs on that union, unchanged.
+//
 // COMPOSITION: a `@composes <slug>` tag on a component (grammar in spec-schema.mjs)
 // says it renders another registry component, so the spec entry INHERITS that
 // component's `dataAttributes` and `keyboard` entries (not `cssVariables`, whose
@@ -72,6 +78,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { coreAttributesRendered, loadCoreEmission } from './lib/core-emission.mjs';
 import { parseFrontmatter } from './lib/frontmatter.mjs';
 import { SITE_URL, SUBLINE, TAGLINE } from './lib/site.mjs';
 import { DOCS_PAGE_PATTERN, isSlug, kebabCase } from './lib/slug.mjs';
@@ -555,10 +562,14 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
 
   // Source scan: exports per file (to find each part's declaration and directory)
   // and the emitted data attributes. Directory walk is sorted, so output is stable.
-  const files = walk(srcDir, (n) => SOURCE_FILE.test(n) && !NOT_SOURCE.test(n)).map((file) => ({
-    file,
-    ...scanSourceFile(file),
-  }));
+  const coreEmission = loadCoreEmission(join(repoRoot, 'packages', 'core', 'src'));
+  const files = walk(srcDir, (n) => SOURCE_FILE.test(n) && !NOT_SOURCE.test(n)).map((file) => {
+    const text = readFileSync(file, 'utf8');
+    const scanned = scanSourceFile(file, text);
+    // A file also emits what the core primitives it RENDERS emit (lib/core-emission.mjs).
+    for (const name of coreAttributesRendered(text, coreEmission, file)) scanned.emitted.add(name);
+    return { file, ...scanned };
+  });
   const declarationOf = new Map();
   const fileOf = new Map();
   for (const entry of files) {
@@ -622,7 +633,8 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
       problems.push(`${exportName}: duplicate @keyboard key ${keys}`);
   }
 
-  // Two-way guard: per source file, the emitted data-* set equals the tagged set.
+  // Two-way guard: per source file, the emitted data-* set (its own JSX plus the core
+  // primitives it renders) equals the tagged set.
   for (const entry of files) {
     const partsHere = Object.keys(propsTables).filter((name) => entry.exports.has(name));
     const tagged = new Set(

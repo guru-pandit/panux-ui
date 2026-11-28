@@ -41,6 +41,10 @@ function semanticFromScale(
     border: {
       default: gray[6]!,
       subtle: gray[5]!,
+      // The form-control edge (WCAG 1.4.11, >= 3:1 against bg.canvas and
+      // bg.subtle in every mode, gated by primitives/colors.forms.test.ts).
+      // `default` and `subtle` stay decorative (dividers, card edges).
+      control: gray[9]!,
     },
     accent: {
       bg: status.accent[2]!,
@@ -126,7 +130,7 @@ const contrastBase = semanticFromScale(contrast.gray, contrast, lightOnSolid, LI
 const contrastValues = {
   ...contrastBase,
   fg: { ...contrastBase.fg, muted: contrast.gray[11]! },
-  border: { default: contrast.gray[7]!, subtle: contrast.gray[6]! },
+  border: { default: contrast.gray[7]!, subtle: contrast.gray[6]!, control: contrast.gray[11]! },
 };
 
 /**

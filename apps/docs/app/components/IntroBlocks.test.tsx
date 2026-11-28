@@ -108,6 +108,25 @@ describe('BuiltInventory', () => {
     ).toBeInTheDocument();
   });
 
+  it('renders no tile for a category the registry has no entry for (Forms before its first component)', () => {
+    render(<BuiltInventory facts={facts} />);
+    expect(screen.queryByText(/Forms/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
+  });
+
+  it('renders a Forms tile once an entry carries the category', () => {
+    render(
+      <BuiltInventory
+        facts={deriveFacts({
+          registry: [entry('a', 'Layout'), entry('i', 'Forms')],
+          spec: { components: [] },
+          budgets: {},
+        })}
+      />,
+    );
+    expect(document.body.textContent).toMatch(/Forms\s*1\s*component(?!s)/);
+  });
+
   it('derives from the real registry when no facts are passed', () => {
     const real = loadFacts();
     render(<BuiltInventory />);

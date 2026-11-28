@@ -2,7 +2,17 @@ import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRef, type ComponentType, type CSSProperties } from 'react';
+import { Slot } from '@panux-ui/core/slot';
+import {
+  createContext,
+  createRef,
+  forwardRef,
+  useContext,
+  type ComponentType,
+  type CSSProperties,
+  type ReactElement,
+} from 'react';
+import ts from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 import { AspectRatio } from './AspectRatio/AspectRatio';
 import { Bleed } from './Bleed/Bleed';
@@ -28,6 +38,7 @@ import { SimpleGrid } from './SimpleGrid/SimpleGrid';
 import { Stack } from './Stack/Stack';
 import { Text } from './Text/Text';
 import { Wrap } from './Wrap/Wrap';
+import { coreElementsRendered } from './test-utils';
 
 /**
  * Library-wide asChild contract (.claude/context/testing-strategy.md): under
@@ -49,7 +60,40 @@ interface Row {
    * IconButton and CloseButton set aria-label from their required `label`.
    */
   ariaLabel?: string;
+  /**
+   * Wraps the rendered element, for a part that only works inside its Root (a
+   * Field part inside a Field root, a Fieldset legend inside a fieldset). The
+   * wrapper is applied to every render the row makes.
+   */
+  wrap?: (node: ReactElement) => ReactElement;
 }
+
+const place = (wrap: Row['wrap'], node: ReactElement): ReactElement => (wrap ? wrap(node) : node);
+
+/**
+ * Fixture rows that prove the `wrap` capability today (no react Field part
+ * exists yet): a synthetic compound whose Part throws outside its Root, like
+ * the real parts will. They run through the same matrix as the real table but
+ * are NOT part of it, so the completeness guard (which compares the real table
+ * with the real source directories) never sees them. A real Forms part adds its
+ * row to `table` with a `wrap` of its own Root.
+ */
+const FixtureContext = createContext(false);
+const FixturePart = forwardRef<HTMLSpanElement, { asChild?: boolean }>(function FixturePart(
+  { asChild, ...rest },
+  ref,
+) {
+  if (!useContext(FixtureContext)) throw new Error('FixturePart must be used within FixtureRoot');
+  const Comp = asChild ? Slot : 'span';
+  return <Comp ref={ref} className="fixture-part" data-state="open" {...rest} />;
+});
+const fixtureTable: Record<string, Row> = {
+  'Fixture (Part inside its Root)': {
+    C: FixturePart as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <FixtureContext.Provider value>{node}</FixtureContext.Provider>,
+  },
+};
 
 const table: Record<string, Row> = {
   Box: { C: Box as unknown as AnyComponent, props: {} },
@@ -117,86 +161,101 @@ describe.each([
   ['undefined', undefined],
   ['null', null],
 ])('asChild contract matrix: child props set to %s', (_label, unset) => {
-  describe.each(Object.entries(table))('%s', (_name, { C, props, ariaLabel = 'probe' }) => {
-    const childUnset = {
-      className: unset,
-      style: unset,
-      'data-probe': unset,
-      'aria-label': unset,
-      onClick: unset,
-    } as Record<string, unknown>;
+  describe.each(Object.entries({ ...table, ...fixtureTable }))(
+    '%s',
+    (_name, { C, props, ariaLabel = 'probe', wrap }) => {
+      const childUnset = {
+        className: unset,
+        style: unset,
+        'data-probe': unset,
+        'aria-label': unset,
+        onClick: unset,
+      } as Record<string, unknown>;
 
-    it('keeps className, style, aria-label, and every data-* attribute of the non-asChild render', () => {
-      const plain = render(
-        <C
-          {...props}
-          className="probe"
-          data-probe="1"
-          aria-label="probe"
-          style={probeStyle}
-          onClick={() => {}}
-          data-testid="host"
-        >
-          x
-        </C>,
-      );
-      const plainEl = plain.getByTestId('host');
-      const plainClass = plainEl.getAttribute('class');
-      const plainStyle = plainEl.getAttribute('style');
-      const plainData = dataAttributes(plainEl);
-      plain.unmount();
+      it('keeps className, style, aria-label, and every data-* attribute of the non-asChild render', () => {
+        const plain = render(
+          place(
+            wrap,
+            <C
+              {...props}
+              className="probe"
+              data-probe="1"
+              aria-label="probe"
+              style={probeStyle}
+              onClick={() => {}}
+              data-testid="host"
+            >
+              x
+            </C>,
+          ),
+        );
+        const plainEl = plain.getByTestId('host');
+        const plainClass = plainEl.getAttribute('class');
+        const plainStyle = plainEl.getAttribute('style');
+        const plainData = dataAttributes(plainEl);
+        plain.unmount();
 
-      const slotted = render(
-        <C
-          {...props}
-          asChild
-          className="probe"
-          data-probe="1"
-          aria-label="probe"
-          style={probeStyle}
-          onClick={() => {}}
-          data-testid="host"
-        >
-          <span {...childUnset}>x</span>
-        </C>,
-      );
-      const el = slotted.getByTestId('host');
-      expect(el.getAttribute('aria-label')).toBe(ariaLabel);
-      expect(el.getAttribute('class')).toBe(plainClass);
-      expect(el.getAttribute('style')).toBe(plainStyle);
-      expect(dataAttributes(el)).toEqual(plainData);
-      expect(plainClass).toContain('probe');
-      expect(plainData['data-probe']).toBe('1');
-      expect(plainEl.getAttribute('aria-label')).toBe(ariaLabel);
-    });
+        const slotted = render(
+          place(
+            wrap,
+            <C
+              {...props}
+              asChild
+              className="probe"
+              data-probe="1"
+              aria-label="probe"
+              style={probeStyle}
+              onClick={() => {}}
+              data-testid="host"
+            >
+              <span {...childUnset}>x</span>
+            </C>,
+          ),
+        );
+        const el = slotted.getByTestId('host');
+        expect(el.getAttribute('aria-label')).toBe(ariaLabel);
+        expect(el.getAttribute('class')).toBe(plainClass);
+        expect(el.getAttribute('style')).toBe(plainStyle);
+        expect(dataAttributes(el)).toEqual(plainData);
+        expect(plainClass).toContain('probe');
+        expect(plainData['data-probe']).toBe('1');
+        expect(plainEl.getAttribute('aria-label')).toBe(ariaLabel);
+      });
 
-    it('fires the component onClick exactly once', async () => {
-      const spy = vi.fn();
-      const user = userEvent.setup();
-      const { getByTestId } = render(
-        <C {...props} asChild onClick={spy} data-testid="host">
-          <span {...childUnset}>x</span>
-        </C>,
-      );
-      await user.click(getByTestId('host'));
-      expect(spy).toHaveBeenCalledTimes(1);
-    });
+      it('fires the component onClick exactly once', async () => {
+        const spy = vi.fn();
+        const user = userEvent.setup();
+        const { getByTestId } = render(
+          place(
+            wrap,
+            <C {...props} asChild onClick={spy} data-testid="host">
+              <span {...childUnset}>x</span>
+            </C>,
+          ),
+        );
+        await user.click(getByTestId('host'));
+        expect(spy).toHaveBeenCalledTimes(1);
+      });
 
-    it('points the forwarded ref and the child ref at the same node', () => {
-      const ref = createRef<HTMLElement>();
-      const childRef = createRef<HTMLElement>();
-      const { getByTestId } = render(
-        <C {...props} asChild ref={ref} data-testid="host">
-          <span {...childUnset} ref={childRef}>
-            x
-          </span>
-        </C>,
-      );
-      const el = getByTestId('host');
-      expect(ref.current).toBe(el);
-      expect(childRef.current).toBe(el);
-    });
-  });
+      it('points the forwarded ref and the child ref at the same node', () => {
+        const ref = createRef<HTMLElement>();
+        const childRef = createRef<HTMLElement>();
+        const { getByTestId } = render(
+          place(
+            wrap,
+            <C {...props} asChild ref={ref} data-testid="host">
+              <span {...childUnset} ref={childRef}>
+                x
+              </span>
+            </C>,
+          ),
+        );
+        const el = getByTestId('host');
+        expect(ref.current).toBe(el);
+        expect(childRef.current).toBe(el);
+      });
+    },
+  );
 });
 
 describe('asChild contract matrix: composed asChild chains', () => {
@@ -304,23 +363,29 @@ describe('asChild contract matrix: rows carry their own component output', () =>
   it.each(Object.entries(rowOutput))(
     '%s keeps its own data attribute, style, or rel under asChild',
     (name, check) => {
-      const { C, props } = table[name]!;
+      const { C, props, wrap } = table[name]!;
       const { getByTestId } = render(
-        <C {...props} asChild data-testid="host">
-          <span {...unsetChild}>x</span>
-        </C>,
+        place(
+          wrap,
+          <C {...props} asChild data-testid="host">
+            <span {...unsetChild}>x</span>
+          </C>,
+        ),
       );
       check(getByTestId('host'));
     },
   );
 
   it('every row except Box (a bare passthrough with no recipe) has a recipe className to lose', () => {
-    for (const [name, { C, props }] of Object.entries(table)) {
+    for (const [name, { C, props, wrap }] of Object.entries(table)) {
       if (name === 'Box') continue;
       const { getByTestId, unmount } = render(
-        <C {...props} asChild data-testid="host">
-          <span className={undefined}>x</span>
-        </C>,
+        place(
+          wrap,
+          <C {...props} asChild data-testid="host">
+            <span className={undefined}>x</span>
+          </C>,
+        ),
       );
       expect(getByTestId('host').className, name).not.toBe('');
       unmount();
@@ -328,63 +393,261 @@ describe('asChild contract matrix: rows carry their own component output', () =>
   });
 });
 
-describe('asChild contract matrix: completeness guard', () => {
-  it('has at least one row per `asChild ? Slot` occurrence in every src/<Component>/<Component>.tsx, keyed by directory name, and no row for a directory without one', () => {
-    const srcDir = resolve(__dirname);
-    // Occurrences of `asChild ? Slot` per component directory. A compound
-    // component renders one per part, so it needs one row per part; a
-    // single-element component with two documented modes (Text, Heading) may
-    // have more rows than occurrences, never fewer.
-    const occurrences = new Map<string, number>();
-    const sources = new Map<string, string[]>();
-    for (const dir of readdirSync(srcDir, { withFileTypes: true }).filter((e) => e.isDirectory())) {
-      for (const file of readdirSync(resolve(srcDir, dir.name))) {
-        if (!file.endsWith('.tsx') || /\.(test|stories|a11y\.test)\.tsx$/.test(file)) continue;
-        const source = readFileSync(resolve(srcDir, dir.name, file), 'utf8');
-        sources.set(dir.name, [...(sources.get(dir.name) ?? []), source]);
-        const count = source.split('asChild ? Slot').length - 1;
-        if (count > 0) occurrences.set(dir.name, (occurrences.get(dir.name) ?? 0) + count);
-      }
-    }
-    // Second rule: a component that renders no Slot of its own but forwards
-    // asChild to a composed component needs a row too (IconButton composes
-    // Button, CloseButton composes IconButton). Forwarding is either the
-    // explicit `asChild={asChild}` or inheriting the composed component's props
-    // type (`import { type <X>Props } from '../<X>/<X>'`, so asChild arrives in
-    // the rest props). A prose mention of asChild (Highlight, which uses Mark
-    // but documents "No asChild") is neither. It runs to a fixed point so a
-    // chain of compositions is covered.
-    const forwarders = new Set<string>();
-    for (let changed = true; changed;) {
-      changed = false;
-      for (const [name, texts] of sources) {
-        if (occurrences.has(name) || forwarders.has(name)) continue;
-        const forwards = texts.some((text) => {
-          if (text.includes('asChild={asChild}')) return true;
-          return Array.from(text.matchAll(/import \{([^}]*)\} from '\.\.\/(\w+)\/\w+'/g)).some(
-            (m) =>
-              /\btype \w+Props\b/.test(m[1]!) &&
-              m[2] !== name &&
-              (occurrences.has(m[2]!) || forwarders.has(m[2]!)),
-          );
-        });
-        if (forwards) {
-          forwarders.add(name);
-          changed = true;
+/**
+ * The completeness guard, as pure functions over source text so a fixture can
+ * drive them. A react directory REQUIRES one row per
+ *   (1) `asChild ? Slot` occurrence in its own sources, plus
+ *   (2) JSX element that renders a core primitive imported from
+ *       `@panux-ui/core/<sub>` whose core declaration contains `asChild ? Slot`
+ *       (a Field part that renders `FieldControl`, a Fieldset part that renders
+ *       `FieldsetLegend`), counted only when the element can receive asChild: it
+ *       carries an `asChild` attribute or a spread attribute (`{...rest}`).
+ *       An element with neither (the internal `<VisuallyHidden>` text Mark
+ *       renders) exposes no asChild of its own and needs no row,
+ *   (3) or, failing both, one row for a component that forwards asChild to a
+ *       composed react component (see `forwardersOf`).
+ */
+const OWN_SLOT = 'asChild ? Slot';
+const isTestFile = /\.(test|stories|a11y\.test)\.tsx?$|\.d\.ts$/;
+
+/** Names of core functions and consts whose own declaration text contains `asChild ? Slot`. */
+function coreSlotExports(coreFiles: string[]): Set<string> {
+  const names = new Set<string>();
+  for (const text of coreFiles) {
+    if (!text.includes(OWN_SLOT)) continue;
+    const sf = ts.createSourceFile(
+      'core.tsx',
+      text,
+      ts.ScriptTarget.ES2022,
+      true,
+      ts.ScriptKind.TSX,
+    );
+    for (const statement of sf.statements) {
+      if (ts.isFunctionDeclaration(statement) && statement.name) {
+        if (statement.getText(sf).includes(OWN_SLOT)) names.add(statement.name.text);
+      } else if (ts.isVariableStatement(statement)) {
+        for (const declaration of statement.declarationList.declarations) {
+          if (ts.isIdentifier(declaration.name) && declaration.getText(sf).includes(OWN_SLOT))
+            names.add(declaration.name.text);
         }
       }
     }
-    for (const name of forwarders) occurrences.set(name, 1);
-    const rowsByDir = new Map<string, number>();
-    for (const key of Object.keys(table)) {
-      const dir = key.replace(/ \(.*\)$/, '');
-      rowsByDir.set(dir, (rowsByDir.get(dir) ?? 0) + 1);
+  }
+  return names;
+}
+
+/** How many JSX elements in `text` render a core asChild primitive and can receive asChild. */
+function coreDelegations(text: string, slotExports: Set<string>): number {
+  return coreElementsRendered(text).filter(
+    (element) => slotExports.has(element.name) && element.canReceiveAsChild,
+  ).length;
+}
+
+/** Rows each react directory needs: `sources` maps a directory name to its non-test source texts. */
+function requiredRows(
+  sources: Map<string, string[]>,
+  slotExports: Set<string>,
+): Map<string, number> {
+  const required = new Map<string, number>();
+  for (const [dir, texts] of sources) {
+    let count = 0;
+    for (const text of texts) {
+      count += text.split(OWN_SLOT).length - 1;
+      count += coreDelegations(text, slotExports);
     }
-    expect([...rowsByDir.keys()].sort()).toEqual([...occurrences.keys()].sort());
-    for (const [dir, count] of occurrences) {
-      expect(rowsByDir.get(dir), `${dir} renders ${count} asChild Slot(s)`).toBeGreaterThanOrEqual(
-        count,
-      );
+    if (count > 0) required.set(dir, count);
+  }
+  // A component that renders no Slot of its own but forwards asChild to a composed
+  // component needs a row too (IconButton composes Button, CloseButton composes
+  // IconButton). Forwarding is either the explicit `asChild={asChild}` or inheriting
+  // the composed component's props type (`import { type <X>Props } from '../<X>/<X>'`,
+  // so asChild arrives in the rest props). A prose mention of asChild (Highlight,
+  // which uses Mark but documents "No asChild") is neither. It runs to a fixed point
+  // so a chain of compositions is covered.
+  const forwarders = new Set<string>();
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [name, texts] of sources) {
+      if (required.has(name) || forwarders.has(name)) continue;
+      const forwards = texts.some((text) => {
+        if (text.includes('asChild={asChild}')) return true;
+        return Array.from(text.matchAll(/import \{([^}]*)\} from '\.\.\/(\w+)\/\w+'/g)).some(
+          (m) =>
+            /\btype \w+Props\b/.test(m[1]!) &&
+            m[2] !== name &&
+            (required.has(m[2]!) || forwarders.has(m[2]!)),
+        );
+      });
+      if (forwards) {
+        forwarders.add(name);
+        changed = true;
+      }
     }
+  }
+  for (const name of forwarders) required.set(name, 1);
+  return required;
+}
+
+/** What is wrong between the required counts and the row keys (`Dir` or `Dir (Part)`); empty when complete. */
+function rowProblems(required: Map<string, number>, rowKeys: string[]): string[] {
+  const rowsByDir = new Map<string, number>();
+  for (const key of rowKeys) {
+    const dir = key.replace(/ \(.*\)$/, '');
+    rowsByDir.set(dir, (rowsByDir.get(dir) ?? 0) + 1);
+  }
+  const problems: string[] = [];
+  for (const dir of rowsByDir.keys()) {
+    if (!required.has(dir)) problems.push(`${dir} has a row but renders no asChild Slot`);
+  }
+  for (const [dir, count] of required) {
+    const rows = rowsByDir.get(dir) ?? 0;
+    if (rows < count)
+      problems.push(`${dir} renders ${count} asChild Slot(s) but has ${rows} row(s)`);
+  }
+  return problems;
+}
+
+function readSources(root: string, recurse: boolean): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const full = resolve(root, entry.name);
+    if (entry.isDirectory()) {
+      if (recurse) out.push(...readSources(full, recurse));
+    } else if (/\.tsx$/.test(entry.name) && !isTestFile.test(entry.name)) {
+      out.push(readFileSync(full, 'utf8'));
+    }
+  }
+  return out;
+}
+
+function realRequired(): { required: Map<string, number>; slotExports: Set<string> } {
+  const srcDir = resolve(__dirname);
+  const slotExports = coreSlotExports(
+    readSources(resolve(srcDir, '..', '..', 'core', 'src'), true),
+  );
+  const sources = new Map<string, string[]>();
+  for (const dir of readdirSync(srcDir, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+    sources.set(dir.name, readSources(resolve(srcDir, dir.name), false));
+  }
+  return { required: requiredRows(sources, slotExports), slotExports };
+}
+
+describe('asChild contract matrix: completeness guard', () => {
+  it('has at least one row per required asChild slot (own `asChild ? Slot` plus rendered core asChild primitives) in every src/<Component> directory, keyed by directory name, and no row for a directory without one', () => {
+    // A compound component renders one Slot per part, so it needs one row per part;
+    // a single-element component with two documented modes (Text, Heading) may have
+    // more rows than occurrences, never fewer.
+    const { required } = realRequired();
+    expect(rowProblems(required, Object.keys(table))).toEqual([]);
+    expect([...new Set(Object.keys(table).map((k) => k.replace(/ \(.*\)$/, '')))].sort()).toEqual(
+      [...required.keys()].sort(),
+    );
+  });
+
+  it('finds the core asChild primitives in the real core sources', () => {
+    const { slotExports } = realRequired();
+    for (const name of [
+      'FieldRoot',
+      'FieldLabel',
+      'FieldDescription',
+      'FieldError',
+      'FieldControl',
+      'FieldsetRoot',
+      'FieldsetLegend',
+      'FieldsetDescription',
+      'FieldsetError',
+      'VisuallyHidden',
+    ]) {
+      expect(slotExports.has(name), name).toBe(true);
+    }
+    // Slot itself and ActionButton render a Slot unconditionally, not `asChild ? Slot`.
+    expect(slotExports.has('Slot')).toBe(false);
+    expect(slotExports.has('ActionButton')).toBe(false);
+  });
+});
+
+/**
+ * The extension, proven on fixtures (no react Field, Fieldset, Input or Textarea
+ * exists yet): synthetic core and react sources drive the same scan the real run
+ * uses, including every way it must go red.
+ */
+describe('asChild contract matrix: the core-primitive scan, on fixtures', () => {
+  const CORE = `export const FieldControl = forwardRef(function FieldControl({ asChild, ...rest }, ref) {
+  const Comp = asChild ? Slot : 'input';
+  return <Comp ref={ref} {...rest} />;
+});
+export function FieldLabel({ asChild, ...rest }) {
+  const Comp = asChild ? Slot : 'label';
+  return <Comp {...rest} />;
+}
+export function notAPrimitive() {
+  return <div />;
+}
+export const Plain = () => <span />;
+`;
+  const slot = coreSlotExports([CORE]);
+  const FIELD = `import { FieldControl, FieldLabel as Label } from '@panux-ui/core/field';
+export const FieldInput = (p) => <FieldControl {...p} />;
+export const FieldCaption = (p) => <Label asChild={p.asChild} {...p} />;
+`;
+  const required = (sources: Record<string, string[]>, core = slot) =>
+    requiredRows(new Map(Object.entries(sources)), core);
+
+  it('reads the core exports that render `asChild ? Slot` and nothing else', () => {
+    expect([...slot].sort()).toEqual(['FieldControl', 'FieldLabel']);
+  });
+
+  it('requires one row per rendered core primitive that can receive asChild (spread or asChild attribute), resolving an `as` alias', () => {
+    expect(required({ Field: [FIELD] }).get('Field')).toBe(2);
+    expect(rowProblems(required({ Field: [FIELD] }), ['Field (Input)', 'Field (Caption)'])).toEqual(
+      [],
+    );
+  });
+
+  it('adds the core elements to the directory own `asChild ? Slot` count', () => {
+    const own = `const Comp = asChild ? Slot : 'div';\n`;
+    expect(required({ Field: [own, FIELD] }).get('Field')).toBe(3);
+  });
+
+  it('goes red when a row is deleted', () => {
+    expect(rowProblems(required({ Field: [FIELD] }), ['Field (Input)'])).toEqual([
+      'Field renders 2 asChild Slot(s) but has 1 row(s)',
+    ]);
+  });
+
+  it('goes red when a delegating part is added without a row', () => {
+    const more = `${FIELD}export const FieldExtra = (p) => <FieldControl {...p} />;\n`;
+    expect(rowProblems(required({ Field: [more] }), ['Field (Input)', 'Field (Caption)'])).toEqual([
+      'Field renders 3 asChild Slot(s) but has 2 row(s)',
+    ]);
+  });
+
+  it('goes red when the core scan is broken (no core asChild primitives found): the rows then have no requirement', () => {
+    expect(
+      rowProblems(required({ Field: [FIELD] }, new Set()), ['Field (Input)', 'Field (Caption)']),
+    ).toEqual(['Field has a row but renders no asChild Slot']);
+  });
+
+  it('counts neither an import alone nor an element that cannot receive asChild (the internal <VisuallyHidden> of Mark)', () => {
+    const importOnly = `import { FieldControl } from '@panux-ui/core/field';\nexport const X = () => <div />;\n`;
+    const noAttributes = `import { FieldControl } from '@panux-ui/core/field';\nexport const X = () => <FieldControl>x</FieldControl>;\n`;
+    const local = `import { FieldControl } from './elsewhere';\nexport const X = (p) => <FieldControl {...p} />;\n`;
+    expect(required({ A: [importOnly], B: [noAttributes], C: [local] }).size).toBe(0);
+  });
+
+  it('a directory that forwards asChild to a delegating directory is a forwarder (fixed point)', () => {
+    const forwarder = `import { type FieldProps } from '../Field/Field';\nexport const Wrap = (p: FieldProps) => null;\n`;
+    expect(required({ Field: [FIELD], Wrap: [forwarder] }).get('Wrap')).toBe(1);
+  });
+});
+
+describe('asChild contract matrix: the `wrap` capability', () => {
+  it('a part that throws outside its Root fails unwrapped and passes through the fixture row wrap', () => {
+    const row = fixtureTable['Fixture (Part inside its Root)']!;
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => render(<row.C data-testid="x" />)).toThrow('must be used within FixtureRoot');
+    spy.mockRestore();
+    const { getByTestId } = render(place(row.wrap, <row.C data-testid="x" />));
+    expect(getByTestId('x')).toHaveAttribute('data-state', 'open');
   });
 });

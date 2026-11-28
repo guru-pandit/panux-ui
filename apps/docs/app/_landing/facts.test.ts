@@ -78,6 +78,26 @@ describe('deriveFacts (fixtures)', () => {
   });
 });
 
+describe('deriveFacts: a category with no registry entry does not exist', () => {
+  const derive = (registry: ComponentRegistryEntry[]) =>
+    deriveFacts({ registry, spec: { components: [] }, budgets: {} });
+
+  it('lists no Forms category while the registry has no Forms entry', () => {
+    const facts = derive([entry('a', 'Layout'), entry('c', 'Buttons')]);
+    expect(facts.categories.map((category) => category.name)).toEqual(['Layout', 'Buttons']);
+    expect(facts.categories.every((category) => category.count > 0)).toBe(true);
+  });
+
+  it('adds Forms, in registry order, as soon as an entry carries it', () => {
+    const facts = derive([entry('a', 'Layout'), entry('i', 'Forms'), entry('u', 'Utilities')]);
+    expect(facts.categories.map((category) => [category.name, category.count])).toEqual([
+      ['Layout', 1],
+      ['Forms', 1],
+      ['Utilities', 1],
+    ]);
+  });
+});
+
 describe('loadFacts (real files)', () => {
   const facts = loadFacts();
   const registry = JSON.parse(

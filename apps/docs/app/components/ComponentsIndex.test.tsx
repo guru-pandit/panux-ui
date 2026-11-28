@@ -32,6 +32,20 @@ describe('ComponentsIndex', () => {
     }
   });
 
+  it('never renders an empty category: every section has cards and every pill a count above zero', () => {
+    render(<ComponentsIndex />);
+    for (const region of screen.getAllByRole('region')) {
+      expect(within(region).getAllByRole('link').length).toBeGreaterThan(0);
+    }
+    const group = screen.getByRole('group', { name: /filter by category/i });
+    for (const pill of within(group).getAllByRole('button')) {
+      expect(pill.textContent).not.toMatch(/\b0\b/);
+    }
+    // A category only exists through a registry entry that names it (Forms has none yet).
+    const present = new Set(componentRegistry.map((entry) => entry.category));
+    expect(screen.queryByRole('region', { name: 'Forms' }) === null).toBe(!present.has('Forms'));
+  });
+
   it('exposes an accessible name for the search field', () => {
     render(<ComponentsIndex />);
     expect(screen.getByRole('searchbox', { name: /search components/i })).toBeInTheDocument();

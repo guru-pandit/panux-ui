@@ -43,6 +43,11 @@ import {
   scanSourceFile,
   writeSpecFiles,
 } from './generate-spec.mjs';
+import {
+  buildCoreEmission,
+  coreAttributesRendered,
+  renderedCoreExports,
+} from './lib/core-emission.mjs';
 import { parseFrontmatter } from './lib/frontmatter.mjs';
 import { SITE_URL } from './lib/site.mjs';
 import { DOCS_PAGE_PATTERN, SLUG_PATTERN, isSlug, kebabCase } from './lib/slug.mjs';
@@ -92,7 +97,8 @@ const defaultTable = (tags = {}) => ({
  * ({ 'Panel/Panel.tsx': text }), css ({ panel: text }), exportsMap, dist (false
  * to omit), rules ({ 'panel-parts': ['panel'] }: rule name -> meta.docs.components,
  * written into a built plugin at packages/eslint-plugin/dist/index.cjs), pluginBuilt
- * (false leaves the plugin unbuilt).
+ * (false leaves the plugin unbuilt), coreSources ({ 'Field/Field.tsx': text }, written
+ * under packages/core/src; absent means no core directory at all).
  */
 function makeFixture(options = {}) {
   const root = mkdtempSync(join(tmpdir(), 'panux-spec-'));
@@ -133,6 +139,10 @@ function makeFixture(options = {}) {
   )) {
     mkdirSync(dirname(join(react, 'src', file)), { recursive: true });
     writeFileSync(join(react, 'src', file), text);
+  }
+  for (const [file, text] of Object.entries(options.coreSources ?? {})) {
+    mkdirSync(dirname(join(root, 'packages', 'core', 'src', file)), { recursive: true });
+    writeFileSync(join(root, 'packages', 'core', 'src', file), text);
   }
   if (options.dist !== false) {
     mkdirSync(join(react, 'dist'), { recursive: true });
@@ -1205,6 +1215,13 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       // IconButton's error tint: a selector on Button's own data-state, skipped while data-disabled
       'IconButton/IconButton.css.ts data-disabled',
       'IconButton/IconButton.css.ts data-state',
+      // the shared form-control styles (styles/control.ts): selectors that READ the state attributes
+      // core's getFieldStateProps puts on a control, plus the contrast-theme ancestor read of data-theme
+      'styles/control.ts data-disabled',
+      'styles/control.ts data-invalid',
+      'styles/control.ts data-readonly',
+      'styles/control.ts data-theme',
+      'styles/control.ts data-validating',
       // selector for a hook the CONSUMER puts on their own markup
       'Prose/Prose.css.ts data-prose-ignore',
       // getAttribute read, and the text of a dev warning
@@ -2935,5 +2952,357 @@ describe('@composes input shapes and ordering (review gaps)', () => {
     const button = spec.components.find((c) => c.slug === 'button');
     assert.equal('composes' in button, false);
     assert.doesNotMatch(JSON.stringify(button), /composes/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Core emission: a react file emits what the core primitives it renders emit
+// ---------------------------------------------------------------------------
+
+const CORE_STATE = `export function getState({ invalid, readOnly }) {
+  return { 'data-invalid': invalid ? '' : undefined, 'data-readonly': readOnly ? '' : undefined };
+}
+`;
+const CORE_UNUSED = `export function getUnused() {
+  return { 'data-unrelated': '' };
+}
+`;
+const CORE_CONTROL = `import { getState } from '../fieldState/fieldState';
+export const Control = forwardRef(function Control(props, ref) {
+  return <input ref={ref} {...props} {...getState({ invalid: props.invalid })} />;
+});
+`;
+const REACT_INPUT = `import { Control } from '@panux-ui/core/field';
+export const Input = forwardRef(function Input(props, ref) {
+  return <Control ref={ref} {...props} />;
+});
+`;
+const inputTags = (names) => ({
+  Input: defaultTable({ dataAttribute: names.map((n) => `${n} Present while ${n}.`).join('\n') }),
+});
+function coreFixture({
+  core = {},
+  react = REACT_INPUT,
+  tags = ['data-invalid', 'data-readonly'],
+} = {}) {
+  return makeFixture({
+    components: [{ slug: 'input', name: 'Input', category: 'Forms', description: 'An input.' }],
+    tables: inputTags(tags),
+    sources: { 'Input/Input.tsx': react },
+    coreSources: {
+      'fieldState/fieldState.ts': CORE_STATE,
+      'Field/Field.tsx': CORE_CONTROL,
+      ...core,
+    },
+  });
+}
+
+describe('core emission in the data-attribute guard (F1 step 4)', () => {
+  it('a react file renders a core primitive: its tags must equal the primitive attributes, including those from the core functions it calls', () => {
+    const { spec } = build(coreFixture());
+    const input = spec.components.find((c) => c.slug === 'input');
+    assert.deepEqual(input.dataAttributes.map((d) => d.name).sort(), [
+      'data-invalid',
+      'data-readonly',
+    ]);
+  });
+
+  it('m1: a key removed from the core function turns the tag into "never emits" (the react file never wrote it)', () => {
+    const fixture = coreFixture({
+      core: {
+        'fieldState/fieldState.ts': CORE_STATE.replace(
+          ", 'data-readonly': readOnly ? '' : undefined",
+          '',
+        ),
+      },
+    });
+    assert.throws(
+      () => build(fixture),
+      /Input\/Input\.tsx has a @dataAttribute tag for data-readonly but never emits it/,
+    );
+  });
+
+  it('m2: a key added to the core function must be tagged', () => {
+    const fixture = coreFixture({
+      core: {
+        'fieldState/fieldState.ts': CORE_STATE.replace('};\n}', "'data-foo': '' };\n}"),
+      },
+    });
+    assert.throws(
+      () => build(fixture),
+      /Input\/Input\.tsx emits data-foo but no @dataAttribute tag documents it/,
+    );
+  });
+
+  it('m3: a react file that renders a plain <input> instead of the primitive emits nothing, so both tags fail', () => {
+    const fixture = coreFixture({
+      react: `export const Input = forwardRef(function Input(props, ref) {
+  return <input ref={ref} {...props} />;
+});`,
+    });
+    assert.throws(
+      () => build(fixture),
+      (error) => {
+        assert.match(error.message, /tag for data-invalid but never emits it/);
+        assert.match(error.message, /tag for data-readonly but never emits it/);
+        return true;
+      },
+    );
+  });
+
+  it('importing a primitive without rendering it contributes nothing', () => {
+    const fixture = coreFixture({
+      react: `import { Control } from '@panux-ui/core/field';
+export const Input = forwardRef(function Input(props, ref) {
+  void Control;
+  return <input ref={ref} {...props} />;
+});`,
+    });
+    assert.throws(() => build(fixture), /never emits it/);
+  });
+
+  it('m4: an untagged attribute in a core function the primitive never calls stays green', () => {
+    const { spec } = build(coreFixture({ core: { 'unused/unused.ts': CORE_UNUSED } }));
+    assert.ok(spec.components.some((c) => c.slug === 'input'));
+  });
+
+  it('m5: the call site is followed (a primitive that only calls the function still emits its keys)', () => {
+    const emission = buildCoreEmission([
+      { file: 'fieldState/fieldState.ts', text: CORE_STATE },
+      { file: 'Field/Field.tsx', text: CORE_CONTROL },
+    ]);
+    assert.deepEqual([...emission.get('Control')].sort(), ['data-invalid', 'data-readonly']);
+    const own = buildCoreEmission(
+      [
+        { file: 'fieldState/fieldState.ts', text: CORE_STATE },
+        { file: 'Field/Field.tsx', text: CORE_CONTROL },
+      ],
+      { followCalls: false },
+    );
+    assert.deepEqual(
+      [...own.get('Control')],
+      [],
+      'without following calls the primitive has no own data-*',
+    );
+  });
+
+  it('a repository with no packages/core/src behaves as before (no core attributes, no error)', () => {
+    const { spec } = build(makeFixture());
+    assert.equal(spec.components.length, 1);
+  });
+
+  it('data-panux-* is reserved and never part of the set', () => {
+    const emission = buildCoreEmission([
+      { file: 'a.tsx', text: "export const A = () => <div data-panux-x='' data-open='' />;" },
+    ]);
+    assert.deepEqual([...emission.get('A')], ['data-open']);
+  });
+});
+
+describe('buildCoreEmission and renderedCoreExports (unit)', () => {
+  it('unions along a chain, through a cycle, an aliased import and a re-export, and ignores identifiers that resolve outside core', () => {
+    const emission = buildCoreEmission([
+      {
+        file: 'a/a.ts',
+        text: "import { b as bee } from './b'; export function a() { bee(); useState(); return { 'data-a': '' }; }",
+      },
+      {
+        file: 'a/b.ts',
+        text: "import { c } from '../c/index'; export function b() { c(); return { 'data-b': '' }; }",
+      },
+      { file: 'c/index.ts', text: "export { c } from './c';" },
+      {
+        file: 'c/c.ts',
+        text: "import { a } from '../a/a'; export function c() { a(); return { 'data-c': '' }; }",
+      },
+    ]);
+    for (const name of ['a', 'b', 'c']) {
+      assert.deepEqual([...emission.get(name)].sort(), ['data-a', 'data-b', 'data-c'], name);
+    }
+  });
+
+  it('reads JSX data-* attributes, setAttribute calls and JSX elements it renders', () => {
+    const emission = buildCoreEmission([
+      {
+        file: 'x.tsx',
+        text: "const Inner = () => <i data-inner='' />; export const Outer = () => { el.setAttribute('data-set', ''); return <Inner data-own='' />; };",
+      },
+    ]);
+    assert.deepEqual([...emission.get('Outer')].sort(), ['data-inner', 'data-own', 'data-set']);
+  });
+
+  it('renderedCoreExports counts JSX tags of names imported from @panux-ui/core/<sub>, by their imported name', () => {
+    const text =
+      "import { A as Alias, B } from '@panux-ui/core/x'; import { C } from './local'; export const R = () => <><Alias /><C /></>;";
+    assert.deepEqual([...renderedCoreExports(text)], ['A']);
+    const emission = new Map([
+      ['A', new Set(['data-a'])],
+      ['B', new Set(['data-b'])],
+    ]);
+    assert.deepEqual([...coreAttributesRendered(text, emission)], ['data-a']);
+  });
+});
+
+describe('the real repository: core emission', () => {
+  let emission;
+  before(async () => {
+    const { loadCoreEmission } = await import('./lib/core-emission.mjs');
+    emission = loadCoreEmission(join(repoRoot, 'packages', 'core', 'src'));
+  });
+
+  it('FieldControl emits exactly the five field-state attributes, through getFieldStateProps', () => {
+    assert.deepEqual([...emission.get('FieldControl')].sort(), [
+      'data-disabled',
+      'data-invalid',
+      'data-readonly',
+      'data-required',
+      'data-validating',
+    ]);
+    assert.deepEqual(
+      [...emission.get('getFieldStateProps')].sort(),
+      [...emission.get('FieldControl')].sort(),
+    );
+  });
+
+  it('ActionButton emits data-state and data-disabled', () => {
+    assert.deepEqual([...emission.get('ActionButton')].sort(), ['data-disabled', 'data-state']);
+  });
+
+  it('the pure helpers emit nothing', () => {
+    assert.deepEqual([...emission.get('joinIds')], []);
+  });
+});
+
+describe('core emission: export shapes and limits (test-engineer review)', () => {
+  it('resolves a renamed re-export (`export { a as b } from`) and a local rename (`export { a as c }`)', () => {
+    const emission = buildCoreEmission([
+      { file: 'x/x.ts', text: "function a() { return { 'data-a': '' }; } export { a as c };" },
+      { file: 'index.ts', text: "export { c as b } from './x/x';" },
+    ]);
+    assert.deepEqual([...emission.get('c')], ['data-a']);
+    assert.deepEqual([...emission.get('b')], ['data-a']);
+  });
+
+  it('a re-export of a name that resolves nowhere contributes nothing and does not throw', () => {
+    const emission = buildCoreEmission([{ file: 'index.ts', text: "export { gone } from './missing';" }]);
+    assert.equal(emission.has('gone'), false);
+  });
+
+  it('an unexported local helper is followed through the exported function that calls it', () => {
+    const emission = buildCoreEmission([
+      {
+        file: 'a.tsx',
+        text: "function helper() { return { 'data-h': '' }; } export function Exported() { return helper(); }",
+      },
+    ]);
+    assert.deepEqual([...emission.get('Exported')], ['data-h']);
+    assert.equal(emission.has('helper'), false);
+  });
+
+  it('a mutually recursive pair terminates and shares the union', () => {
+    const emission = buildCoreEmission([
+      {
+        file: 'a.ts',
+        text: "export function a() { b(); return { 'data-a': '' }; } export function b() { a(); return { 'data-b': '' }; }",
+      },
+    ]);
+    assert.deepEqual([...emission.get('a')].sort(), ['data-a', 'data-b']);
+    assert.deepEqual([...emission.get('b')].sort(), ['data-a', 'data-b']);
+  });
+
+  it('a namespace-import member tag (<F.Control>) is recognised: the component emits what the primitive emits', () => {
+    const fixture = coreFixture({
+      react: `import * as F from '@panux-ui/core/field';
+export const Input = forwardRef(function Input(props, ref) {
+  return <F.Control ref={ref} {...props} />;
+});`,
+    });
+    const { spec } = build(fixture);
+    const input = spec.components.find((c) => c.slug === 'input');
+    assert.deepEqual(input.dataAttributes.map((d) => d.name).sort(), ['data-invalid', 'data-readonly']);
+    assert.deepEqual(
+      [...renderedCoreExports("import * as F from '@panux-ui/core/field'; const x = <F.Control />;")],
+      ['Control'],
+    );
+  });
+
+  it('an UNTAGGED part that renders a namespace tag now fails the guard (CP-F1 S11: it used to pass silently)', () => {
+    const fixture = coreFixture({
+      tags: [],
+      react: `import * as F from '@panux-ui/core/field';
+export const Input = forwardRef(function Input(props, ref) {
+  return <F.Control ref={ref} {...props} />;
+});`,
+    });
+    assert.throws(() => build(fixture), /emits data-invalid but no @dataAttribute tag documents it/);
+  });
+
+  it('a namespace import of something that is not core, or a member that is never rendered, is not counted', () => {
+    assert.deepEqual(
+      [...renderedCoreExports("import * as F from './local'; const x = <F.Control />;")],
+      [],
+    );
+    assert.deepEqual(
+      [...renderedCoreExports("import * as F from '@panux-ui/core/field'; const x = F.Control;")],
+      [],
+    );
+    assert.deepEqual(
+      [...renderedCoreExports("import * as F from '@panux-ui/core/field'; const x = <Other.Control />;")],
+      [],
+    );
+  });
+
+  it('an aliased import of a core part is attributed to the exported name, not the alias', () => {
+    const fixture = coreFixture({
+      react: `import { Control as Whatever } from '@panux-ui/core/field';
+export const Input = forwardRef(function Input(props, ref) {
+  return <Whatever ref={ref} {...props} />;
+});`,
+    });
+    const { spec } = build(fixture);
+    const input = spec.components.find((c) => c.slug === 'input');
+    assert.deepEqual(input.dataAttributes.map((d) => d.name).sort(), ['data-invalid', 'data-readonly']);
+  });
+
+  it('a react file that renders two primitives emits the union of both', () => {
+    const emission = buildCoreEmission([
+      { file: 'a.ts', text: "export function A() { return { 'data-a': '' }; }" },
+      { file: 'b.ts', text: "export function B() { return { 'data-b': '' }; }" },
+    ]);
+    const text = "import { A, B } from '@panux-ui/core/x'; export const R = () => <><A /><B /></>;";
+    assert.deepEqual([...coreAttributesRendered(text, emission)].sort(), ['data-a', 'data-b']);
+  });
+
+  it('a primitive absent from the emission map (renamed or removed in core) contributes nothing', () => {
+    const text = "import { Gone } from '@panux-ui/core/x'; export const R = () => <Gone />;";
+    assert.deepEqual([...coreAttributesRendered(text, new Map())], []);
+  });
+});
+
+describe('the real repository: every Field part emits the field-state set, every Fieldset part two', () => {
+  let emission;
+  before(async () => {
+    const { loadCoreEmission } = await import('./lib/core-emission.mjs');
+    emission = loadCoreEmission(join(repoRoot, 'packages', 'core', 'src'));
+  });
+
+  const FIVE = ['data-disabled', 'data-invalid', 'data-readonly', 'data-required', 'data-validating'];
+  // CP-F1 S7 (testing-strategy.md: Fieldset parts tag two attributes): a group is not an input.
+  const TWO = ['data-disabled', 'data-invalid'];
+  for (const part of ['FieldRoot', 'FieldLabel', 'FieldDescription', 'FieldError', 'FieldControl']) {
+    it(`${part} emits exactly the five state attributes and no data-panux-* name`, () => {
+      assert.deepEqual([...emission.get(part)].sort(), FIVE);
+    });
+  }
+  for (const part of ['FieldsetRoot', 'FieldsetLegend', 'FieldsetDescription', 'FieldsetError']) {
+    it(`${part} emits exactly data-invalid and data-disabled and no data-panux-* name`, () => {
+      assert.deepEqual([...emission.get(part)].sort(), TWO);
+    });
+  }
+
+  it('the hooks and context helpers emit nothing', () => {
+    for (const name of ['useFieldContext', 'useFieldsetContext', 'resolveFieldMessage', 'getFieldControlAria']) {
+      assert.deepEqual([...emission.get(name)], [], name);
+    }
   });
 });

@@ -14,6 +14,54 @@ export {
 
 export { ActionButton, type ActionButtonProps } from './ActionButton/ActionButton';
 
+export {
+  FieldControl,
+  FieldDescription,
+  FieldError,
+  FieldFormContext,
+  FieldLabel,
+  FieldRoot,
+  FieldsetDescription,
+  FieldsetError,
+  FieldsetLegend,
+  FieldsetRoot,
+  useFieldContext,
+  useFieldsetContext,
+} from './Field/Field';
+export type {
+  FieldContextValue,
+  FieldControlProps,
+  FieldDescriptionProps,
+  FieldErrorProps,
+  FieldFormSeam,
+  FieldHandle,
+  FieldLabelProps,
+  FieldRootProps,
+  FieldsetContextValue,
+  FieldsetDescriptionProps,
+  FieldsetErrorProps,
+  FieldsetLegendProps,
+  FieldsetRootProps,
+  FieldValidator,
+  FieldValidatorContext,
+  ValidateOn,
+} from './Field/Field';
+
+export {
+  getFieldControlAria,
+  getFieldStateProps,
+  joinIds,
+  resolveFieldMessage,
+} from './fieldState/fieldState';
+export type {
+  FieldControlAria,
+  FieldControlAriaOptions,
+  FieldMessageSources,
+  FieldStateOptions,
+  FieldStateProps,
+  ResolvedFieldMessage,
+} from './fieldState/fieldState';
+
 export { getButtonStateProps, shouldBlockClick } from './buttonState/buttonState';
 export type { ButtonState, ButtonStateOptions, ButtonStateProps } from './buttonState/buttonState';
 

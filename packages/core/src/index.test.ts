@@ -5,17 +5,33 @@ import pkg from '../package.json';
 import {
   ActionButton,
   announce,
+  FieldControl,
+  FieldDescription,
+  FieldError,
+  FieldFormContext,
+  FieldLabel,
+  FieldRoot,
+  FieldsetDescription,
+  FieldsetError,
+  FieldsetLegend,
+  FieldsetRoot,
   getButtonStateProps,
+  getFieldControlAria,
+  getFieldStateProps,
   getLayers,
   invariant,
   isTopLayer,
+  joinIds,
   Portal,
   pushLayer,
+  resolveFieldMessage,
   shouldBlockClick,
   Slot,
   useAction,
   useControllableState,
   useDismissable,
+  useFieldContext,
+  useFieldsetContext,
   useFocusTrap,
   useId,
   useMergedRefs,
@@ -31,6 +47,16 @@ describe('@panux-ui/core barrel', () => {
     expect(typeof VisuallyHidden).toBe('object'); // forwardRef component
     expect(typeof ActionButton).toBe('object'); // forwardRef component
     expect(typeof getButtonStateProps).toBe('function');
+    for (const part of [FieldRoot, FieldLabel, FieldDescription, FieldError, FieldControl, FieldsetRoot, FieldsetDescription, FieldsetError, FieldsetLegend]) {
+      expect(typeof part).toBe('object'); // forwardRef components
+    }
+    expect(typeof FieldFormContext).toBe('object');
+    expect(typeof useFieldContext).toBe('function');
+    expect(typeof useFieldsetContext).toBe('function');
+    expect(typeof getFieldStateProps).toBe('function');
+    expect(typeof getFieldControlAria).toBe('function');
+    expect(typeof joinIds).toBe('function');
+    expect(typeof resolveFieldMessage).toBe('function');
     expect(typeof shouldBlockClick).toBe('function');
     expect(typeof announce).toBe('function');
     expect(typeof pushLayer).toBe('function');

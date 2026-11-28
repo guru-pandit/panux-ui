@@ -111,6 +111,25 @@ describe('generate-docs-meta.mjs — baseline', () => {
   });
 });
 
+describe('generate-docs-meta.mjs — categories exist only through registry entries', () => {
+  it('emits no separator for a category (Forms) no entry carries, and one after Layout once an entry does', () => {
+    const none = makeFixture();
+    assert.equal(run(none.scriptPath).status, 0);
+    const noneMeta = JSON.parse(readFileSync(join(none.componentsContentDir, 'meta.json'), 'utf8'));
+    assert.ok(!noneMeta.pages.includes('---Forms---'));
+
+    const some = makeFixture({
+      registry: [
+        { slug: 'widget', name: 'Widget', category: 'Layout', description: 'A test widget.' },
+        { slug: 'input', name: 'Input', category: 'Forms', description: 'A test input.' },
+      ],
+    });
+    assert.equal(run(some.scriptPath).status, 0);
+    const someMeta = JSON.parse(readFileSync(join(some.componentsContentDir, 'meta.json'), 'utf8'));
+    assert.deepEqual(someMeta.pages, ['index', '---Layout---', 'widget', '---Forms---', 'input']);
+  });
+});
+
 describe('generate-docs-meta.mjs — failure mode 1: registry entry with no MDX page', () => {
   it('exits non-zero and reports the missing page', () => {
     const { scriptPath } = makeFixture({ mdxPages: [] });

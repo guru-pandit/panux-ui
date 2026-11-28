@@ -270,4 +270,13 @@ describe('@panux-ui/tokens — cross-contract CSS variable name uniqueness', () 
     expect(collectVarNames(staticVars)).toContain(name);
     expect(collectVarNames(colorVars)).not.toContain(name);
   });
+
+  // F1 (Forms) Step 1: the additive form-control edge token. Pinned as a fact
+  // because every form control recipe and the colors.forms.test.ts contrast
+  // rows address it by this contract path, and the uniqueness walk above covers it.
+  it('emits border.control as exactly var(--panux-border-control), covered by the walk and absent from staticVars', () => {
+    expect(colorVars.border.control).toBe('var(--panux-border-control)');
+    expect(collectVarNames(colorVars)).toContain('--panux-border-control');
+    expect(collectVarNames(staticVars)).not.toContain('--panux-border-control');
+  });
 });

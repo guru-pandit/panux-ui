@@ -27,7 +27,7 @@ export interface ComponentRegistryEntry {
   /** Display name shown on the index card and in the sidebar. */
   name: string;
   /** Sidebar category — canonical order/category names from architecture.md §Component Scope. */
-  category: 'Layout' | 'Typography' | 'Buttons' | 'Utilities';
+  category: 'Layout' | 'Typography' | 'Buttons' | 'Forms' | 'Utilities';
   /**
    * One-line description — copied verbatim from the component's MDX page
    * frontmatter `description` so there's no day-one drift; the generator
@@ -37,7 +37,7 @@ export interface ComponentRegistryEntry {
 }
 
 // Authored in canonical order (architecture.md §Component Scope: Layout's
-// fixed component order, then Typography's, then Buttons, with Utilities last), grouped by category — the
+// fixed component order, then Typography's, then Buttons, then Forms, with Utilities last), grouped by category — the
 // generator script derives its group headings by walking this array in
 // order and starting a new group whenever `category` changes, rather than
 // re-sorting, so this array's own order IS the canonical sidebar order.

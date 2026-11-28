@@ -99,7 +99,7 @@ In the App Router prefer the hash: a nonce passed from a Server Component is ser
 
 `@panux-ui/tokens` exposes two value contracts (`colorVars` and `staticVars`), one name-only contract (`densityVars`) and TypeScript-only breakpoint values. The two value contracts are generated at build time via vanilla-extract's `createGlobalTheme`, and every value in them is a `var(--panux-...)` reference, never a raw string:
 
-- **`colorVars`** — theme-mode-dependent (redefined per `data-theme`): `bg.*`, `fg.*`, `border.*`, `accent.*`, `danger.*`, `success.*`, `warning.*`, `neutral.*`, `focusRing`.
+- **`colorVars`** — theme-mode-dependent (redefined per `data-theme`): `bg.*`, `fg.*`, `border.*`, `accent.*`, `danger.*`, `success.*`, `warning.*`, `neutral.*`, `focusRing`. `border.control` (`--panux-border-control`) is the edge of a form control and holds at least 3:1 against `bg.canvas` and `bg.subtle` in every mode; `border.default` and `border.subtle` are decorative (dividers, card edges) and are never the only boundary of a control.
 - **`staticVars`** — mode-independent (same value regardless of `data-theme`): `space`, `radius`, `shadow`, `zIndex`, `duration`, `easing`, `font.{family,size,weight,lineHeight,letterSpacing,underlineOffset}`, `measure`, `focusRing.{width,offset}`, `borderWidth.{hairline,thin,thick}`, `control.height.{sm,md,lg}`, `target.min` and `size.container.{sm,md,lg,xl}`.
 - **`densityVars`** — a separate, name-only contract for `--panux-density` (see [Density](#density)); it is deliberately not part of `staticVars`.
 - **`primitiveScale.breakpoint` and `media`** — TypeScript values only, not CSS variables (see [Breakpoints](#breakpoints)).
