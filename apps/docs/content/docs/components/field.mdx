@@ -1,0 +1,335 @@
+---
+title: Field
+description: Wires a label, description and error to a control, with four label placements, validation timing and async validators.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Field/Field.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Field/Field.css.ts
+---
+
+```tsx
+import { Field } from '@panux-ui/react';
+// or, from its own entry point:
+import { Field } from '@panux-ui/react/field';
+```
+
+```tsx
+<Field.Root>
+  <Field.Label>Email</Field.Label>
+  <Input type="email" />
+  <Field.Description>We only use it to send the receipt.</Field.Description>
+  <Field.Error />
+</Field.Root>
+```
+
+## Usage
+
+`Field` is a compound component: `Field.Root` owns one form field, and `Field.Label`, `Field.Description`, `Field.Error` and one control (an [`Input`](/docs/components/input), say) sit inside it. The Root creates the ids, keeps the invalid, validating, required, disabled and read-only state, runs the validator, and decides where the label goes. It renders no control of its own, and it can be rendered by a Server Component.
+
+What the Field wires, so you do not:
+
+- **`for` and `id`.** `Field.Label` renders a `<label>` whose `for` is the control's id, computed during render and present in the server HTML.
+- **`aria-describedby`.** The control's list is your own ids first, then the description, then the error, each only while it is rendered.
+- **`aria-invalid` and `data-invalid`.** Set on the control while the field is invalid.
+- **`required`, `disabled` and `readOnly`.** Set them on `Field.Root`, not on the control: the Field passes them to the control as the native attributes and to the label, description and error as data attributes. The same prop on the control alone leaves the other parts out of step, and in development the Field logs a warning that says so.
+- **Validation.** A `validate` function, run on `blur`, `change` or form submit, with an optional asynchronous result (see [Validation timing](#validation-timing) and [Async validation](#async-validation)).
+
+`Field.Label`, `Field.Description` and `Field.Error` throw when rendered outside `Field.Root`. A control outside any Field is a standalone control and keeps working.
+
+<FieldUsageExample />
+
+The input's `type` above is `text`, not `email`, on purpose: a browser's own constraint check on an email input would find an address without an `@` invalid first, and its message would replace the validator's (see [Message precedence](#message-precedence)).
+
+## Examples
+
+### Label Placement
+
+Use the `labelPlacement` prop of `Field.Root` to choose where the label sits. `stacked` (default) puts the label above the control. `floating` rests the label inside the control like a placeholder and floats it to the top edge on focus or once the control has a value. `inline` puts the label in a column beside the control, and stacks it above the control when the Field is 28rem wide or narrower. `inside` keeps a compact label always at the top of the box. The order of the parts in the DOM is the same for all four. Each placement below is shown empty, filled, invalid with an error, and disabled. Tab through the fields to see the focus rings and the label moving.
+
+<FieldLabelPlacementExample />
+
+### Floating sizes
+
+A floating label follows the size of its control. At rest it takes the control's font size and is centred vertically in the control (on its first line in a Textarea); floated it is `font.size.xs` at the top edge. Every size reserves the same label band above the text, so the control height is the larger of the size's own height and the band plus one text line. On a coarse pointer the resting label is at least `1rem`, like the control's text.
+
+<FieldFloatingSizesExample />
+
+### Inline alignment
+
+The inline label column is `30%` of the Field by default. To make the controls of several inline Fields start at the same inline position, set `--panux-field-label-inline-size` once on a wrapper: every Field inside reads it. `Field.Root` deliberately does not seed this variable, because a seeded one would reset your wrapper's value on every Field. The demo wrapper is `40rem` wide at most (`min(100%, 40rem)`), so its three Fields are inline whenever the page column is wider than 28rem and stack their labels above the controls in a column of 28rem or less. That is the intended behaviour of an inline Field, not a defect of the demo.
+
+An inline `Field.Root` is a container (`container-type: inline-size`), so that it can stack its label above the control when it is narrow. A container takes its width from its parent, not from its content, so an inline Field in a place that sizes to its content (a flex row item without `flex: 1`, an inline grid or a content-sized grid track, an inline-block, a float or an absolutely positioned box) collapses to a few pixels, which was measured in Chromium, Firefox and WebKit. Give an inline Field a definite width or `flex: 1`. In normal block flow, a grid cell with a track size or a stretched flex column it already fills its parent.
+
+<FieldInlineAlignmentExample />
+
+### Required indicator
+
+A required Field shows a marker after the label text, in every placement. The marker is an `aria-hidden` element shown by CSS from the label's own `data-required` attribute, so a required field is announced by the control's native `required` attribute and never twice.
+
+<FieldRequiredExample />
+
+Use the `requiredIndicator` prop of `Field.Label` to change it. `undefined` draws the default asterisk, `null` or `false` draws no marker, and any other node replaces it. A replacement is always wrapped in the `aria-hidden` element, so it is never read aloud: do not put the only mention of "required" in it, and rely on the native `required` attribute for assistive technology.
+
+<FieldRequiredIndicatorExample />
+
+### Long labels
+
+Floating and inside labels are for **short labels**. They stay on one line and end in an ellipsis, and the required marker is never cut. The full text is still the accessible name, but a sighted user sees the truncated text, which a text-spacing override (WCAG 1.4.12) can make worse. Stacked and inline labels wrap onto as many lines as they need. If your label needs a sentence, use `stacked` and put the sentence there, or put the detail in `Field.Description`.
+
+<FieldLongLabelsExample />
+
+### Validation timing
+
+Use the `validateOn` prop of `Field.Root` to choose when the validator runs: `blur` (default), `change` (on every change) or `submit` (only when the form is submitted). Whatever the setting, once a field shows invalid it re-validates on every change, and a form submit always validates. Each form below holds the invalid text `ada` and a validator that needs an `@`. Type in each field, leave it, and press Submit to compare. A synchronous validator that finds the field invalid cancels the native submission, as the readout shows. An asynchronous validator cannot hold a native submit back: that needs a form component that awaits its fields, and `Form` is not shipped yet, so a Field with an async validator does not block a native submit on its own.
+
+<FieldValidationTimingExample />
+
+A validator is skipped for a disabled or read-only control and for a control the browser already finds invalid. While an IME composition is open, validation waits for `compositionend`. The validator receives `(value, { signal, validity, element })` and returns an error message, or `null`, `undefined` or `''` for valid. A validator that throws or rejects is discarded and does not mark the field invalid, so it fails open: validate again on the server.
+
+### Async validation
+
+A validator can return a promise. While one is pending the Field and every part inside it carry `data-validating`, and the Input shows a progress cursor. When a newer run starts (every change here, as `validateOn="change"`), the previous run's `signal` aborts and its late result is ignored. The stand-in below answers after a fixed 1.2 seconds and clears its timer on abort, so the numbers are repeatable: type `ada` and wait for the error, then type quickly and watch the runs abort instead of finish. The readout under the field reads the Field's real `data-validating` attribute.
+
+<FieldAsyncValidationExample />
+
+### Message precedence
+
+The error text comes from one of three sources, in this order: the `Field.Error` children, the validator's message, the browser's own `validationMessage`. A natively invalid control (the third field is `required` and empty) shows the browser's message, and the validator is not called for it. Press the button to validate all three. The native message is the browser's own text and language, so it differs between browsers.
+
+<FieldMessagePrecedenceExample />
+
+Because children win, never put an icon or decorative text into `Field.Error`'s children: it would replace the validator's message. The error's triangle marker is drawn by CSS, so the error does not rest on color alone.
+
+### Controlled invalid
+
+Pass `invalid` to `Field.Root` to control the displayed state: it always follows the prop, and the validator reports what it found through `onInvalidChange` without changing what is shown. There is no `defaultInvalid`; uncontrolled, the validator and the browser drive it. The usual use is a server error. Below, submitting pretends the server rejects the address, the Field turns invalid through the prop, and editing the address clears it. The readout lists what `onInvalidChange` reported.
+
+<FieldControlledInvalidExample />
+
+### Disabled and read-only
+
+Set `disabled` or `readOnly` on `Field.Root`. A disabled field keeps its muted label color (`GrayText` under forced colors), takes the not-allowed cursor on the label and the control, and leaves the tab order, and its control is not submitted. A read-only field stays focusable and is submitted, but cannot be edited. Both skip validation. A `Fieldset` that is disabled disables its Fields too, which is documented with that component.
+
+<FieldDisabledReadOnlyExample />
+
+### With Input
+
+Any `Input` goes inside a Field: the types below sit in floating Fields. A `date` input keeps its label floated even when empty, because the browser draws its own format mask in the field. The `Input` always renders a placeholder (a single space when you pass none), which is how a Field tells an empty input from a filled one; see [Accessibility](#accessibility). A [`Textarea`](/docs/components/textarea) goes inside a Field the same way (see [With Textarea](#with-textarea)).
+
+<FieldWithInputExample />
+
+### With Textarea
+
+A [`Textarea`](/docs/components/textarea) goes inside a Field the same way, and with a floating or inside label the label sits over its first line. Because a multi-line control scrolls, the Field paints an opaque band behind the label (`--panux-field-label-bg`) and the text starts below it: typed text never overlaps the label, and by design a long text that scrolls up is hidden at the band's lower edge. The first row shows a long value in a floating and an inside label, and a subtle floating one: scroll each to see the lines pass under the band. The two other rows show the band at every `radius` step of the textarea; the band follows the corner radius, and `full` is the capped radius of a multi-line box (one and a half times `lg`), not a pill (see [Radius](/docs/components/textarea#radius)). The Field derives the band's color from the textarea's own fill, so the band matches it in every `variant`, `colorScheme` and disabled state: the page canvas (`bg.canvas`) for an `outline` textarea, the scheme tint for a `subtle` one, and the neutral fill for a disabled `subtle` one. An `outline` textarea paints no fill, so on a surface other than the page set `--panux-field-label-bg` on the Field to that surface.
+
+<FieldWithTextareaExample />
+
+### Inside a Fieldset
+
+A Field inside a [`Fieldset`](/docs/components/fieldset) reads the group's state from context. A disabled Fieldset disables every Field in it, and its label, description and control follow, in any placement. A Field that is disabled on its own inside an enabled Fieldset stays disabled alone (the third group). Set `disabled` on the Fieldset, not on each Field.
+
+<FieldInsideFieldsetExample />
+
+### As Child
+
+Use `asChild` on any part to render its single child in place of the part's own element, with the part's props and ref merged onto it. The Field's own `id`, `for`, `aria-*` and `data-*` always win over the child's, so the wiring cannot be broken from the child. `Field.Label asChild` has two caveats: the child owns its content, so the text is not wrapped for ellipsis and there is no required marker (the middle field below is required and shows none); and a child that is not a `<label>` cannot label the control through `for`, so the control gets `aria-labelledby` pointing at it instead.
+
+<FieldAsChildExample />
+
+### Server Rendering
+
+`Field` has no `'use client'` directive of its own: the parts render the headless field of `@panux-ui/core`, a client component, and add a class and one attribute. A Server Component can render it with native constraints (`required`, `maxLength`, `name`, a `defaultValue`), but not with a function prop such as `validate` or `onInvalidChange`, which cannot cross the server boundary. This page's `FormsServerDemos.tsx` has no directive, imports `Field` and `Input` from their subpaths and renders them, and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook, a handler or a function prop is added to it. **Server gap:** the label's `for` is in the server HTML, but the control's `aria-describedby` appears only after hydration, because the description and error register in a layout effect (see [Accessibility](#accessibility)).
+
+<FieldServerRenderedExample />
+
+### Ref
+
+Each part forwards its ref to the element it renders: `Field.Root` to an `HTMLDivElement`, `Field.Label` to an `HTMLLabelElement`, and `Field.Description` and `Field.Error` to an `HTMLDivElement` (or the child with `asChild`). `Field.Error` renders nothing while there is no message, so its ref is `null` then.
+
+```tsx
+const rootRef = useRef<HTMLDivElement>(null);
+const labelRef = useRef<HTMLLabelElement>(null);
+<Field.Root ref={rootRef}>
+  <Field.Label ref={labelRef}>Email</Field.Label>
+  <Input type="email" />
+</Field.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add field` command today.
+
+```bash
+npx panux add field
+```
+
+`Field.css.ts` holds the recipe: one axis, `labelPlacement` (`stacked`, `floating`, `inline`, `inside`), `defaultVariants`, and the style rules of the label, description and error. There is no `size` or `variant` axis: a Field takes its size from the control inside it. The recipe emits six `--panux-field-*` variables. The public union in `Field.tsx` is hand-declared, not derived from the recipe, so a new value is added in both places, and `FIELD_DEFAULTS` is the one source for the default, read by the recipe and by the always-present `data-label-placement` attribute.
+
+### Adding a new variant
+
+The one axis is `labelPlacement`, so a new variant is a new placement. A `compact` placement is a stacked field with no gap:
+
+```ts
+// Field.css.ts
+const compact = style({ vars: { [fieldVars.gap]: '0' } });
+
+export const fieldRecipe = recipe({
+  base: root,
+  variants: {
+    labelPlacement: { stacked, floating, inline, inside, compact },
+  },
+  defaultVariants: FIELD_DEFAULTS,
+}, 'field');
+```
+
+```tsx
+// Field.tsx
+labelPlacement?: 'stacked' | 'floating' | 'inline' | 'inside' | 'compact';
+```
+
+```tsx
+{/* Illustrative: `compact` is not a shipped label placement today. */}
+<Field.Root labelPlacement="compact">
+  <Field.Label>Email</Field.Label>
+  <Input type="email" />
+</Field.Root>
+```
+
+### Adding a new size
+
+Field has no size axis, so there is no size to add to the Field. The size lives on the control, and a floating or inside label reads it through the control's internal hook. When you add a size to the control's recipe, add its label metrics to the `SIZES` table in `Field.css.ts` (the inline padding the control paints and its font size, which the resting label matches), and the generated per-size rules follow:
+
+```ts
+// Field.css.ts
+const SIZES = {
+  // ...existing sm, md and lg entries
+  xl: { padInline: sp['5'], font: staticVars.font.size.xl },
+} as const;
+const SIZE_KEYS = ['sm', 'md', 'lg', 'xl'] as const;
+```
+
+`Field.css.test.ts` pins these pairs to the control's own `SIZES`, so a drift fails the test.
+
+### Changing the default size
+
+Not applicable to Field: it has no size default. Change the default size of the control instead, in `defaultVariants.size` of the control's recipe (for `Input`, see [Changing the default size](/docs/components/input#changing-the-default-size)).
+
+### Changing the default variant
+
+The Field's only default is its label placement. Set it in `FIELD_DEFAULTS`, never as a prop default in `Field.tsx`: the recipe's `defaultVariants` and the `data-label-placement` attribute both read it, so every bare `Field.Root` changes together:
+
+```ts
+// Field.css.ts
+export const FIELD_DEFAULTS = {
+  labelPlacement: 'floating', // was 'stacked'
+} as const;
+```
+
+```tsx
+<Field.Root> {/* now renders a floating label */}
+  <Field.Label>Email</Field.Label>
+  <Input type="email" />
+</Field.Root>
+```
+
+## Props
+
+Each part has its own table, generated from its named export. `Field.Root` also accepts every `<div>` prop; `Field.Label` every `<label>` prop; `Field.Description` and `Field.Error` every `<div>` prop.
+
+### Field.Root
+
+<PropsTable component="FieldRoot" />
+
+### Field.Label
+
+<PropsTable component="FieldLabel" />
+
+### Field.Description
+
+<PropsTable component="FieldDescription" />
+
+### Field.Error
+
+<PropsTable component="FieldError" />
+
+`labelPlacement` and `validateOn` show a real default above because each has a `@default` JSDoc tag; the default of `labelPlacement` lives in `Field.css.ts` (`FIELD_DEFAULTS`). There is no `orientation` prop (inline is a label placement) and no `name` prop: the name belongs to the control.
+
+## Data Attributes
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-invalid` | `""` | The field is invalid. |
+| `data-validating` | `""` | An asynchronous validator is running. |
+| `data-required` | `""` | The field is required. |
+| `data-disabled` | `""` | The field is disabled, its own or its `Fieldset`'s. |
+| `data-readonly` | `""` | The field is read-only. |
+| `data-label-placement` | `stacked`, `floating`, `inline`, `inside` | Always, on `Field.Root` only: the resolved label placement. |
+
+The first five are the state attributes of the headless field of `@panux-ui/core`: they are set on `Field.Root`, on the label, the description, the error and the control, never by you (an attribute you pass by hand is not applied). There is no `data-state`. The recipe styles `data-invalid` and the others, never `:invalid` or `:user-invalid`. Style a state with `[data-invalid]` or `[data-disabled]`.
+
+## CSS Variables
+
+`Field` ships six component-tier tokens, set by the recipe and overridable per instance or on a wrapper (see [Styling](#styling)). Every default reads a semantic token.
+
+The **Default** column shows the custom property each token resolves to, read from the real built `packages/react/dist/field.css`.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-field-gap` | `var(--panux-space-1)` | The space between the label, the control, the description and the error. |
+| `--panux-field-label-color` | `var(--panux-fg-muted)` | The label color. Under forced colors it is `CanvasText` (a stacked or inline label sits on the page) or `FieldText` (a floating or inside label sits on the control), and `GrayText` when disabled. |
+| `--panux-field-description-color` | `var(--panux-fg-muted)` | The description color. |
+| `--panux-field-error-color` | `var(--panux-danger-text)` | The error text and its triangle marker. |
+| `--panux-field-label-bg` | `var(--panux-bg-canvas)` | The opaque band behind a floating or inside label over a multi-line control, so scrolled text does not show through. The Field derives it from the control's fill (the canvas for `outline`, the scheme tint for `subtle`, the neutral fill when a `subtle` textarea is disabled), so you rarely set it. Set it on the Field when an `outline` textarea sits on a surface other than the page. |
+| `--panux-field-label-inline-size` | not seeded; read as `30%` | The width of the label column of an `inline` Field. It is not set by the Field, so a wrapper can set it once for many Fields (see [Inline alignment](#inline-alignment)). |
+
+Fields also write three internal slot variables for their control (`--panux-field-control-padding-block-start`, `--panux-field-control-padding-block-end` and `--panux-field-placeholder-opacity`). They are the contract between a Field and the controls inside it, not API: do not set them.
+
+## Keyboard Interactions
+
+`Field` adds no keys of its own: it renders no focusable element, and the keyboard behavior is the control's (see [Input](/docs/components/input#keyboard-interactions)). The label is native: clicking or tapping it focuses the control. A floating or inside label has `pointer-events: none`, so a click on it lands on the control itself and focuses it the same way.
+
+## Accessibility
+
+- **Label association.** `Field.Label` is a native `<label for>`, wired during render, so the name is in the server HTML. The label is never hidden, never `aria-hidden` and never recolored when the field is invalid, in any placement. With `asChild` and a child that is not a `<label>`, the control is named with `aria-labelledby` instead.
+- **The placeholder is never the name.** The `Input` renders a placeholder only to detect emptiness; the label is the name. A floating label's placeholder is invisible until the label floats, so the two never show the same words twice.
+- **Description and error wiring.** The control's `aria-describedby` lists your ids, then the description, then the error, each only while rendered.
+- **Floated label contrast.** The label is `fg.muted`, which is 5.19:1 on the canvas and 4.70:1 on the default subtle fill (the accent tint; the lowest of the five scheme tints is 4.64:1, on the danger tint) in light, 9.11:1 and 6.57:1 in dark, and 16.96:1 and 15.36:1 in the contrast theme (`colors.forms.test.ts`). The description is the same token on the canvas; the error is `danger.text`.
+- **Invalid is not color alone.** An invalid control draws a thicker border and `aria-invalid="true"`, and the error carries a triangle drawn by CSS beside its text. The error message must say what is wrong in words.
+- **Announcement.** A new error message is announced politely, exactly once, when a user action moves the field into the invalid state or changes its message: on blur, on change, and after an IME composition ends. It is never announced on mount, on a submit, or when the controlled `invalid` prop changes, and the same message is not repeated. `Field.Error` itself is not a live region.
+- **Server rendering gap.** On the server the label's `for` is present, but the control's `aria-describedby` appears only after hydration, because the description and error register in a layout effect. Until then a screen reader reads the control without the description and error.
+- **How a floating label knows it is empty.** The label rests only while the control shows its placeholder and is neither focused nor autofilled (`:placeholder-shown:not(:focus):not(:autofill)` inside `:has(...)` on the Root). Every other case leaves the label floated, which is the safe state: it never overlaps text. A `date`, `datetime-local`, `month`, `time` or `week` input, a control with an empty `placeholder=""`, and a browser without `:has` or `:autofill` all keep the label floated.
+- **Forced colors.** Text that sits on the page uses `CanvasText`: a stacked or inline label, the description, and the error message with its triangle (drawn in `CanvasText`, so the marker survives forced colors). A floating or inside label sits on the control, so it uses `FieldText`. A disabled label is `GrayText`.
+- **Reduced motion.** The floating label animates `font-size` and `inset-block-start` on the fast duration token only; with `prefers-reduced-motion: reduce` it swaps instantly.
+- **Target size.** Field adds no target of its own; the control keeps its 24 CSS pixel floor and 44 under a coarse pointer, and a coarse pointer resting label is at least `1rem`.
+- **Verified.** The Field matrix (every placement, size, state and the filled detection) was checked in Chromium, Firefox and the Playwright WebKit port; zero axe-core violations in the documented states. Real Safari, NVDA and VoiceOver have not been tested yet, so this page does not claim a message is spoken in any particular screen reader.
+- **Client-side validation is not a security boundary.** The validator, `required` and the `type` constraints are a convenience: anyone can bypass them. Validate every value again on the server.
+
+## Composition
+
+A sign-up form: two floating Fields, the second with a `validate` function, a description and an error, a [`Button`](/docs/components/button) that submits, and a native submit handler that reads the values with `FormData`. Leave the email field with a wrong address to see the error, and press the button with an empty name to see the browser stop the submit.
+
+<FieldCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Here a consumer class adds a padded dashed card to `Field.Root`:
+
+<FieldClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`FieldDemos.module.css`) via `className={styles.card}`, shown here as a static code block since the live Code tab only extracts the demo's JSX:
+
+```css
+.card {
+  padding: var(--panux-space-3);
+  border: 1px dashed var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+}
+```
+
+- **Extending the recipe**: for a change you want on every Field (a new placement, a different default), you'll eject the recipe with `npx panux add field` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the six tokens (see [CSS Variables](#css-variables)) with an inline `style` on one Field, or on a wrapper for many. The first Field below changes the gap and the label color, the second the error color:
+
+<FieldStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Field)

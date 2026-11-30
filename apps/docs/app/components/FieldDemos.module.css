@@ -1,0 +1,116 @@
+/*
+ * Layout for the Field demos (FieldDemos.tsx) and the Field galleries in the Input
+ * demos. Docs scaffolding only: the placement blocks, captions and readouts.
+ * Nothing here styles the Field or Input recipes.
+ */
+
+/* One block per label placement, stacked in the preview. Inside a block the states
+   sit side by side; an inline Field needs 28rem of container width to keep its two
+   columns, so the inline block lists its states in one wide column instead. */
+.placements {
+  display: grid;
+  gap: var(--panux-space-6);
+  inline-size: 100%;
+}
+
+.states {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: var(--panux-space-4);
+  align-items: start;
+}
+
+.radii {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: var(--panux-space-4);
+  align-items: start;
+}
+
+.statesColumn {
+  display: grid;
+  gap: var(--panux-space-4);
+  max-inline-size: 36rem;
+}
+
+.block {
+  display: grid;
+  gap: var(--panux-space-4);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.blockTitle {
+  margin: 0;
+  font-family: var(--panux-font-family-mono);
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
+  color: var(--panux-fg-default);
+}
+
+.cell {
+  display: grid;
+  gap: var(--panux-space-1);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.caption {
+  margin: 0;
+  font-size: var(--panux-font-size-xs);
+  color: var(--panux-fg-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+}
+
+.stack {
+  display: grid;
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+  max-inline-size: 28rem;
+}
+
+/* The inline-alignment demo: an inline Field keeps its two columns only above 28rem
+   of container width, so the stack is 40rem wide when the column allows it and the
+   Fields stack their labels when it does not. */
+.inlineStack {
+  display: grid;
+  gap: var(--panux-space-4);
+  inline-size: min(100%, 40rem);
+}
+
+.form {
+  display: grid;
+  gap: var(--panux-space-3);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.readout {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-muted);
+}
+
+.readout code {
+  font-family: var(--panux-font-family-mono);
+  color: var(--panux-fg-default);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--panux-space-2);
+}
+
+/* Backing stylesheet for FieldClassNameStylingExample: a real consumer class. */
+.card {
+  padding: var(--panux-space-3);
+  border: 1px dashed var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+}
