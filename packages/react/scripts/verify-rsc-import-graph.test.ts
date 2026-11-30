@@ -446,6 +446,32 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
     }
   });
 
+  // The SV-1 validation entry: a non-component, re-exports-only subpath. It
+  // is server-importable (a Server Component or Server Action may import it),
+  // its whole graph is `@panux-ui/core/validation` plus that entry's own
+  // `warn` sibling, and it adds no client entry (the list above is unchanged).
+  it('validation is server-importable and imports exactly [@panux-ui/core/validation]', () => {
+    expect(entries).toContain('validation');
+    for (const format of ['esm', 'cjs'] as const) {
+      const file = join(outDir, `validation.${EXT[format]}`);
+      const code = readFileSync(file, 'utf8');
+      expect(hasDirective(code), `validation.${EXT[format]} has a directive`).toBe(false);
+      expect(specifiers(code, format), `${format} imports`).toEqual(['@panux-ui/core/validation']);
+      // No styles and no own-output import: re-exports only.
+      expect(code, `validation.${EXT[format]} has no react import`).not.toMatch(/["']react(\/[\w-]+)?["']/);
+      // Its server graph is the core entry and the core `warn` entry, none of them a client module.
+      const graph = walkServerGraph(file, format).map(
+        ({ file: reached }) =>
+          `${reached.startsWith(coreRoot) ? 'core' : 'react'}:${reached.replace(/\\/g, '/').split('/').pop()}`,
+      );
+      expect(graph.sort(), `${format} server graph`).toEqual([
+        `core:validation.${EXT[format]}`,
+        `core:warn.${EXT[format]}`,
+        `react:validation.${EXT[format]}`,
+      ]);
+    }
+  });
+
   // clientEntryExternalsPlugin tracks "use client" only (like its Limits note says),
   // so no built output may open with "use server" either.
   it('no built entry carries a "use server" directive', () => {

@@ -13,11 +13,17 @@ const reactPkgDir = resolve(repoRoot, 'packages/react');
 const tsconfigPath = resolve(reactPkgDir, 'tsconfig.json');
 const srcDir = resolve(reactPkgDir, 'src');
 
+// Directories under packages/react/src/ that are published subpaths but not
+// components, so they have no props table: `Validation` (SV-1) is a server-safe
+// re-export of the schema-validation functions, not a rendered component.
+const NON_COMPONENT_DIRS = new Set(['Validation']);
+
 function findComponentFiles(dir) {
   const results = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (dir === srcDir && NON_COMPONENT_DIRS.has(entry.name)) continue;
       results.push(...findComponentFiles(full));
     } else if (
       entry.name.endsWith('.tsx') &&

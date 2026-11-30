@@ -8,6 +8,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { build } from 'tsup';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -49,7 +50,7 @@ const entries = ['index', ...subpaths];
 
 /** Entries whose single source file declares "use client" (they use state, effects or refs-to-DOM). */
 const CLIENT_ENTRIES = ['action-button', 'field', 'portal', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
-const SERVER_SAFE_ENTRIES = ['announce', 'button-state', 'field-state', 'layer-stack', 'slot', 'visually-hidden', 'use-merged-refs', 'warn', 'index'];
+const SERVER_SAFE_ENTRIES = ['announce', 'button-state', 'field-state', 'layer-stack', 'slot', 'visually-hidden', 'use-merged-refs', 'validation', 'warn', 'index'];
 
 function read(name: string, format: 'esm' | 'cjs'): string {
   return readFileSync(join(outDir, `${name}.${format === 'esm' ? 'js' : 'cjs'}`), 'utf8');
@@ -372,6 +373,40 @@ describe('@panux-ui/core real build output (G2)', () => {
       expect(code).not.toMatch(/["']react(\/[\w-]+)?["']/);
     },
   );
+
+  it.each(['esm', 'cjs'] as const)(
+    'validation.%s is server-safe and self-contained: no directive, no react import, no hook, its only sibling is ./warn (never ./field)',
+    (format) => {
+      const code = read('validation', format);
+      expect(hasDirective(code)).toBe(false);
+      expect(code).not.toMatch(/["']react(\/[\w-]+)?["']/);
+      expect(code).not.toMatch(/\buse[A-Z]\w*\(/);
+      expect(siblingImports(code, format)).toEqual(['warn']);
+      expect(siblingImports(code, format)).not.toContain('field');
+      // One warned-set: warnOnce is imported, never copied.
+      expect(code).not.toMatch(/new Set\(/);
+      // The adapter is a plain function: an async function would stop a synchronous schema from cancelling a native submit.
+      expect(code).not.toMatch(/\basync\s+function\b|\basync\s*\(|\basync\s+\w+\s*=>/);
+    },
+  );
+
+  it.each(['esm', 'cjs'] as const)(
+    'validation.%s touches no browser global and imports no react',
+    (format) => {
+      const code = read('validation', format);
+      expect(code).not.toMatch(/\b(window|document|navigator|localStorage|sessionStorage)\b/);
+      expect(code).not.toMatch(/["']react(\/[\w-]+)?["']/);
+    },
+  );
+
+  it('the built validation.js exports exactly schemaValidator and composeValidators, and runs in plain node', async () => {
+    const built = (await import(pathToFileURL(join(outDir, 'validation.js')).href)) as Record<string, unknown>;
+    expect(Object.keys(built).sort()).toEqual(['composeValidators', 'schemaValidator']);
+    const validate = (built.schemaValidator as typeof import('../src/validation/validation').schemaValidator)({
+      '~standard': { version: 1, vendor: 'dist', validate: () => ({ issues: [{ message: 'From dist' }] }) },
+    } as never);
+    expect(validate('a', { signal: new AbortController().signal })).toBe('From dist');
+  });
 
   it('package.json keeps "sideEffects": false (the tree-shaking claim every subpath relies on)', () => {
     const pkg = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as {

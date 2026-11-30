@@ -155,6 +155,11 @@
       "import": "./dist/textarea.js",
       "require": "./dist/textarea.cjs"
     },
+    "./validation": {
+      "types": "./dist/validation.d.ts",
+      "import": "./dist/validation.js",
+      "require": "./dist/validation.cjs"
+    },
     "./wrap": {
       "types": "./dist/wrap.d.ts",
       "import": "./dist/wrap.js",

@@ -15,7 +15,9 @@ import { Field } from '@panux-ui/react/field';
 import { Fieldset } from '@panux-ui/react/fieldset';
 import { Input } from '@panux-ui/react/input';
 import { Textarea } from '@panux-ui/react/textarea';
+import { composeValidators, schemaValidator } from '@panux-ui/react/validation';
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { z } from 'zod';
 import { Example } from './Example';
 import styles from './FieldDemos.module.css';
 
@@ -305,6 +307,59 @@ export function FieldAsyncValidationExample() {
         <p className={styles.readout} aria-live="off">
           Field <code>data-validating</code>: <code>{validating ? 'present' : 'absent'}</code>. Runs
           started {runs.started}, aborted {runs.aborted}, finished {runs.finished}.
+        </p>
+      </div>
+    </Example>
+  );
+}
+
+export function FieldSchemaValidationExample() {
+  const validate = schemaValidator(z.string().regex(/^\d{5}$/, 'Enter five digits.'));
+  return (
+    <Example>
+      <div className={styles.stack}>
+        <Field.Root validate={validate}>
+          <Field.Label>Postal code</Field.Label>
+          <Input inputMode="numeric" defaultValue="1234" />
+          <Field.Description>Leave the field to validate it with the zod schema.</Field.Description>
+          <Field.Error />
+        </Field.Root>
+      </div>
+    </Example>
+  );
+}
+
+export function FieldComposeValidatorsExample() {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const validating = useAttribute(rootRef, 'data-validating');
+  // The schema checks the format. The second validator is a plain function that
+  // answers after 600 ms and clears its timer when the Field aborts the run, so
+  // it only runs once the format is right.
+  const validate = composeValidators(
+    schemaValidator(z.string().regex(/^[A-Z0-9]{6}$/, 'Use six capital letters or digits.')),
+    (value, { signal }) =>
+      new Promise<string | null>((resolve) => {
+        const timer = setTimeout(
+          () => resolve(value === 'SPRING' ? 'That code has expired.' : null),
+          600,
+        );
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer);
+          resolve(null);
+        });
+      }),
+  );
+  return (
+    <Example>
+      <div className={styles.stack}>
+        <Field.Root ref={rootRef} validate={validate}>
+          <Field.Label>Coupon code</Field.Label>
+          <Input defaultValue="SPRING" />
+          <Field.Description>Leave the field to validate it. SPRING has expired.</Field.Description>
+          <Field.Error />
+        </Field.Root>
+        <p className={styles.readout} aria-live="off">
+          Field <code>data-validating</code>: <code>{validating ? 'present' : 'absent'}</code>.
         </p>
       </div>
     </Example>

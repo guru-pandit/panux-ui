@@ -25,7 +25,7 @@
     { "q": "lineClamp", "pages": ["/docs/components/heading", "/docs/components/text"], "top": 3 },
     { "q": "reduced motion", "pages": ["/docs/components/button", "/docs/components/icon-button", "/docs/components/close-button", "/docs/theming"], "top": 3 },
     { "q": "server component", "pages": ["/docs/components/button", "/docs/components"], "top": 3 },
-    { "q": "field", "pages": ["/docs/components/field"], "top": 2 },
+    { "q": "field", "pages": ["/docs/components/field"], "top": 3 },
     { "q": "label placement", "pages": ["/docs/components/field"], "top": 1 },
     { "q": "floating label", "pages": ["/docs/components/field"], "top": 1 },
     { "q": "colorScheme", "pages": ["/docs/components/blockquote", "/docs/components/mark", "/docs/components/highlight", "/docs/components/link", "/docs/components/text", "/docs/components/button", "/docs/components/input"], "top": 3 },
@@ -35,6 +35,11 @@
     { "q": "autoGrow", "pages": ["/docs/components/textarea"], "top": 1 },
     { "q": "resize", "pages": ["/docs/components/textarea"], "top": 1 },
     { "q": "fieldset", "pages": ["/docs/components/fieldset"], "top": 1 },
-    { "q": "legend", "pages": ["/docs/components/fieldset"], "top": 1 }
+    { "q": "legend", "pages": ["/docs/components/fieldset"], "top": 1 },
+    { "q": "zod", "pages": ["/docs/get-started/validation"], "top": 1 },
+    { "q": "schema", "pages": ["/docs/get-started/validation"], "top": 3 },
+    { "q": "standard schema", "pages": ["/docs/get-started/validation"], "top": 1 },
+    { "q": "react hook form", "pages": ["/docs/get-started/validation"], "top": 1 },
+    { "q": "validation", "pages": ["/docs/get-started/validation", "/docs/components/field"], "top": 3 }
   ]
 }

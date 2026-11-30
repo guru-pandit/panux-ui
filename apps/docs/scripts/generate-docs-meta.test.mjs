@@ -19,7 +19,15 @@
 // currently pass" check. This file is the "does the checker actually catch
 // drift" check.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -222,6 +230,30 @@ describe('generate-docs-meta.mjs — failure mode 4: exported component dir with
   });
 });
 
+describe('generate-docs-meta.mjs — the non-component Validation dir (SV-1)', () => {
+  it('does not require a registry entry for the Validation dir (a re-export subpath, not a component)', () => {
+    const { scriptPath } = makeFixture({
+      registry: [],
+      mdxPages: [],
+      componentDirs: ['Validation'],
+    });
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `Validation must stay exempt\nstderr: ${result.stderr}`);
+  });
+
+  it('still requires a registry entry for any other unregistered dir next to Validation', () => {
+    const { scriptPath } = makeFixture({
+      registry: [],
+      mdxPages: [],
+      componentDirs: ['Validation', 'Widget'],
+    });
+    const result = run(scriptPath);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /packages\/react\/src\/Widget is exported/);
+    assert.doesNotMatch(result.stderr, /packages\/react\/src\/Validation/);
+  });
+});
+
 describe('generate-docs-meta.mjs — slug shape guard', () => {
   it('rejects a slug that could traverse outside the components content dir', () => {
     const { scriptPath } = makeFixture({
@@ -311,5 +343,21 @@ describe('generate-docs-meta.mjs — multiple simultaneous drifts', () => {
       result.stderr,
       /packages\/react\/src\/Gadget is exported .* but has no registry entry/,
     );
+  });
+});
+
+describe('generate-docs-meta.mjs — the EXCLUDED_DIRS allowlist has no stale entry', () => {
+  it('every listed directory exists in the real packages/react/src (a mistyped or removed name is caught)', () => {
+    const match = /const EXCLUDED_DIRS = new Set\(\[([^\]]*)\]\)/.exec(realScriptSource);
+    assert.ok(match, 'the EXCLUDED_DIRS set literal was not found in the script');
+    const names = [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    assert.ok(names.length > 0, 'the allowlist parsed to nothing');
+    const realSrc = resolve(__dirname, '..', '..', '..', 'packages', 'react', 'src');
+    for (const name of names) {
+      assert.ok(
+        existsSync(join(realSrc, name)),
+        `EXCLUDED_DIRS lists "${name}" but packages/react/src/${name} does not exist`,
+      );
+    }
   });
 });

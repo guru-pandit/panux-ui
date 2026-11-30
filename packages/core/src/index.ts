@@ -91,4 +91,16 @@ export { useMergedRefs } from './useMergedRefs/useMergedRefs';
 /** Re-exported for a consistent import surface alongside this package's other hooks. */
 export { useId } from 'react';
 
+export { composeValidators, schemaValidator } from './validation/validation';
+export type {
+  SchemaValidator,
+  SchemaValidatorContext,
+  SchemaValidatorOptions,
+  StandardSchemaIssue,
+  StandardSchemaResult,
+  StandardSchemaV1Like,
+  ValidatorContext,
+  ValidatorResult,
+} from './validation/validation';
+
 export { invariant, warnOnce } from './warn/warn';

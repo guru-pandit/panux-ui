@@ -854,7 +854,7 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
     },
     { categories: registry.map((entry) => entry.category) },
   );
-  return { spec, llms: buildLlmsTxt(spec), jsonSchema: buildJsonSchema() };
+  return { spec, llms: buildLlmsTxt(spec, { validationEntry: hasValidationEntry(repoRoot) }), jsonSchema: buildJsonSchema() };
 }
 
 // ---------------------------------------------------------------------------
@@ -874,8 +874,20 @@ function lintLines(spec) {
   });
 }
 
+/**
+ * The llms.txt convention line stated exactly when the react `Validation` entry exists
+ * (see `hasValidationEntry`); verify-spec.mjs requires and forbids it by the same rule.
+ */
+export const VALIDATION_ADAPTER_CONVENTION =
+  "A Field `validate` function can be made with `schemaValidator` from `@panux-ui/react/validation` (a server-safe entry); it should work with any Standard Schema v1 library (tested with zod, valibot and yup).";
+
+/** Whether the react package has the `Validation` entry (a build-time file check, no network). */
+export function hasValidationEntry(repoRoot) {
+  return existsSync(join(repoRoot, 'packages', 'react', 'src', 'Validation', 'Validation.tsx'));
+}
+
 /** The llmstxt.org document: H1, blockquote summary, then H2 sections of link lists. */
-export function buildLlmsTxt(spec) {
+export function buildLlmsTxt(spec, { validationEntry = false } = {}) {
   const line = (c) => {
     if (MARKDOWN_LINK.test(c.description)) {
       throw new Error(`llms.txt: the description of ${c.slug} contains a Markdown link`);
@@ -923,6 +935,7 @@ export function buildLlmsTxt(spec) {
           "- Validation state is `data-invalid` / `data-validating` (plus `aria-invalid` on controls), owned by Field for its control; a Fieldset's `data-invalid` is a group flag.",
         ]
       : []),
+    ...(validationEntry ? [`- ${VALIDATION_ADAPTER_CONVENTION}`] : []),
     '- Import a component from its subpath (for example `@panux-ui/react/text`) and load `@panux-ui/react/styles.css` once.',
     ...lintLines(spec),
     '',

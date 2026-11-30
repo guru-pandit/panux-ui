@@ -32,6 +32,7 @@ import {
   EXTRA_COMPONENTS,
   SUBLINE,
   TAGLINE,
+  VALIDATION_ADAPTER_CONVENTION,
   buildLlmsTxt,
   buildSpec,
   cssVariableOwner,
@@ -2889,6 +2890,51 @@ describe('llms.txt validation convention', () => {
   it('stays byte-identical across two runs and far under the llms.txt size ceiling', () => {
     assert.equal(build(fieldFixture()).llms, build(fieldFixture()).llms);
     assert.ok(Buffer.byteLength(build(fieldFixture()).llms) < 20_000);
+  });
+});
+
+describe('llms.txt schema-adapter convention', () => {
+  const LINE = `- ${VALIDATION_ADAPTER_CONVENTION}`;
+  const withEntry = () =>
+    makeFixture({
+      sources: { 'Panel/Panel.tsx': PANEL_SOURCE, 'Validation/Validation.tsx': 'export {};\n' },
+    });
+
+  it('states schemaValidator, the tested libraries and a server-safe entry in plain ASCII within 220 chars', () => {
+    assert.match(VALIDATION_ADAPTER_CONVENTION, /schemaValidator.*@panux-ui\/react\/validation.*server-safe/);
+    assert.match(VALIDATION_ADAPTER_CONVENTION, /should work with any Standard Schema v1 library \(tested with zod, valibot and yup\)/);
+    assert.doesNotMatch(VALIDATION_ADAPTER_CONVENTION, /works with (all|any)/i);
+    assert.match(VALIDATION_ADAPTER_CONVENTION, /^[ -~]+$/);
+    assert.ok(VALIDATION_ADAPTER_CONVENTION.length <= 220);
+  });
+
+  it('states it once, in Conventions after the other convention lines, when the Validation entry exists', () => {
+    const { llms } = build(withEntry());
+    const lines = llms.split('\n');
+    assert.equal(lines.filter((l) => l === LINE).length, 1);
+    const at = lines.indexOf(LINE);
+    assert.ok(at > lines.indexOf('## Conventions'));
+    assert.ok(at > lines.findIndex((l) => l.startsWith('- Component state that needs a styling hook')));
+    assert.ok(lines[at + 1].startsWith('- Import a component from its subpath'));
+  });
+
+  it('is absent when the Validation entry does not exist', () => {
+    assert.doesNotMatch(build(makeFixture()).llms, /schemaValidator/);
+    assert.doesNotMatch(buildLlmsTxt(build(makeFixture()).spec), /schemaValidator/);
+  });
+
+  it('buildLlmsTxt emits it only with the validationEntry flag', () => {
+    const { spec } = build(makeFixture());
+    assert.ok(buildLlmsTxt(spec, { validationEntry: true }).includes(LINE));
+    assert.ok(!buildLlmsTxt(spec, { validationEntry: false }).includes(LINE));
+  });
+
+  it('stays byte-identical across runs and under the 20,000 B ceiling (also for the real repo)', () => {
+    assert.equal(build(withEntry()).llms, build(withEntry()).llms);
+    assert.ok(Buffer.byteLength(build(withEntry()).llms) < 20_000);
+    const real = buildSpec({ docsRoot, repoRoot }).llms;
+    assert.ok(real.includes(LINE), 'the real repo has the Validation entry');
+    assert.ok(Buffer.byteLength(real) < 20_000);
   });
 });
 

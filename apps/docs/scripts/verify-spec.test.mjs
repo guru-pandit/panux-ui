@@ -16,6 +16,7 @@ import {
   LEAK_PATTERN,
   MAX_LLMS_BYTES,
   MAX_SCHEMA_BYTES,
+  VALIDATION_ADAPTER_CONVENTION,
   VALIDATION_CONVENTION,
   MAX_SPEC_GZIP_BYTES,
   MAX_SPEC_RAW_BYTES,
@@ -81,6 +82,28 @@ describe('verify-spec checkBodies', () => {
     assert.match(
       check({ specText: noField }).join('\n'),
       /llms\.txt states the validation convention but Field is not in the spec/,
+    );
+  });
+
+  it('requires the schemaValidator convention line exactly once while the Validation entry exists, and forbids it without', () => {
+    assert.ok(llmsText.includes(VALIDATION_ADAPTER_CONVENTION), 'fixture assumes the line is built');
+    assert.deepEqual(check({ validationEntry: true }), []);
+    const missing = llmsText.replace(`- ${VALIDATION_ADAPTER_CONVENTION}\n`, '');
+    assert.notEqual(missing, llmsText);
+    assert.match(
+      check({ llmsText: missing, validationEntry: true }).join('\n'),
+      /schemaValidator convention exactly once while the Validation entry exists \(found 0\)/,
+    );
+    const stale = llmsText.replace(VALIDATION_ADAPTER_CONVENTION, 'A stale line.');
+    assert.match(check({ llmsText: stale, validationEntry: true }).join('\n'), /found 0/);
+    const twice = llmsText.replace(
+      `- ${VALIDATION_ADAPTER_CONVENTION}\n`,
+      `- ${VALIDATION_ADAPTER_CONVENTION}\n- ${VALIDATION_ADAPTER_CONVENTION}\n`,
+    );
+    assert.match(check({ llmsText: twice, validationEntry: true }).join('\n'), /found 2/);
+    assert.match(
+      check({ validationEntry: false }).join('\n'),
+      /states the schemaValidator convention but the Validation entry does not exist/,
     );
   });
 

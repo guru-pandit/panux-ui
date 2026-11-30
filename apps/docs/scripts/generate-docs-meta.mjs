@@ -92,7 +92,8 @@ for (const slug of mdxFiles) {
 }
 
 // 4. every component directory under packages/react/src/ has a registry entry.
-const EXCLUDED_DIRS = new Set(['styles', 'ThemeProvider']);
+// `Validation` (SV-1) is a published subpath of re-exported functions, not a component: no card, no page.
+const EXCLUDED_DIRS = new Set(['styles', 'ThemeProvider', 'Validation']);
 const componentDirs = readdirSync(reactSrcDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && !EXCLUDED_DIRS.has(entry.name))
   .map((entry) => entry.name);

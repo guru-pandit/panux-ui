@@ -22,8 +22,9 @@
     "next": "^16.4.6",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "react-hook-form": "^7.92.0",
     "shiki": "^4.3.1",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@panux-ui/eslint-plugin": "workspace:*",

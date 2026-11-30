@@ -26,7 +26,7 @@
 // "does the repo currently pass" check. This file is the "does the fix
 // actually do the right structural transform" check.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -537,5 +537,44 @@ describe('generate-props-tables.mjs — spec tags on awkward input (M1c test rev
       lines.some((line) => line.trim().startsWith('continuation of that sentence')),
       `expected the continuation as its own line, got ${JSON.stringify(lines)}`,
     );
+  });
+});
+
+describe('generate-props-tables.mjs — the non-component Validation dir (SV-1)', () => {
+  const validationSource = [
+    `export { schemaValidator } from './impl';`,
+    `export type { SchemaValidatorOptions } from './impl';`,
+    ``,
+  ].join('\n');
+
+  it('produces no props table for src/Validation (re-exported functions and types, not a component)', () => {
+    const { scriptPath, outputPath, root } = makeFixture({ Widget: widgetSource });
+    const dir = join(root, 'packages', 'react', 'src', 'Validation');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'impl.ts'),
+      `export function schemaValidator(schema: unknown): string { return String(schema); }\nexport interface SchemaValidatorOptions { /** A message. */ message?: string }\n`,
+    );
+    writeFileSync(join(dir, 'Validation.tsx'), validationSource);
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `stderr: ${result.stderr}`);
+    const table = JSON.parse(readFileSync(outputPath, 'utf8'));
+    assert.deepEqual(Object.keys(table), ['Widget']);
+  });
+});
+
+describe('generate-props-tables.mjs — the NON_COMPONENT_DIRS allowlist has no stale entry', () => {
+  it('every listed directory exists in the real packages/react/src (a mistyped or removed name is caught)', () => {
+    const match = /const NON_COMPONENT_DIRS = new Set\(\[([^\]]*)\]\)/.exec(realScriptSource);
+    assert.ok(match, 'the NON_COMPONENT_DIRS set literal was not found in the script');
+    const names = [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    assert.ok(names.length > 0, 'the allowlist parsed to nothing');
+    const realSrc = resolve(import.meta.dirname, '..', '..', '..', 'packages', 'react', 'src');
+    for (const name of names) {
+      assert.ok(
+        existsSync(join(realSrc, name)),
+        `NON_COMPONENT_DIRS lists "${name}" but packages/react/src/${name} does not exist`,
+      );
+    }
   });
 });

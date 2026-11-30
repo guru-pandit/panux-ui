@@ -1,0 +1,284 @@
+---
+title: Validation
+description: Validate a form control with a schema from zod, valibot or yup (tested) or any other Standard Schema v1 library (it should work), compose it with your own checks, and use it with React Hook Form.
+---
+
+A `Field` runs a `validate` function and shows what it returns. This page shows how to write that function with a schema library instead of by hand, and what the Field still decides for itself.
+
+## Any Standard Schema library
+
+[Standard Schema](https://standardschema.dev) is a small shared interface: a schema exposes a `~standard` property with a `validate` function that returns either a value or a list of issues, each with a message. A library that implements it can be used by any tool that understands the interface, without that tool importing the library.
+
+`schemaValidator` from `@panux-ui/react/validation` turns such a schema into a Field `validate` function. It should work with any Standard Schema v1 library (the ones run in tests are listed under What is tested), and it imports none of them: you install the library you already use.
+
+<Callout type="warning" title="Pre-release: not on npm yet">
+  The Panux UI packages are built in the repository and have not been published, so `@panux-ui/react/validation` does not resolve from npm until the first release. Install your schema library as you normally would, for example `npm install zod`.
+</Callout>
+
+```tsx
+import { Field } from '@panux-ui/react/field';
+import { Input } from '@panux-ui/react/input';
+import { schemaValidator } from '@panux-ui/react/validation';
+import { z } from 'zod';
+```
+
+`validate` is a function, so the component that passes it is a Client Component. The `@panux-ui/react/validation` entry itself has no directive and no React import, so a Server Component or a Server Action can import it too.
+
+Every example below is live. The Code tab of each shows the exact source that renders it.
+
+## Examples
+
+### Schema validation
+
+Pass the result of `schemaValidator(schema)` as the `validate` prop of `Field.Root`. The Field runs it on blur, and the message of the schema's first issue becomes the error. The Field announces that message politely, once. The input here has `type="text"` on purpose: with `type="email"` the browser's own constraint check finds `ada` invalid first, and its message replaces the schema's (see [Native validation comes first](#native-validation-comes-first)).
+
+<ValidationSchemaExample />
+
+The same field with valibot and with yup:
+
+```tsx
+import * as v from 'valibot';
+
+const validate = schemaValidator(
+  v.pipe(v.string(), v.email('Enter an address like ada@example.com.')),
+);
+```
+
+```tsx
+import * as yup from 'yup';
+
+const validate = schemaValidator(yup.string().email('Enter an address like ada@example.com.'));
+```
+
+`schemaValidator` stays synchronous for a schema that validates synchronously, so the validator returns its message right away. zod and valibot do. A synchronous validator that finds the field invalid cancels a native form submit, which is what a Field does on its own when there is no form component. yup's `validate` always returns a promise, so a Field with a yup schema validates asynchronously (it carries `data-validating` while it waits) and its result cannot cancel a native submit. See [Validation timing](/docs/components/field#validation-timing) on the Field page.
+
+### Numbers and dates
+
+A control's value is always a string. A schema that expects a number or a date does not accept one, so pass `toInput`, a function that converts the string before the schema sees it:
+
+```tsx
+schemaValidator(z.number({ error: 'Enter a number.' }).int().min(18), { toInput: Number });
+```
+
+Without `toInput`, `z.number()` is a type error, because the adapter knows from the schema's published input type that it does not take a string:
+
+```text
+Argument of type 'ZodNumber' is not assignable to parameter of type 'ZodNumber & SchemaDoesNotAcceptString'.
+  Property ''toInput is required: this schema does not accept a string'' is missing in type '_ZodNumber<$ZodNumberInternals<number>>' but required in type 'SchemaDoesNotAcceptString'.
+```
+
+A coercing schema such as `z.coerce.number()` accepts a string by design, so it needs no `toInput`. It also turns the empty string into `0`, which is a valid number. Clear the second field below and leave it to see that. The third field makes an empty string invalid by converting it to `NaN` in `toInput`.
+
+<ValidationNumbersExample />
+
+The other libraries follow the same rule. In valibot, convert inside the schema, and note that `Number('')` is `0` there too:
+
+```tsx
+schemaValidator(
+  v.pipe(
+    v.string(),
+    v.transform(Number),
+    v.number('Enter a number.'),
+    v.minValue(18, 'You must be 18 or older.'),
+  ),
+);
+```
+
+yup casts a string to a number itself, so the runtime needs no conversion. Its published input type is still a number, so the compiler asks for `toInput`; an identity function satisfies it:
+
+```tsx
+schemaValidator(yup.number().typeError('Enter a number.').min(18, 'You must be 18 or older.'), {
+  toInput: (value) => value,
+});
+```
+
+A date works like a number: parse the string in `toInput` (`toInput: (value) => new Date(value)`) and validate the `Date` with the schema.
+
+### Optional fields and empty strings
+
+An empty text input has the value `''`, and `''` is a string, not a missing value. `z.email().optional()` accepts `undefined`, so it still rejects `''`. Focus and leave each field below without typing:
+
+<ValidationOptionalExample />
+
+Two fixes: accept the empty string in the schema (`z.email().or(z.literal(''))`), or turn it into `undefined` before the schema sees it:
+
+```tsx
+schemaValidator(z.email().optional(), {
+  toInput: (value) => (value === '' ? undefined : value),
+});
+```
+
+### Choosing from a fixed list
+
+`z.enum(['basic', 'pro'])` and `z.literal('pro')` take a narrower input than a string, so they are also a type error without help. Pass `toInput: (value) => value`, which says the string is what you mean to validate, or put a string schema in front with `pipe`:
+
+<ValidationChoiceExample />
+
+### Async checks and cancellation
+
+A schema can contain an asynchronous check, such as a refinement that asks a server whether a username is free. While it runs the Field and every part inside it carry `data-validating`. Type `ada` below and wait 0.9 seconds, then type quickly and watch the counters.
+
+<ValidationAsyncExample />
+
+A Standard Schema receives no `AbortSignal`, so the adapter can only discard a late result: when a newer run starts, the Field ignores the answer of the run it replaced, but that run's own work keeps going and settles. The readout shows it: every value you type starts a run and every run settles, while only the last result is shown. Passing an already aborted signal does stop the adapter from calling the schema at all.
+
+For a check you can cancel, such as a request to your server, compose the schema for the format with a plain validator that passes the signal to `fetch`. The next section shows `composeValidators`; this validator is not live, because it needs a server:
+
+```tsx
+const validate = composeValidators(
+  schemaValidator(z.string().min(3, 'Use at least 3 characters.')),
+  async (value, { signal }) => {
+    const response = await fetch(`/api/usernames/${encodeURIComponent(value)}`, { signal });
+    const { available } = (await response.json()) as { available: boolean };
+    return available ? null : 'That username is taken.';
+  },
+);
+```
+
+### Composing validators
+
+`composeValidators(...validators)` runs validators in order and returns the first non-empty message. Every validator gets the same value and the same context, including the same `signal`. The composed function stays synchronous until a validator returns a promise, and continues asynchronously from there, so a cheap format check still answers instantly. It calls no further validator once the signal has aborted.
+
+Below, a schema checks the format, a plain function checks a reserved list, and a third validator waits 0.9 seconds and cancels its timer when the signal aborts. Try `ab`, `Ada`, `admin` and `ada` and read which validators ran.
+
+<ValidationComposeExample />
+
+A validator you write inline next to `schemaValidator` receives the Field's context, so it can read `element` and `validity` as well as `signal`. This one reads a list from a data attribute of the control:
+
+```tsx
+composeValidators(
+  schemaValidator(z.string().min(3)),
+  (value, { element }) =>
+    element.dataset.reserved?.split(',').includes(value) ? 'That name is reserved.' : null,
+);
+```
+
+That typing needs TypeScript 5.4 or newer, because the default context relies on `NoInfer`. A composition that runs on the server has no element, only a signal; name the context type so the compiler does not ask for `element`:
+
+```tsx
+import { composeValidators, schemaValidator, type SchemaValidatorContext } from '@panux-ui/react/validation';
+
+const validate = composeValidators<SchemaValidatorContext>(
+  schemaValidator(schema),
+  async (value, { signal }) => checkOnTheServer(value, signal),
+);
+```
+
+### Messages and languages
+
+The adapter has no built-in strings. Every message comes from the schema, in the wording and language the schema's library chose, so you change them in the library:
+
+- **zod:** pass `error` or a message string per schema, or set a locale for the whole app with `z.config(z.locales.de())`.
+- **valibot:** pass a message to each schema and action, as the examples above do; valibot also publishes translations in a separate package.
+- **yup:** pass a message per test, or set the defaults with `setLocale`.
+
+By default the message is the first issue's message. The `message` option receives all the issues and returns the message, for example to join them. Both password fields below hold `ab`, which fails two checks; blur each one:
+
+<ValidationMessagesExample />
+
+The message is rendered as text, never as HTML.
+
+A message that is empty, or only whitespace, is not a message. `schemaValidator` treats such a message as no message: the field is treated as valid and a development warning explains why. The `composeValidators` function is stricter about the other side: only the empty string is empty there, so a whitespace-only message from a validator you wrote yourself counts as a message and invalidates the field.
+
+### Native validation comes first
+
+A Field validates in this order: the `Field.Error` children, the validator's message, then the browser's own message. A control that the browser already finds invalid, for example an empty `required` input, shows the browser's message, in the browser's own language, and the schema is not called at all (see [Message precedence](/docs/components/field#message-precedence)). Leave the field below empty and tab away, then type `ab` and tab away again:
+
+<ValidationNativeFirstExample />
+
+If the browser's wording is not what you want, remove the native constraint from the control and put the rule in the schema instead.
+
+## React Hook Form
+
+React Hook Form works with `Field` through two things a Panux `Input` already does: it forwards its `ref`, `onChange` and `onBlur` to the native input, and it leaves the value in the DOM, which is where `register` reads it. Spread `register(name)` onto the `Input` and read the message from `formState.errors`.
+
+```tsx
+const {
+  register,
+  handleSubmit,
+  formState: { errors },
+} = useForm<SignUp>({ mode: 'onBlur' });
+
+<form onSubmit={handleSubmit(onValid)} noValidate>
+  <Field.Root invalid={Boolean(errors.email)}>
+    <Field.Label>Email</Field.Label>
+    <Input type="text" inputMode="email" {...register('email', { required: 'Enter your email.' })} />
+    <Field.Error>{errors.email?.message}</Field.Error>
+  </Field.Root>
+</form>;
+```
+
+The live form is the one this page tests. Blur an empty field to see a message, and press Create account with both empty to see focus move to the first invalid field:
+
+<ValidationReactHookFormExample />
+
+- **The state comes from React Hook Form.** `invalid` on `Field.Root` is a controlled prop, so the Field shows what you pass. The children of `Field.Error` win over any other message, so the React Hook Form message is the one shown.
+- **Do not also set `validate`.** Two engines would each decide when the field is invalid and disagree about when to clear it. Pick one.
+- **Use a plain `<form>`.** Pass `handleSubmit(...)` as its `onSubmit`. This recipe does not use a Panux form component.
+- **Schemas.** To validate with the same schema as the rest of your app, pass a resolver from your own `@hookform/resolvers` install, for example `useForm({ resolver: zodResolver(schema), mode: 'onBlur' })`. This page does not install `@hookform/resolvers`, so that line is not run here; the live form uses React Hook Form's own rules.
+- **A gap, by design.** The Field does not announce a message when the controlled `invalid` prop changes, only when a user action moves the Field itself into the invalid state. A screen reader user therefore does not hear a React Hook Form error appear. React Hook Form moves focus to the first invalid field on submit (its `shouldFocusError` option, on by default), and that control's `aria-describedby` includes the error. For other cases render the message through the [`Announce`](/docs/components/announce) component as well.
+
+## TypeScript signatures
+
+The entry exports two functions and their types. The signatures are shown here as the source declares them; the TSDoc in your editor has the full description of each option and each case. There is no props table, because these are functions, not a component.
+
+```ts
+// A schema must accept a string, or you must pass toInput.
+function schemaValidator<S extends StandardSchemaV1Like>(
+  schema: S & AcceptsString<S>,
+  options?: SchemaValidatorOptions,
+): SchemaValidator;
+function schemaValidator(
+  schema: StandardSchemaV1Like,
+  options: SchemaValidatorOptions & { toInput: (value: string) => unknown },
+): SchemaValidator;
+
+function composeValidators<C extends SchemaValidatorContext = ValidatorContext>(
+  ...validators: ReadonlyArray<(value: string, context: NoInfer<C>) => ValidatorResult>
+): (value: string, context: C) => string | undefined | PromiseLike<string | undefined>;
+```
+
+`AcceptsString<S>` is internal. It is `unknown` when the schema's input type accepts a string, and the marker `SchemaDoesNotAcceptString` otherwise, which is where the compiler error above comes from.
+
+```ts
+interface SchemaValidatorOptions {
+  /** Converts the control's string value before the schema sees it. */
+  toInput?: (value: string) => unknown;
+  /** Chooses the message from the issues. Without it the first issue's message is used. */
+  message?: (issues: readonly StandardSchemaIssue[]) => string;
+}
+
+interface SchemaValidatorContext {
+  /** Aborted when a newer run starts, the field resets or unmounts. */
+  readonly signal: AbortSignal;
+}
+
+interface ValidatorContext extends SchemaValidatorContext {
+  /** The control's live native `ValidityState`. */
+  readonly validity: ValidityState;
+  /** The control element. */
+  readonly element: HTMLElement;
+}
+
+type SchemaValidator = (
+  value: string,
+  context: SchemaValidatorContext,
+) => string | undefined | PromiseLike<string | undefined>;
+
+type ValidatorResult = string | null | undefined | PromiseLike<string | null | undefined>;
+```
+
+## What is tested
+
+The adapter's tests run real schemas of each library below inside a real `Field`: the message after a blur, the single announcement, the native-required case and the submit behaviour. The list is read from the package manifests when this page is built, so it names the ranges that are installed and tested, not the ones a person last remembered.
+
+<ValidationTestedLibraries />
+
+Any other library that implements Standard Schema v1 has the shape the adapter reads, but only the libraries above are run against it.
+
+## Limits
+
+- **Client validation is not a security boundary.** Anyone can bypass the browser. Validate every value again on the server, with the same schema if you like: the entry is safe to import in a Server Component or a Server Action.
+- **A validator that throws or rejects fails open.** The Field discards that run and does not mark the field invalid, and in development it logs a warning. This holds for a schema that throws, and for a validator inside `composeValidators`.
+- **The adapter cannot cancel a schema's own async work.** It can discard a late result and skip a schema once the signal is aborted. To cancel real work, use a plain validator with `signal`, as above.
+- **Form-level schema validation is planned.** It arrives together with the `Form` component, which is not built yet. Until then a schema validates one Field at a time.

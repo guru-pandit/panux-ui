@@ -67,6 +67,10 @@ export const MAX_SCHEMA_BYTES = 30_000;
 export const VALIDATION_CONVENTION =
   "Validation state is `data-invalid` / `data-validating` (plus `aria-invalid` on controls), owned by Field for its control; a Fieldset's `data-invalid` is a group flag.";
 
+/** The llms.txt convention line for `schemaValidator`, stated exactly when the react Validation entry exists. */
+export const VALIDATION_ADAPTER_CONVENTION =
+  "A Field `validate` function can be made with `schemaValidator` from `@panux-ui/react/validation` (a server-safe entry); it should work with any Standard Schema v1 library (tested with zod, valibot and yup).";
+
 const BAD_VALUES = new Set(['undefined', 'NaN', 'null', '[object Object]']);
 // Alternatives, in order: a drive path with either slash (the letter must stand
 // alone, so `https://` and the JSON escape in `overflow:\n` are not drive paths);
@@ -147,7 +151,15 @@ function ownerOf(name, slugs) {
  * (`/docs/components/text`), `cssFor(subpath)` returns the built stylesheet text
  * or null. Returns the list of failures (empty when everything holds).
  */
-export function checkBodies({ specText, llmsText, schemaText, registry, docsUrls, cssFor }) {
+export function checkBodies({
+  specText,
+  llmsText,
+  schemaText,
+  registry,
+  docsUrls,
+  cssFor,
+  validationEntry,
+}) {
   const failures = [];
   const fail = (message) => failures.push(message);
 
@@ -287,6 +299,14 @@ export function checkBodies({ specText, llmsText, schemaText, registry, docsUrls
     if (!hasField && hasLine)
       fail('llms.txt states the validation convention but Field is not in the spec');
   }
+  // The schema-adapter line is stated exactly when the react Validation entry exists (skipped when unknown).
+  if (typeof validationEntry === 'boolean') {
+    const count = llmsText.split(VALIDATION_ADAPTER_CONVENTION).length - 1;
+    if (validationEntry && count !== 1)
+      fail(`llms.txt must state the schemaValidator convention exactly once while the Validation entry exists (found ${count})`);
+    if (!validationEntry && count > 0)
+      fail('llms.txt states the schemaValidator convention but the Validation entry does not exist');
+  }
 
   return failures;
 }
@@ -341,6 +361,9 @@ function main() {
     registry,
     docsUrls,
     cssFor,
+    validationEntry: existsSync(
+      join(repoRoot, 'packages', 'react', 'src', 'Validation', 'Validation.tsx'),
+    ),
   });
   if (failures.length > 0) {
     console.error('verify-spec: FAIL:');

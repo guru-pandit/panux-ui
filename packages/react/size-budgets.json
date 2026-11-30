@@ -86,6 +86,8 @@
   "dist/textarea.js": 6520,
   "dist/theme-provider.cjs": 4840,
   "dist/theme-provider.js": 3690,
+  "dist/validation.cjs": 1180,
+  "dist/validation.js": 600,
   "dist/wrap.cjs": 2120,
   "dist/wrap.css": 680,
   "dist/wrap.js": 1510

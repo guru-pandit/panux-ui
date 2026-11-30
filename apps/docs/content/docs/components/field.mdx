@@ -91,6 +91,18 @@ A validator can return a promise. While one is pending the Field and every part 
 
 <FieldAsyncValidationExample />
 
+### Schema validation
+
+Pass `schemaValidator(schema)` from `@panux-ui/react/validation` as `validate` to validate a field with a schema from zod, valibot or yup (tested with all three), and it should work with any other Standard Schema v1 library. The Field runs it on blur like any other validator, and the message of the schema's first issue is the error. The field below holds `1234` and a zod schema that wants five digits. Focus it and leave it. The [Validation guide](/docs/get-started/validation) covers numbers, dates, optional fields, messages and React Hook Form.
+
+<FieldSchemaValidationExample />
+
+### Composing validators
+
+`composeValidators(...validators)` runs validators in order, returns the first message, and stays synchronous until one of them returns a promise. Here a schema checks the format of a coupon code and a plain function then checks it against a stand-in server that answers after 0.6 seconds. The code `SPRING` has the right format, so the second validator runs and reports it as expired; edit it to a code of the wrong format and the schema answers without waiting. The signal reaches every validator, so the plain function cancels its own timer when a newer run starts.
+
+<FieldComposeValidatorsExample />
+
 ### Message precedence
 
 The error text comes from one of three sources, in this order: the `Field.Error` children, the validator's message, the browser's own `validationMessage`. A natively invalid control (the third field is `required` and empty) shows the browser's message, and the validator is not called for it. Press the button to validate all three. The native message is the browser's own text and language, so it differs between browsers.
@@ -294,6 +306,7 @@ Fields also write three internal slot variables for their control (`--panux-fiel
 - **Description and error wiring.** The control's `aria-describedby` lists your ids, then the description, then the error, each only while rendered.
 - **Floated label contrast.** The label is `fg.muted`, which is 5.19:1 on the canvas and 4.70:1 on the default subtle fill (the accent tint; the lowest of the five scheme tints is 4.64:1, on the danger tint) in light, 9.11:1 and 6.57:1 in dark, and 16.96:1 and 15.36:1 in the contrast theme (`colors.forms.test.ts`). The description is the same token on the canvas; the error is `danger.text`.
 - **Invalid is not color alone.** An invalid control draws a thicker border and `aria-invalid="true"`, and the error carries a triangle drawn by CSS beside its text. The error message must say what is wrong in words.
+- **Native validation comes first.** An empty `required` control shows the browser's own message, in the browser's language, and the validator (a schema included) is not called for it. Remove the native constraint if you want the schema's wording instead; see [Validation](/docs/get-started/validation#native-validation-comes-first).
 - **Announcement.** A new error message is announced politely, exactly once, when a user action moves the field into the invalid state or changes its message: on blur, on change, and after an IME composition ends. It is never announced on mount, on a submit, or when the controlled `invalid` prop changes, and the same message is not repeated. `Field.Error` itself is not a live region.
 - **Server rendering gap.** On the server the label's `for` is present, but the control's `aria-describedby` appears only after hydration, because the description and error register in a layout effect. Until then a screen reader reads the control without the description and error.
 - **How a floating label knows it is empty.** The label rests only while the control shows its placeholder and is neither focused nor autofilled (`:placeholder-shown:not(:focus):not(:autofill)` inside `:has(...)` on the Root). Every other case leaves the label floated, which is the safe state: it never overlaps text. A `date`, `datetime-local`, `month`, `time` or `week` input, a control with an empty `placeholder=""`, and a browser without `:has` or `:autofill` all keep the label floated.

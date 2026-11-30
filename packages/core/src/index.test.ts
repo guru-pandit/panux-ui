@@ -5,6 +5,7 @@ import pkg from '../package.json';
 import {
   ActionButton,
   announce,
+  composeValidators,
   FieldControl,
   FieldDescription,
   FieldError,
@@ -25,6 +26,7 @@ import {
   Portal,
   pushLayer,
   resolveFieldMessage,
+  schemaValidator,
   shouldBlockClick,
   Slot,
   useAction,
@@ -59,6 +61,8 @@ describe('@panux-ui/core barrel', () => {
     expect(typeof resolveFieldMessage).toBe('function');
     expect(typeof shouldBlockClick).toBe('function');
     expect(typeof announce).toBe('function');
+    expect(typeof schemaValidator).toBe('function');
+    expect(typeof composeValidators).toBe('function');
     expect(typeof pushLayer).toBe('function');
     expect(typeof isTopLayer).toBe('function');
     expect(typeof getLayers).toBe('function');

@@ -1,0 +1,67 @@
+/*
+ * Layout for the Validation guide demos (ValidationDemos.tsx). Docs scaffolding
+ * only: the grids, captions and readouts. Nothing here styles a Field or an
+ * Input recipe.
+ */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  column-gap: var(--panux-space-4);
+  row-gap: 0;
+  inline-size: 100%;
+  align-items: start;
+}
+
+/* Each cell is a caption row and a field row taken from the grid's own rows
+   (subgrid), so the controls of one visual row line up whatever length the
+   captions are. */
+.cell {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  gap: var(--panux-space-1);
+  align-content: start;
+  min-inline-size: 0;
+  padding-block-end: var(--panux-space-4);
+}
+
+.stack {
+  display: grid;
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+  max-inline-size: 28rem;
+}
+
+.form {
+  display: grid;
+  gap: var(--panux-space-3);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.caption {
+  margin: 0;
+  line-height: var(--panux-font-lineheight-snug);
+  font-size: var(--panux-font-size-xs);
+  color: var(--panux-fg-muted);
+}
+
+.caption code,
+.readout code {
+  font-family: var(--panux-font-family-mono);
+  color: var(--panux-fg-default);
+}
+
+.readout {
+  margin: 0;
+  line-height: var(--panux-font-lineheight-snug);
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--panux-space-2);
+}
