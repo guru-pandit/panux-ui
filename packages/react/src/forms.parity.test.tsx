@@ -5,8 +5,6 @@ import {
   FieldFormContext,
   FieldLabel,
   FieldRoot,
-  FieldsetLegend,
-  FieldsetRoot,
   type FieldFormSeam,
 } from '@panux-ui/core/field';
 import {
@@ -20,6 +18,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
+import { FieldRoot as ReactFieldRoot } from './Field/Field';
+import { FieldsetLegend, FieldsetRoot } from './Fieldset/Fieldset';
+import { Input } from './Input/Input';
+import { Textarea } from './Textarea/Textarea';
 import { coreElementsRendered } from './test-utils';
 
 /**
@@ -80,11 +82,13 @@ interface Subject {
 /**
  * Every Forms control under test. The key is the react directory name
  * (`src/<Key>/`); the single exception is the core reference, whose key is
- * REFERENCE_KEY. Add Input (Step 6) and Textarea (Step 8) here.
+ * REFERENCE_KEY. Input (Step 6) and Textarea (Step 8) are registered.
  */
 const REFERENCE_KEY = 'core FieldControl';
 const subjects: Record<string, Subject> = {
   [REFERENCE_KEY]: { reference: true, render: (props) => <FieldControl {...props} /> },
+  Input: { render: (props) => <Input {...props} /> },
+  Textarea: { render: (props) => <Textarea {...props} /> },
 };
 
 /** What a row expects: the state core's helpers are asked about, and what the control must show. */
@@ -347,10 +351,15 @@ const REQUIRED_STATES = [
   'inside a FieldFormContext provider',
 ];
 
+// `data-panux-*` is the reserved internal namespace (the `data-panux-control` hook a Field reads):
+// never state, never part of the documented five-attribute contract, so the set check skips it.
 const dataNames = (element: Element): string[] =>
   Array.from(element.attributes)
     .map((attribute) => attribute.name)
-    .filter((name) => name.startsWith('data-') && name !== 'data-testid')
+    .filter(
+      (name) =>
+        name.startsWith('data-') && name !== 'data-testid' && !name.startsWith('data-panux-'),
+    )
     .sort();
 
 const tokens = (element: Element): string[] =>
@@ -454,6 +463,53 @@ describe.each(Object.entries(subjects))('Forms parity: %s', (subjectName, subjec
   describe.each(FLAG_SETS)('standalone with props equals inside a Field: %s', (_label, flags) => {
     it('has the same data-*, aria-invalid and native attributes on both paths', async () => {
       await checkPair(subject, flags);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Label placement invariance (F1 Step 7)
+// ---------------------------------------------------------------------------
+
+const PLACEMENTS = ['stacked', 'floating', 'inline', 'inside'] as const;
+
+/** The control and the Field Root as the page sees them, in one Field placed with `labelPlacement`. */
+function placed(subject: Subject, flags: Flags, labelPlacement: (typeof PLACEMENTS)[number]) {
+  const view = render(
+    <ReactFieldRoot labelPlacement={labelPlacement} data-testid="root" {...flags}>
+      <FieldLabel>Name</FieldLabel>
+      {subject.render(withTestId({}))}
+    </ReactFieldRoot>,
+  );
+  const control = snapshot(screen.getByTestId('control') as ControlElement);
+  const root = screen.getByTestId('root');
+  const rootData = dataNames(root);
+  view.unmount();
+  return { control, rootData };
+}
+
+/**
+ * The label placement is a layout choice made in CSS: it must not change a single
+ * attribute of the control, and on the Field Root it adds `data-label-placement` and
+ * nothing else. The rows are the empty and flagged states only: jsdom has no layout or
+ * CSS engine, so it cannot judge `:placeholder-shown` or `:has`, and "filled" is therefore
+ * proven in a real browser (PROGRESS, "F1 Step 7 evidence"), not here.
+ */
+describe.each(Object.entries(subjects))('Forms parity: placement invariance: %s', (_name, subject) => {
+  describe.each([['no flags', {} as Flags], ...FLAG_SETS])('%s', (_label, flags) => {
+    it('has identical control attributes and Root state attributes in all four placements', () => {
+      const [first, ...others] = PLACEMENTS.map((placement) => placed(subject, flags, placement));
+      for (const other of others) {
+        expect(other.control).toEqual(first!.control);
+        expect(other.rootData).toEqual(first!.rootData);
+      }
+      // The Root's data attributes are the core state ones plus the placement, no more.
+      expect(first!.rootData).toContain('data-label-placement');
+      expect(first!.rootData.filter((name) => name !== 'data-label-placement')).toEqual(
+        dataNames(
+          render(<FieldRoot {...flags} data-testid="plain" />).getByTestId('plain'),
+        ),
+      );
     });
   });
 });

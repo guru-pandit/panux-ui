@@ -1,0 +1,230 @@
+---
+title: Fieldset
+description: Groups related fields under a named legend; disabled passes to every Field inside, invalid marks the group and shows its error.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Fieldset/Fieldset.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Fieldset/Fieldset.css.ts
+---
+
+```tsx
+import { Fieldset } from '@panux-ui/react';
+// or, from its own entry point:
+import { Fieldset } from '@panux-ui/react/fieldset';
+```
+
+```tsx
+<Fieldset.Root>
+  <Fieldset.Legend>Profile</Fieldset.Legend>
+  <Fieldset.Description>Shown on your public page.</Fieldset.Description>
+  <Field.Root>
+    <Field.Label>Name</Field.Label>
+    <Input />
+  </Field.Root>
+  <Fieldset.Error>Fill in at least one field.</Fieldset.Error>
+</Fieldset.Root>
+```
+
+## Usage
+
+`Fieldset` is a compound component: `Fieldset.Root` renders a native `<fieldset>`, and `Fieldset.Legend`, `Fieldset.Description`, `Fieldset.Error` and the [`Field`](/docs/components/field)s sit inside it. The legend names the group the way HTML does: a `<fieldset>` with a `<legend>` is a `group` named by it, with no ARIA added. The Root keeps two states, `disabled` and `invalid`. `disabled` reaches every [`Input`](/docs/components/input), [`Textarea`](/docs/components/textarea) and `Field` inside: a disabled Fieldset disables them all. `invalid` stays on the group (its parts mirror it) and shows `Fieldset.Error`; it does not mark the controls inside as invalid. It can be rendered by a Server Component.
+
+A group is not an input, so the Fieldset has exactly two states, not the five of a control: no `required`, no read-only and no validating state, and it runs no validation of its own. It sets `data-invalid` on the group and never `aria-invalid`, because that attribute is not valid on a `group` role; the linked error is what tells a screen-reader user. It has no variant, size, `colorScheme` or radius: it is a layout and meaning container (see [Customization](#customization)).
+
+`Fieldset.Legend`, `Fieldset.Description` and `Fieldset.Error` throw when rendered outside `Fieldset.Root`.
+
+<FieldsetUsageExample />
+
+## Examples
+
+### Legend
+
+Use `Fieldset.Legend` to name the group. It renders a native `<legend>`, which the browser places at the inline-start edge of the group and which shrinks to the width of its text. It wraps onto as many lines as it needs and never overflows the group. Render one legend per group. The legend's id is the group's: an `id` you pass is not used, and the Fieldset owns the id that its description and error references need.
+
+<FieldsetLegendExample />
+
+### Disabled
+
+Use the `disabled` prop of `Fieldset.Root` to disable the whole group. The browser disables every native control inside a disabled `<fieldset>`, and the Fields read the state from context too, so their labels and cursors follow: the label of a disabled Field takes the not-allowed cursor, and under forced colors it is `GrayText`. A disabled control is not in the tab order and is not submitted with its form. A Fieldset inside a disabled Fieldset is disabled as well (see [Nested](#nested)). Set it on the Fieldset, not on every Field: the state also reaches the legend, which takes the muted color. The readouts below ask the browser which controls are disabled.
+
+<FieldsetDisabledExample />
+
+### Invalid
+
+Use the `invalid` prop of `Fieldset.Root` to mark the group invalid. The group gets `data-invalid` and `Fieldset.Error` renders its message (it renders nothing while the group is valid). `invalid` is a plain flag: the Fieldset runs no validation and sets no `aria-invalid`. The error is linked to the group through `aria-describedby`, which is how assistive technology reaches it, and it carries a triangle drawn by CSS so it does not rest on color alone. The third group is a real rule: it is invalid after you press Check with both inputs empty, and clears as soon as one has text. The Fields inside keep their own validation; an invalid group does not mark them invalid.
+
+<FieldsetInvalidExample />
+
+### Description
+
+Use `Fieldset.Description` for help text that applies to the whole group. The group's `aria-describedby` lists the description, then the error while it shows. The reference appears on the group only after the Fieldset has hydrated (see [Accessibility](#accessibility)), and the readouts read it from the live element: the second group shows both ids once it is invalid, and the first only the description.
+
+<FieldsetDescriptionExample />
+
+### With Fields
+
+Fields keep their own label placement inside a Fieldset: `stacked`, `floating`, `inline` and `inside` sit side by side in the group, and the group gaps are the same between all of them. `inline` is a container query that stacks below 28rem of Field width, so the group needs room for it. To align the labels of several inline Fields, set `--panux-field-label-inline-size` once on the Fieldset (a wrapper), as the [Field page](/docs/components/field#inline-alignment) shows: the Fieldset does not set that variable for you.
+
+<FieldsetWithFieldsExample />
+
+### Control in the Legend
+
+HTML exempts the first `<legend>` of a disabled `<fieldset>` from the disabled state, so a control inside the legend (a toggle that turns the group on, a group name you can still edit) stays usable while everything else is disabled. `Fieldset.Legend` keeps that rule for the Fields and controls the library renders: an `Input` inside a real legend is enabled, and the `Field` below the legend is disabled. The exemption belongs to a real `<legend>` only (see [As Child](#as-child)). The readouts count the disabled controls in the whole group and in the legend.
+
+<FieldsetControlInLegendExample />
+
+### Nested
+
+A Fieldset inside a disabled Fieldset is disabled as well, whatever its own `disabled` prop says, because it inherits the state from context and the browser disables the inner `<fieldset>` natively. The reverse does not hold: a disabled Fieldset inside an enabled one disables only its own Fields, and the outer Fields stay enabled. The group of the left pane is disabled from the outside, the one on the right from the inside.
+
+<FieldsetNestedExample />
+
+### As Child
+
+Use `asChild` on `Fieldset.Root` to render its single child in place of the `<fieldset>`, with the Fieldset class, state attributes and ref merged onto it. A `<div>` has no implicit group role: give it `role="group"`. A `Fieldset.Legend` then names the group through an `aria-labelledby` that appears after hydration, the readout below shows it. A `<div>` cannot be natively disabled, so the host carries `data-disabled` and no `disabled` attribute, and the controls are disabled through context. `Fieldset.Legend asChild` renders its child in place of the `<legend>` (an `<h4>` here); the exemption of a control inside the legend applies only when that child is itself a `<legend>`, because HTML exempts only a real first legend.
+
+<FieldsetAsChildExample />
+
+### Server Rendering
+
+`Fieldset` has no `'use client'` directive of its own: the parts render the headless fieldset of `@panux-ui/core`, a client component that carries the state and the context, and add a class. A Server Component can render the whole tree. This page's `FormsServerDemos.tsx` has no directive, imports `Fieldset`, `Field`, `Input` and `Textarea` from their subpaths and renders them, and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it. **Server gap:** the legend names the group in the server HTML, but the group's `aria-describedby` appears only after hydration (see [Accessibility](#accessibility)).
+
+<FieldsetServerRenderedExample />
+
+### Ref
+
+Each part forwards its ref to the element it renders: `Fieldset.Root` to an `HTMLFieldSetElement` (the child with `asChild`), `Fieldset.Legend` to an `HTMLLegendElement`, and `Fieldset.Description` and `Fieldset.Error` to an `HTMLDivElement`. `Fieldset.Error` renders nothing while the group is valid, so its ref is `null` then.
+
+```tsx
+const rootRef = useRef<HTMLFieldSetElement>(null);
+const legendRef = useRef<HTMLLegendElement>(null);
+<Fieldset.Root ref={rootRef}>
+  <Fieldset.Legend ref={legendRef}>Profile</Fieldset.Legend>
+</Fieldset.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add fieldset` command today.
+
+```bash
+npx panux add fieldset
+```
+
+`Fieldset.css.ts` holds the recipe: the root class (a reset of the browser's `<fieldset>` and a column the parts stack in), one class each for the legend, the description and the error, and five `--panux-fieldset-*` variables seeded on the root. **There are no variant axes**: a group of fields has no variant, size, color scheme or radius of its own, so `fieldsetRecipe` is a base class with no `variants` and no `defaultVariants`. The four sub-sections below are therefore not applicable, and each says what to do instead. Every variable the recipe emits starts with `--panux-fieldset-`: the Fieldset never declares a `--panux-field-*` name, which belongs to `Field`.
+
+### Adding a new variant
+
+Not applicable: `Fieldset` has no `variant` axis, so there is no variant to add. To restyle a group, set the five variables (see [CSS Variables](#css-variables)) on one instance or through a `className`, as [Styling](#styling) shows. To add a card look to every group, add a class in your own stylesheet; there is nothing in the recipe to extend.
+
+### Adding a new size
+
+Not applicable: `Fieldset` has no `size` axis. The size of the controls inside comes from their own recipes (see [Adding a new size](/docs/components/input#adding-a-new-size) on the Input page), and the legend's type size is the `--panux-fieldset-legend-font-size` variable:
+
+```tsx
+<Fieldset.Root style={{ '--panux-fieldset-legend-font-size': 'var(--panux-font-size-xl)' }}>
+  <Fieldset.Legend>Profile</Fieldset.Legend>
+</Fieldset.Root>
+```
+
+### Changing the default size
+
+Not applicable: `Fieldset` has no size and so no size default. Change the default size of the controls inside it in their own recipes (for `Input`, see [Changing the default size](/docs/components/input#changing-the-default-size)). The defaults of the five variables are the values the root class seeds; change them in `Fieldset.css.ts` once recipe ejection ships, or per instance today.
+
+### Changing the default variant
+
+Not applicable: `Fieldset` has no variant and so no variant default, and `fieldsetRecipe` has no `defaultVariants`. The only defaults it has are the five variable values.
+
+## Props
+
+Each part has its own table, generated from its named export. `Fieldset.Root` also accepts every `<fieldset>` prop (`name`, `form`, and the rest); `Fieldset.Legend` every `<legend>` prop; `Fieldset.Description` and `Fieldset.Error` every `<div>` prop.
+
+### Fieldset.Root
+
+<PropsTable component="FieldsetRoot" />
+
+### Fieldset.Legend
+
+<PropsTable component="FieldsetLegend" />
+
+### Fieldset.Description
+
+<PropsTable component="FieldsetDescription" />
+
+### Fieldset.Error
+
+<PropsTable component="FieldsetError" />
+
+`Fieldset` has no `variant`, `size`, `colorScheme` or `radius` prop, on purpose, and no `required`, `readOnly` or `validate` prop either: a group is not an input. `invalid` is a flag you set; the Fieldset never computes it. The `Fieldset` object (`Fieldset.Root` and the other parts) is a plain namespace, not a component, so it has no table of its own.
+
+## Data Attributes
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-disabled` | `""` | The group is disabled, its own `disabled` prop or the surrounding Fieldset's. |
+| `data-invalid` | `""` | The group is invalid. |
+
+Exactly these two: a group is not an input, so it has no `data-required`, `data-readonly` or `data-validating`, and no `data-state`. They are the state attributes of the headless fieldset of `@panux-ui/core`: set on `Fieldset.Root`, and mirrored on the legend, the description and the error, never by you (an attribute you pass by hand is not applied). There is no `aria-invalid` on the group. Style a state with `[data-disabled]` or `[data-invalid]`.
+
+## CSS Variables
+
+`Fieldset` ships five component-tier tokens, seeded by the root class and overridable per instance or on a wrapper (see [Styling](#styling)). Every default reads a semantic token, never a primitive.
+
+The **Default** column shows the custom property each token resolves to, read from the real built `packages/react/dist/fieldset.css`.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-fieldset-gap` | `var(--panux-space-3)` | The space between the parts, and between the legend and the first part. |
+| `--panux-fieldset-padding` | `0` | The padding of the group, which sits below the legend as in a native fieldset. |
+| `--panux-fieldset-legend-color` | `var(--panux-fg-default)` | The legend color. A disabled legend takes `var(--panux-fg-muted)`, and `GrayText` under forced colors. |
+| `--panux-fieldset-legend-font-size` | `var(--panux-font-size-md)` | The legend type size. |
+| `--panux-fieldset-error-color` | `var(--panux-danger-text)` | The error text and its triangle marker. Under forced colors it is `CanvasText`. |
+
+The description color is not a variable: it is `var(--panux-fg-muted)` (`GrayText` when disabled under forced colors). To change it use a `className`.
+
+## Keyboard Interactions
+
+`Fieldset` adds no keys of its own: it renders no focusable element, and the keyboard behavior is that of the controls inside (see [Input](/docs/components/input#keyboard-interactions) and [Textarea](/docs/components/textarea#keyboard-interactions)). A disabled Fieldset removes its controls from the tab order, and a control in the legend stays in it (see [Control in the Legend](#control-in-the-legend)).
+
+## Accessibility
+
+- **A group named by its legend.** A native `<fieldset>` with a `<legend>` is a `group` named by the legend, with no ARIA added, and the name is in the server HTML. The native case adds no `aria-labelledby` (`Fieldset.ssr.test.tsx`: 'has no aria-labelledby on a native fieldset with a native legend on the server or after hydration').
+- **An `asChild` root or a legend that is not a `<legend>`.** The group gets an `aria-labelledby` pointing at the legend, but only after hydration, because the reference is set from an effect. Give an `asChild` root `role="group"`: a `<div>` has no implicit role.
+- **Description and error wiring.** The group's `aria-describedby` lists the description, then the error, each only while it is rendered. In server-rendered output it is absent: it is added after hydration ('has no aria-describedby on the group on the server (a documented gap: the description and error register after hydration)'). That is the same gap `Field` has: until then a screen reader reads the group without the description and the error.
+- **Invalid is a flag with a linked error.** The group carries `data-invalid` and no `aria-invalid`, which is not a valid attribute for a group. The error is a `div`, not a live region, and the triangle in front of it is drawn by CSS (with an empty `content`, so it is not text), so the error does not rest on color alone. The message must say what is wrong in words. If the error appears after an action, announce it yourself (for example with [`Announce`](/docs/components/announce)); the Fieldset does not.
+- **Disabled.** A disabled `<fieldset>` is disabled natively: every native control inside is disabled, not focusable and not submitted. The legend takes the muted color, and under forced colors a disabled legend and description are `GrayText`. The muted legend is not the only cue, since the controls themselves are disabled natively and carry their own disabled styling.
+- **The legend exemption.** A control inside the first `<legend>` of a disabled group stays enabled, as in HTML. For an `asChild` legend whose child is not a `<legend>` there is no exemption ('does not exempt the subtree of a legend rendered as another element (asChild, not a legend)').
+- **Legend rendering.** The legend shrinks to the width of its text and sits at the inline-start edge, with no browser padding. The browser draws a legend specially, and WebKit would stretch it to the group's full width inside a column layout, so the recipe sets `inline-size: fit-content`: the live check showed the same geometry in Chromium, Firefox and the Playwright WebKit port. A consumer border on the group is interrupted behind the legend text in all three.
+- **Forced colors.** The legend is `CanvasText`, a disabled legend and description are `GrayText`, and the error text and its triangle are `CanvasText`, so the marker survives forced colors.
+- **Verified.** The Fieldset behavior was checked in Chromium, Firefox and the Playwright WebKit port in light, dark and contrast, and axe-core reports zero violations in the documented states. Real Safari, NVDA and VoiceOver have not been tested yet, so this page does not claim that a group name is read in any particular screen reader.
+- **Client-side state is not a security boundary.** A disabled control is not submitted by the browser, but anyone can send a request with any value. Validate and authorize every value again on the server.
+
+## Composition
+
+A profile form: a `Fieldset` with a legend and a description, a [`Field`](/docs/components/field) with an [`Input`](/docs/components/input) (required, with its own error) and a [`Field`](/docs/components/field) with a [`Textarea`](/docs/components/textarea), a submit [`Button`](/docs/components/button), and a second button that locks the group by switching `disabled` on the Fieldset. Lock it and the browser disables the controls and the Fields dim, while the buttons outside the group stay usable. The submit handler is the native one and reads the values with `FormData`; the `Form` component, which would own the submit lifecycle, is not shipped yet.
+
+<FieldsetCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Here a consumer class adds a padded dashed card to the root. A native fieldset has no border or padding of its own here (the recipe resets them), so the class adds what the recipe never sets:
+
+<FieldsetClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`FieldsetDemos.module.css`) via `className={styles.card}`, shown here as a static code block since the live Code tab only extracts the demo's JSX:
+
+```css
+.card {
+  padding: var(--panux-space-3);
+  border: 1px dashed var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+}
+```
+
+- **Extending the recipe**: for a change you want on every group, you'll eject the recipe with `npx panux add fieldset` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the five tokens (see [CSS Variables](#css-variables)) with an inline `style` on one Fieldset, or on a wrapper for many. The first group below changes the gap, the second the legend color and size and the error color:
+
+<FieldsetStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Fieldset)

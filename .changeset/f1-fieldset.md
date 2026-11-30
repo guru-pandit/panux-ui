@@ -1,0 +1,5 @@
+---
+'@panux-ui/react': minor
+---
+
+Add `Fieldset` (`@panux-ui/react/fieldset`): `Fieldset.Root`, `Fieldset.Legend`, `Fieldset.Description` and `Fieldset.Error`, server-safe wrappers over the headless fieldset parts of `@panux-ui/core/field`. The Root renders a native `<fieldset>` (or its single child with `asChild`), so the legend names the group natively, and carries exactly `data-disabled` and `data-invalid` (a group is not an input: no `aria-invalid`, no required or read-only state). A disabled Fieldset disables every Field and control inside it, natively and through context, a nested Fieldset inherits it, and a control inside a real legend is exempt, as in HTML. `Fieldset.Error` renders only while the group is `invalid` and draws a CSS triangle, never a character or a child; the group's `aria-describedby` (description, then error) appears after hydration, a documented gap shared with `Field`. A Fieldset has no variant, size, colorScheme or radius axes: a `--panux-fieldset-*` variable set (`gap`, `padding`, `legend-color`, `legend-font-size`, `error-color`) and `className` style it.

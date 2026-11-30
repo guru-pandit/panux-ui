@@ -30,6 +30,11 @@
     "button",
     "close-button",
     "icon-button",
+    "---Forms---",
+    "input",
+    "field",
+    "textarea",
+    "fieldset",
     "---Utilities---",
     "announce"
   ]

@@ -13,18 +13,22 @@ import {
   Container,
   Em,
   Flex,
+  Field,
+  Fieldset,
   Float,
   Grid,
   Group,
   Heading,
   Highlight,
   IconButton,
+  Input,
   Link,
   Mark,
   Prose,
   SimpleGrid,
   Stack,
   Text,
+  Textarea,
   Wrap,
 } from '@panux-ui/react';
 import { colorVars } from '@panux-ui/tokens';
@@ -380,6 +384,113 @@ function ButtonThumbnail() {
   );
 }
 
+function InputThumbnail() {
+  // The card is one anchor, so a real <input> here would nest interactive
+  // content. `asChild` onto a <span> keeps the real Input recipe (edge, fill,
+  // radius, height and padding tokens) without a second interactive element;
+  // the text is the muted placeholder colour, drawn as plain content. The whole
+  // preview is aria-hidden: the card's one anchor names it.
+  const field = { display: 'flex', alignItems: 'center' } as const;
+  const muted = { color: 'var(--panux-fg-muted)' } as const;
+  return (
+    <div
+      aria-hidden="true"
+      style={{ ...wrapperStyle, flexDirection: 'column', gap: 10, padding: 16 }}
+    >
+      <Input asChild aria-label="Email">
+        <span style={{ ...field, ...muted }}>you@example.com</span>
+      </Input>
+      <Input asChild aria-label="Name" variant="subtle">
+        <span style={field}>Ada Lovelace</span>
+      </Input>
+    </div>
+  );
+}
+
+function FieldThumbnail() {
+  // A floating-label Field with a filled value, so the label is in its floated
+  // position. The card is one anchor, so the label and the control are spans
+  // (`asChild`) with the real recipes: no <label> or <input> nests inside the
+  // link. The whole preview is aria-hidden: the card's one anchor names it.
+  const text = { display: 'flex', alignItems: 'center' } as const;
+  return (
+    <div aria-hidden="true" style={{ ...wrapperStyle, flexDirection: 'column', padding: 16 }}>
+      <Field.Root labelPlacement="floating" style={{ inlineSize: '100%', maxInlineSize: 190 }}>
+        <Field.Label asChild>
+          <span>Email</span>
+        </Field.Label>
+        <Input asChild aria-label="Email">
+          <span style={text}>ada@example.com</span>
+        </Input>
+      </Field.Root>
+    </div>
+  );
+}
+
+function TextareaThumbnail() {
+  // The card is one anchor, so a real <textarea> here would nest interactive content.
+  // `asChild` onto a <div> keeps the real Textarea recipe (edge, radius, padding, snug
+  // line height) with three lines of plain, muted text, which is what a three-row
+  // textarea looks like. The whole preview is aria-hidden: the card's one anchor names it.
+  const line = { display: 'block', color: 'var(--panux-fg-muted)' } as const;
+  return (
+    <div aria-hidden="true" style={{ ...wrapperStyle, flexDirection: 'column', padding: 16 }}>
+      <Textarea asChild aria-label="Message" resize="none" style={{ inlineSize: '100%', maxInlineSize: 190 }}>
+        <div>
+          <span style={line}>Dear Ada,</span>
+          <span style={line}>the engine is ready</span>
+          <span style={line}>for its first run.</span>
+        </div>
+      </Textarea>
+    </div>
+  );
+}
+
+function FieldsetThumbnail() {
+  // A legend over two Fields, the second one disabled. The card is one anchor, so the
+  // labels and the controls are spans (`asChild`) with the real recipes: no <label> or
+  // <input> nests inside the link. The whole preview is aria-hidden: the card's one
+  // anchor names it.
+  const text = { display: 'flex', alignItems: 'center' } as const;
+  return (
+    <div aria-hidden="true" style={{ ...wrapperStyle, flexDirection: 'column', padding: 12 }}>
+      {/* The gap is the component's own variable, so the legend's margin (it reads the same variable)
+          follows it; an inline `gap` would move the parts but leave the legend margin at 12px. */}
+      <Fieldset.Root
+        style={
+          {
+            inlineSize: '100%',
+            maxInlineSize: 216,
+            '--panux-fieldset-gap': '6px',
+          } as CSSProperties
+        }
+      >
+        <Fieldset.Legend>Profile</Fieldset.Legend>
+        {/* The two Fields sit side by side: stacked they are taller than the 147px tile at
+            the widest grid, and the tile ratio is fixed. */}
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Field.Root style={{ flex: 1, minInlineSize: 0 }}>
+            <Field.Label asChild>
+              <span>Name</span>
+            </Field.Label>
+            <Input asChild size="sm" aria-label="Name">
+              <span style={text}>Ada</span>
+            </Input>
+          </Field.Root>
+          <Field.Root disabled style={{ flex: 1, minInlineSize: 0 }}>
+            <Field.Label asChild>
+              <span>Plan</span>
+            </Field.Label>
+            <Input asChild size="sm" aria-label="Plan">
+              <span style={text}>Team</span>
+            </Input>
+          </Field.Root>
+        </div>
+      </Fieldset.Root>
+    </div>
+  );
+}
+
 function IconButtonThumbnail() {
   // Same reason as ButtonThumbnail: the card is one anchor, so `asChild` onto a
   // <span> keeps the real IconButton recipe (square box, fill, radius) with no
@@ -500,6 +611,10 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   button: ButtonThumbnail,
   'close-button': CloseButtonThumbnail,
   'icon-button': IconButtonThumbnail,
+  input: InputThumbnail,
+  field: FieldThumbnail,
+  textarea: TextareaThumbnail,
+  fieldset: FieldsetThumbnail,
   announce: AnnounceThumbnail,
 };
 

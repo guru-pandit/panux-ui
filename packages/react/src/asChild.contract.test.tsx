@@ -24,12 +24,21 @@ import { CloseButton } from './CloseButton/CloseButton';
 import { Code } from './Code/Code';
 import { Container } from './Container/Container';
 import { Em } from './Em/Em';
+import { FieldDescription, FieldError, FieldLabel, FieldRoot } from './Field/Field';
+import {
+  FieldsetDescription,
+  FieldsetError,
+  FieldsetLegend,
+  FieldsetRoot,
+} from './Fieldset/Fieldset';
 import { Flex } from './Flex/Flex';
 import { Float } from './Float/Float';
 import { Grid } from './Grid/Grid';
 import { Group } from './Group/Group';
 import { Heading } from './Heading/Heading';
 import { IconButton } from './IconButton/IconButton';
+import { Input } from './Input/Input';
+import { Textarea } from './Textarea/Textarea';
 import { Link } from './Link/Link';
 import { Mark } from './Mark/Mark';
 import { Prose } from './Prose/Prose';
@@ -66,6 +75,11 @@ interface Row {
    * wrapper is applied to every render the row makes.
    */
   wrap?: (node: ReactElement) => ReactElement;
+  /**
+   * A void element (Input renders an input) cannot take children, so the plain
+   * render of the matrix passes none. The asChild renders still pass the child element.
+   */
+  childless?: boolean;
 }
 
 const place = (wrap: Row['wrap'], node: ReactElement): ReactElement => (wrap ? wrap(node) : node);
@@ -145,6 +159,49 @@ const table: Record<string, Row> = {
   },
   'Blockquote (Caption)': { C: BlockquoteCaption as unknown as AnyComponent, props: {} },
   Prose: { C: Prose as unknown as AnyComponent, props: { size: 'lg', measure: 'narrow' } },
+  // Field is a compound over the core field parts, each with its own asChild delegation, so one
+  // row per part. A part only works inside its Root (Label, Description) or while the Field is
+  // invalid (Error), so `wrap` supplies the Root and, for the Error, the invalid state.
+  'Field (Root)': { C: FieldRoot as unknown as AnyComponent, props: {} },
+  'Field (Label)': {
+    C: FieldLabel as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <FieldRoot>{node}</FieldRoot>,
+  },
+  'Field (Description)': {
+    C: FieldDescription as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <FieldRoot>{node}</FieldRoot>,
+  },
+  'Field (Error)': {
+    C: FieldError as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <FieldRoot invalid>{node}</FieldRoot>,
+  },
+  // Fieldset is a compound over the core fieldset parts, one row per part. The Legend, Description and
+  // Error only work inside the Root, and the Error only renders while the group is invalid, so `wrap`
+  // supplies the Root (invalid for the Error).
+  'Fieldset (Root)': { C: FieldsetRoot as unknown as AnyComponent, props: {} },
+  'Fieldset (Legend)': {
+    C: FieldsetLegend as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <FieldsetRoot>{node}</FieldsetRoot>,
+  },
+  'Fieldset (Description)': {
+    C: FieldsetDescription as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <FieldsetRoot>{node}</FieldsetRoot>,
+  },
+  'Fieldset (Error)': {
+    C: FieldsetError as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <FieldsetRoot invalid>{node}</FieldsetRoot>,
+  },
+  // Input renders the core FieldControl (an input, so a void element): its plain render has no children.
+  Input: { C: Input as unknown as AnyComponent, props: {}, childless: true },
+  // Textarea renders the core FieldControl as a textarea: the plain render has no children (a controlled
+  // textarea cannot take them), and the asChild renders still pass the child element.
+  Textarea: { C: Textarea as unknown as AnyComponent, props: {}, childless: true },
 };
 
 const probeStyle = { '--probe': '1' } as CSSProperties;
@@ -163,7 +220,7 @@ describe.each([
 ])('asChild contract matrix: child props set to %s', (_label, unset) => {
   describe.each(Object.entries({ ...table, ...fixtureTable }))(
     '%s',
-    (_name, { C, props, ariaLabel = 'probe', wrap }) => {
+    (_name, { C, props, ariaLabel = 'probe', wrap, childless }) => {
       const childUnset = {
         className: unset,
         style: unset,
@@ -185,7 +242,7 @@ describe.each([
               onClick={() => {}}
               data-testid="host"
             >
-              x
+              {childless ? undefined : 'x'}
             </C>,
           ),
         );

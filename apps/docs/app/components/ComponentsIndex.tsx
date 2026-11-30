@@ -121,7 +121,7 @@ export function ComponentsIndex() {
               <h2 id={`${searchId}-${slugify(cat)}`} className={styles.sectionTitle}>
                 {cat}
               </h2>
-              <div className={styles.grid}>
+              <div className={cat === 'Forms' ? `${styles.grid} ${styles.gridEqual}` : styles.grid}>
                 {entries.map((entry) => (
                   <Link
                     key={entry.slug}

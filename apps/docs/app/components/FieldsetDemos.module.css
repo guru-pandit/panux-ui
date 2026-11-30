@@ -1,0 +1,58 @@
+/*
+ * Layout for the Fieldset demos (FieldsetDemos.tsx). Docs scaffolding only: the grid, the
+ * readouts and the backing class of the className styling example. Nothing here styles
+ * the Fieldset recipe except `.card`.
+ */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--panux-space-6);
+  inline-size: 100%;
+  align-items: start;
+}
+
+.stack {
+  display: grid;
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+  max-inline-size: 28rem;
+}
+
+.wide {
+  inline-size: 100%;
+  max-inline-size: 36rem;
+}
+
+.cell {
+  display: grid;
+  gap: var(--panux-space-2);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.readout {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-muted);
+}
+
+.readout code {
+  font-family: var(--panux-font-family-mono);
+  color: var(--panux-fg-default);
+}
+
+/* The heading a Fieldset.Legend asChild renders: the browser's own h4 margins are removed. */
+.heading {
+  margin: 0;
+}
+
+/*
+ * Backing stylesheet for `FieldsetClassNameStylingExample` and the first demo of
+ * `FieldsetStylingExample`: a real consumer class passed through `className`. A dashed card
+ * border is a property the Fieldset recipe never sets (it resets the native border).
+ */
+.card {
+  padding: var(--panux-space-3);
+  border: 1px dashed var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+}

@@ -137,6 +137,15 @@
  * table-of-contents rail: 34rem (544px) and 44rem (704px) of column are where
  * two and three tiles of about 16rem fit, which happens at a wider viewport.
  */
+/*
+ * Forms holds four cards, so the fourth wraps to a second row where its shorter
+ * description would make the card shorter than the others. Equal rows keep the
+ * Forms cards one height; the other categories keep their own row heights.
+ */
+.gridEqual {
+  grid-auto-rows: 1fr;
+}
+
 @container (min-width: 34rem) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

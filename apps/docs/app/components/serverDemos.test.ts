@@ -84,3 +84,81 @@ describe('ButtonServerDemos.tsx stays a server module (the G5 proof for Button)'
     expect(buttonSource).not.toMatch(/\b(onAction|state)=/);
   });
 });
+
+/**
+ * G5 pin for Input: `FormsServerDemos.tsx` is the end-to-end proof that an
+ * `Input` (a server-safe wrapper over the client field control of
+ * `@panux-ui/core/field`, reached as a client reference) renders in a Server
+ * Component with native constraints only, including `asChild`. Same reasoning as above.
+ */
+const formsSource = readFileSync(join(__dirname, 'FormsServerDemos.tsx'), 'utf8');
+
+describe('FormsServerDemos.tsx stays a server module (the G5 proof for Input)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(formsSource).not.toMatch(directive);
+  });
+
+  it('imports the input subpath and renders it with asChild', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/input'/);
+    expect(formsSource).toMatch(/<Input asChild/);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(formsSource).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(formsSource).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(formsSource).not.toMatch(/\sref=\{/);
+  });
+
+  it('uses native constraints only: no onValueChange and no core import, which need a client', () => {
+    expect(formsSource).not.toMatch(/\bonValueChange\b/);
+    expect(formsSource).not.toMatch(/@panux-ui\/core/);
+    expect(formsSource).toMatch(/\brequired\b/);
+  });
+});
+
+/**
+ * G5 pin for Field: `FieldServerRenderedExample` in `FormsServerDemos.tsx` is the
+ * end-to-end proof that `Field.Root`, `Field.Label`, `Field.Description` and an
+ * `Input` render in a Server Component with native constraints only. Same file and
+ * same reasoning as above: this test fails if the demo is dropped or turned into
+ * client code.
+ */
+describe('FormsServerDemos.tsx also keeps the Field proof (G5 for Field)', () => {
+  it('imports the field subpath and renders the Field parts', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/field'/);
+    expect(formsSource).toMatch(/export function FieldServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<Field\.Root\b/);
+    expect(formsSource).toMatch(/<Field\.Label>/);
+    expect(formsSource).toMatch(/<Field\.Description>/);
+  });
+
+  it('passes no function prop to Field.Root (no validate, no onInvalidChange): those need a client', () => {
+    expect(formsSource).not.toMatch(/\bvalidate=/);
+    expect(formsSource).not.toMatch(/\bonInvalidChange\b/);
+  });
+});
+
+/**
+ * G5 pin for Textarea and Fieldset: `TextareaServerRenderedExample` and
+ * `FieldsetServerRenderedExample` in `FormsServerDemos.tsx` are the end-to-end proof that
+ * `Textarea` (with `asChild` too) and the `Fieldset` parts render in a Server Component
+ * with native constraints only. Same file and same reasoning as above: this test fails if
+ * a demo is dropped or turned into client code (the no-directive, no-hook and no-handler
+ * checks above run over the whole file).
+ */
+describe('FormsServerDemos.tsx also keeps the Textarea and Fieldset proofs (G5)', () => {
+  it('imports the textarea subpath and renders it, with asChild and inside a Field', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/textarea'/);
+    expect(formsSource).toMatch(/export function TextareaServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<Textarea asChild/);
+    expect(formsSource).toMatch(/<Textarea[^>]*\brows=\{3\}/s);
+  });
+
+  it('imports the fieldset subpath and renders the four-part tree', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/fieldset'/);
+    expect(formsSource).toMatch(/export function FieldsetServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<Fieldset\.Root>/);
+    expect(formsSource).toMatch(/<Fieldset\.Legend>/);
+    expect(formsSource).toMatch(/<Fieldset\.Description>/);
+  });
+});

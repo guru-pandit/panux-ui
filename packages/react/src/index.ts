@@ -37,15 +37,39 @@ export { Em, type EmProps } from './Em/Em';
 export { Flex, type FlexProps } from './Flex/Flex';
 export { Float, type FloatProps } from './Float/Float';
 export { Grid, type GridProps } from './Grid/Grid';
+export {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldRoot,
+  type FieldDescriptionProps,
+  type FieldErrorProps,
+  type FieldLabelProps,
+  type FieldRootProps,
+} from './Field/Field';
+export {
+  Fieldset,
+  FieldsetDescription,
+  FieldsetError,
+  FieldsetLegend,
+  FieldsetRoot,
+  type FieldsetDescriptionProps,
+  type FieldsetErrorProps,
+  type FieldsetLegendProps,
+  type FieldsetRootProps,
+} from './Fieldset/Fieldset';
 export { Group, type GroupProps } from './Group/Group';
 export { Highlight, type HighlightProps } from './Highlight/Highlight';
 export { IconButton, type IconButtonProps } from './IconButton/IconButton';
+export { Input, type InputProps } from './Input/Input';
 export { Link, type LinkProps } from './Link/Link';
 export { Mark, type MarkProps } from './Mark/Mark';
 export { Prose, type ProseProps } from './Prose/Prose';
 export { SimpleGrid, type SimpleGridProps } from './SimpleGrid/SimpleGrid';
 export { Wrap, type WrapProps } from './Wrap/Wrap';
 export { Text, type TextProps } from './Text/Text';
+export { Textarea, type TextareaProps } from './Textarea/Textarea';
 export { Heading, type HeadingProps } from './Heading/Heading';
 
 // Re-exported from @panux-ui/core so consumers of the styled package don't

@@ -70,6 +70,16 @@
       "import": "./dist/em.js",
       "require": "./dist/em.cjs"
     },
+    "./field": {
+      "types": "./dist/field.d.ts",
+      "import": "./dist/field.js",
+      "require": "./dist/field.cjs"
+    },
+    "./fieldset": {
+      "types": "./dist/fieldset.d.ts",
+      "import": "./dist/fieldset.js",
+      "require": "./dist/fieldset.cjs"
+    },
     "./flex": {
       "types": "./dist/flex.d.ts",
       "import": "./dist/flex.js",
@@ -105,6 +115,11 @@
       "import": "./dist/icon-button.js",
       "require": "./dist/icon-button.cjs"
     },
+    "./input": {
+      "types": "./dist/input.d.ts",
+      "import": "./dist/input.js",
+      "require": "./dist/input.cjs"
+    },
     "./link": {
       "types": "./dist/link.d.ts",
       "import": "./dist/link.js",
@@ -134,6 +149,11 @@
       "types": "./dist/text.d.ts",
       "import": "./dist/text.js",
       "require": "./dist/text.cjs"
+    },
+    "./textarea": {
+      "types": "./dist/textarea.d.ts",
+      "import": "./dist/textarea.js",
+      "require": "./dist/textarea.cjs"
     },
     "./wrap": {
       "types": "./dist/wrap.d.ts",

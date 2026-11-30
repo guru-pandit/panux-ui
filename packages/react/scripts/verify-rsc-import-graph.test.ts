@@ -298,6 +298,100 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
     }
   });
 
+  // Input is a server entry over the headless field control: it imports exactly
+  // `@panux-ui/core/field` (a "use client" module in another package, reached as
+  // a client reference) and nothing else from core, has no directive of its own,
+  // and is not a client entry (the client list above stays exactly
+  // ['announce', 'theme-provider']).
+  it('input is server-importable: no "use client", and its only core import is @panux-ui/core/field (a client reference), not the barrel', () => {
+    expect(entries).toContain('input');
+    for (const format of ['esm', 'cjs'] as const) {
+      const code = readFileSync(join(outDir, `input.${EXT[format]}`), 'utf8');
+      expect(hasDirective(code), `input.${EXT[format]} has a directive`).toBe(false);
+      expect(
+        specifiers(code, format).filter((specifier) => specifier.startsWith('.')),
+        `${format} own-output imports`,
+      ).toEqual([]);
+      expect(
+        specifiers(code, format).filter((specifier) => specifier.startsWith('@panux-ui/core')),
+        `${format} core imports`,
+      ).toEqual(['@panux-ui/core/field']);
+      // The primitive really is a client module: the walk stops there as a reference.
+      expect(
+        hasDirective(readFileSync(resolveCoreSpecifier('@panux-ui/core/field', format), 'utf8')),
+      ).toBe(true);
+    }
+  });
+
+  // Field is a server entry over the headless field parts: it imports exactly
+  // `@panux-ui/core/field` (a "use client" module in another package, reached as a client
+  // reference) and nothing else from core, has no directive of its own (the required marker is
+  // drawn by CSS, so no hook is needed in this file), and is not a client entry.
+  it('field is server-importable: no "use client", and its only core import is @panux-ui/core/field (a client reference), not the barrel', () => {
+    expect(entries).toContain('field');
+    for (const format of ['esm', 'cjs'] as const) {
+      const code = readFileSync(join(outDir, `field.${EXT[format]}`), 'utf8');
+      expect(hasDirective(code), `field.${EXT[format]} has a directive`).toBe(false);
+      expect(
+        specifiers(code, format).filter((specifier) => specifier.startsWith('.')),
+        `${format} own-output imports`,
+      ).toEqual([]);
+      expect(
+        specifiers(code, format).filter((specifier) => specifier.startsWith('@panux-ui/core')),
+        `${format} core imports`,
+      ).toEqual(['@panux-ui/core/field']);
+      expect(
+        hasDirective(readFileSync(resolveCoreSpecifier('@panux-ui/core/field', format), 'utf8')),
+      ).toBe(true);
+    }
+  });
+
+  // Fieldset is a server entry over the headless fieldset parts, which core exports from the same
+  // `@panux-ui/core/field` client entry: it imports exactly that and nothing else from core, has no
+  // directive of its own (no hook in this file; the group state reaches the parts by context in
+  // core), and is not a client entry.
+  it('fieldset is server-importable: no "use client", and its only core import is @panux-ui/core/field (a client reference), not the barrel', () => {
+    expect(entries).toContain('fieldset');
+    for (const format of ['esm', 'cjs'] as const) {
+      const code = readFileSync(join(outDir, `fieldset.${EXT[format]}`), 'utf8');
+      expect(hasDirective(code), `fieldset.${EXT[format]} has a directive`).toBe(false);
+      expect(
+        specifiers(code, format).filter((specifier) => specifier.startsWith('.')),
+        `${format} own-output imports`,
+      ).toEqual([]);
+      expect(
+        specifiers(code, format).filter((specifier) => specifier.startsWith('@panux-ui/core')),
+        `${format} core imports`,
+      ).toEqual(['@panux-ui/core/field']);
+      expect(
+        hasDirective(readFileSync(resolveCoreSpecifier('@panux-ui/core/field', format), 'utf8')),
+      ).toBe(true);
+    }
+  });
+
+  // Textarea is a server entry over the same headless field control as Input (rendered
+  // `as="textarea"`): it imports exactly `@panux-ui/core/field` (a "use client" module in another
+  // package, reached as a client reference) and nothing else from core, has no directive of its
+  // own (autoGrow is pure CSS: no measuring hook), and is not a client entry.
+  it('textarea is server-importable: no "use client", and its only core import is @panux-ui/core/field (a client reference), not the barrel', () => {
+    expect(entries).toContain('textarea');
+    for (const format of ['esm', 'cjs'] as const) {
+      const code = readFileSync(join(outDir, `textarea.${EXT[format]}`), 'utf8');
+      expect(hasDirective(code), `textarea.${EXT[format]} has a directive`).toBe(false);
+      expect(
+        specifiers(code, format).filter((specifier) => specifier.startsWith('.')),
+        `${format} own-output imports`,
+      ).toEqual([]);
+      expect(
+        specifiers(code, format).filter((specifier) => specifier.startsWith('@panux-ui/core')),
+        `${format} core imports`,
+      ).toEqual(['@panux-ui/core/field']);
+      expect(
+        hasDirective(readFileSync(resolveCoreSpecifier('@panux-ui/core/field', format), 'utf8')),
+      ).toBe(true);
+    }
+  });
+
   // IconButton composes Button through a direct sibling-module import (not the
   // barrel), so Button is inlined into icon-button.* like Mark into highlight.*:
   // no own-output import, no directive, and the same core subpaths as Button

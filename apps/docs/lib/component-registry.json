@@ -144,6 +144,30 @@
     "description": "A square icon-only button with a required accessible label, Button's four style axes and Button's async action lifecycle."
   },
   {
+    "slug": "input",
+    "name": "Input",
+    "category": "Forms",
+    "description": "A single-line text input with outline and subtle variants, size, radius and colorScheme axes, twelve text-entry types, Field wiring and native form behavior."
+  },
+  {
+    "slug": "field",
+    "name": "Field",
+    "category": "Forms",
+    "description": "Wires a label, description and error to a control, with four label placements, validation timing and async validators."
+  },
+  {
+    "slug": "textarea",
+    "name": "Textarea",
+    "category": "Forms",
+    "description": "A multi-line text input with outline and subtle variants, resize and content-driven autoGrow, Field wiring and native form behavior."
+  },
+  {
+    "slug": "fieldset",
+    "name": "Fieldset",
+    "category": "Forms",
+    "description": "Groups related fields under a named legend; disabled passes to every Field inside, invalid marks the group and shows its error."
+  },
+  {
     "slug": "announce",
     "name": "Announce",
     "category": "Utilities",

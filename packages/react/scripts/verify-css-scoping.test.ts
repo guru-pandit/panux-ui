@@ -1988,7 +1988,16 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     );
   });
 
+  // The controls besides Button that draw their own dashed disabled edge in the contrast theme. A
+  // new text control with one is added here; the barrel count in B-G15 follows the list, and each
+  // entry's own stylesheet must carry exactly one.
+  const DASHED_TEXT_CONTROLS = ['input', 'textarea'] as const;
+
   it("Button's built CSS gives a disabled button a dashed visible edge in fg.default in the contrast theme only, present in button.css, icon-button.css, close-button.css and index.css (B-G15)", () => {
+    for (const control of DASHED_TEXT_CONTROLS) {
+      const own = readFileSync(join(outDir, `${control}.css`), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+      expect(own.match(/border-style:\s*dashed/g) ?? [], `${control}.css`).toHaveLength(1);
+    }
     for (const name of ['button', 'icon-button', 'close-button', 'index']) {
       const css = readFileSync(join(outDir, `${name}.css`), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
       const root = buttonRootClass(css);
@@ -2005,7 +2014,16 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       // data-theme selector, and no unscoped dashed border, anywhere in the sheet.
       const themed = css.match(/\[data-theme[^\]]*\]/g) ?? [];
       expect(new Set(themed), `${name}.css`).toEqual(new Set(['[data-theme=contrast]']));
-      expect(css.match(/border-style:\s*dashed/g) ?? [], `${name}.css`).toHaveLength(1);
+      // The barrel also carries every other text control's own contrast-scoped dashed disabled
+      // edge (Input I-G7, Textarea T-G7), so the stylesheet that bundles every component has
+      // Button's plus one per control in DASHED_TEXT_CONTROLS, each inside a contrast-scoped rule.
+      const dashed = css.match(/border-style:\s*dashed/g) ?? [];
+      expect(dashed, `${name}.css`).toHaveLength(name === 'index' ? 1 + DASHED_TEXT_CONTROLS.length : 1);
+      const scopedDashed =
+        css.match(/^:where\(\[data-theme=contrast\]\)[^{]*\{[^}]*border-style:\s*dashed/gm) ?? [];
+      expect(scopedDashed, `${name}.css dashed rules are all contrast-scoped`).toHaveLength(
+        dashed.length,
+      );
     }
   });
 
@@ -2026,6 +2044,1178 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     expect(js).toMatch(/from "@panux-ui\/core\/action-button"/);
     expect(js).not.toContain('useAction');
     expect(js).not.toContain('useControllableState');
+  });
+
+  // =========================================================================
+  // Input (Forms, F1) — real-build guards against the compiled `input.css` /
+  // `input.js` / `index.css`. Input is the shared text-control fragment
+  // (src/styles/control.ts) driven by its own --panux-input-* contract. Each
+  // was mutation-tested when written (see PROGRESS, "F1 Step 6 evidence").
+  // =========================================================================
+
+  const INPUT_VARS = [
+    '--panux-input-accent',
+    '--panux-input-bg',
+    '--panux-input-border-color',
+    '--panux-input-fg',
+    '--panux-input-font-size',
+    '--panux-input-height',
+    '--panux-input-padding-inline',
+    '--panux-input-placeholder',
+    '--panux-input-radius',
+  ];
+
+  /** Every declared property that is a physical edge, size or margin/padding side (never a custom property). */
+  function physicalProperties(css: string): string[] {
+    const properties = Array.from(css.matchAll(/(?:^|[\s{;])([a-z-]+)\s*:/gm)).map((m) => m[1] ?? '');
+    return properties.filter(
+      (name) =>
+        !name.startsWith('--') &&
+        (/(?:^|-)(?:left|right|top|bottom)(?:-|$)/.test(name) ||
+          /^(?:min-|max-)?(?:width|height)$/.test(name) ||
+          /^(?:margin|padding)-(?:left|right|top|bottom)$/.test(name)),
+    );
+  }
+
+  // One table for the text controls that share the control fragment: each row is a stylesheet
+  // and the function that finds its root rule. The same title the two per-control tests had
+  // (I-G2, T-G2), now one test body, so the two cannot drift.
+  const TEXT_CONTROL_STATE_ROWS = [
+    ['Input', 'input.css', 'I-G2'],
+    ['Textarea', 'textarea.css', 'T-G2'],
+  ] as const;
+
+  it.each(TEXT_CONTROL_STATE_ROWS)(
+    "%s's built CSS never styles the browser's own validity (:invalid, :user-invalid, :-moz-ui-invalid) and expresses every state through a data attribute, in %s and index.css (%s)",
+    (name, file) => {
+      const read = (f: string): string => readFileSync(join(outDir, f), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const f of [file, 'index.css']) {
+        expect(read(f), f).not.toMatch(/:(user-invalid|-moz-ui-invalid|invalid)\b/);
+      }
+      const css = read(file);
+      for (const state of ['invalid', 'disabled', 'readonly', 'validating']) {
+        expect(css, `${name} [data-${state}]`).toMatch(new RegExp(String.raw`\.[\w-]+\[data-${state}\]\s*\{`));
+      }
+      // box-shadow: none neutralises Firefox's native invalid glow without a pseudo-class.
+      const root = name === 'Input' ? inputRoot(css) : textareaRoot(css);
+      expect(root.body).toMatch(/(?<![-a-z])box-shadow:\s*none\s*;/);
+    },
+  );
+
+  /** The compiled stylesheet with comments (the inlined source-map data URL) removed. */
+  function inputCss(file = 'input.css'): string {
+    return readFileSync(join(outDir, file), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+  }
+
+  /** The root rule: the only one that sizes the box with `block-size: max(var(--panux-input-height), ...)`. */
+  function inputRoot(css: string): { className: string; body: string } {
+    const match =
+      /\.([\w-]+)\s*\{([^}]*(?<![-a-z])block-size:\s*max\(var\(--panux-input-height\)[^}]*)\}/.exec(css);
+    if (!match?.[1] || match[2] === undefined) throw new Error('no root rule in input.css');
+    return { className: match[1], body: match[2] };
+  }
+
+  it("Input's built CSS declares exactly the nine --panux-input-* custom properties, hash-free, and reads each in a real declaration (I-G1)", () => {
+    const css = inputCss();
+    const declared = new Set(
+      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-input-[a-zA-Z0-9-]+)\s*:/gm)).map((m) => m[1]),
+    );
+    expect(Array.from(declared).sort()).toEqual([...INPUT_VARS].sort());
+    for (const name of INPUT_VARS) {
+      const reads = css
+        .split('\n')
+        .filter((line) => line.includes(`var(${name})`) && !line.trim().startsWith('--'));
+      expect(reads.length, name).toBeGreaterThan(0);
+    }
+    const { body } = inputRoot(css);
+    // The edge defaults to the control border token, never the decorative border.default.
+    expect(body).toContain('--panux-input-border-color: var(--panux-border-control);');
+    expect(body).not.toContain('--panux-input-border-color: var(--panux-border-default)');
+    expect(body).toMatch(/(?<![-a-z])border-color:\s*var\(--panux-input-border-color\)/);
+    expect(body).toMatch(/(?<![-a-z])min-block-size:\s*var\(--panux-target-min\)\s*;/);
+  });
+
+  it("Input's built CSS uses logical properties only: no physical edge, size or alignment property or value (I-G3)", () => {
+    const css = inputCss();
+    expect(physicalProperties(css)).toEqual([]);
+    expect(css).not.toMatch(/:\s*(left|right)\s*;/);
+  });
+
+  it("Input's built CSS emits the base rule before the variant, size and radius steps, in that axis order, so each step's variable assignment wins at equal specificity (I-G4)", () => {
+    const css = inputCss();
+    const { className } = inputRoot(css);
+    const at = (needle: RegExp): number => {
+      const index = css.search(needle);
+      if (index < 0) throw new Error(`no rule matching ${needle} in input.css`);
+      return index;
+    };
+    const order = [
+      at(new RegExp(String.raw`\.${className}\s*\{`)),
+      at(/\.panux-input-variant-outline-[\w-]+\s*\{/),
+      at(/\.panux-input-variant-subtle-[\w-]+\s*\{/),
+      at(/\.panux-input-size-sm-[\w-]+\s*\{/),
+      at(/\.panux-input-size-md-[\w-]+\s*\{/),
+      at(/\.panux-input-size-lg-[\w-]+\s*\{/),
+      at(/\.panux-input-radius-none-[\w-]+\s*\{/),
+      at(/\.panux-input-radius-full-[\w-]+\s*\{/),
+    ];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // The steps are single-class rules (the same 0,1,0 as the base): only the order decides.
+    expect(css).toMatch(/\.panux-input-size-lg-[\w-]+\s*\{[^}]*--panux-input-height:/);
+    expect(css).toMatch(
+      /\.panux-input-variant-subtle-[\w-]+\s*\{[^}]*--panux-input-bg:\s*var\(--panux-bg-subtle\)/,
+    );
+    expect(css).toMatch(
+      /\.panux-input-radius-full-[\w-]+\s*\{[^}]*--panux-input-radius:\s*var\(--panux-radius-full\)/,
+    );
+  });
+
+  it("Input's built CSS carries the shared focus ring, never removes an outline, and maps the edge, hover, invalid and disabled to system colors under forced colors (I-G5)", () => {
+    const css = inputCss();
+    expect(css).toMatch(
+      /:focus-visible\s*\{[^}]*outline:\s*var\(--panux-focusring-width\) solid var\(--panux-focusring\)/,
+    );
+    expect(css).not.toMatch(/outline:\s*(none|0)\b/);
+    const forced = css.slice(css.indexOf('@media (forced-colors: active)'));
+    expect(forced).toMatch(/border-color:\s*FieldText/);
+    expect(forced).toMatch(/:focus-visible\s*\{[^}]*Highlight/);
+    expect(forced).toMatch(/\[data-invalid\]\s*\{[^}]*border-color:\s*FieldText[^}]*border-width:/);
+    expect(forced).toMatch(
+      /\[data-disabled\]\s*\{[^}]*color:\s*GrayText[^}]*border-color:\s*GrayText/,
+    );
+    expect(forced).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
+  });
+
+  it("Input's built CSS gives an invalid input a thicker border with the inline padding reduced by the difference, and keeps hover off a disabled, read-only or invalid input (I-G6)", () => {
+    const css = inputCss();
+    const invalid = /\.[\w-]+\[data-invalid\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(invalid).toContain('border-color: var(--panux-danger-solid)');
+    expect(invalid).toContain('border-width: var(--panux-borderwidth-thin)');
+    expect(invalid).toMatch(
+      /padding-inline:\s*calc\(var\(--panux-input-padding-inline\) - \(var\(--panux-borderwidth-thin\) - var\(--panux-borderwidth-hairline\)\)\)/,
+    );
+    const hovers = Array.from(css.matchAll(/([^{}]*:hover[^{}]*)\{/g)).map((m) => m[1] ?? '');
+    expect(hovers.length).toBeGreaterThanOrEqual(2);
+    for (const selector of hovers) {
+      expect(selector).toContain(':not([data-disabled]):not([data-readonly]):not([data-invalid])');
+    }
+  });
+
+  it("Input's built CSS keeps the text at 16px or more on a coarse pointer without touching the height, and gives a disabled input in the contrast theme only a dashed fg.default edge, present in input.css and index.css (I-G7)", () => {
+    const css = inputCss();
+    const coarse = /@media \(pointer: coarse\)\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    expect(coarse).toContain('font-size: max(1rem, var(--panux-input-font-size))');
+    expect(coarse).not.toContain('block-size');
+    for (const file of ['input.css', 'index.css']) {
+      const text = inputCss(file);
+      const rule = /:where\(\[data-theme=contrast\]\) \.[\w-]+\[data-disabled\]\s*\{([^}]*)\}/.exec(
+        text,
+      )?.[1];
+      expect(rule, file).toBeDefined();
+      expect(rule, file).toContain('border-style: dashed');
+      expect(rule, file).toContain('border-color: var(--panux-fg-default)');
+    }
+    const themed = css.match(/\[data-theme[^\]]*\]/g) ?? [];
+    expect(new Set(themed)).toEqual(new Set(['[data-theme=contrast]']));
+  });
+
+  it("Input's built CSS emits the five colorScheme steps after the radius steps, each assigning only --panux-input-accent, and the subtle tint compounds last, each assigning only --panux-input-bg (I-G9)", () => {
+    const css = inputCss();
+    const at = (needle: RegExp): number => {
+      const index = css.search(needle);
+      if (index < 0) throw new Error(`no rule matching ${needle} in input.css`);
+      return index;
+    };
+    const order = [
+      at(/\.panux-input-radius-full-[\w-]+\s*\{/),
+      at(/\.panux-input-colorscheme-accent-[\w-]+\s*\{/),
+      at(/\.panux-input-colorscheme-warning-[\w-]+\s*\{/),
+      at(/\.panux-input-compound-0-[\w-]+\s*\{/),
+      at(/\.panux-input-compound-4-[\w-]+\s*\{/),
+    ];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    const accent = {
+      accent: 'var(--panux-focusring)',
+      neutral: 'var(--panux-fg-muted)',
+      danger: 'var(--panux-danger-solid)',
+      success: 'var(--panux-success-solid)',
+      // The darker step: warning.solid is 2.97:1 on bg.subtle in light and contrast.
+      warning: 'var(--panux-warning-text)',
+    };
+    for (const [scheme, token] of Object.entries(accent)) {
+      const rule = new RegExp(
+        String.raw`\.panux-input-colorscheme-${scheme}-[\w-]+\s*\{([^}]*)\}`,
+      ).exec(css)?.[1];
+      expect(rule?.trim(), scheme).toBe(`--panux-input-accent: ${token};`);
+    }
+    const tints = [
+      'var(--panux-accent-bg)',
+      'var(--panux-bg-subtle)',
+      'var(--panux-danger-bg)',
+      'var(--panux-success-bg)',
+      'var(--panux-warning-bg)',
+    ];
+    tints.forEach((tint, index) => {
+      const rule = new RegExp(
+        String.raw`\.panux-input-compound-${index}-[\w-]+\s*\{([^}]*)\}`,
+      ).exec(css)?.[1];
+      expect(rule?.trim(), `compound ${index}`).toBe(`--panux-input-bg: ${tint};`);
+    });
+    // The default scheme ring is the shared focus ring colour, and the root seeds it.
+    expect(inputRoot(css).body).toContain('--panux-input-accent: var(--panux-focusring);');
+  });
+
+  it("Input's built CSS reads the accent variable for the ring colour and the hover edge, with the scheme ring after the shared ring at equal specificity, the invalid ring more specific, and the forced-colors Highlight ring after both (I-G10)", () => {
+    const css = inputCss();
+    const { className } = inputRoot(css);
+    const forcedStart = css.indexOf('@media (forced-colors: active)');
+    const plain = css.slice(0, forcedStart);
+    const ringRules = Array.from(
+      plain.matchAll(new RegExp(String.raw`\.${className}:focus-visible\s*\{([^}]*)\}`, 'g')),
+    ).map((m) => m[1]?.trim());
+    // Shared ring first, scheme ring second: same (0,2,0), so the later one recolours it.
+    expect(ringRules).toHaveLength(2);
+    expect(ringRules[0]).toMatch(/^outline:/);
+    expect(ringRules[1]).toBe('outline-color: var(--panux-input-accent);');
+    // The invalid ring is a longer selector (class, attribute, pseudo-class: 0,3,0).
+    expect(plain).toMatch(
+      new RegExp(
+        String.raw`\.${className}\[data-invalid\]:focus-visible\s*\{\s*outline-color:\s*var\(--panux-danger-solid\)`,
+      ),
+    );
+    expect(plain.indexOf(`${className}[data-invalid]:focus-visible`)).toBeGreaterThan(
+      plain.indexOf('outline-color: var(--panux-input-accent)'),
+    );
+    // Forced colors: Highlight beats the scheme ring (same specificity, emitted later).
+    const forced = css.slice(forcedStart);
+    expect(forced).toMatch(
+      new RegExp(String.raw`\.${className}:focus-visible\s*\{[^}]*outline-color:\s*Highlight`),
+    );
+    expect(forced).not.toMatch(/--panux-input-accent/);
+    // Hover: the accent variable, only while enabled, editable and valid, for every scheme.
+    expect(plain).toMatch(
+      /:hover:not\(\[data-disabled\]\):not\(\[data-readonly\]\):not\(\[data-invalid\]\)\s*\{\s*border-color:\s*var\(--panux-input-accent\)/,
+    );
+    // No scheme rule carries a selector of its own (they only assign the variable).
+    for (const match of css.matchAll(/\.panux-input-(?:colorscheme|compound)-[\w-]+([^{]*)\{/g)) {
+      expect(match[1]?.trim(), match[0]).toBe('');
+    }
+  });
+
+  it("Input's built CSS reads the Field slot through var() fallbacks only: block padding on both sides, the block size floor, and the placeholder opacity, never a bare slot variable and never a declaration of one (I-G11)", () => {
+    for (const file of ['input.css', 'index.css']) {
+      const css = inputCss(file);
+      // The slot names only: the barrel also carries Field's own variables (--panux-field-gap and
+      // the rest), which are read bare and are not part of the slot. (F1 Step 7 narrowed this from
+      // every --panux-field-* name now that index.css includes the Field recipe.)
+      const reads = Array.from(
+        css.matchAll(/var\(--panux-field-(?:control-padding-block-(?:start|end)|placeholder-opacity)(.)/g),
+      );
+      expect(reads.length, file).toBeGreaterThanOrEqual(1);
+      for (const read of reads) expect(read[1], `${file}: ${read[0]}`).toBe(',');
+      // A control never declares the slot: only a Field Root may set it. input.css has no Field
+      // rule at all, so there the check is on every --panux-field-* name; index.css holds the Field
+      // Root's writes too, which Field's own guards (F-G4) pin.
+      if (file === 'input.css') {
+        expect(css, file).not.toMatch(/(?:^|[\s{;])--panux-field-[a-z-]+\s*:/m);
+      }
+    }
+    const css = inputCss();
+    const { body } = inputRoot(css);
+    expect(body).toContain(
+      'padding-block-start: var(--panux-field-control-padding-block-start, 0rem);',
+    );
+    expect(body).toContain('padding-block-end: var(--panux-field-control-padding-block-end, 0rem);');
+    expect(body).toMatch(
+      /block-size:\s*max\(var\(--panux-input-height\), calc\(var\(--panux-field-control-padding-block-start, 0rem\) \+ var\(--panux-field-control-padding-block-end, 0rem\) \+ var\(--panux-input-font-size\) \* var\(--panux-font-lineheight-tight\) \+ 2 \* var\(--panux-borderwidth-hairline\)\)\)/,
+    );
+    expect(css).toMatch(
+      /::placeholder\s*\{[^}]*opacity:\s*var\(--panux-field-placeholder-opacity, 1\)/,
+    );
+  });
+
+  it('input.js carries no "use client" directive and imports only @panux-ui/core/field from core, never inlining it (I-G8)', () => {
+    const js = readFileSync(join(outDir, 'input.js'), 'utf-8');
+    expect(js).not.toMatch(/^["']use client["']/);
+    expect(Array.from(js.matchAll(/from "(@panux-ui\/core[^"]*)"/g)).map((m) => m[1])).toEqual([
+      '@panux-ui/core/field',
+    ]);
+    expect(js).not.toContain('useFieldValidation');
+    expect(js).not.toContain('useMergedRefs');
+    expect(js).not.toContain('createContext');
+  });
+
+  // =========================================================================
+  // Textarea (Forms, F1 Step 8) — real-build guards against the compiled `textarea.css` /
+  // `textarea.js` / `index.css`. Textarea is the shared text-control fragment
+  // (src/styles/control.ts) driven by its own --panux-textarea-* contract, plus the resize
+  // and autoGrow axes. Each was mutation-tested when written (see PROGRESS,
+  // "F1 Step 8 evidence"). T-G1 to T-G12 are the stylesheet, T-G13 the entry.
+  // =========================================================================
+
+  const TEXTAREA_VARS = [
+    '--panux-textarea-accent',
+    '--panux-textarea-bg',
+    '--panux-textarea-border-color',
+    '--panux-textarea-fg',
+    '--panux-textarea-font-size',
+    '--panux-textarea-max-block-size',
+    '--panux-textarea-min-block-size',
+    '--panux-textarea-padding-block',
+    '--panux-textarea-padding-inline',
+    '--panux-textarea-placeholder',
+    '--panux-textarea-radius',
+  ];
+
+  /** The compiled stylesheet with comments (the inlined source-map data URL) removed. */
+  function textareaCss(file = 'textarea.css'): string {
+    return readFileSync(join(outDir, file), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+  }
+
+  /** The root rule: the only one that floors the box with `min-block-size: max(var(--panux-textarea-min-block-size), ...)`. */
+  function textareaRoot(css: string): { className: string; body: string } {
+    const match =
+      /\.([\w-]+)\s*\{([^}]*(?<![-a-z])min-block-size:\s*max\(var\(--panux-textarea-min-block-size\)[^}]*)\}/.exec(
+        css,
+      );
+    if (!match?.[1] || match[2] === undefined) throw new Error('no root rule in textarea.css');
+    return { className: match[1], body: match[2] };
+  }
+
+  it("Textarea's built CSS declares exactly the eleven --panux-textarea-* custom properties, hash-free, reads each in a real declaration, and has no fixed height (T-G1)", () => {
+    const css = textareaCss();
+    const declared = new Set(
+      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-textarea-[a-zA-Z0-9-]+)\s*:/gm)).map((m) => m[1]),
+    );
+    expect(Array.from(declared).sort()).toEqual([...TEXTAREA_VARS].sort());
+    for (const name of TEXTAREA_VARS) {
+      const reads = css
+        .split('\n')
+        .filter((line) => line.includes(`var(${name})`) && !line.trim().startsWith('--'));
+      expect(reads.length, name).toBeGreaterThan(0);
+    }
+    const { body } = textareaRoot(css);
+    expect(body).toContain('--panux-textarea-border-color: var(--panux-border-control);');
+    expect(body).not.toContain('--panux-textarea-border-color: var(--panux-border-default)');
+    expect(body).toMatch(/(?<![-a-z])border-color:\s*var\(--panux-textarea-border-color\)/);
+    // The floor follows the target minimum; the ceiling is the variable (none by default).
+    expect(body).toContain('--panux-textarea-min-block-size: var(--panux-target-min);');
+    expect(body).toContain('--panux-textarea-max-block-size: none;');
+    expect(body).toMatch(/(?<![-a-z])max-block-size:\s*var\(--panux-textarea-max-block-size\)\s*;/);
+    // A textarea is as tall as its rows: no block-size or height declaration anywhere.
+    expect(css).not.toMatch(/(?<![-a-z])block-size\s*:/);
+    expect(css).not.toMatch(/(?<![-a-z])height\s*:/);
+    expect(body).toMatch(/(?<![-a-z])display:\s*block\s*;/);
+  });
+
+  it("Textarea's built CSS uses logical properties only: no physical edge, size or alignment property or value (T-G3)", () => {
+    const css = textareaCss();
+    expect(physicalProperties(css)).toEqual([]);
+    expect(css).not.toMatch(/:\s*(left|right)\s*;/);
+    // The drag handle needs no direction rule: the browser mirrors it, and `horizontal` is the inline axis.
+    expect(css).not.toMatch(/:dir\(|\[dir=/);
+  });
+
+  it("Textarea's built CSS emits the base rule before the variant, size, radius, scheme and resize steps, in that axis order, then the subtle tints, so each step wins at equal specificity (T-G4)", () => {
+    const css = textareaCss();
+    const { className } = textareaRoot(css);
+    const at = (needle: RegExp): number => {
+      const index = css.search(needle);
+      if (index < 0) throw new Error(`no rule matching ${needle} in textarea.css`);
+      return index;
+    };
+    const order = [
+      at(new RegExp(String.raw`\.${className}\s*\{`)),
+      at(/\.panux-textarea-variant-outline-[\w-]+\s*\{/),
+      at(/\.panux-textarea-variant-subtle-[\w-]+\s*\{/),
+      at(/\.panux-textarea-size-sm-[\w-]+\s*\{/),
+      at(/\.panux-textarea-size-lg-[\w-]+\s*\{/),
+      at(/\.panux-textarea-radius-none-[\w-]+\s*\{/),
+      at(/\.panux-textarea-radius-full-[\w-]+\s*\{/),
+      at(/\.panux-textarea-colorscheme-accent-[\w-]+\s*\{/),
+      at(/\.panux-textarea-colorscheme-warning-[\w-]+\s*\{/),
+      at(/\.panux-textarea-resize-none-[\w-]+\s*\{/),
+      at(/\.panux-textarea-resize-both-[\w-]+\s*\{/),
+      at(/\.panux-textarea-compound-0-[\w-]+\s*\{/),
+      at(/\.panux-textarea-compound-4-[\w-]+\s*\{/),
+    ];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // Sizes assign padding and type, never a height.
+    for (const size of ['sm', 'md', 'lg']) {
+      const rule = new RegExp(String.raw`\.panux-textarea-size-${size}-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1] ?? '';
+      expect(rule, size).toContain('--panux-textarea-padding-inline:');
+      expect(rule, size).toContain('--panux-textarea-padding-block:');
+      expect(rule, size).toContain('--panux-textarea-font-size:');
+      expect(rule, size).not.toMatch(/height|block-size/);
+    }
+  });
+
+  it("Textarea's built CSS carries the shared focus ring, never removes an outline, and maps the edge, hover, invalid and disabled to system colors under forced colors (T-G5)", () => {
+    const css = textareaCss();
+    expect(css).toMatch(
+      /:focus-visible\s*\{[^}]*outline:\s*var\(--panux-focusring-width\) solid var\(--panux-focusring\)/,
+    );
+    expect(css).not.toMatch(/outline:\s*(none|0)\b/);
+    const forced = css.slice(css.indexOf('@media (forced-colors: active)'));
+    expect(forced).toMatch(/border-color:\s*FieldText/);
+    expect(forced).toMatch(/:focus-visible\s*\{[^}]*Highlight/);
+    expect(forced).toMatch(/\[data-invalid\]\s*\{[^}]*border-color:\s*FieldText[^}]*border-width:/);
+    expect(forced).toMatch(/\[data-disabled\]\s*\{[^}]*color:\s*GrayText[^}]*border-color:\s*GrayText/);
+    expect(forced).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
+  });
+
+  it("Textarea's built CSS gives an invalid textarea a thicker border with the inline and both block paddings reduced by the difference, and keeps hover off a disabled, read-only or invalid textarea (T-G6)", () => {
+    const css = textareaCss();
+    const invalid = /\.[\w-]+\[data-invalid\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(invalid).toContain('border-color: var(--panux-danger-solid)');
+    expect(invalid).toContain('border-width: var(--panux-borderwidth-thin)');
+    expect(invalid).toMatch(
+      /padding-inline:\s*calc\(var\(--panux-textarea-padding-inline\) - \(var\(--panux-borderwidth-thin\) - var\(--panux-borderwidth-hairline\)\)\)/,
+    );
+    for (const side of ['start', 'end']) {
+      expect(invalid).toMatch(
+        new RegExp(
+          String.raw`padding-block-${side}:\s*calc\(var\(--panux-field-control-padding-block-${side}, var\(--panux-textarea-padding-block\)\) - \(var\(--panux-borderwidth-thin\) - var\(--panux-borderwidth-hairline\)\)\)`,
+        ),
+      );
+    }
+    const hovers = Array.from(css.matchAll(/([^{}]*:hover[^{}]*)\{/g)).map((m) => m[1] ?? '');
+    expect(hovers.length).toBeGreaterThanOrEqual(2);
+    for (const selector of hovers) {
+      expect(selector).toContain(':not([data-disabled]):not([data-readonly]):not([data-invalid])');
+    }
+  });
+
+  it("Textarea's built CSS keeps the text at 16px or more on a coarse pointer without touching the block size, and gives a disabled textarea in the contrast theme only a dashed fg.default edge, present in textarea.css and index.css (T-G7)", () => {
+    const css = textareaCss();
+    const coarse = /@media \(pointer: coarse\)\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+    expect(coarse).toContain('font-size: max(1rem, var(--panux-textarea-font-size))');
+    expect(coarse).not.toContain('block-size');
+    for (const file of ['textarea.css', 'index.css']) {
+      const text = textareaCss(file);
+      const rule = /:where\(\[data-theme=contrast\]\) \.[\w-]+\[data-disabled\]\s*\{([^}]*)\}/.exec(text)?.[1];
+      expect(rule, file).toBeDefined();
+      expect(rule, file).toContain('border-style: dashed');
+      expect(rule, file).toContain('border-color: var(--panux-fg-default)');
+    }
+    const themed = css.match(/\[data-theme[^\]]*\]/g) ?? [];
+    expect(new Set(themed)).toEqual(new Set(['[data-theme=contrast]']));
+  });
+
+  it("Textarea's built CSS emits the five colorScheme steps each assigning only --panux-textarea-accent, and the subtle tint compounds each assigning only --panux-textarea-bg, with the scheme ring after the shared ring and the invalid ring more specific (T-G8)", () => {
+    const css = textareaCss();
+    const accent = {
+      accent: 'var(--panux-focusring)',
+      neutral: 'var(--panux-fg-muted)',
+      danger: 'var(--panux-danger-solid)',
+      success: 'var(--panux-success-solid)',
+      // The darker step: warning.solid is 2.97:1 on bg.subtle in light and contrast.
+      warning: 'var(--panux-warning-text)',
+    };
+    for (const [scheme, token] of Object.entries(accent)) {
+      const rule = new RegExp(String.raw`\.panux-textarea-colorscheme-${scheme}-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1];
+      expect(rule?.trim(), scheme).toBe(`--panux-textarea-accent: ${token};`);
+    }
+    const tints = [
+      'var(--panux-accent-bg)',
+      'var(--panux-bg-subtle)',
+      'var(--panux-danger-bg)',
+      'var(--panux-success-bg)',
+      'var(--panux-warning-bg)',
+    ];
+    tints.forEach((tint, index) => {
+      const rule = new RegExp(String.raw`\.panux-textarea-compound-${index}-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1];
+      expect(rule?.trim(), `compound ${index}`).toBe(`--panux-textarea-bg: ${tint};`);
+    });
+    const { className, body } = textareaRoot(css);
+    expect(body).toContain('--panux-textarea-accent: var(--panux-focusring);');
+    const forcedStart = css.indexOf('@media (forced-colors: active)');
+    const plain = css.slice(0, forcedStart);
+    const ringRules = Array.from(
+      plain.matchAll(new RegExp(String.raw`\.${className}:focus-visible\s*\{([^}]*)\}`, 'g')),
+    ).map((m) => m[1]?.trim());
+    expect(ringRules).toHaveLength(2);
+    expect(ringRules[0]).toMatch(/^outline:/);
+    expect(ringRules[1]).toBe('outline-color: var(--panux-textarea-accent);');
+    expect(plain).toMatch(
+      new RegExp(
+        String.raw`\.${className}\[data-invalid\]:focus-visible\s*\{\s*outline-color:\s*var\(--panux-danger-solid\)`,
+      ),
+    );
+    expect(css.slice(forcedStart)).not.toMatch(/--panux-textarea-accent/);
+    expect(plain).toMatch(
+      /:hover:not\(\[data-disabled\]\):not\(\[data-readonly\]\):not\(\[data-invalid\]\)\s*\{\s*border-color:\s*var\(--panux-textarea-accent\)/,
+    );
+    for (const match of css.matchAll(/\.panux-textarea-(?:colorscheme|compound)-[\w-]+([^{]*)\{/g)) {
+      expect(match[1]?.trim(), match[0]).toBe('');
+    }
+  });
+
+  it("Textarea's built CSS reads the Field slot through var() fallbacks only (block padding falls back to the textarea's own padding), and never declares a --panux-field-* name, in textarea.css and index.css (T-G9)", () => {
+    for (const file of ['textarea.css', 'index.css']) {
+      const css = textareaCss(file);
+      const reads = Array.from(
+        css.matchAll(/var\(--panux-field-(?:control-padding-block-(?:start|end)|placeholder-opacity)(.)/g),
+      );
+      expect(reads.length, file).toBeGreaterThanOrEqual(1);
+      for (const read of reads) expect(read[1], `${file}: ${read[0]}`).toBe(',');
+      if (file === 'textarea.css') {
+        expect(css, file).not.toMatch(/(?:^|[\s{;])--panux-field-[a-z-]+\s*:/m);
+      }
+    }
+    const css = textareaCss();
+    const { body } = textareaRoot(css);
+    expect(body).toContain(
+      'padding-block-start: var(--panux-field-control-padding-block-start, var(--panux-textarea-padding-block));',
+    );
+    expect(body).toContain(
+      'padding-block-end: var(--panux-field-control-padding-block-end, var(--panux-textarea-padding-block));',
+    );
+    expect(css).toMatch(/::placeholder\s*\{[^}]*opacity:\s*var\(--panux-field-placeholder-opacity, 1\)/);
+    // No block size floor from the slot: a textarea's height is its rows.
+    expect(body).not.toMatch(/(?<![-a-z])block-size:/);
+  });
+
+  it("Textarea's built CSS emits autoGrow only inside @supports (field-sizing: content), and nowhere else mentions field-sizing, so a browser without it keeps its rows and its resize axis (T-G10)", () => {
+    const css = textareaCss();
+    expect(Array.from(css.matchAll(/field-sizing/g))).toHaveLength(2);
+    const supports = /@supports \(field-sizing: content\)\s*\{\s*\.panux-textarea-autogrow-true-[\w-]+\s*\{([^}]*)\}\s*\}/.exec(
+      css,
+    );
+    expect(supports?.[1]).toBeDefined();
+    expect(supports?.[1]).toContain('field-sizing: content;');
+    // The drag handle goes with the growing, only where it grows.
+    expect(supports?.[1]).toContain('resize: none;');
+    const outside = css.replace(/@supports[\s\S]*$/, '');
+    expect(outside).not.toContain('field-sizing');
+    expect(outside).not.toContain('autogrow');
+    // No script measures anything: the stylesheet is the whole mechanism.
+    expect(textareaCss('textarea.css')).not.toMatch(/scrollHeight|ResizeObserver/);
+  });
+
+  it("Textarea's built CSS emits the four resize steps as the resize property alone, in the none, vertical, horizontal, both order, vertical being the recipe default (T-G11)", () => {
+    const css = textareaCss();
+    const values = ['none', 'vertical', 'horizontal', 'both'];
+    const indices: number[] = [];
+    for (const value of values) {
+      const match = new RegExp(String.raw`\.panux-textarea-resize-${value}-[\w-]+\s*\{([^}]*)\}`).exec(css);
+      expect(match?.[1]?.trim(), value).toBe(`resize: ${value};`);
+      indices.push(match?.index ?? -1);
+    }
+    expect(indices).toEqual([...indices].sort((a, b) => a - b));
+    // The root declares no resize of its own: the default comes from defaultVariants (the class the component adds).
+    expect(textareaRoot(css).body).not.toMatch(/(?<![-a-z])resize:/);
+  });
+
+  it("Textarea's radius full step is the capped multi-line radius (1.5 x the large radius), never the 9999px pill token, so a Field's label band can follow it (T-G12)", () => {
+    const css = textareaCss();
+    const full = new RegExp(String.raw`\.panux-textarea-radius-full-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1]?.trim();
+    expect(full).toBe('--panux-textarea-radius: calc(var(--panux-radius-lg) * 1.5);');
+    expect(css).not.toContain('var(--panux-radius-full)');
+    for (const [step, token] of [['none', 'none'], ['sm', 'sm'], ['md', 'md'], ['lg', 'lg']]) {
+      const rule = new RegExp(String.raw`\.panux-textarea-radius-${step}-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1]?.trim();
+      expect(rule, step).toBe(`--panux-textarea-radius: var(--panux-radius-${token});`);
+    }
+  });
+
+  it('textarea.js carries no "use client" directive and imports only @panux-ui/core/field from core, never inlining it (T-G13)', () => {
+    const js = readFileSync(join(outDir, 'textarea.js'), 'utf-8');
+    expect(js).not.toMatch(/^["']use client["']/);
+    expect(Array.from(js.matchAll(/from "(@panux-ui\/core[^"]*)"/g)).map((m) => m[1])).toEqual([
+      '@panux-ui/core/field',
+    ]);
+    expect(js).not.toContain('useFieldValidation');
+    expect(js).not.toContain('useMergedRefs');
+    expect(js).not.toContain('createContext');
+    expect(js).not.toMatch(/useState|useEffect|useLayoutEffect|useRef|ResizeObserver|scrollHeight/);
+  });
+
+  // =========================================================================
+  // Field (Forms, F1 Step 7) — real-build guards against the compiled `field.css` /
+  // `field.js` / `index.css`. Each was mutation-tested when written (see PROGRESS,
+  // "F1 Step 7 evidence"). F-G1 to F-G10 are the stylesheet, F-G11 the entry.
+  // =========================================================================
+
+  const FIELD_OWN_VARS = [
+    '--panux-field-description-color',
+    '--panux-field-error-color',
+    '--panux-field-gap',
+    '--panux-field-label-bg',
+    '--panux-field-label-color',
+  ];
+  const FIELD_SLOT_VARS = [
+    '--panux-field-control-padding-block-end',
+    '--panux-field-control-padding-block-start',
+    '--panux-field-placeholder-opacity',
+  ];
+  const FIELD_REST = ':placeholder-shown:not(:focus):not(:autofill)';
+  // The controls that never rest the label (native date and time types, an empty placeholder).
+  const FIELD_NOT_RESTING =
+    ':not([type=date], [type=datetime-local], [type=month], [type=time], [type=week], [placeholder=""])';
+
+  /** The compiled stylesheet with comments (the inlined source-map data URL) removed. */
+  function fieldCss(file = 'field.css'): string {
+    return readFileSync(join(outDir, file), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+  }
+
+  /** Every `selector { body }` block (nested at-rule blocks flattened), in source order. */
+  function fieldBlocks(css: string): Array<{ selector: string; body: string; at: number }> {
+    return Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g)).map((m) => ({
+      selector: (m[1] ?? '').trim(),
+      body: m[2] ?? '',
+      at: m.index ?? 0,
+    }));
+  }
+
+  /** The root rule: the one that seeds `--panux-field-gap`. */
+  function fieldRoot(css: string) {
+    const block = fieldBlocks(css).find((b) => /(?:^|[\s;])--panux-field-gap\s*:/.test(b.body));
+    if (!block) throw new Error('no root rule in field.css');
+    return block;
+  }
+
+  it("Field's built CSS declares exactly the five --panux-field-* component variables and the three slot variables, never label-inline-size and never a --panux-fieldset name, and reads each (F-G1)", () => {
+    const css = fieldCss();
+    const declared = new Set(
+      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)).map((m) => m[1]),
+    );
+    expect(Array.from(declared).sort()).toEqual([...FIELD_OWN_VARS, ...FIELD_SLOT_VARS].sort());
+    expect(css).not.toMatch(/--panux-fieldset/);
+    expect(css).not.toMatch(/(?:^|[\s{;])--panux-field-label-inline-size\s*:/m);
+    for (const name of FIELD_OWN_VARS) {
+      const reads = css
+        .split('\n')
+        .filter((line) => line.includes(`var(${name})`) && !line.trim().startsWith('--'));
+      expect(reads.length, name).toBeGreaterThan(0);
+    }
+    // The label inline size is read, with the 30% fallback, and nowhere else.
+    expect(css).toContain('var(--panux-field-label-inline-size, 30%)');
+    expect(css.match(/--panux-field-label-inline-size/g)).toHaveLength(1);
+  });
+
+  it("Field's built CSS never styles the browser's own validity (:invalid, :user-invalid, :-moz-ui-invalid), in field.css and index.css (F-G2)", () => {
+    for (const file of ['field.css', 'index.css']) {
+      expect(fieldCss(file), file).not.toMatch(/:(user-invalid|-moz-ui-invalid|invalid)\b/);
+    }
+  });
+
+  it("Field's built CSS uses logical properties only: no physical edge, size or alignment property or value (F-G3)", () => {
+    const css = fieldCss();
+    const properties = Array.from(css.matchAll(/(?:^|[\s{;])([a-z-]+)\s*:/gm)).map(
+      (m) => m[1] ?? '',
+    );
+    const physical = properties.filter(
+      (name) =>
+        !name.startsWith('--') &&
+        (/(?:^|-)(?:left|right|top|bottom)(?:-|$)/.test(name) ||
+          /^(?:min-|max-)?(?:width|height)$/.test(name) ||
+          /^(?:margin|padding)-(?:left|right|top|bottom)$/.test(name)),
+    );
+    expect(physical).toEqual([]);
+    expect(css).not.toMatch(/:\s*(left|right)\s*;/);
+    expect(css).not.toMatch(/\((?:min-|max-)?(?:width|height)\s*[:<>]/);
+  });
+
+  it("Field's built CSS seeds the three slot variables to initial on the Root, writes them only for floating and inside, and does not seed the label inline size (F-G4)", () => {
+    const css = fieldCss();
+    const { body, selector, at } = fieldRoot(css);
+    for (const name of FIELD_SLOT_VARS) expect(body, name).toContain(`${name}: initial;`);
+    // Every other declaration of the block-padding slot is a calc() on a placement rule that
+    // comes after the Root's seed (equal specificity, so the order is what makes it win).
+    const writes = fieldBlocks(css).filter((b) =>
+      /--panux-field-control-padding-block-start\s*:\s*calc/.test(b.body),
+    );
+    expect(writes).toHaveLength(2);
+    for (const write of writes) {
+      expect(write.at).toBeGreaterThan(at);
+      expect(write.body).toMatch(
+        /--panux-field-control-padding-block-start: calc\(var\(--panux-space-2\) \* var\(--panux-density, 1\) \+ var\(--panux-font-size-xs\) \* var\(--panux-font-lineheight-tight\)\);/,
+      );
+      expect(write.body).toContain(
+        '--panux-field-control-padding-block-end: calc(var(--panux-space-2) * var(--panux-density, 1));',
+      );
+      expect(write.selector).not.toBe(selector);
+    }
+    expect(body).not.toContain('label-inline-size');
+    for (const name of FIELD_OWN_VARS) expect(body, name).toContain(`${name}:`);
+  });
+
+  it("Field's built CSS animates only font-size and inset-block-start on the duration and easing tokens, never a transform, scale or literal time, and drops the transition under reduced motion (F-G5)", () => {
+    const css = fieldCss();
+    const transitions = fieldBlocks(css).filter((b) => /(?:^|[\s;])transition[a-z-]*\s*:/.test(b.body));
+    // One rule animates (the floating label), one removes it (reduced motion).
+    expect(transitions).toHaveLength(2);
+    const animating = transitions.find((b) => b.body.includes('transition-property'));
+    if (!animating) throw new Error('no animating transition rule in field.css');
+    expect(animating.body).toContain('transition-property: font-size, inset-block-start;');
+    expect(animating.body).toContain('transition-duration: var(--panux-duration-fast);');
+    expect(animating.body).toContain('transition-timing-function: var(--panux-easing-standard);');
+    expect(css).not.toMatch(/transform|scale\(|translate/);
+    expect(css).not.toMatch(/(?:^|[\s;])(?:animation|transition)[a-z-]*\s*:[^;{}]*\b\d+(?:\.\d+)?m?s\b/m);
+    const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\n\})/.exec(css);
+    expect(reduced?.[1]).toMatch(/transition:\s*none/);
+  });
+
+  it("Field's built CSS floats the label by default and rests it only under :has(<control>:placeholder-shown:not(:focus):not(:autofill)), per size, after the default rule (F-G6)", () => {
+    const css = fieldCss();
+    const blocks = fieldBlocks(css);
+    // The floated geometry is the default (a rule with no :has at all).
+    const floated = blocks.filter(
+      (b) =>
+        !b.selector.includes(':has(') &&
+        /(?:^|[\s;])inset-block-start: calc\(var\(--panux-space-1\) \* var\(--panux-density, 1\) \+ var\(--panux-borderwidth-hairline\)\);/.test(
+          b.body,
+        ) &&
+        b.body.includes('font-size: var(--panux-font-size-xs);'),
+    );
+    expect(floated).toHaveLength(2);
+    const firstFloated = Math.min(...floated.map((b) => b.at));
+    // Every :placeholder-shown is inside :has( and carries both :not()s.
+    for (const block of blocks.filter((b) => b.selector.includes(':placeholder-shown'))) {
+      expect(block.selector, block.selector).toContain(
+        `:has([data-panux-control`,
+      );
+      expect(block.selector, block.selector).toContain(`${FIELD_NOT_RESTING}${FIELD_REST})`);
+    }
+    // No :placeholder-shown without both :not()s, and none without the native-type exclusion.
+    expect(css).not.toMatch(/:placeholder-shown(?!:not\(:focus\):not\(:autofill\))/);
+    expect(css).not.toMatch(/\]:placeholder-shown/);
+    // The resting rules: the generic one (the md size), then one per OTHER control size, all
+    // after the default. There is no md-specific rule: it would repeat the generic one.
+    const resting = (sel: string) =>
+      blocks.filter(
+        (b) =>
+          b.selector.includes(`:has([data-panux-control${sel}]${FIELD_NOT_RESTING}${FIELD_REST})`) &&
+          b.body.includes('font-size:') &&
+          b.body.includes('inset-block-start:'),
+      );
+    const order: number[] = [];
+    for (const sel of ['', '~=sm', '~=lg']) {
+      const found = resting(sel).filter((b) => !b.selector.includes('textarea'));
+      expect(found.length, `resting ${sel || 'generic'}`).toBeGreaterThanOrEqual(1);
+      order.push(Math.min(...found.map((b) => b.at)));
+      expect(found[0]?.at).toBeGreaterThan(firstFloated);
+    }
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    // The resting font sizes follow the control sizes.
+    for (const [size, font] of [['sm', 'sm'], ['', 'md'], ['lg', 'lg']] as const) {
+      const rule = resting(size && `~=${size}`).find((b) => !b.selector.includes('textarea'));
+      expect(rule?.body, size || 'md (generic)').toContain(`font-size: var(--panux-font-size-${font});`);
+    }
+    expect(resting('~=md')).toEqual([]);
+    // A resting label over a Textarea takes the textarea's snug line height (the label's own line is
+    // tight), so its text sits on the first line, not a pixel above it; and it has no band.
+    const restingTextarea = blocks.filter((b) =>
+      b.selector.includes(`:has([data-panux-control~=textarea]${FIELD_NOT_RESTING}${FIELD_REST})`),
+    );
+    // Two rules: the plain one and its coarse-pointer twin (the first-line top only, F-G16).
+    expect(restingTextarea).toHaveLength(2);
+    expect(restingTextarea[0]?.body).toContain('line-height: var(--panux-font-lineheight-snug);');
+    expect(restingTextarea[0]?.body).toContain('background-color: transparent;');
+    // The placeholder is hidden only while resting, on the floating Root.
+    const hides = blocks.filter((b) => /--panux-field-placeholder-opacity: 0;/.test(b.body));
+    expect(hides).toHaveLength(1);
+    expect(hides[0]?.selector).toMatch(
+      /^\.[\w-]+:has\(\[data-panux-control\]:not\([^)]*\):placeholder-shown:not\(:focus\):not\(:autofill\)\)$/,
+    );
+    expect(hides[0]?.selector).toContain(FIELD_NOT_RESTING);
+  });
+
+  it("Field's built CSS sets container-type on the inline Root only, as a two-column grid, and stacks every child below 28rem of container width (F-G7)", () => {
+    const css = fieldCss();
+    const blocks = fieldBlocks(css);
+    const containers = blocks.filter((b) => /container-type/.test(b.body));
+    expect(containers).toHaveLength(1);
+    const body = containers[0]?.body ?? '';
+    expect(body).toContain('container-type: inline-size;');
+    expect(body).toContain('display: grid;');
+    expect(body).toContain(
+      'grid-template-columns: minmax(0, var(--panux-field-label-inline-size, 30%)) minmax(0, 1fr);',
+    );
+    expect(css).not.toMatch(/container-name/);
+    const container = /@container \(max-inline-size: 28rem\)\s*\{([\s\S]*?\n\})/.exec(css);
+    expect(container?.[1]).toBeTruthy();
+    // Both the label and the other children span every column in the narrow container.
+    expect(container?.[1]?.match(/grid-column: 1 \/ -1;/g)).toHaveLength(2);
+    // Wide: the label is column 1 and aligned to the first baseline; the others are column 2.
+    expect(css).toMatch(/> \.[\w-]+ \{\s*grid-column: 1;\s*grid-row: 1;\s*align-self: first baseline;/);
+    expect(css).toMatch(/> :where\(:not\(\.[\w-]+\)\) \{\s*grid-column: 2;/);
+  });
+
+  it("Field's built CSS keeps the label visible and click-through: the only display: none is the required marker, an overlaid label ignores the pointer, and the Textarea band reads the label-bg variable (F-G8)", () => {
+    const css = fieldCss();
+    const blocks = fieldBlocks(css);
+    const hidden = blocks.filter((b) => /(?:^|[\s;])display: none;/.test(b.body));
+    expect(hidden).toHaveLength(1);
+    expect(hidden[0]?.body).toContain('margin-inline-start: 0.25em;');
+    expect(css).not.toMatch(/visibility\s*:\s*hidden|clip: rect|(?<![-\w])opacity\s*:\s*0\b(?!\.)/);
+    const overlay = blocks.filter((b) => b.body.includes('position: absolute;'));
+    expect(overlay).toHaveLength(2);
+    for (const rule of overlay) expect(rule.body).toContain('pointer-events: none;');
+    // The required marker appears only for a required label.
+    expect(css).toMatch(/\[data-required\] > \.[\w-]+ \{\s*display: inline;/);
+    // The Textarea band.
+    const band = blocks.filter(
+      (b) => b.selector.includes('[data-panux-control~=textarea])') && b.body.includes('background-color'),
+    );
+    expect(band.length).toBeGreaterThanOrEqual(2);
+    expect(css).toContain('background-color: var(--panux-field-label-bg);');
+  });
+
+  it("Field's built CSS rounds the Textarea label band by the textarea's radius minus the border width, one rule per radius step named in the control's hook, on the start corners only, with the capped multi-line radius for full and a square band for none (F-G12)", () => {
+    const css = fieldCss();
+    const blocks = fieldBlocks(css);
+    const bandBlocks = blocks.filter((b) => b.body.includes('background-color: var(--panux-field-label-bg)'));
+    expect(bandBlocks.length).toBeGreaterThanOrEqual(2);
+    const lastBand = Math.max(...bandBlocks.map((b) => b.at));
+    const expected: Record<string, string> = {
+      none: '0',
+      sm: 'calc(var(--panux-radius-sm) - var(--panux-borderwidth-hairline))',
+      md: 'calc(var(--panux-radius-md) - var(--panux-borderwidth-hairline))',
+      lg: 'calc(var(--panux-radius-lg) - var(--panux-borderwidth-hairline))',
+      // The 1.5 x large radius a multi-line Textarea paints for full (Textarea.css.ts), never the 9999px token.
+      full: 'calc(calc(var(--panux-radius-lg) * 1.5) - var(--panux-borderwidth-hairline))',
+    };
+    // An invalid textarea paints a thin edge, so its band corner is the step minus THAT width
+    // (the rules carry `[data-invalid]`, which the control's own attribute provides).
+    const invalidExpected: Record<string, string> = Object.fromEntries(
+      Object.entries(expected).map(([step, corner]) => [
+        step,
+        corner.replace('--panux-borderwidth-hairline', '--panux-borderwidth-thin'),
+      ]),
+    );
+    for (const [invalid, table] of [[false, expected], [true, invalidExpected]] as const) {
+      for (const [step, corner] of Object.entries(table)) {
+        const rules = blocks.filter(
+          (b) =>
+            b.selector.includes('[data-panux-control~=textarea]') &&
+            b.selector.includes(`[data-panux-control~=radius-${step}]`) &&
+            b.selector.includes('[data-invalid]') === invalid,
+        );
+        // One rule per overlay placement (floating, inside).
+        expect(rules, `${step} invalid=${invalid}`).toHaveLength(2);
+        for (const rule of rules) {
+          expect(rule.body.replace(/\s+/g, ' ').trim(), step).toBe(
+            `border-start-start-radius: ${corner}; border-start-end-radius: ${corner};`,
+          );
+          // After the band rule, so it is not overridden at equal specificity.
+          expect(rule.at, step).toBeGreaterThan(lastBand);
+        }
+      }
+    }
+    expect(css).not.toContain('var(--panux-radius-full)');
+    // Logical corners only: no physical corner property.
+    expect(css).not.toMatch(/border-(?:top|bottom)-(?:left|right)-radius/);
+  });
+
+  it("Field's built CSS maps the label to FieldText (GrayText when disabled) and keeps the error shape visible under forced colors, and honours a coarse pointer (F-G9)", () => {
+    const css = fieldCss();
+    const forced = Array.from(css.matchAll(/@media \(forced-colors: active\)\s*\{([\s\S]*?\n\})/g))
+      .map((m) => m[1])
+      .join('\n');
+    // A stacked or inline label sits on the page: CanvasText, GrayText when disabled. Only the
+    // overlaid (floating, inside) label sits on the control, so only those two classes map it
+    // to FieldText.
+    expect(forced).toContain('--panux-field-label-color: CanvasText;');
+    expect(forced).toContain('--panux-field-label-color: GrayText;');
+    expect(forced.match(/--panux-field-label-color: FieldText;/g)).toHaveLength(2);
+    expect(forced.match(/--panux-field-label-color: CanvasText;/g)).toHaveLength(1);
+    // The description and the error message (text and glyph) sit on the page too.
+    expect(forced.match(/(?<![-\w])color: CanvasText;/g)).toHaveLength(2);
+    expect(forced).not.toMatch(/(?<![-\w])color: FieldText/);
+    expect(forced).toMatch(/::before \{\s*forced-color-adjust: none;\s*background-color: CanvasText;/);
+    // The placeholder-hiding rule is a variable on the Root, not a colour, so forced colors keep it.
+    expect(forced).not.toContain('placeholder-opacity');
+    // iOS: the resting label follows the control's 16px floor.
+    const coarse = /@media \(pointer: coarse\)\s*\{([\s\S]*?\n\})/.exec(css)?.[1] ?? '';
+    expect(coarse.match(/font-size: max\(1rem, var\(--panux-font-size-(?:sm|md|lg)\)\);/g)).toHaveLength(3);
+  });
+
+  it("Field's built CSS draws the error glyph as an empty-content shape on ::before and never inserts text through content (F-G10)", () => {
+    const css = fieldCss();
+    const contents = Array.from(css.matchAll(/(?:^|[\s{;])content\s*:\s*([^;}]+)/gm)).map((m) => m[1]?.trim());
+    expect(contents).toEqual(['""']);
+    const glyph = fieldBlocks(css).find((b) => /::before$/.test(b.selector) && b.body.includes('content'));
+    expect(glyph?.body).toContain('clip-path: polygon(');
+    expect(glyph?.body).toContain('background-color: currentColor;');
+  });
+
+  it('field.js carries no "use client" directive and imports only @panux-ui/core/field from core, never inlining it (F-G11)', () => {
+    const js = readFileSync(join(outDir, 'field.js'), 'utf-8');
+    expect(js).not.toMatch(/^["']use client["']/);
+    expect(Array.from(js.matchAll(/from "(@panux-ui\/core[^"]*)"/g)).map((m) => m[1])).toEqual([
+      '@panux-ui/core/field',
+    ]);
+    expect(js).not.toContain('useFieldValidation');
+    expect(js).not.toContain('useMergedRefs');
+    expect(js).not.toContain('createContext');
+    expect(js).not.toContain('useContext');
+  });
+
+  it("Field's built CSS puts the control of an inline Field in the label's first-baseline group, and takes it out of it below the container width (F-G13)", () => {
+    const css = fieldCss();
+    // Wide: the control (found by the hook every Forms control carries) aligns to the first baseline,
+    // like the label (F-G7 pins the label's own rule), so both share one baseline in the row.
+    expect(css).toMatch(/> \[data-panux-control\] \{\s*align-self: first baseline;\s*\}/);
+    // Narrow container: the label has its own row, so the control goes back to auto.
+    const container = /@container \(max-inline-size: 28rem\)\s*\{([\s\S]*?\n\})/g;
+    const narrow = Array.from(css.matchAll(container)).map((m) => m[1] ?? '');
+    expect(narrow.some((body) => /\[data-panux-control\] \{\s*align-self: auto;/.test(body))).toBe(true);
+    // The rule is scoped to the inline Root: its selector starts at a Field class, never the bare hook.
+    expect(css).not.toMatch(/(?:^|\n)\[data-panux-control\]\s*\{/);
+  });
+
+  it("Field's built CSS derives the Textarea label band colour on the Root from the control's variant, scheme and disabled state, at the specificity of the Root's own seed, and never for outline (F-G14)", () => {
+    const css = fieldCss();
+    const blocks = fieldBlocks(css);
+    const root = fieldRoot(css);
+    // The seed: the canvas, which is the band for an outline textarea (it paints no fill).
+    expect(root.body).toContain('--panux-field-label-bg: var(--panux-bg-canvas);');
+    const derived = blocks.filter((b) => /--panux-field-label-bg\s*:/.test(b.body) && b.at !== root.at);
+    const tints: Record<string, string> = {
+      accent: '--panux-accent-bg',
+      neutral: '--panux-bg-subtle',
+      danger: '--panux-danger-bg',
+      success: '--panux-success-bg',
+      warning: '--panux-warning-bg',
+    };
+    // One rule per scheme plus the disabled rule, for each overlay placement (floating, inside).
+    expect(derived).toHaveLength(2 * (Object.keys(tints).length + 1));
+    const base = '[data-panux-control~=textarea][data-panux-control~=subtle]';
+    const classesSeen = new Set<string>();
+    for (const rule of derived) {
+      // `:where` around the whole condition: the rule has the specificity of one class, as the
+      // seed does, so a consumer class that assigns the variable still wins by order.
+      expect(rule.selector).toMatch(/^\.[\w-]+:where\(:has\([^()]*\)\)$/);
+      expect(rule.at).toBeGreaterThan(root.at);
+      classesSeen.add(/^\.[\w-]+/.exec(rule.selector)?.[0] ?? '');
+      // Outline (and any rule without the subtle token) never derives a colour.
+      expect(rule.selector).toContain(base);
+      expect(rule.selector).not.toMatch(/outline/);
+    }
+    expect(classesSeen.size).toBe(2);
+    for (const [scheme, token] of Object.entries(tints)) {
+      const rules = derived.filter((b) => b.selector.includes(`${base}[data-panux-control~=${scheme}]`));
+      expect(rules, scheme).toHaveLength(2);
+      for (const rule of rules) {
+        expect(rule.body.replace(/\s+/g, ' ').trim(), scheme).toBe(`--panux-field-label-bg: var(${token});`);
+      }
+    }
+    // Disabled: the control's own attribute, the neutral fill the control paints, AFTER every scheme.
+    const disabled = derived.filter((b) => b.selector.includes(`${base}[data-disabled]`));
+    expect(disabled).toHaveLength(2);
+    const lastScheme = Math.max(...derived.filter((b) => !disabled.includes(b)).map((b) => b.at));
+    for (const rule of disabled) {
+      expect(rule.body.replace(/\s+/g, ' ').trim()).toBe('--panux-field-label-bg: var(--panux-neutral-bg);');
+      expect(rule.at).toBeGreaterThan(Math.min(...derived.filter((b) => !disabled.includes(b)).map((b) => b.at)));
+    }
+    expect(Math.max(...disabled.map((b) => b.at))).toBeGreaterThan(lastScheme);
+    // Every derived value is one of the control's own fill tokens (control.ts), never a literal.
+    expect(derived.some((b) => /#[0-9a-f]{3,8}|rgb\(/i.test(b.body))).toBe(false);
+  });
+
+  it("Field's built CSS insets the Textarea label band by the thin edge of an invalid textarea and keeps the label text where it was, one size rule per size, after the hairline rules (F-G15)", () => {
+    const css = fieldCss();
+    const blocks = fieldBlocks(css);
+    const invalid = '[data-panux-control~=textarea][data-invalid]';
+    const lastHairline = Math.max(
+      ...blocks
+        .filter((b) => b.body.includes('background-color: var(--panux-field-label-bg)'))
+        .map((b) => b.at),
+    );
+    const extra = '(var(--panux-borderwidth-thin) - var(--panux-borderwidth-hairline))';
+    const edge = blocks.filter((b) => b.selector.includes(`:has(${invalid}) `));
+    // One per overlay placement (floating, inside).
+    expect(edge).toHaveLength(2);
+    for (const rule of edge) {
+      const body = rule.body.replace(/\s+/g, ' ').trim();
+      expect(body).toContain('inset-inline-start: var(--panux-borderwidth-thin);');
+      expect(body).toContain('inset-inline-end: var(--panux-borderwidth-thin);');
+      expect(body).toContain('inset-block-start: var(--panux-borderwidth-thin);');
+      // The label text stays put: the band's padding shrinks by what its inset grew.
+      expect(body).toContain(`padding-block-start: calc(var(--panux-space-1) * var(--panux-density, 1) - ${extra});`);
+      expect(rule.at).toBeGreaterThan(lastHairline);
+    }
+    for (const [size, space] of [['sm', 2], ['md', 3], ['lg', 4]] as const) {
+      const rules = blocks.filter((b) => b.selector.includes(`:has(${invalid}[data-panux-control~=${size}]) `));
+      expect(rules, size).toHaveLength(2);
+      for (const rule of rules) {
+        const pad = `calc(var(--panux-space-${space}) - ${extra})`;
+        expect(rule.body.replace(/\s+/g, ' ').trim(), size).toBe(
+          `padding-inline-start: ${pad}; padding-inline-end: ${pad};`,
+        );
+        expect(rule.at).toBeGreaterThan(lastHairline);
+      }
+    }
+    // The hairline geometry stays the default for a valid textarea (the inset is not unconditional).
+    expect(
+      blocks.filter(
+        (b) => b.selector.includes(':has([data-panux-control~=textarea]) ') && /inset-inline-start: var\(--panux-borderwidth-hairline\)/.test(b.body),
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("Field's built CSS centres a resting single-line label in the control box with a calc() of the control's own block-size formula per size, in the plain and the coarse rules, keeps the Textarea label on the first line, and uses no percentage of the Root and no transform (F-G16)", () => {
+    const css = fieldCss();
+    const blocks = fieldBlocks(css);
+    const SEL = (size: string) =>
+      `:has([data-panux-control${size}]${FIELD_NOT_RESTING}${FIELD_REST})`;
+    const top = (b: { body: string }) => /(?:^|[\s;])inset-block-start: ([^;]+);/.exec(b.body)?.[1] ?? '';
+    const sizes = [['', 'md'], ['~=sm', 'sm'], ['~=lg', 'lg']] as const;
+    // The text-line top of a Textarea label: the old value, the first line.
+    const FIRST_LINE =
+      'calc(var(--panux-space-2) * var(--panux-density, 1) + var(--panux-font-size-xs) * var(--panux-font-lineheight-tight) + var(--panux-borderwidth-hairline))';
+    for (const coarse of [false, true]) {
+      for (const [sel, size] of sizes) {
+        const found = blocks.filter(
+          (b) =>
+            b.selector.endsWith('{') === false &&
+            b.selector.includes(SEL(sel)) &&
+            !b.selector.includes('textarea') &&
+            top(b) !== '' &&
+            (css.lastIndexOf('@media (pointer: coarse)', b.at) > css.lastIndexOf('\n}\n', b.at)) === coarse,
+        );
+        expect(found, `${size} ${coarse ? 'coarse' : 'plain'}`).toHaveLength(1);
+        const value = top(found[0] as { body: string });
+        const font = coarse ? `max(1rem, var(--panux-font-size-${size}))` : `var(--panux-font-size-${size})`;
+        // (max(height token, padStart + padEnd + one control line + both edges) - label line) / 2
+        const pad = 'calc(var(--panux-space-2) * var(--panux-density, 1) + var(--panux-font-size-xs) * var(--panux-font-lineheight-tight))';
+        const padEnd = 'calc(var(--panux-space-2) * var(--panux-density, 1))';
+        const box = `max(var(--panux-control-height-${size}), calc(calc(${pad}) + ${padEnd} + var(--panux-font-size-${size}) * var(--panux-font-lineheight-tight) + 2 * var(--panux-borderwidth-hairline)))`;
+        expect(value, `${size} ${coarse ? 'coarse' : 'plain'}`).toBe(
+          `calc((${box.replace(`calc(${pad})`, pad)} - ${font} * var(--panux-font-lineheight-tight)) / 2)`,
+        );
+        expect(value).not.toContain('%');
+        expect(value).not.toMatch(/transform|translate/);
+      }
+      // A Textarea label stays on the first line (top-anchored), never centred, in both blocks.
+      const ta = blocks.filter(
+        (b) =>
+          b.selector.includes(SEL('~=textarea')) &&
+          top(b) !== '' &&
+          (css.lastIndexOf('@media (pointer: coarse)', b.at) > css.lastIndexOf('\n}\n', b.at)) === coarse,
+      );
+      expect(ta, `textarea ${coarse ? 'coarse' : 'plain'}`).toHaveLength(1);
+      expect(top(ta[0] as { body: string })).toBe(FIRST_LINE);
+    }
+    // The coarse textarea rule comes after the coarse size rules (media rules lose to later ones).
+    const coarseAt = (sel: string) =>
+      Math.max(...blocks.filter((b) => b.selector.includes(SEL(sel)) && top(b) !== '').map((b) => b.at));
+    expect(coarseAt('~=textarea')).toBeGreaterThan(coarseAt('~=lg'));
+    // No `inset-block-start` anywhere is a bare percentage, and no rule transforms the label.
+    expect(css).not.toMatch(/inset-block-start:\s*[\d.]+%/);
+    expect(css).not.toMatch(/(?<![-\w])transform\s*:/);
+    // The floated geometry is unchanged (F-G6 pins the default rule): one space.1 under the edge.
+    expect(css).toContain(
+      'inset-block-start: calc(var(--panux-space-1) * var(--panux-density, 1) + var(--panux-borderwidth-hairline));',
+    );
+  });
+
+  // =========================================================================
+  // Fieldset (Forms, F1 Step 9) — real-build guards against the compiled `fieldset.css` /
+  // `fieldset.js` / `index.css`. Each was mutation-tested when written (see PROGRESS,
+  // "F1 Step 9 evidence"). S-G1 to S-G6 are the stylesheet, S-G7 the entry.
+  // =========================================================================
+
+  const FIELDSET_VARS = [
+    '--panux-fieldset-error-color',
+    '--panux-fieldset-gap',
+    '--panux-fieldset-legend-color',
+    '--panux-fieldset-legend-font-size',
+    '--panux-fieldset-padding',
+  ];
+
+  it("Fieldset's built CSS declares exactly the five --panux-fieldset-* variables, reads each, and declares no --panux-field-* name and no new token (S-G1)", () => {
+    const css = fieldCss('fieldset.css');
+    const declared = new Set(
+      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)).map((m) => m[1]),
+    );
+    expect(Array.from(declared).sort()).toEqual([...FIELDSET_VARS].sort());
+    // Prefix rule: a name beginning --panux-field- (Field's) is never declared or read here.
+    expect(css).not.toMatch(/--panux-field-/);
+    for (const name of FIELDSET_VARS) {
+      const reads = css
+        .split('\n')
+        .filter((line) => line.includes(`var(${name})`) && !line.trim().startsWith('--'));
+      expect(reads.length, name).toBeGreaterThan(0);
+    }
+    // Field's stylesheet declares nothing of Fieldset's.
+    expect(fieldCss('field.css')).not.toMatch(/--panux-fieldset/);
+  });
+
+  it("Fieldset's built CSS never styles the browser's own validity (:invalid, :user-invalid, :-moz-ui-invalid), in fieldset.css and index.css (S-G2)", () => {
+    for (const file of ['fieldset.css', 'index.css']) {
+      expect(fieldCss(file), file).not.toMatch(/:(user-invalid|-moz-ui-invalid|invalid)\b/);
+    }
+  });
+
+  it("Fieldset's built CSS uses logical properties only: no physical edge, size or alignment property or value (S-G3)", () => {
+    const css = fieldCss('fieldset.css');
+    const properties = Array.from(css.matchAll(/(?:^|[\s{;])([a-z-]+)\s*:/gm)).map((m) => m[1] ?? '');
+    const physical = properties.filter(
+      (name) =>
+        !name.startsWith('--') &&
+        (/(?:^|-)(?:left|right|top|bottom)(?:-|$)/.test(name) ||
+          /^(?:min-|max-)?(?:width|height)$/.test(name) ||
+          /^(?:margin|padding)-(?:left|right|top|bottom)$/.test(name)),
+    );
+    expect(physical).toEqual([]);
+    expect(css).not.toMatch(/:\s*(left|right)\s*;/);
+    expect(css).toContain('min-inline-size: 0;');
+    expect(css).toContain('margin-block-end: var(--panux-fieldset-gap);');
+  });
+
+  it("Fieldset's built CSS resets the browser's fieldset (no border, margin or UA padding, shrinkable) and stacks the parts in a column on the gap variable, with the legend gap as a margin because a rendered legend is not a flex item (S-G4)", () => {
+    const css = fieldCss('fieldset.css');
+    const root = fieldBlocks(css).find((b) => /--panux-fieldset-gap\s*:/.test(b.body));
+    if (!root) throw new Error('no root rule in fieldset.css');
+    for (const declaration of [
+      'display: flex;',
+      'flex-direction: column;',
+      'gap: var(--panux-fieldset-gap);',
+      'min-inline-size: 0;',
+      'margin: 0;',
+      'padding: var(--panux-fieldset-padding);',
+      'border: 0;',
+    ]) {
+      expect(root.body, declaration).toContain(declaration);
+    }
+    const legend = fieldBlocks(css).find((b) => b.body.includes('margin-block-end: var(--panux-fieldset-gap)'));
+    expect(legend?.body).toContain('padding: 0;');
+    // WebKit stretches a rendered legend in a column flex fieldset: fit-content keeps it shrink-wrapped.
+    expect(legend?.body).toContain('inline-size: fit-content;');
+    expect(legend?.body).toContain('max-inline-size: 100%;');
+  });
+
+  it("Fieldset's built CSS mutes the legend through the group's own data-disabled, behind :where, and maps it to GrayText under forced colors (S-G5)", () => {
+    const css = fieldCss('fieldset.css');
+    expect(css).toMatch(/\.[\w-]+:where\(\[data-disabled\]\) \{\s*color: var\(--panux-fg-muted\);/);
+    const forced = /@media \(forced-colors: active\)\s*\{([\s\S]*)$/.exec(css)?.[1] ?? '';
+    expect(forced).toContain('--panux-fieldset-legend-color: CanvasText;');
+    expect(forced).toContain('--panux-fieldset-error-color: CanvasText;');
+    expect(forced.match(/:where\(\[data-disabled\]\) \{\s*color: GrayText;/g)).toHaveLength(2);
+    expect(css).not.toMatch(/data-invalid/);
+  });
+
+  it("Fieldset's built CSS draws the error glyph as an empty-content shape on ::before, never inserts text through content, and keeps the shape under forced colors (S-G6)", () => {
+    const css = fieldCss('fieldset.css');
+    const contents = Array.from(css.matchAll(/(?:^|[\s{;])content\s*:\s*([^;]+);/gm)).map((m) => m[1]);
+    expect(contents).toEqual(['""']);
+    const glyph = fieldBlocks(css).find((b) => /::before$/.test(b.selector) && b.body.includes('content'));
+    expect(glyph?.body).toContain('clip-path: polygon(');
+    expect(glyph?.body).toContain('background-color: currentColor;');
+    expect(css).toMatch(/::before \{\s*forced-color-adjust: none;\s*background-color: CanvasText;/);
+  });
+
+  it('fieldset.js carries no "use client" directive and imports only @panux-ui/core/field from core, never inlining it (S-G7)', () => {
+    const js = readFileSync(join(outDir, 'fieldset.js'), 'utf-8');
+    expect(js).not.toMatch(/^["']use client["']/);
+    expect(Array.from(js.matchAll(/from "(@panux-ui\/core[^"]*)"/g)).map((m) => m[1])).toEqual([
+      '@panux-ui/core/field',
+    ]);
+    for (const name of ['useMergedRefs', 'createContext', 'useContext', 'useLayoutEffect', 'useId']) {
+      expect(js).not.toContain(name);
+    }
   });
 
   // =========================================================================
