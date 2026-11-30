@@ -31,7 +31,7 @@ import panux from '@panux-ui/eslint-plugin';
 export default [
   {
     plugins: { panux },
-    rules: { 'panux/blockquote-parts': 'warn', 'panux/icon-button-label': 'error' },
+    rules: { 'panux/blockquote-parts': 'warn', 'panux/control-name': 'error', 'panux/icon-button-label': 'error' },
   },
 ];
 ```
@@ -43,9 +43,11 @@ From CommonJS, the plugin is `require('@panux-ui/eslint-plugin').default`.
 | Rule                      | Recommended | What it catches                                                                                                                                                                          |
 | ------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `panux/blockquote-parts`  | error       | A `Blockquote.Caption` that is not a child of a `Blockquote.Root`, and an `asChild` child with the wrong tag                                                                             |
+| `panux/control-name`      | error       | An `Input` or `Textarea` inside a `Field.Root` that has no `Field.Label`, or only empty ones, and no `aria-label`, `aria-labelledby` or `title` of its own                              |
+| `panux/field-parts`       | error       | Several controls in one `Field.Root`, an `asChild` child with the wrong tag (`Field.Label`, `Fieldset.Root`, `Fieldset.Legend`), a `Fieldset.Legend` outside a fieldset, and `htmlFor` on a `Field.Label` |
 | `panux/icon-button-label` | error       | An `IconButton` or `CloseButton` with a missing, empty or non-text `label`, and a `Button` that holds only an icon and has no accessible name (`aria-label`, `aria-labelledby`, `title`) |
 
-Per-rule documentation, with incorrect and correct examples and the cases a rule does not report, is in the repository at `packages/eslint-plugin/docs/rules/<name>.md`. The documentation URL in each rule's metadata points at `https://panux-ui.design/docs/rules/<name>`. The docs site has no rules section yet, so that address does not resolve until one is added. Each rule also lists, in `meta.docs.components`, the slugs of the components it covers (`['blockquote']` for `blockquote-parts`, `['icon-button', 'close-button', 'button']` for `icon-button-label`); the docs site reads that from the built plugin to list the rule on each component's entry in its machine-readable spec.
+Per-rule documentation, with incorrect and correct examples and the cases a rule does not report, is in the repository at `packages/eslint-plugin/docs/rules/<name>.md`. The documentation URL in each rule's metadata points at `https://panux-ui.design/docs/rules/<name>`. The docs site has no rules section yet, so that address does not resolve until one is added. Each rule also lists, in `meta.docs.components`, the slugs of the components it covers (`['blockquote']` for `blockquote-parts`, `['icon-button', 'close-button', 'button']` for `icon-button-label`, `['input', 'textarea']` for `control-name`, `['field', 'fieldset']` for `field-parts`); the docs site reads that from the built plugin to list the rule on each component's entry in its machine-readable spec.
 
 ## Imports the rules understand
 

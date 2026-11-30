@@ -17,7 +17,13 @@
     "@panux-ui/eslint-plugin#test": {
       "dependsOn": ["^build"],
       "outputs": [],
-      "inputs": ["$TURBO_DEFAULT$", "../react/src/**", "../../apps/docs/app/components/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../react/src/**",
+        "../react/package.json",
+        "../core/src/**",
+        "../../apps/docs/app/components/**"
+      ]
     },
     "size": {
       "dependsOn": ["build"],

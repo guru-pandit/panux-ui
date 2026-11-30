@@ -41,6 +41,8 @@ describe('plugin entry', () => {
     expect(recommended.plugins?.panux).toBe(panux);
     expect(recommended.rules).toEqual({
       'panux/blockquote-parts': 'error',
+      'panux/control-name': 'error',
+      'panux/field-parts': 'error',
       'panux/icon-button-label': 'error',
     });
   });
@@ -80,6 +82,8 @@ describe('plugin entry', () => {
         expect(slug, `${name}: component slug`).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
     }
     expect(rules['blockquote-parts'].meta.docs?.components).toEqual(['blockquote']);
+    expect(rules['control-name'].meta.docs?.components).toEqual(['input', 'textarea']);
+    expect(rules['field-parts'].meta.docs?.components).toEqual(['field', 'fieldset']);
     expect(rules['icon-button-label'].meta.docs?.components).toEqual([
       'icon-button',
       'close-button',

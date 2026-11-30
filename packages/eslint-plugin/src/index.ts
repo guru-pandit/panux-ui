@@ -12,18 +12,27 @@ import type { TSESLint } from '@typescript-eslint/utils';
 // manifest's scripts and devDependencies (a dist test pins this).
 import { version as manifestVersion } from '../package.json';
 import { blockquoteParts } from './rules/blockquote-parts';
+import { controlName } from './rules/control-name';
+import { fieldParts } from './rules/field-parts';
 import { iconButtonLabel } from './rules/icon-button-label';
 
 export const version: string = manifestVersion;
 
 export const rules = {
   'blockquote-parts': blockquoteParts,
+  'control-name': controlName,
+  'field-parts': fieldParts,
   'icon-button-label': iconButtonLabel,
 };
 
 const recommended: TSESLint.FlatConfig.Config = {
   name: 'panux/recommended',
-  rules: { 'panux/blockquote-parts': 'error', 'panux/icon-button-label': 'error' },
+  rules: {
+    'panux/blockquote-parts': 'error',
+    'panux/control-name': 'error',
+    'panux/field-parts': 'error',
+    'panux/icon-button-label': 'error',
+  },
 };
 
 const plugin = {

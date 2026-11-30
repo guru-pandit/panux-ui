@@ -48,3 +48,32 @@ export const buttonImportTable: ImportTable<ButtonComponentName> = {
     return isButtonComponentName(exported) ? exported : undefined;
   },
 };
+
+/**
+ * The text controls `panux/control-name` knows about, each with the
+ * `@panux-ui/react` subpath it is also exported from. Both render a native form
+ * control that takes its accessible name from a surrounding `Field.Label`, an
+ * `aria-label`, an `aria-labelledby` or a `title`.
+ *
+ * The table is hand-maintained, so `components.drift.test.ts` reads the barrel
+ * and the package exports and fails when a control or its subpath disappears.
+ */
+export interface FormControlEntry {
+  subpath: string;
+}
+
+export const FORM_CONTROLS = {
+  Input: { subpath: 'input' },
+  Textarea: { subpath: 'textarea' },
+} as const satisfies Record<string, FormControlEntry>;
+
+export type FormControlName = keyof typeof FORM_CONTROLS;
+
+export const FORM_CONTROL_NAMES = Object.keys(FORM_CONTROLS) as FormControlName[];
+
+/** The attributes that give a control inside a Field an accessible name of its own. */
+export const CONTROL_NAME_ATTRIBUTES = ['aria-label', 'aria-labelledby', 'title'] as const;
+
+export function isFormControlName(name: string): name is FormControlName {
+  return Object.prototype.hasOwnProperty.call(FORM_CONTROLS, name);
+}

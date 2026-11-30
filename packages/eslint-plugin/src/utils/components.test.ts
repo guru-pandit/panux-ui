@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   BUTTON_COMPONENTS,
   BUTTON_COMPONENT_NAMES,
+  FORM_CONTROLS,
+  FORM_CONTROL_NAMES,
   buttonImportTable,
+  isFormControlName,
   isButtonComponentName,
 } from './components';
 
@@ -33,5 +36,20 @@ describe('buttonImportTable', () => {
     expect(buttonImportTable.resolve(['Blockquote'])).toBeUndefined();
     expect(buttonImportTable.resolve([])).toBeUndefined();
     expect(buttonImportTable.resolve(['constructor'])).toBeUndefined();
+  });
+});
+
+describe('form controls table', () => {
+  it('lists exactly Input and Textarea with their subpaths', () => {
+    expect(FORM_CONTROL_NAMES).toEqual(['Input', 'Textarea']);
+    expect(FORM_CONTROLS.Input.subpath).toBe('input');
+    expect(FORM_CONTROLS.Textarea.subpath).toBe('textarea');
+  });
+
+  it('accepts only own control names, never an Object.prototype member', () => {
+    for (const name of FORM_CONTROL_NAMES) expect(isFormControlName(name)).toBe(true);
+    for (const name of ['constructor', 'toString', '__proto__', 'input', 'Field', '']) {
+      expect(isFormControlName(name), name).toBe(false);
+    }
   });
 });

@@ -39,7 +39,13 @@ afterAll(() => {
   rmSync(outDir, { recursive: true, force: true });
 });
 
-const RECOMMENDED = { 'panux/blockquote-parts': 'error', 'panux/icon-button-label': 'error' };
+const RECOMMENDED = {
+  'panux/blockquote-parts': 'error',
+  'panux/control-name': 'error',
+  'panux/field-parts': 'error',
+  'panux/icon-button-label': 'error',
+};
+const RULE_NAMES = ['blockquote-parts', 'control-name', 'field-parts', 'icon-button-label'];
 
 const probe = `
   const plugin = NS.default ?? NS;
@@ -63,6 +69,8 @@ describe('the built plugin entry', { timeout: 30_000 }, () => {
       const code = readFileSync(join(outDir, file), 'utf8');
       expect(code).toContain('blockquote-parts');
       expect(code).toContain('icon-button-label');
+      expect(code).toContain('control-name');
+      expect(code).toContain('field-parts');
     }
   });
 
@@ -74,7 +82,7 @@ describe('the built plugin entry', { timeout: 30_000 }, () => {
     expect(out.keys).toContain('default');
     expect(out.keys).toContain('rules');
     expect(out.keys).toContain('version');
-    expect(out.ruleNames).toEqual(['blockquote-parts', 'icon-button-label']);
+    expect(out.ruleNames).toEqual(RULE_NAMES);
     expect(out.recommendedRules).toEqual(RECOMMENDED);
     expect(out.sameObject).toBe(true);
     expect(out.named).toBe(true);
@@ -88,7 +96,7 @@ describe('the built plugin entry', { timeout: 30_000 }, () => {
     writeFileSync(script, `const NS = require(${JSON.stringify(file)});\n${probe}`);
     const out = JSON.parse(runNode([script]));
     expect(out.keys).toContain('default');
-    expect(out.ruleNames).toEqual(['blockquote-parts', 'icon-button-label']);
+    expect(out.ruleNames).toEqual(RULE_NAMES);
     expect(out.recommendedRules).toEqual(RECOMMENDED);
     expect(out.sameObject).toBe(true);
     expect(out.version).toBe(pkg.version);

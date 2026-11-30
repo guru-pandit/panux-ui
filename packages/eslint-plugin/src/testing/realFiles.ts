@@ -10,7 +10,9 @@ import panux from '../index';
 // stories and tests import them by relative path, which the rule rightly
 // ignores), so a rule change that starts reporting valid, shipped usage fails.
 // The whole recommended config is on, so the Blockquote rule is linted over
-// the same files, unchanged.
+// the same files, unchanged. The Forms patterns do the same for control-name
+// and field-parts (`rules/control-name.realfiles.test.ts` and
+// `rules/field-parts.realfiles.test.ts`).
 
 /** The repo root. */
 export const root = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -23,6 +25,11 @@ export const PATTERNS = [
   'apps/docs/app/components/{IconButtonDemos,CloseButtonDemos,ButtonDemos,ButtonServerDemos,ComponentDemos,ComponentThumbnails}.tsx',
   'packages/react/src/{Button,IconButton,CloseButton}/*.{ts,tsx}',
   'packages/react/src/asChild.contract.test.tsx',
+  // The Forms components (panux/control-name and panux/field-parts): the docs
+  // demos, the server demos and the package's own stories, tests and parity harness.
+  'apps/docs/app/components/{InputDemos,TextareaDemos,FieldDemos,FieldsetDemos,FormsServerDemos}.tsx',
+  'packages/react/src/{Input,Textarea,Field,Fieldset}/*.{ts,tsx}',
+  'packages/react/src/forms.parity.test.tsx',
 ];
 
 /** An ESLint that runs `panux.configs.recommended` over TypeScript and JSX. */
