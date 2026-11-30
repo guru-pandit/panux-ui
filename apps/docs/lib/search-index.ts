@@ -14,6 +14,12 @@ import type { StructuredData } from 'fumadocs-core/mdx-plugins';
  * from `.generated/props-tables.json` appended under the page's `props`
  * heading. The `<PropsTable>` element is a JSX flow element with no text of
  * its own, so without this step a search for `lineClamp` finds nothing.
+ *
+ * The text is then slimmed (`slimContents`: capped, de-duplicated and merged
+ * chunks, table sections reduced to their code names and values) and the export
+ * is pruned of index data nothing queries (`slimExport`), which together keep
+ * the gzipped export well under its budget (the measured sizes are recorded in
+ * `.claude/PROGRESS.md`, not repeated here).
  */
 
 /** Shape of `.generated/props-tables.json` that this module reads: component name to its props. */
@@ -94,6 +100,180 @@ export function propNamesForPage(
   return names;
 }
 
+/** Tunables for {@link slimContents}; exported so tests and the size notes can name them. */
+export interface SlimOptions {
+  /** A chunk this short or shorter in a table section is a table cell: only its inline-code names and values are kept. */
+  cellMaxChars: number;
+  /** Consecutive pieces under one heading are merged into one record until it would pass this many characters. */
+  mergeMaxChars: number;
+  /** Longest single indexed chunk; longer text is cut at a word boundary. */
+  chunkMaxChars: number;
+  /** Total indexed characters kept per heading section (the first chunks win). */
+  sectionMaxChars: number;
+  /** Heading ids of the boilerplate reference sections every component page repeats; they get the tighter limits below. */
+  referenceSections: readonly string[];
+  /** `chunkMaxChars` for a reference section. */
+  referenceChunkMaxChars: number;
+  /** `sectionMaxChars` for a reference section. */
+  referenceSectionMaxChars: number;
+  /** Heading ids whose sections are reference tables: only their inline-code names and values are indexed. */
+  tableSections: readonly string[];
+}
+
+/** The least section budget worth spending on one more piece. */
+const MIN_SLIVER_CHARS = 40;
+
+/** The limits `buildIndex` applies. See `.claude/PROGRESS.md`, "Docs search index slimming". */
+export const SLIM_DEFAULTS: SlimOptions = {
+  cellMaxChars: 100,
+  mergeMaxChars: 400,
+  chunkMaxChars: 320,
+  sectionMaxChars: 1200,
+  referenceSections: [
+    'customization',
+    'adding-a-new-variant',
+    'adding-a-new-size',
+    'changing-the-default-size',
+    'changing-the-default-variant',
+    'props',
+    'data-attributes',
+    'css-variables',
+    'keyboard-interactions',
+    'accessibility',
+    'composition',
+    'styling',
+    'ref',
+  ],
+  referenceChunkMaxChars: 110,
+  referenceSectionMaxChars: 800,
+  tableSections: ['css-variables', 'data-attributes', 'keyboard-interactions'],
+};
+
+type Contents = StructuredData['contents'];
+
+/**
+ * Cuts `text` to at most `max` characters, ending at a sentence end when one
+ * falls in the last 40% of the allowance and at a word boundary otherwise, never
+ * leaving an unclosed inline-code span. A cut ends in "..." (inside the `max`)
+ * so a snippet does not read as a finished sentence.
+ */
+function cutAtWord(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const room = Math.max(max - 3, 1);
+  const head = text.slice(0, room + 1);
+  const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('? '), head.lastIndexOf('! '));
+  if (stop >= room * 0.6 && (head.slice(0, stop + 1).match(/`/g)?.length ?? 0) % 2 === 0) return head.slice(0, stop + 1);
+  let cut = head.slice(0, Math.max(head.lastIndexOf(' '), 0)) || text.slice(0, room);
+  if ((cut.match(/`/g)?.length ?? 0) % 2 === 1) cut = cut.slice(0, cut.lastIndexOf('`'));
+  return `${cut.replace(/[\s,;:(-]+$/, '')}...`;
+}
+
+/**
+ * Shrinks the text chunks Fumadocs extracts from a page so the exported Orama
+ * index stays small, without dropping anything people search for: it collapses
+ * whitespace and the `**` emphasis markers, drops empty and repeated chunks
+ * (the same text under the same heading), merges consecutive short chunks under
+ * one heading (table cells arrive one per chunk, and each chunk costs a whole
+ * document record) into one, cuts a long chunk at a word boundary and keeps only
+ * the first {@link SlimOptions.sectionMaxChars} characters of a section. Headings
+ * are not touched here. The input array is not mutated.
+ */
+export function slimContents(contents: Contents, options: SlimOptions = SLIM_DEFAULTS): Contents {
+  const seen = new Set<string>();
+  const used = new Map<string | undefined, number>();
+  const pieces: Contents = [];
+  for (const chunk of contents) {
+    let text = chunk.content
+      .replace(/\*\*/g, '')
+      .replace(/^>\s?/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (text === '') continue;
+    const key = `${chunk.heading ?? ''}|${text}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const heading = chunk.heading;
+    if (heading !== undefined && options.tableSections.includes(heading) && text.length <= options.cellMaxChars) {
+      // A table cell: keep only its inline-code names and values; plain labels and descriptions are dropped.
+      const codes = text.match(/`[^`]+`/g);
+      if (!codes) continue;
+      text = codes.join(' ');
+    }
+    const reference = heading !== undefined && options.referenceSections.includes(heading);
+    const spent = used.get(heading) ?? 0;
+    const room = (reference ? options.referenceSectionMaxChars : options.sectionMaxChars) - spent;
+    // A sliver of budget would only index a meaningless stub ("R..."), so the piece is dropped instead.
+    if (room < Math.min(MIN_SLIVER_CHARS, text.length)) continue;
+    const content = cutAtWord(text, Math.min(reference ? options.referenceChunkMaxChars : options.chunkMaxChars, room));
+    if (content === '') continue;
+    used.set(heading, spent + content.length + 1);
+    pieces.push({ heading, content });
+  }
+  // One document record costs far more than its text, so consecutive pieces under one heading share a record.
+  const out: Contents = [];
+  let run: { heading: string | undefined; content: string } | null = null;
+  for (const piece of pieces) {
+    if (run && run.heading === piece.heading && run.content.length + 1 + piece.content.length <= options.mergeMaxChars) {
+      run.content += ` ${piece.content}`;
+    } else {
+      run = { heading: piece.heading, content: piece.content };
+      out.push(run);
+    }
+  }
+  return out;
+}
+
+/** The Orama index sections `slimExport` prunes, keyed by property name. */
+interface OramaIndexExport {
+  indexes: Record<string, unknown>;
+  vectorIndexes: Record<string, unknown>;
+  searchableProperties: string[];
+  searchablePropertiesWithTypes: Record<string, string>;
+  frequencies: Record<string, unknown>;
+  tokenOccurrences: Record<string, unknown>;
+  avgFieldLength: Record<string, unknown>;
+  fieldLengths: Record<string, unknown>;
+}
+
+/** The only property the search dialog queries (Fumadocs' `searchAdvanced` passes `properties: ['content']`). */
+export const SEARCHED_PROPERTY = 'content';
+/** The property results are grouped by; Orama only needs its declared type, not an index, to group. */
+export const GROUPED_PROPERTY = 'page_id';
+
+/**
+ * Drops the Orama index data nothing queries from an "advanced" export. Fumadocs
+ * indexes `page_id`, `url`, `type`, `breadcrumbs`, `tags` and `embeddings` too,
+ * but its client searches `content` only and reads every other field from the
+ * stored documents, so those per-property radix trees, term frequencies and
+ * field lengths were about 20% of the exported bytes for nothing. `page_id`
+ * keeps its declared type because `groupBy` validates it against the schema
+ * (the data is not read). Anything that is not an advanced export is returned
+ * unchanged.
+ */
+export function slimExport<T>(exported: T): T {
+  if (typeof exported !== 'object' || exported === null) return exported;
+  const candidate = exported as { type?: unknown; index?: Partial<OramaIndexExport> };
+  const index = candidate.index;
+  if (candidate.type !== 'advanced' || !index) return exported;
+  const onlySearched = (section: Record<string, unknown> | undefined) =>
+    section && SEARCHED_PROPERTY in section ? { [SEARCHED_PROPERTY]: section[SEARCHED_PROPERTY] } : {};
+  const types = index.searchablePropertiesWithTypes ?? {};
+  const slim: Partial<OramaIndexExport> = {
+    ...index,
+    indexes: onlySearched(index.indexes),
+    vectorIndexes: {},
+    frequencies: onlySearched(index.frequencies),
+    tokenOccurrences: onlySearched(index.tokenOccurrences),
+    avgFieldLength: onlySearched(index.avgFieldLength),
+    fieldLengths: onlySearched(index.fieldLengths),
+    searchableProperties: [SEARCHED_PROPERTY],
+    searchablePropertiesWithTypes: Object.fromEntries(
+      Object.entries(types).filter(([name]) => name === SEARCHED_PROPERTY || name === GROUPED_PROPERTY),
+    ),
+  };
+  return { ...exported, index: slim };
+}
+
 export async function buildIndex(
   page: IndexablePage,
   propsJson: PropsTablesJson,
@@ -105,7 +285,7 @@ export async function buildIndex(
     throw new Error(`search index: page ${page.url} has no structuredData`);
   }
   const names = propNamesForPage(page.url, propsJson, allPageUrls);
-  const contents = [...structured.contents];
+  const contents = slimContents(structured.contents);
   if (names.length > 0) {
     contents.push({ heading: PROPS_HEADING_ID, content: names.join(' ') });
   }

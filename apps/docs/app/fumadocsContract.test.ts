@@ -172,7 +172,7 @@ describe('fumadocs-ui contract', () => {
   it('the static search client defaults to /api/search, the path app/api/search/route.ts serves', () => {
     expect(coreDist('search/client/orama-static.js')).toContain('from = join(BASE_PATH, "/api/search")');
     const route = readFileSync(resolve(process.cwd(), 'app/api/search/route.ts'), 'utf8');
-    expect(route).toContain('staticGET: GET');
+    expect(route).toContain('export async function GET()');
     const layout = readFileSync(resolve(process.cwd(), 'app/layout.tsx'), 'utf8');
     expect(layout).toContain("api: '/api/search'");
   });

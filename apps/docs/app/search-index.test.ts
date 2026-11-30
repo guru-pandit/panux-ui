@@ -1,17 +1,22 @@
 // @vitest-environment node
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import { structure } from 'fumadocs-core/mdx-plugins';
 import { initAdvancedSearch, type AdvancedIndex } from 'fumadocs-core/search/server';
 import { describe, expect, it } from 'vitest';
+import { gzipSync } from 'node:zlib';
 import {
   buildIndex,
   propNamesForPage,
   propsKeysForPage,
+  slimContents,
+  slimExport,
   slugToComponentName,
+  SLIM_DEFAULTS,
   type IndexablePage,
   type PropsTablesJson,
 } from '../lib/search-index';
+import relevanceQueries from '../lib/search-relevance-queries.json';
 
 /**
  * Unit tests for the docs search index (`lib/search-index.ts`) and the route
@@ -108,7 +113,7 @@ describe('search index', () => {
     const guide = await buildIndex(page('/docs/get-started', 'Get started', structured), propsJson);
     const componentsIndex = await buildIndex(page('/docs/components', 'Components', structured), propsJson);
     for (const index of [unknownComponent, guide, componentsIndex]) {
-      expect(index.structuredData.contents).toEqual(structured.contents);
+      expect(index.structuredData.contents).toEqual(slimContents(structured.contents));
     }
     expect(propsKeysForPage('/docs/components/index', propsJson)).toEqual([]);
   });
@@ -146,17 +151,18 @@ describe('search index edge cases', () => {
 
   it('an empty props JSON, or a key with no props object, adds nothing and does not throw', async () => {
     const structured = await structure(textMdx);
+    const slimmed = slimContents(structured.contents);
     const none = await buildIndex(page('/docs/components/text', 'Text', structured), {});
-    expect(none.structuredData.contents).toEqual(structured.contents);
+    expect(none.structuredData.contents).toEqual(slimmed);
     const bad = await buildIndex(
       page('/docs/components/text', 'Text', structured),
       { Text: {} as unknown as PropsTablesJson[string] },
     );
-    expect(bad.structuredData.contents).toEqual(structured.contents);
+    expect(bad.structuredData.contents).toEqual(slimmed);
     const emptyProps = await buildIndex(page('/docs/components/text', 'Text', structured), {
       Text: { props: {} },
     });
-    expect(emptyProps.structuredData.contents).toEqual(structured.contents);
+    expect(emptyProps.structuredData.contents).toEqual(slimmed);
   });
 
   it('a page with empty structured data still gets its props entry, and the input is not mutated', async () => {
@@ -413,10 +419,346 @@ describe('search route module', () => {
     expect(route).toMatch(/export const revalidate = false;/);
   });
 
-  it('exports GET from the static export of an Orama index built with the English tokenizer', () => {
-    expect(route).toMatch(/export const \{ staticGET: GET \} = createFromSource\(source,/);
+  it('exports GET as the slimmed static export of an Orama index built with the English tokenizer', () => {
+    expect(route).toMatch(/const search = createFromSource\(source,/);
+    expect(route).toContain('export async function GET(): Promise<Response>');
+    expect(route).toContain('Response.json(slimExport(await search.export()))');
     expect(route).toContain("language: 'english'");
     expect(route).toContain("from 'fumadocs-core/search/server'");
     expect(route).not.toMatch(/@orama\/orama/);
   });
+});
+
+describe('slimContents', () => {
+  type Chunks = Parameters<typeof slimContents>[0];
+  const opts = { ...SLIM_DEFAULTS, mergeMaxChars: 400 };
+  const total = (chunks: Chunks) => chunks.reduce((n, c) => n + c.content.length, 0);
+
+  it('keeps short prose whole and leaves the input untouched', () => {
+    const input: Chunks = [{ heading: 'usage', content: 'Use `asChild` to change the element.' }];
+    const copy = structuredClone(input);
+    expect(slimContents(input)).toEqual(input);
+    expect(input).toEqual(copy);
+  });
+
+  it('cuts a long chunk at a word boundary under the chunk cap, in prose and in reference sections', () => {
+    const long = Array.from({ length: 200 }, (_, i) => `word${i}`).join(' ');
+    const prose = slimContents([{ heading: 'usage', content: long }]);
+    expect(prose[0]!.content.length).toBeLessThanOrEqual(SLIM_DEFAULTS.chunkMaxChars);
+    expect(prose[0]!.content.endsWith('...')).toBe(true);
+    const words = prose[0]!.content.slice(0, -3);
+    expect(long.startsWith(words)).toBe(true);
+    expect(long.charAt(words.length)).toBe(' ');
+    const reference = slimContents([{ heading: 'accessibility', content: long }]);
+    expect(reference[0]!.content.length).toBeLessThanOrEqual(SLIM_DEFAULTS.referenceChunkMaxChars);
+  });
+
+  it('ends a cut at a sentence end when one is near the limit, and marks any other cut with an ellipsis', () => {
+    const sentences = `${'word '.repeat(50).trim()}. Tail sentence that is cut off and never shown in full here at all, no.`;
+    const out = slimContents([{ heading: 'usage', content: sentences }], { ...opts, chunkMaxChars: 300 });
+    expect(out[0]!.content.endsWith('word.')).toBe(true);
+    const noStop = slimContents([{ heading: 'usage', content: 'alpha '.repeat(80).trim() }]);
+    expect(noStop[0]!.content.endsWith('alpha...')).toBe(true);
+    const whole = slimContents([{ heading: 'usage', content: 'A short sentence.' }]);
+    expect(whole[0]!.content).toBe('A short sentence.');
+  });
+
+  it('never leaves an unclosed inline-code span after a cut', () => {
+    const text = `${'a '.repeat(150)}\`data-state\` and more words after the span`;
+    const out = slimContents([{ heading: 'usage', content: text }], { ...opts, chunkMaxChars: 304 });
+    expect((out[0]!.content.match(/`/g) ?? []).length % 2).toBe(0);
+    const text2 = `${'a '.repeat(100)}\`data-state-and-a-long-name\``;
+    const out2 = slimContents([{ heading: 'usage', content: text2 }], { ...opts, chunkMaxChars: 210 });
+    expect((out2[0]!.content.match(/`/g) ?? []).length % 2).toBe(0);
+  });
+
+  it('caps the characters kept per section (the first chunks win) and per reference section', () => {
+    const chunks: Chunks = Array.from({ length: 40 }, (_, i) => ({
+      heading: 'usage',
+      content: `Paragraph number ${i} of the usage section with enough words to matter here ok.`,
+    }));
+    const kept = slimContents(chunks);
+    expect(total(kept)).toBeLessThanOrEqual(SLIM_DEFAULTS.sectionMaxChars + kept.length);
+    expect(kept[0]!.content).toContain('Paragraph number 0');
+    expect(kept.map((c) => c.content).join(' ')).not.toContain('Paragraph number 39');
+    const reference = slimContents(chunks.map((c) => ({ ...c, heading: 'accessibility' })));
+    expect(total(reference)).toBeLessThan(total(kept));
+    expect(total(reference)).toBeLessThanOrEqual(SLIM_DEFAULTS.referenceSectionMaxChars + reference.length);
+  });
+
+  it('drops a piece that would only get a sliver of the section budget instead of indexing a stub', () => {
+    const chunks: Chunks = [
+      { heading: 'accessibility', content: `First ${'word '.repeat(150)}`.trim() },
+      { heading: 'accessibility', content: `Second ${'word '.repeat(150)}`.trim() },
+      { heading: 'accessibility', content: `Third ${'word '.repeat(150)}`.trim() },
+      { heading: 'accessibility', content: `Fourth ${'word '.repeat(150)}`.trim() },
+      { heading: 'accessibility', content: `Fifth ${'word '.repeat(150)}`.trim() },
+      { heading: 'accessibility', content: `Sixth ${'word '.repeat(150)}`.trim() },
+      { heading: 'accessibility', content: `Seventh ${'word '.repeat(150)}`.trim() },
+      { heading: 'accessibility', content: 'Reduced motion matters a great deal to many people who read this page.' },
+    ];
+    const text = slimContents(chunks).map((c) => c.content).join(' ');
+    // No stub such as "Re...": a cut always keeps a real stretch of text before its ellipsis.
+    expect(text).not.toMatch(/(^|\s)\S{1,3}\.\.\./);
+    expect(text).toContain('Seventh');
+    expect(text).not.toContain('Reduced');
+  });
+
+  it('drops a repeated chunk under the same heading but keeps it under a different one', () => {
+    const out = slimContents([
+      { heading: 'usage', content: 'Same sentence.' },
+      { heading: 'usage', content: 'Same   sentence.' },
+      { heading: 'ref', content: 'Same sentence.' },
+    ]);
+    expect(out.map((c) => c.content).join('|')).toBe('Same sentence.|Same sentence.');
+    expect(out.map((c) => c.heading)).toEqual(['usage', 'ref']);
+  });
+
+  it('merges consecutive pieces of one heading into one record up to the merge cap, and never across headings', () => {
+    const chunks: Chunks = [
+      { heading: 'usage', content: 'First short paragraph.' },
+      { heading: 'usage', content: 'Second short paragraph.' },
+      { heading: 'sizes', content: 'Third paragraph.' },
+    ];
+    expect(slimContents(chunks)).toEqual([
+      { heading: 'usage', content: 'First short paragraph. Second short paragraph.' },
+      { heading: 'sizes', content: 'Third paragraph.' },
+    ]);
+    const many = Array.from({ length: 10 }, (_, i) => ({ heading: 'usage', content: `Paragraph ${i} ${'x'.repeat(100)}` }));
+    const out = slimContents(many, opts);
+    expect(out.length).toBeGreaterThan(1);
+    for (const c of out) expect(c.content.length).toBeLessThanOrEqual(SLIM_DEFAULTS.mergeMaxChars);
+  });
+
+  it('reduces a table section to its inline-code names and values (css variables, data attributes, keys)', () => {
+    const out = slimContents([
+      { heading: 'css-variables', content: 'Token' },
+      { heading: 'css-variables', content: '`--panux-button-bg`' },
+      { heading: 'css-variables', content: '`var(--panux-control-height-md)`' },
+      { heading: 'css-variables', content: 'Background color at rest.' },
+      { heading: 'keyboard-interactions', content: '`Enter`' },
+      { heading: 'keyboard-interactions', content: 'Activates the button.' },
+    ]);
+    expect(out.map((c) => c.content)).toEqual([
+      '`--panux-button-bg` `var(--panux-control-height-md)`',
+      '`Enter`',
+    ]);
+  });
+
+  it('strips emphasis markers, blockquote prefixes and extra whitespace, and drops empty chunks', () => {
+    const out = slimContents([
+      { heading: 'usage', content: '> **Coming soon:**   not built\n yet' },
+      { heading: 'usage', content: '   ' },
+    ]);
+    expect(out).toEqual([{ heading: 'usage', content: 'Coming soon: not built yet' }]);
+  });
+
+  it('retains component names, prop names, data attributes, CSS variable names and keys through the slimmed index', async () => {
+    const mdx = [
+      '## Usage',
+      '',
+      'Text renders a `<span>` and takes `lineClamp`, `asChild` and `colorScheme`.',
+      '',
+      '## Data Attributes',
+      '',
+      '| Attribute | When |',
+      '| --- | --- |',
+      '| `data-truncate` | Set while `lineClamp` clips the text, which is a long explanation nobody searches for |',
+      '',
+      '## CSS Variables',
+      '',
+      '| Token | Default |',
+      '| --- | --- |',
+      '| `--panux-text-size` | `var(--panux-font-size-md)` |',
+      '',
+      '## Keyboard Interactions',
+      '',
+      '| Key | Behavior |',
+      '| --- | --- |',
+      '| `Escape` | Closes it |',
+    ].join('\n');
+    const index = await buildIndex(page('/docs/components/text', 'Text', await structure(mdx)), propsJson);
+    const everything = [
+      index.title,
+      ...index.structuredData.contents.map((c) => c.content),
+    ].join(' ');
+    for (const name of ['Text', 'lineClamp', 'asChild', 'colorScheme', 'data-truncate', '--panux-text-size', 'var(--panux-font-size-md)', 'Escape', 'size']) {
+      expect(everything).toContain(name);
+    }
+  });
+
+  it('buildIndex applies the slimming, and still appends the whole prop-name list unmodified', async () => {
+    const long = Array.from({ length: 300 }, (_, i) => `w${i}`).join(' ');
+    const index = await buildIndex(
+      page('/docs/components/text', 'Text', { headings: [{ id: 'usage', content: 'Usage' }], contents: [{ heading: 'usage', content: long }] }),
+      propsJson,
+    );
+    const usage = index.structuredData.contents.find((c) => c.heading === 'usage')!;
+    expect(usage.content.length).toBeLessThan(long.length);
+    expect(index.structuredData.contents.find((c) => c.heading === 'props')!.content).toBe(
+      'size lineClamp colorScheme asChild',
+    );
+  });
+});
+
+describe('slimExport', () => {
+  interface ExportShape {
+    docs: unknown;
+    index: { searchableProperties: unknown; searchablePropertiesWithTypes: unknown; frequencies: object };
+  }
+  async function exported() {
+    const indexes = [
+      await buildIndex(await textPage(), propsJson),
+      await buildIndex(page('/docs/styling', 'Styling', await structure('## Sizes\n\nUse the size prop.\n')), propsJson),
+    ];
+    return initAdvancedSearch({ indexes, language: 'english', sort: { enabled: false } }).export() as Promise<ExportShape>;
+  }
+
+  /** Searches an export the way the browser does: `oramaStaticClient` over a fetched body. */
+  async function clientSearch(body: unknown, query: string) {
+    const { oramaStaticClient } = await import('fumadocs-core/search/client/orama-static');
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(body)) })) as unknown as typeof fetch;
+    try {
+      return await oramaStaticClient({ from: `/slim-${Math.random()}` }).search(query);
+    } finally {
+      globalThis.fetch = original;
+    }
+  }
+
+  it('keeps only the content index and the page_id type, and is smaller than the full export', async () => {
+    const full = await exported();
+    const slim = slimExport(full);
+    const index = slim.index as unknown as Record<string, Record<string, unknown>>;
+    for (const section of ['indexes', 'frequencies', 'tokenOccurrences', 'avgFieldLength', 'fieldLengths']) {
+      expect(Object.keys(index[section]!)).toEqual(['content']);
+    }
+    expect(index.vectorIndexes).toEqual({});
+    expect(slim.index.searchableProperties).toEqual(['content']);
+    expect(slim.index.searchablePropertiesWithTypes).toEqual({ content: 'string', page_id: 'string' });
+    expect(JSON.stringify(slim).length).toBeLessThan(JSON.stringify(full).length * 0.85);
+    // The documents (url, type, breadcrumbs, content) are untouched.
+    expect(slim.docs).toEqual(full.docs);
+    // No mutation of the input.
+    expect(Object.keys(full.index.frequencies as object)).toContain('url');
+  });
+
+  it('answers the same queries as the full export through the real client (page hits, heading hits, prop names, grouping)', async () => {
+    const full = await exported();
+    const slim = slimExport(full);
+    for (const query of ['sizes', 'Styling', 'colorSch', 'lineclamp', 'data-state', 'inline', 'zzzqqq']) {
+      const a = (await clientSearch(full, query)).map((r) => `${r.type}:${r.url}`);
+      const b = (await clientSearch(slim, query)).map((r) => `${r.type}:${r.url}`);
+      expect(b).toEqual(a);
+    }
+    expect((await clientSearch(slim, 'sizes')).some((r) => r.url === '/docs/styling#sizes')).toBe(true);
+  });
+
+  it('returns anything that is not an advanced Orama export unchanged', () => {
+    const simple = { type: 'simple', index: {} };
+    expect(slimExport(simple)).toBe(simple);
+    expect(slimExport(null)).toBeNull();
+    expect(slimExport('x')).toBe('x');
+    const i18n = { type: 'i18n', data: {} };
+    expect(slimExport(i18n)).toBe(i18n);
+  });
+});
+
+describe('search relevance on the real docs content (before and after slimming)', () => {
+  // The real MDX through the same `structure()` pass Fumadocs runs, so this needs no build.
+  const contentRoot = resolve(process.cwd(), 'content/docs');
+  const generated = JSON.parse(
+    readFileSync(resolve(process.cwd(), '.generated/props-tables.json'), 'utf8'),
+  ) as PropsTablesJson;
+
+  function mdxFiles(dir: string): string[] {
+    return readdirSync(dir).flatMap((entry) => {
+      const full = join(dir, entry);
+      return statSync(full).isDirectory() ? mdxFiles(full) : entry.endsWith('.mdx') ? [full] : [];
+    });
+  }
+
+  function urlFor(file: string): string {
+    const parts = relative(contentRoot, file).split(sep);
+    const last = parts.pop()!.replace(/\.mdx$/, '');
+    if (last !== 'index') parts.push(last);
+    return ['/docs', ...parts].join('/');
+  }
+
+  async function realPages(): Promise<IndexablePage[]> {
+    return Promise.all(
+      mdxFiles(contentRoot).map(async (file) => {
+        const source = readFileSync(file, 'utf8');
+        const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(source);
+        const field = (name: string) =>
+          new RegExp(`^${name}:\\s*(.+)$`, 'm').exec(front?.[1] ?? '')?.[1]?.trim().replace(/^['"]|['"]$/g, '');
+        return {
+          url: urlFor(file),
+          data: {
+            title: field('title') ?? urlFor(file),
+            description: field('description'),
+            structuredData: await structure(source.slice(front?.[0].length ?? 0)),
+          },
+        };
+      }),
+    );
+  }
+
+  async function searchOver(exportBody: unknown) {
+    const { oramaStaticClient } = await import('fumadocs-core/search/client/orama-static');
+    const original = globalThis.fetch;
+    globalThis.fetch = (async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(exportBody)) })) as unknown as typeof fetch;
+    const client = oramaStaticClient({ from: `/real-${Math.random()}` });
+    await client.search('warm-up');
+    globalThis.fetch = original;
+    return (query: string) => client.search(query);
+  }
+
+  async function failures(search: (q: string) => PromiseLike<{ url: string }[]> | { url: string }[]) {
+    const missed: string[] = [];
+    for (const { q, pages, top } of relevanceQueries.queries) {
+      const order: string[] = [];
+      for (const hit of await search(q)) {
+        const url = hit.url.split('#')[0]!;
+        if (!order.includes(url)) order.push(url);
+      }
+      if (!order.slice(0, top).some((url) => pages.includes(url))) missed.push(`${q} -> ${order.slice(0, 4).join(' ')}`);
+    }
+    return missed;
+  }
+
+  it('every recorded query finds its page before slimming (the baseline) and after (what ships)', async () => {
+    const pages = await realPages();
+    const pageUrls = pages.map((p) => p.url);
+    // Before: the raw structured data plus the prop names, no slimming at all.
+    const unslimmed = await Promise.all(
+      pages.map(async (p) => {
+        const structured = typeof p.data.structuredData === 'function' ? await p.data.structuredData() : p.data.structuredData!;
+        const names = propNamesForPage(p.url, generated, pageUrls);
+        return {
+          id: p.url,
+          title: p.data.title ?? p.url,
+          description: p.data.description,
+          url: p.url,
+          structuredData: {
+            headings: structured.headings,
+            contents: names.length > 0 ? [...structured.contents, { heading: 'props', content: names.join(' ') }] : structured.contents,
+          },
+        };
+      }),
+    );
+    const before = await initAdvancedSearch({ indexes: unslimmed, language: 'english', sort: { enabled: false } }).export();
+    expect(await failures(await searchOver(before))).toEqual([]);
+    // After: what the route exports.
+    const after = slimExport(
+      await initAdvancedSearch({
+        indexes: await Promise.all(pages.map((p) => buildIndex(p, generated, pageUrls))),
+        language: 'english',
+        sort: { enabled: false },
+      }).export(),
+    );
+    expect(await failures(await searchOver(after))).toEqual([]);
+    const bytes = (body: unknown) => gzipSync(JSON.stringify(body)).length;
+    expect(bytes(after)).toBeLessThan(bytes(before) * 0.65);
+  }, 60_000);
 });

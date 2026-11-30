@@ -1,7 +1,7 @@
 // Post-build assertion for the docs search backend (see .claude/PROGRESS.md,
 // "Docs search backend", and .claude/context/api-conventions.md, `GET /api/search`).
 //
-// `app/api/search/route.ts` exports `revalidate = false` plus `staticGET`, so
+// `app/api/search/route.ts` exports `revalidate = false` plus a `GET` returning the slimmed export, so
 // `next build` prerenders the Orama index export as a static asset. Next 16.4.3
 // writes the body of a prerendered route handler beside its route as
 // `.next/server/app/api/search.body` (and the headers as `search.meta`); that
@@ -24,14 +24,14 @@
 //      forced-colors active-result outline.
 //
 // Size ceilings (deviation from the plan's 400 KB raw, recorded in PROGRESS):
-// the measured baseline after disabling Orama's sort index is about 2.13 MB raw
-// and 379 KB gzipped for 30 pages (2,127,885 B and 378,662 B in the 2026-11-17
-// build; Orama's term-frequency and radix-tree data dominate; no content choice
-// gets the raw body under 400 KB). The 400 KB limit is therefore applied to the
-// gzipped size, which is what a browser downloads, and a raw ceiling with
-// headroom catches runaway growth. Today the raw ceiling (2.5 MB) leaves about
-// 372 KB of headroom and the gzip ceiling (400 KiB, 409,600 B) about 31 KB, so
-// the gzip figure is the one that a few more pages will reach first.
+// Orama's term-frequency and radix-tree data dominate the export, so no content
+// choice gets the raw body under 400 KB. The 400 KB limit is therefore applied to
+// the gzipped size, which is what a browser downloads, and a raw ceiling with
+// headroom catches runaway growth. The index is slimmed in lib/search-index.ts
+// (see PROGRESS, "Docs search index slimming"): the build of 2026-11-28 measured
+// 1,098,602 B raw and 208,147 B gzip for 31 pages (it was 2,293,015 B and 407,725 B
+// before the slimming), so the gzip ceiling (400 KiB, 409,600 B) leaves about
+// 200 KB and the raw ceiling (2.5 MB) about 1.4 MB.
 //
 // Run after `next build` (the docs `build` script does). Exits non-zero with a
 // message naming every failed expectation.
