@@ -63,6 +63,10 @@ export const MAX_SPEC_GZIP_BYTES = 30_000;
 export const MAX_LLMS_BYTES = 20_000;
 export const MAX_SCHEMA_BYTES = 30_000;
 
+/** The llms.txt convention line stated exactly when Field is in the spec (generate-spec.mjs). */
+export const VALIDATION_CONVENTION =
+  "Validation state is `data-invalid` / `data-validating` (plus `aria-invalid` on controls), owned by Field for its control; a Fieldset's `data-invalid` is a group flag.";
+
 const BAD_VALUES = new Set(['undefined', 'NaN', 'null', '[object Object]']);
 // Alternatives, in order: a drive path with either slash (the letter must stand
 // alone, so `https://` and the JSON escape in `overflow:\n` are not drive paths);
@@ -274,6 +278,15 @@ export function checkBodies({ specText, llmsText, schemaText, registry, docsUrls
     if (count !== 1) fail(`llms.txt links ${entry.slug} ${count} time(s), expected exactly once`);
   }
   for (const link of SPEC_LINKS) if (!links.includes(link)) fail(`llms.txt does not link ${link}`);
+  // The validation convention is stated exactly when Field is in the spec (the generator's rule).
+  if (spec) {
+    const hasField = spec.components.some((c) => c.slug === 'field');
+    const hasLine = llmsText.includes(VALIDATION_CONVENTION);
+    if (hasField && !hasLine)
+      fail('llms.txt must state the validation convention (data-invalid, owned by Field for its control) while Field is in the spec');
+    if (!hasField && hasLine)
+      fail('llms.txt states the validation convention but Field is not in the spec');
+  }
 
   return failures;
 }

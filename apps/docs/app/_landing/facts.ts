@@ -70,6 +70,11 @@ export interface LandingFacts {
    * the components that render them (those with a `pending` state).
    */
   lifecycle: { states: string[]; components: { slug: string; name: string }[] };
+  /**
+   * The components whose spec entry lists a `data-invalid` data attribute, in spec
+   * order: the ones that expose validity to a style hook.
+   */
+  validation: { components: { slug: string; name: string }[] };
 }
 
 export function deriveFacts(input: {
@@ -116,6 +121,12 @@ export function deriveFacts(input: {
     lifecycleComponents.push({ slug: component.slug, name: component.name });
   }
 
+  const validationComponents = spec.components
+    .filter((component) =>
+      component.dataAttributes.some((attribute) => attribute.name === 'data-invalid'),
+    )
+    .map((component) => ({ slug: component.slug, name: component.name }));
+
   return {
     componentCount: registry.length,
     categories: [...byCategory.values()],
@@ -128,6 +139,7 @@ export function deriveFacts(input: {
       largestBudget,
     },
     lifecycle: { states: lifecycleStates, components: lifecycleComponents },
+    validation: { components: validationComponents },
   };
 }
 

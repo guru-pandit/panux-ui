@@ -10,6 +10,7 @@
 // data-attribute two-way guard against the real component sources, the lint rule
 // guard, and the MDX Data Attributes tables against the JSDoc tags.
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import {
@@ -46,6 +47,7 @@ import {
 import {
   buildCoreEmission,
   coreAttributesRendered,
+  loadCoreEmission,
   renderedCoreExports,
 } from './lib/core-emission.mjs';
 import { parseFrontmatter } from './lib/frontmatter.mjs';
@@ -791,6 +793,7 @@ describe('llms.txt', () => {
       '### Layout',
       '### Typography',
       '### Buttons',
+      '### Forms',
       '### Utilities',
       '### Foundations',
     ]);
@@ -847,13 +850,17 @@ describe('the real repository', () => {
     // from the sources directly so a weakened guard in the generator is caught here.
     const srcDir = join(repoRoot, 'packages', 'react', 'src');
     const emitted = new Map();
+    // A file also emits what the core primitives it renders emit (Input renders the core field control).
+    const coreEmission = loadCoreEmission(join(repoRoot, 'packages', 'core', 'src'));
     const walk = (dir) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = join(dir, entry.name);
         if (entry.isDirectory()) walk(full);
         else if (/\.tsx$/.test(entry.name) && !/\.(test|stories)\.tsx$/.test(entry.name)) {
-          for (const name of scanSourceFile(full).emitted)
-            emitted.set(name, (emitted.get(name) ?? 0) + 1);
+          const text = readFileSync(full, 'utf8');
+          const names = scanSourceFile(full, text).emitted;
+          for (const name of coreAttributesRendered(text, coreEmission, full)) names.add(name);
+          for (const name of names) emitted.set(name, (emitted.get(name) ?? 0) + 1);
         }
       }
     };
@@ -903,6 +910,15 @@ describe('the real repository', () => {
         ['panux/icon-button-label'],
         slug,
       );
+    }
+    // The Forms rules (F1): each is mapped to its components through meta.docs.components.
+    for (const [slug, rule] of [
+      ['input', 'panux/control-name'],
+      ['textarea', 'panux/control-name'],
+      ['field', 'panux/field-parts'],
+      ['fieldset', 'panux/field-parts'],
+    ]) {
+      assert.deepEqual(spec.components.find((c) => c.slug === slug).lintRules, [rule], slug);
     }
   });
 
@@ -989,6 +1005,21 @@ describe('the real repository', () => {
     }
   });
 
+  it('the Forms components tag exactly their attributes: Field six, Input and Textarea five, Fieldset two', () => {
+    const by = (slug) => spec.components.find((c) => c.slug === slug);
+    const names = (slug) => by(slug).dataAttributes.map((d) => d.name).sort();
+    const core = ['data-disabled', 'data-invalid', 'data-readonly', 'data-required', 'data-validating'];
+    assert.deepEqual(names('field'), [...core, 'data-label-placement'].sort(), 'field');
+    assert.deepEqual(names('input'), core, 'input');
+    assert.deepEqual(names('textarea'), core, 'textarea');
+    assert.deepEqual(names('fieldset'), ['data-disabled', 'data-invalid'], 'fieldset');
+    // The reserved internal hook is never documented.
+    for (const slug of ['field', 'fieldset', 'input', 'textarea']) {
+      assert.ok(!names(slug).some((n) => n.startsWith('data-panux')), `${slug} documents an internal hook`);
+      for (const d of by(slug).dataAttributes) assert.ok(d.description?.length > 10, `${slug} ${d.name} has no description`);
+    }
+  });
+
   it('known components carry the expected data attributes and elements', () => {
     const by = (slug) => spec.components.find((c) => c.slug === slug);
     assert.deepEqual(
@@ -1049,7 +1080,7 @@ describe('the real repository', () => {
     );
     // Every other component is native with no keyboard map of its own; one that
     // composes another (IconButton, CloseButton) carries only the composed entries.
-    for (const c of spec.components.filter((c) => c.slug !== 'button')) {
+    for (const c of spec.components.filter((c) => c.slug !== 'button' && c.slug !== 'input' && c.slug !== 'textarea')) {
       if (c.composes) {
         assert.deepEqual(
           c.keyboard.map((k) => [k.keys, k.part]),
@@ -1064,6 +1095,25 @@ describe('the real repository', () => {
         );
       }
     }
+    assert.deepEqual(
+      by('input').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Tab', 'Root'],
+        ['Shift+Tab', 'Root'],
+        ['Enter', 'Root'],
+      ],
+      'Input documents the three keys of a native text box with @keyboard tags',
+    );
+    assert.deepEqual(
+      by('textarea').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Enter', 'Root'],
+        ['Tab', 'Root'],
+        ['Shift+Tab', 'Root'],
+      ],
+      'Textarea documents Enter (a line break, never a submit) and the two Tab keys with @keyboard tags',
+    );
+    assert.deepEqual(by('fieldset').keyboard, [], 'Fieldset adds no keys of its own');
     assert.deepEqual(
       by('button').keyboard.map((k) => [k.keys, k.part]),
       [
@@ -1212,6 +1262,14 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       // the contrast-theme disabled rule: an ancestor selector that READS the theme root's data-theme
       'Button/Button.css.ts data-theme',
       'Button/Button.tsx data-disabled',
+      // Field's label: the required marker and the not-allowed cursor read the label's own state attributes (core sets them)
+      'Field/Field.css.ts data-disabled',
+      // The Textarea label band is inset by the thinner or thicker edge the control paints: the
+      // Field reads the control's own `data-invalid` (a consumer hook it never emits itself).
+      'Field/Field.css.ts data-invalid',
+      'Field/Field.css.ts data-required',
+      // Fieldset's disabled legend and description read the group's data-disabled (core sets it)
+      'Fieldset/Fieldset.css.ts data-disabled',
       // IconButton's error tint: a selector on Button's own data-state, skipped while data-disabled
       'IconButton/IconButton.css.ts data-disabled',
       'IconButton/IconButton.css.ts data-state',
@@ -1919,11 +1977,15 @@ describe('what the spec really contains today (claims in README, identity.md and
       'blockquote',
       'button',
       'code',
+      'field',
+      'fieldset',
       'heading',
+      'input',
       'link',
       'mark',
       'prose',
       'text',
+      'textarea',
     ]);
     assert.deepEqual(by('highlight').cssVariables, []);
     assert.deepEqual(
@@ -2042,16 +2104,16 @@ describe('the strict generator schema, the permissive served schema, and the rou
 
   it('category is an OPEN string: the schema accepts a new one, the registry check rejects an unknown one', () => {
     const copy = clone(spec);
-    copy.components[0].category = 'Forms';
+    copy.components[0].category = 'Overlays';
     validateSpec(copy);
     assert.throws(
-      () => validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Utilities'] }),
-      /components\.0\.category: "Forms" is not a registry category/,
+      () => validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Utilities'] }),
+      /components\.0\.category: "Overlays" is not a registry category/,
     );
-    validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Utilities', 'Forms'] });
+    validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Utilities', 'Overlays'] });
     const nullCategory = clone(spec);
     nullCategory.components[0].category = null;
-    validateSpec(nullCategory, { categories: ['Layout', 'Typography', 'Buttons', 'Utilities'] });
+    validateSpec(nullCategory, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Utilities'] });
   });
 
   it("the generator's own check is strict but the SERVED schema permits unknown keys at every level (additive policy)", () => {
@@ -2800,6 +2862,33 @@ export const CloseButton = forwardRef(function CloseButton(p, r) {
     const composed = build(composeFixture()).llms;
     assert.match(composed, /A component that renders another one \(listed under `composes`/);
     assert.doesNotMatch(build(makeFixture()).llms, /`composes`/);
+  });
+});
+
+describe('llms.txt validation convention', () => {
+  const LINE =
+    "- Validation state is `data-invalid` / `data-validating` (plus `aria-invalid` on controls), owned by Field for its control; a Fieldset's `data-invalid` is a group flag.";
+  const FIELD_SOURCE = PANEL_SOURCE.replaceAll('Panel', 'Field');
+  const fieldFixture = () =>
+    makeFixture({
+      components: [{ slug: 'field', name: 'Field', category: 'Forms', description: 'A field.' }],
+      tables: { Field: defaultTable({ dataAttribute: 'data-open Present when the field is open.' }) },
+      sources: { 'Field/Field.tsx': FIELD_SOURCE },
+    });
+
+  it('states the convention once, in Conventions, when a component with slug field is in the spec', () => {
+    const { llms } = build(fieldFixture());
+    assert.equal(llms.split('\n').filter((l) => l === LINE).length, 1);
+    assert.ok(llms.indexOf(LINE) > llms.indexOf('## Conventions'));
+  });
+
+  it('omits the convention when the spec has no field component', () => {
+    assert.doesNotMatch(build(makeFixture()).llms, /data-validating|owned by Field/);
+  });
+
+  it('stays byte-identical across two runs and far under the llms.txt size ceiling', () => {
+    assert.equal(build(fieldFixture()).llms, build(fieldFixture()).llms);
+    assert.ok(Buffer.byteLength(build(fieldFixture()).llms) < 20_000);
   });
 });
 

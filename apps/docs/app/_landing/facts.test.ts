@@ -11,12 +11,19 @@ const entry = (
 
 const component = (
   slug: string,
-  counts: { attrs?: number; vars?: number; rules?: string[]; states?: string[] } = {},
+  counts: {
+    attrs?: number;
+    vars?: number;
+    rules?: string[];
+    states?: string[];
+    invalid?: boolean;
+  } = {},
 ) => ({
   slug,
   name: slug.toUpperCase(),
   dataAttributes: [
     ...Array.from({ length: counts.attrs ?? 0 }, () => ({ name: 'data-x' })),
+    ...(counts.invalid ? [{ name: 'data-invalid' }] : []),
     ...(counts.states ? [{ name: 'data-state', values: counts.states }] : []),
   ],
   cssVariables: Array.from({ length: counts.vars ?? 0 }),
@@ -31,7 +38,8 @@ describe('deriveFacts (fixtures)', () => {
       components: [
         component('a'),
         component('c', { attrs: 2, vars: 3, rules: ['panux/x'], states: ['idle', 'pending', 'done'] }),
-        component('d', { attrs: 1, vars: 1, rules: ['panux/x', 'panux/a'] }),
+        component('d', { attrs: 1, vars: 1, rules: ['panux/x', 'panux/a'], invalid: true }),
+        component('e', { invalid: true }),
       ],
     },
     budgets: {
@@ -57,8 +65,8 @@ describe('deriveFacts (fixtures)', () => {
   });
 
   it('totals the spec entries, data attributes, CSS variables and distinct lint rules', () => {
-    expect(facts.specEntryCount).toBe(3);
-    expect(facts.dataAttributeCount).toBe(4);
+    expect(facts.specEntryCount).toBe(4);
+    expect(facts.dataAttributeCount).toBe(6);
     expect(facts.cssVariableCount).toBe(4);
     expect(facts.lintRuleNames).toEqual(['panux/a', 'panux/x']);
   });
@@ -75,6 +83,22 @@ describe('deriveFacts (fixtures)', () => {
       states: ['idle', 'pending', 'done'],
       components: [{ slug: 'c', name: 'C' }],
     });
+  });
+
+  it('takes the validation components from the entries that list data-invalid, in spec order', () => {
+    expect(facts.validation.components).toEqual([
+      { slug: 'd', name: 'D' },
+      { slug: 'e', name: 'E' },
+    ]);
+  });
+
+  it('lists no validation component when no entry lists data-invalid', () => {
+    const none = deriveFacts({
+      registry: [entry('a', 'Layout')],
+      spec: { components: [component('a', { attrs: 2 })] },
+      budgets: {},
+    });
+    expect(none.validation.components).toEqual([]);
   });
 });
 
@@ -133,6 +157,19 @@ describe('loadFacts (real files)', () => {
     const fromFacts = facts.lifecycle.components.map((c) => c.name.replace(/\s+/g, ''));
     expect(fromFacts.sort()).toEqual(withOnAction.sort());
     expect(facts.lifecycle.states).toEqual(['idle', 'pending', 'success', 'error']);
+  });
+
+  it('lists the validation components exactly as the spec lists data-invalid, never a typed list', () => {
+    const entries = (spec.components as { name: string; dataAttributes: { name: string }[] }[]).filter(
+      (c) => c.dataAttributes.some((a) => a.name === 'data-invalid'),
+    );
+    expect(facts.validation.components.map((c) => c.name)).toEqual(entries.map((c) => c.name));
+    expect(facts.validation.components.length).toBeGreaterThan(0);
+    // data-invalid is the Field contract: every such entry is a Forms component.
+    const registryEntries = registry as { slug: string; category: string }[];
+    for (const c of facts.validation.components) {
+      expect(registryEntries.find((r) => r.slug === c.slug)?.category, c.slug).toBe('Forms');
+    }
   });
 
   it('uses only sample variables that the token CSS defines', () => {

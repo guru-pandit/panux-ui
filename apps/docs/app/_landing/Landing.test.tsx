@@ -102,6 +102,26 @@ describe('landing page', () => {
     expect(screen.getByRole('heading', { level: 3, name: /^Layout \d+$/ })).toBeInTheDocument();
   });
 
+  it('names the validation components from the spec in pillar 01, in the house voice', async () => {
+    await renderLanding();
+    const facts = loadFacts();
+    const names = facts.validation.components.map((component) => component.name);
+    expect(names.length).toBeGreaterThan(0);
+    const sentence = screen.getByText(/Validity is data-invalid on /);
+    for (const name of names) expect(sentence).toHaveTextContent(name);
+    expect(sentence).toHaveTextContent(', and a Field owns it for its control.');
+    // Nothing from a later Forms family is named before it is built (landing rule).
+    const text = document.body.textContent ?? '';
+    for (const later of ['Checkbox', 'Radio', 'Switch', 'Select', 'Number Input', 'Slider', 'Segmented']) {
+      expect(text, later).not.toContain(later);
+    }
+  });
+
+  it('states the Context pillar from what the components do: container queries as well as size tokens', async () => {
+    await renderLanding();
+    expect(document.body.textContent).toMatch(/container queries \(an inline Field label stacks/);
+  });
+
   it('labels every install command pre-release and links no repository or licence', async () => {
     await renderLanding();
     expect(screen.getAllByText('Pre-release: not on npm yet').length).toBeGreaterThanOrEqual(2);

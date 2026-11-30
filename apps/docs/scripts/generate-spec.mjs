@@ -918,6 +918,11 @@ export function buildLlmsTxt(spec) {
           "- A component that renders another one (listed under `composes` in the spec) also lists that component's data attributes and keyboard entries, as they apply to its root element.",
         ]
       : []),
+    ...(spec.components.some((c) => c.slug === 'field')
+      ? [
+          "- Validation state is `data-invalid` / `data-validating` (plus `aria-invalid` on controls), owned by Field for its control; a Fieldset's `data-invalid` is a group flag.",
+        ]
+      : []),
     '- Import a component from its subpath (for example `@panux-ui/react/text`) and load `@panux-ui/react/styles.css` once.',
     ...lintLines(spec),
     '',

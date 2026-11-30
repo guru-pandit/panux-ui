@@ -16,6 +16,7 @@ import {
   LEAK_PATTERN,
   MAX_LLMS_BYTES,
   MAX_SCHEMA_BYTES,
+  VALIDATION_CONVENTION,
   MAX_SPEC_GZIP_BYTES,
   MAX_SPEC_RAW_BYTES,
   checkBodies,
@@ -63,6 +64,24 @@ const mutated = (change) => {
 describe('verify-spec checkBodies', () => {
   it('accepts the generated bodies', () => {
     assert.deepEqual(check(), []);
+  });
+
+  it('requires the validation convention line in llms.txt while Field is in the spec, and forbids it without Field', () => {
+    assert.ok(spec.components.some((c) => c.slug === 'field'), 'fixture assumes Field is built');
+    assert.ok(llmsText.includes(VALIDATION_CONVENTION));
+    const without = llmsText.replace(`- ${VALIDATION_CONVENTION}\n`, '');
+    assert.notEqual(without, llmsText);
+    assert.match(
+      check({ llmsText: without }).join('\n'),
+      /llms\.txt must state the validation convention/,
+    );
+    const noField = mutated((s) => {
+      s.components = s.components.filter((c) => c.slug !== 'field');
+    });
+    assert.match(
+      check({ specText: noField }).join('\n'),
+      /llms\.txt states the validation convention but Field is not in the spec/,
+    );
   });
 
   it('rejects a body that is not JSON', () => {
@@ -281,7 +300,10 @@ describe('verify-spec size ceilings', () => {
   });
 
   it('rejects a spec over the gzip ceiling even when it is under the raw ceiling', () => {
-    const noise = randomBytes(60_000).toString('base64');
+    // Random bytes do not compress: about 20 kB of them add about 20 kB of gzip, which lifts the
+    // real spec (about 17 kB gzip) over the 30 kB ceiling while the raw size (about 132 kB) stays under
+    // the 150 kB one. Resize this if the real spec grows by a third.
+    const noise = randomBytes(20_000).toString('base64');
     const text = mutated((s) => {
       s.components[0].description = noise;
     });
@@ -533,11 +555,11 @@ describe('verify-spec structure checks', () => {
 describe('verify-spec: schema policy, urls and the independent CSS oracle', () => {
   it('rejects a category that is neither null nor a registry category (the schema itself treats it as an open string)', () => {
     const text = mutated((s) => {
-      s.components[0].category = 'Forms';
+      s.components[0].category = 'Overlays';
     });
     assert.match(
       check({ specText: text }).join('\n'),
-      /components\.0\.category: "Forms" is not a registry category/,
+      /components\.0\.category: "Overlays" is not a registry category/,
     );
   });
 

@@ -133,6 +133,7 @@ export default async function HomePage() {
   const lintRules = facts.lintRuleNames.join(', ');
   const lifecycleNames = joinNames(facts.lifecycle.components.map((component) => component.name));
   const lifecycleStates = joinNames(facts.lifecycle.states, 'or');
+  const validationNames = joinNames(facts.validation.components.map((component) => component.name));
 
   const pillars = [
     {
@@ -140,7 +141,11 @@ export default async function HomePage() {
       title: 'Lifecycle',
       claim:
         'Async work is a lifecycle, not a boolean. A handler named onAction may return a promise, and its outcome drives one data-state value, aria-busy and a polite announcement.',
-      evidence: `${lifecycleNames}: onAction sets data-state to ${lifecycleStates}.`,
+      evidence:
+        `${lifecycleNames}: onAction sets data-state to ${lifecycleStates}.` +
+        (validationNames
+          ? ` Validity is data-invalid on ${validationNames}, and a Field owns it for its control.`
+          : ''),
       visual: <LifecycleVisual states={facts.lifecycle.states} />,
     },
     {
@@ -164,7 +169,7 @@ export default async function HomePage() {
       title: 'Context',
       claim: 'Defaults adapt to where a component is used, without a prop for each case.',
       evidence:
-        'Density, a 44 px minimum target on coarse pointers, container size tokens, forced colors, a contrast theme and reduced motion.',
+        'Density, a 44 px minimum target on coarse pointers, container size tokens, container queries (an inline Field label stacks in a narrow container), forced colors, a contrast theme and reduced motion.',
       visual: <ContextVisual />,
     },
   ];
