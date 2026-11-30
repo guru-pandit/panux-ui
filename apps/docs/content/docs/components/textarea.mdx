@@ -1,0 +1,351 @@
+---
+title: Textarea
+description: A multi-line text input with outline and subtle variants, resize and content-driven autoGrow, Field wiring and native form behavior.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Textarea/Textarea.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Textarea/Textarea.css.ts
+---
+
+```tsx
+import { Textarea } from '@panux-ui/react';
+// or, from its own entry point:
+import { Textarea } from '@panux-ui/react/textarea';
+```
+
+```tsx
+<Textarea aria-label="Message" placeholder="Write a message" rows={4} />
+```
+
+## Usage
+
+`Textarea` renders a native `<textarea>` with five style axes (`variant`, `size`, `radius`, `colorScheme` and `resize`) and an `autoGrow` switch. It is the multi-line sibling of [`Input`](/docs/components/input): the same fragment draws the edge, the fill, the focus ring and the state styling, and it takes the same Field wiring. It is not a rich-text editor and has no character counter, addon or `as` prop. The value is the native one, not React state, so `form.reset()` and browser autofill keep working. `Textarea` can be rendered by a Server Component.
+
+<TextareaUsageExample />
+
+A textarea needs an accessible name: a `<label>` that points at it, an `aria-label` or an `aria-labelledby` (a `title` also names it). A placeholder is not a name and disappears as soon as the user types, so never use one in place of a label. In development, a textarea with no name logs one warning. Inside a [`Field`](/docs/components/field) the `Field.Label` is the name (see [Inside a Field](#inside-a-field)); the simple examples on this page use a native `<label htmlFor>`.
+
+The `name`, `rows`, `cols`, `wrap`, `maxLength`, `minLength`, `spellCheck`, `autoComplete` and every other native attribute pass through unchanged, and the value is the native one: `value` and `defaultValue` are the attributes of the element, a typed line break stays a `\n` in the value, and a form submits it as the browser does. `size` is the style axis, not a character width. The textarea always renders a `placeholder` attribute: a single space when you pass none, which a `Field` reads with the CSS `:placeholder-shown` state to tell an empty textarea from a filled one. A placeholder you pass wins, an empty `''` included (a floating label then stays floated), and so does the placeholder of an `asChild` child.
+
+## Examples
+
+### Variants
+
+Use the `variant` prop to change the surface. `outline` (default) is a transparent field with a border. `subtle` fills the field with the tint of its `colorScheme` and keeps the border: with the default `accent` scheme that is a faint teal. A disabled `subtle` textarea takes the neutral surface; a disabled `outline` textarea stays transparent.
+
+<TextareaVariantsExample />
+
+### Sizes
+
+Use the `size` prop to change the inline and block padding and the type size. `md` is the default. Unlike a single-line control a textarea has no fixed height: its height is its rows (the native `rows` attribute, two by default) plus the padding, so a larger size is taller because its padding and its text are larger, and a textarea with more rows is taller at every size (see [Rows](#rows)). A floor of the minimum target size, `--panux-target-min`, always applies (24 CSS pixels, and 44 under a coarse pointer, `@media (pointer: coarse)`).
+
+<TextareaSizesExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius, read from the radius tokens: `none`, `sm`, `md` (default), `lg` and `full`. `full` is not a pill here. On a box several lines tall the 9999px pill token would be scaled down to half the height by the browser and give a lozenge, which a Field's one-line label band cannot follow, so `full` is a capped radius: one and a half times the `lg` radius. The Field page shows the band following every radius step (see [With Textarea](/docs/components/field#with-textarea)).
+
+<TextareaRadiusExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the color of the focus ring, of the hover border and of the `subtle` fill: `accent` (default), `neutral`, `danger`, `success` and `warning`. It changes nothing else. The resting border stays the control border color, the text keeps its color, and an invalid textarea stays the danger color whatever the scheme (see [Colors and states](#colors-and-states)). With the default `accent` scheme `subtle` has a faint teal fill and hovering draws a teal edge; `neutral` gives a gray fill and a gray edge.
+
+The `danger` scheme looks like an invalid textarea on hover and focus (a danger edge and ring), apart from the thicker edge and the error text; at rest it keeps the neutral edge (`outline`) or the danger tint fill (`subtle`). Use it for a destructive or critical field, never to report an error: that is `invalid`. Tab into each textarea to see its ring and hover to see its edge.
+
+<TextareaColorsExample />
+
+### Colors and states
+
+Every scheme crosses every state in the matrix below (the `subtle` variant, so the tint shows). A state never reads as a scheme: `invalid` always draws the danger edge, the thicker border and the danger focus ring, so the invalid column is the same red in all five rows. A disabled textarea is unaffected by the scheme. The matrix scrolls sideways on a narrow screen. Tab into the cells to compare the rings.
+
+<TextareaColorsAndStatesExample />
+
+### Resize
+
+Use the `resize` prop to choose which edges the user can drag: `none`, `vertical` (default), `horizontal` or `both`. The handle sits in the corner of the box and follows the writing direction: in right-to-left text it moves to the bottom-left corner (use the RTL toggle of this site to see it), and `horizontal` still moves the inline axis. A horizontal drag is held inside the container (`max-inline-size: 100%`). Drag each handle below.
+
+<TextareaResizeExample />
+
+### Auto grow
+
+Use the `autoGrow` prop to make the textarea grow with its text instead of scrolling. It uses the CSS `field-sizing: content` property: no script measures anything and no resize observer runs. Type several lines into the first two textareas, which start the same: the first keeps its rows and scrolls, the second grows and its height readout follows.
+
+Bound the growth with `--panux-textarea-min-block-size` and `--panux-textarea-max-block-size`: the third textarea grows from `4rem` and scrolls once it reaches `8rem`. With no maximum (the default is `none`) it grows without a limit.
+
+While a textarea grows its drag handle is removed, because a manual size would stop the growing: `autoGrow` switches `resize` off, whatever the `resize` prop says, and only in a browser that grows. `field-sizing` is supported by current Chromium, by Firefox 159 and by the Playwright WebKit port (27.2) in the live check behind this page. A browser without it keeps the native `rows` and keeps the `resize` axis, so the textarea scrolls and can still be dragged and nothing breaks. No installed engine lacks the property, so that fallback is proven by a CSS guard only (the rules sit inside `@supports (field-sizing: content)`), not by a live render.
+
+<TextareaAutoGrowExample />
+
+### Rows
+
+Use the native `rows` attribute to set the height in lines. The height is the rows times the line height plus the padding, and the default is the browser's two rows. All three below hold the same three lines of text.
+
+<TextareaRowsExample />
+
+### States
+
+State comes from the native attributes: `invalid`, `disabled`, `readOnly` and `required`. Each sets the matching `data-*` attribute, which the recipe styles (see [Data Attributes](#data-attributes)). `invalid` sets `aria-invalid="true"` and draws a thicker danger-color border, so it is not carried by color alone. A disabled textarea fades its text and takes the default border color. In the **contrast** theme the faded text is no cue (it maps the muted foreground to the default one), so a disabled textarea also gets a dashed border. A read-only textarea keeps the normal edge and a default cursor, and it takes focus and its text can be selected, unlike a disabled one.
+
+The `validating` state shows `data-validating` and a progress cursor while an asynchronous validator of the surrounding [`Field`](/docs/components/field) runs. A textarea cannot show it on its own, and a `data-validating` you pass by hand is ignored, so the last cell is a real `Field` whose validator takes a fixed 3 seconds: click into it and out again, and it is in the validating state until the timer ends (or until you edit and leave again, which aborts the first run through the validator's `signal`).
+
+<TextareaStatesExample />
+
+### With a label and an error
+
+Inside a [`Field`](/docs/components/field), `Field.Label` names the textarea through `for`, `Field.Description` and `Field.Error` join its `aria-describedby` (after any ids you set yourself), and the Field's validation moves it in and out of the invalid state. `Textarea` merges the Field's state with its own `invalid` prop (either one being invalid makes the textarea invalid). The first Field validates on blur (click in, then out) and clears the error as soon as the value is valid. The second Field is invalid from the start, through the Field's `invalid` prop and an error written as `Field.Error` children.
+
+<TextareaLabelAndErrorExample />
+
+### Inside a Field
+
+Use `Field.Root`'s `labelPlacement` prop to move the label: `stacked` above the control, `floating` resting inside the control on its first line and floating to the top edge on focus or once it has a value, `inline` in a column beside the control, and `inside` as a compact label always at the top of the box. The grid shows the four placements with an empty, a filled and a long value. Tab through the fields to see the focus rings, and hover to see the hover edge. Floating and inside labels are for **short labels**: they stay on one line and end in an ellipsis (see [Long labels](/docs/components/field#long-labels) on the Field page), and the full text stays the accessible name.
+
+A multi-line control needs one more thing from a floating or inside label: the label sits over the first line, so text that scrolls up would pass behind it. The Field paints an opaque band behind the label (its `--panux-field-label-bg` variable, which the Field derives from the textarea's own fill: `bg.canvas` for `outline`, the scheme tint for `subtle`, and the neutral fill when a `subtle` textarea is disabled) that follows the textarea's corner radius, and the text starts below the band, so typed text never overlaps the label. By design the band hides scrolled text under it: scroll the long value in the floating and inside cells and the lines disappear at the band's lower edge. The label is never hidden, only the lines that scrolled behind it. If an `outline` textarea sits on a surface other than the page, set `--panux-field-label-bg` on the Field to that surface (see the [Field CSS variables](/docs/components/field#css-variables)).
+
+<TextareaInsideFieldExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, `defaultValue` is the initial text and the browser owns it afterwards. Controlled, pass `value` together with `onValueChange` (or `onChange`) and keep the text in your own state, as the left textarea does. `onValueChange(value, event)` runs on every change, after `onChange`, including each step of an IME composition. `value` and `defaultValue` are the native attributes: `Textarea` does not mirror the value into React state. A `value` with no `onValueChange`, `onChange` or `readOnly` logs a development warning. Line breaks are kept in every path: the typed value, the controlled value and `defaultValue`.
+
+<TextareaControlledUncontrolledExample />
+
+### Form reset
+
+Because the value is not held in React state, a native form reset restores `defaultValue`, line breaks included. Edit the note below and press Reset: the field returns to its default text with no state to clear. A controlled textarea follows its `value` prop instead, so a form reset does not change what a parent keeps in state.
+
+<TextareaFormResetExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `Textarea`. `density` scales every `--panux-control-height-*` token inside the provider (`compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x), but a textarea reads no control height token: its height is its rows plus its padding, so a standalone textarea measures the same in all three panes. The floor of `--panux-target-min` does not depend on density either. What density does move is the label band of a floating or inside Field, whose block padding is scaled by the density factor, so the second textarea of each pane (inside a floating Field) changes with it. The readout is each textarea's measured height, so what the page says is what the browser lays out.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`.
+
+<TextareaDensityExample />
+
+### As Child
+
+Use `asChild` to render `Textarea`'s recipe, state attributes and ref onto a single child element instead of the native textarea, such as a `<textarea>` you configure yourself or a textarea-like component that forwards its ref and props. The child's own `id`, `disabled`, `required` and `readOnly` are honored, and the data attributes are always the textarea's own. The child must be a textarea-like element: a `<div>` is not a text box.
+
+<TextareaAsChildExample />
+
+### Server Rendering
+
+`Textarea` uses no hook of its own and has no `'use client'` directive, so a Server Component can render it, with `asChild` too. The state wiring lives in the headless field control it renders, a client component of `@panux-ui/core`. This page's `FormsServerDemos.tsx` has no `'use client'` directive, imports `Textarea` from its subpath and renders it (alone, with `asChild`, and inside a `Field`), and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it.
+
+<TextareaServerRenderedExample />
+
+### Ref
+
+`Textarea` forwards its ref to the underlying DOM node: an `HTMLTextAreaElement`, or the child element with `asChild`.
+
+```tsx
+const ref = useRef<HTMLTextAreaElement>(null);
+<Textarea ref={ref} aria-label="Message" />;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add textarea` command today.
+
+```bash
+npx panux add textarea
+```
+
+`Textarea.css.ts` holds the recipe: five variant axes (`variant`, `size`, `radius`, `colorScheme`, `resize`), an `autoGrow` boolean axis, five compound variants that tint the `subtle` variant per scheme, and `defaultVariants`. It is built on the shared text-control fragment in `styles/control.ts`, the same one `Input` uses. The recipe emits the eleven `--panux-textarea-*` variables, and the base rule seeds each one from a semantic token. The public unions in `Textarea.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`Textarea.css.test.ts` pins the unions to the recipe keys: 'the hand-declared prop unions equal the recipe keys'). Axis order matters: each step reassigns variables at the same specificity as the base, so the recipe's `variant`, `size`, `radius`, `colorScheme` order is the cascade order, `resize` and `autoGrow` come after them (they are plain properties, not variables), and the compound variants come after every axis.
+
+### Adding a new variant
+
+A `filled` variant is a subtle textarea with no visible edge at rest. `controlVariant` builds the fill and its disabled fill; a new step overrides the border color variable on top of it:
+
+```ts
+// Textarea.css.ts
+variants: {
+  variant: {
+    outline: controlVariant(textareaVars, 'outline'),
+    subtle: controlVariant(textareaVars, 'subtle'),
+    filled: [
+      controlVariant(textareaVars, 'subtle'),
+      { vars: { [textareaVars.borderColor]: 'transparent' } },
+    ],
+  },
+  // ...existing size, radius, colorScheme, resize and autoGrow axes
+},
+```
+
+```tsx
+// Textarea.tsx
+variant?: 'outline' | 'subtle' | 'filled';
+```
+
+```tsx
+{/* Illustrative: `filled` is not a shipped Textarea variant today. */}
+<Textarea variant="filled" aria-label="Notes" />
+```
+
+### Adding a new size
+
+A size is three variables: the inline padding, the block padding and the font size (a textarea has no height variable). An `xl` step with roomier padding and larger text:
+
+```ts
+// Textarea.css.ts
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [textareaVars.paddingInline]: staticVars.space['5'],
+      [textareaVars.paddingBlock]: staticVars.space['3'],
+      [textareaVars.fontSize]: staticVars.font.size.xl,
+    },
+  },
+},
+```
+
+```tsx
+// Textarea.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Textarea size today. */}
+<Textarea size="xl" aria-label="Notes" />
+```
+
+A Field reads the control's metrics through its own `SIZES` table, so a new size also needs its label metrics there (see [Adding a new size](/docs/components/field#adding-a-new-size) on the Field page).
+
+### Changing the default size
+
+Set the default in the recipe's defaults, never as a prop default in `Textarea.tsx`, or the recipe and the component drift out of sync. `TEXTAREA_DEFAULTS` is the one source: `defaultVariants` reads it and so does the internal hook the component writes, and `Textarea.tsx` does not destructure a default for `size`, so changing it changes every bare `<Textarea>`:
+
+```ts
+// Textarea.css.ts
+export const TEXTAREA_DEFAULTS = {
+  variant: 'outline',
+  size: 'lg', // was 'md'
+  radius: 'md',
+  colorScheme: 'accent',
+  resize: 'vertical',
+} as const;
+```
+
+```tsx
+<Textarea aria-label="Message" /> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+The same applies to `variant`. This makes every bare textarea a subtle textarea:
+
+```ts
+// Textarea.css.ts
+export const TEXTAREA_DEFAULTS = {
+  variant: 'subtle', // was 'outline'
+  size: 'md',
+  radius: 'md',
+  colorScheme: 'accent',
+  resize: 'vertical',
+} as const;
+```
+
+```tsx
+<Textarea aria-label="Message" /> {/* now renders as a subtle textarea */}
+```
+
+## Props
+
+<PropsTable component="Textarea" />
+
+`variant`, `size`, `radius`, `colorScheme` and `resize` show a real default above because `Textarea.tsx` documents each with a `@default` JSDoc tag. The actual default of each lives in `Textarea.css.ts` (`TEXTAREA_DEFAULTS`), never as a prop default in the component. `autoGrow` has no default: it is off unless set. `Textarea` has no `as`, addon, counter or clear-button prop, on purpose.
+
+**Accepted props.** `Textarea` accepts every native `<textarea>` prop (`rows`, `cols`, `wrap`, `maxLength`, `minLength`, `name`, `form`, `spellCheck` and the rest). Your `onBlur`, `onChange`, `onCompositionStart` and `onCompositionEnd` run before the engine's own handlers, so a handler of yours never replaces the Field's validation triggers or the `onValueChange` call.
+
+## Data Attributes
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-invalid` | `""` | The textarea is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The textarea is required, from its own `required` prop or from the surrounding `Field`. |
+| `data-disabled` | `""` | The textarea is disabled, from its own `disabled` prop, the surrounding `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The textarea is read-only, from its own `readOnly` prop or from the surrounding `Field`. |
+
+There is no `data-state`. The attributes are set by `Textarea`, not by you: a `data-invalid` you pass by hand is not applied ('a consumer cannot set a state data attribute by hand'). The native `disabled`, `required` and `readOnly` attributes are always set as well, and `invalid` also sets `aria-invalid="true"` (see [Accessibility](#accessibility)). Style a state with `textarea[data-invalid]` or `[data-disabled]`.
+
+## CSS Variables
+
+`Textarea` ships eleven component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling)). Every default reads a semantic token, never a primitive, so a theme change moves the textarea with no edit. There is no height variable: the height is the rows (or the content, with `autoGrow`), bounded by the two block-size variables.
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/textarea.css`. The `variant`, `size`, `radius` and `colorScheme` classes then reassign some of them (for example `size="lg"` sets `--panux-textarea-font-size` and the paddings, `colorScheme="danger"` sets `--panux-textarea-accent` to `var(--panux-danger-solid)`, and a `subtle` textarea with the default `accent` scheme sets `--panux-textarea-bg` to `var(--panux-accent-bg)`), and a disabled `subtle` textarea reassigns the fill to `var(--panux-neutral-bg)`. An inline `style` still wins over all of them.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-textarea-bg` | `transparent` | Background color. |
+| `--panux-textarea-fg` | `var(--panux-fg-default)` | Text color. |
+| `--panux-textarea-placeholder` | `var(--panux-fg-muted)` | Placeholder color. |
+| `--panux-textarea-border-color` | `var(--panux-border-control)` | The resting edge only. Hover and focus use `--panux-textarea-accent`, an invalid textarea always draws `var(--panux-danger-solid)`, and a disabled textarea uses its own border color, so this variable changes none of those. |
+| `--panux-textarea-radius` | `var(--panux-radius-md)` | Corner radius. `radius="full"` sets it to the capped value, one and a half times `var(--panux-radius-lg)`. |
+| `--panux-textarea-padding-inline` | `var(--panux-space-3)` | Inline padding. An invalid textarea subtracts the extra border width, so the text does not move. |
+| `--panux-textarea-padding-block` | `var(--panux-space-2)` | Block padding. Inside a floating or inside Field the Field's label padding takes its place at the top (and its own bottom padding at the end). An invalid textarea subtracts the extra border width. |
+| `--panux-textarea-font-size` | `var(--panux-font-size-md)` | Font size. On a coarse pointer the size is at least `1rem`, whatever this is set to. |
+| `--panux-textarea-accent` | `var(--panux-focusring)` | The focus ring color and the hover border color together (the `colorScheme` sets it per scheme). An invalid textarea keeps the danger color, and forced colors keep the system `Highlight`. |
+| `--panux-textarea-min-block-size` | `var(--panux-target-min)` | The smallest height, with `--panux-target-min` always applying as a floor. |
+| `--panux-textarea-max-block-size` | `none` | The largest height. With `autoGrow` the textarea scrolls once it reaches it; without, it bounds a manual drag. |
+
+## Keyboard Interactions
+
+`Textarea` renders a native `<textarea>` (or the `asChild` element), so keyboard behavior is the browser's.
+
+| Key | Behavior |
+|---|---|
+| `Enter` | Inserts a line break. It never submits the enclosing form. |
+| `Tab` | Moves focus to the textarea (native browser behavior). |
+| `Shift+Tab` | Moves focus to the previous focusable element (native browser behavior). |
+
+This table matches `Textarea.test.tsx`: 'Enter inserts a line break and never submits the enclosing form', 'Tab moves focus into the textarea and on to the next control' and 'Shift+Tab moves focus back to the previous focusable element'. A disabled textarea is not in the tab order ('a disabled textarea is not in the tab order'). Typing, selection and editing keys are the browser's own. To submit a form from a textarea, give the user a submit button (or a `Ctrl+Enter` handler of your own): a textarea never submits by itself.
+
+## Accessibility
+
+- **Role and name.** A native `<textarea>` has the `textbox` role, multi-line. It takes its name from a `<label>`, `aria-label`, `aria-labelledby` or `title`; a placeholder is not a name (see [Usage](#usage)). Inside a `Field`, the `Field.Label` names it through `for`, which is computed during render and is in the server HTML.
+- **Invalid is not color alone.** `invalid` sets `aria-invalid="true"` and `data-invalid`, draws the danger border, and thickens the border (hairline to thin) with the padding reduced by the difference, so the text does not move. An error message must still say what is wrong in text: the demo error text is consumer markup, tied by `aria-describedby`.
+- **Description and error wiring.** Outside a `Field` you own `aria-describedby`. Inside a `Field` it lists the description, then the error. In server-rendered output the Field's description and error register in a layout effect, so `aria-describedby` appears on the textarea only after hydration. That is a documented gap: the label's `for` is present on the server, the description reference is not.
+- **Native states.** `required`, `readOnly` and `disabled` are the native attributes, so assistive technology reads them as for any textarea. A read-only textarea stays focusable and is submitted with its form. A disabled one leaves the tab order and is not submitted.
+- **Text entry and IME.** `onValueChange` fires on every change, including each step of an IME composition. Inside a `Field`, validation waits for `compositionend` ('IME composition does not trigger validation until compositionend (onValueChange still fires)'), so a half-composed character is not reported as an error.
+- **Target size and zoom (WCAG 2.5.8).** The block size has a floor of `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer. Under a coarse pointer the text is at least `1rem` (16px), so mobile browsers do not zoom the page on focus.
+- **The label band hides scrolled text, by design.** With a floating or inside label the label sits over the first line on an opaque band, and a long text scrolls under the band and is cut at its lower edge. The label is never hidden and typed text is never overlapped, but a user who scrolls up sees the first lines disappear behind the label. The band's color is `--panux-field-label-bg`, which the Field derives from the textarea's own fill (the canvas for `outline`, the scheme tint for `subtle`, the neutral fill when a `subtle` textarea is disabled); for an `outline` textarea on a surface other than the page, set it on the Field to that surface. With a classic scrollbar (one that takes layout space, as in Chromium on Windows, 15px wide) the band is painted over the top of the scrollbar track; overlay scrollbars take no space and are not affected. This is a known limit: CSS cannot know the scrollbar's width, so the band cannot stop short of it.
+- **Forced colors.** Under `@media (forced-colors: active)` the border is `FieldText` (`Highlight` on hover), an invalid textarea keeps the thicker border in `FieldText`, and a disabled one is `GrayText`. These rules are in the compiled `textarea.css`.
+- **Contrast theme.** A disabled textarea gets a dashed border in the default foreground color, a cue that does not rely on the faded text.
+- **Focus ring.** `:focus-visible` shows the shared focus ring, the same as every other control.
+- **Resize handle.** The native handle is a pointer affordance and has no keyboard equivalent in the browser. A keyboard user is not blocked by it (the textarea scrolls), and `autoGrow` removes the need for it.
+- **Client-side validation is not a security boundary.** The `invalid` flag, `maxLength`, `required` and the Field's validator are a convenience for the user, and anyone can bypass them. Validate every value again on the server.
+- **Screen-reader behavior is unverified.** The tests check the attributes, the focus behavior and axe-core in jsdom, and the layout was checked in Chromium, Firefox and the Playwright WebKit port. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader.
+
+## Composition
+
+A feedback form: a [`Fieldset`](/docs/components/fieldset) that names the group, an email [`Input`](/docs/components/input) and a message `Textarea` that grows with its text, each in a floating [`Field`](/docs/components/field), and a submit [`Button`](/docs/components/button) in a [`Group`](/docs/components/group). Press Enter in the message to add a line: it does not submit. The submit handler is the native one and reads the values with `FormData`; the `Form` component, which would own the submit lifecycle, is not shipped yet.
+
+<TextareaCompositionExample />
+
+## Styling
+
+- **`className`**: every component spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here `font-family` and `letter-spacing`):
+
+<TextareaClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`TextareaDemos.module.css`) via `className={styles.mono}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.mono {
+  font-family: var(--panux-font-family-mono);
+  letter-spacing: 0.02em;
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add textarea` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the eleven tokens (see [CSS Variables](#css-variables)) with an inline `style` on one instance, no recipe ejection needed. The first textarea below changes the resting border color, the second its paddings, the third its accent, which moves the focus ring and the hover edge together (Tab into it, or hover), and the fourth bounds an auto-growing textarea between `5rem` and `7rem`:
+
+<TextareaStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Textarea)

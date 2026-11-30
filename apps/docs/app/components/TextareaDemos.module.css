@@ -1,0 +1,16 @@
+/*
+ * Layout for the Textarea demos (TextareaDemos.tsx). Most layout classes are shared
+ * with the Input and Field demos (InputDemos.module.css, FieldDemos.module.css), so this
+ * file holds only the one consumer class the className styling example applies.
+ * Nothing here styles the Textarea recipe except that class.
+ */
+
+/*
+ * Backing stylesheet for `TextareaClassNameStylingExample`: a real consumer class passed
+ * through `className`. `font-family` and `letter-spacing` are properties Textarea's recipe
+ * never sets, so the override needs no extra specificity.
+ */
+.mono {
+  font-family: var(--panux-font-family-mono);
+  letter-spacing: 0.02em;
+}
