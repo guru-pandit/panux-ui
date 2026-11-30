@@ -156,6 +156,12 @@ describe('Forms contrast (real resolved semantic tokens)', () => {
     expect(ratio(mode, 'danger.solid', surface)).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
+  // The focus ring of an invalid control is also danger.solid (control.ts), so
+  // the same 3:1 non-text bound applies to the ring against the control surface.
+  it.each(modeBySurface)('%s invalid focus ring: danger.solid on %s >= 3:1 (WCAG 1.4.11, 2.4.11)', (mode, surface) => {
+    expect(ratio(mode, 'danger.solid', surface)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
   // Error message text.
   it.each(modeBySurface)('%s error text: danger.text on %s >= 4.5:1', (mode, surface) => {
     expect(ratio(mode, 'danger.text', surface)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
@@ -170,6 +176,66 @@ describe('Forms contrast (real resolved semantic tokens)', () => {
   // Disabled text is exempt from WCAG 1.4.3 but gated anyway (as for Button).
   it.each(MODES)('%s disabled: fg.muted on neutral.bg >= 4.5:1', (mode) => {
     expect(ratio(mode, 'fg.muted', 'neutral.bg')).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+});
+
+// Fieldset text (F1 Step 9): the legend (`fg.default`), the description and a disabled
+// legend (`fg.muted`), and the group error (`danger.text`), on the page canvas and the
+// subtle surface a group can sit on. Disabled text is exempt from 1.4.3 but gated anyway.
+describe('Fieldset text contrast (real resolved semantic tokens)', () => {
+  it.each(modeBySurface)('%s legend: fg.default on %s >= 4.5:1', (mode, surface) => {
+    expect(ratio(mode, 'fg.default', surface)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(modeBySurface)('%s description and disabled legend: fg.muted on %s >= 4.5:1', (mode, surface) => {
+    expect(ratio(mode, 'fg.muted', surface)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(modeBySurface)('%s group error: danger.text on %s >= 4.5:1', (mode, surface) => {
+    expect(ratio(mode, 'danger.text', surface)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+});
+
+// colorScheme (Input, Textarea and every later text control): the scheme changes
+// only the focus ring, the hover edge and the subtle tint. The token each scheme
+// uses is the SAME table `packages/react/src/styles/control.ts` reads
+// (`controlSchemes`); it is restated here by contrast path so a token or remedy
+// change moves one row. `tint` is the surface the subtle variant paints.
+const SCHEMES = {
+  accent: { ring: 'focusRing', hover: 'focusRing', tint: 'accent.bg' },
+  neutral: { ring: 'fg.muted', hover: 'fg.muted', tint: 'bg.subtle' },
+  danger: { ring: 'danger.solid', hover: 'danger.solid', tint: 'danger.bg' },
+  success: { ring: 'success.solid', hover: 'success.solid', tint: 'success.bg' },
+  warning: { ring: 'warning.text', hover: 'warning.text', tint: 'warning.bg' },
+} as const;
+type SchemeName = keyof typeof SCHEMES;
+const SCHEME_NAMES = Object.keys(SCHEMES) as SchemeName[];
+const schemeByMode: (readonly [Mode, SchemeName])[] = MODES.flatMap((mode) =>
+  SCHEME_NAMES.map((scheme) => [mode, scheme] as const),
+);
+
+describe('Forms colorScheme contrast (3 modes x 5 schemes)', () => {
+  // One accent variable drives both the ring and the hover edge, so the accent scheme reads
+  // `focusRing` for both. The plan names `accent.solid` for the hover edge: pin that they are
+  // the same colour in every mode, so the documented hover colour is true.
+  it.each(MODES)('%s focusRing and accent.solid are the same colour (one accent variable)', (mode) => {
+    expect(token(mode, 'focusRing')).toBe(token(mode, 'accent.solid'));
+  });
+
+  it.each(schemeByMode)('%s %s ring and hover edge >= 3:1 on canvas, subtle and the tint', (mode, scheme) => {
+    const s = SCHEMES[scheme];
+    for (const surface of ['bg.canvas', 'bg.subtle', s.tint]) {
+      expect(ratio(mode, s.ring, surface), `ring ${s.ring} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+      expect(ratio(mode, s.hover, surface), `hover ${s.hover} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(schemeByMode)('%s %s tint carries the value, the placeholder, the edge and the invalid edge', (mode, scheme) => {
+    const tint = SCHEMES[scheme].tint;
+    expect(ratio(mode, 'fg.default', tint), `fg.default on ${tint}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    expect(ratio(mode, 'fg.muted', tint), `fg.muted on ${tint}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    expect(ratio(mode, 'border.control', tint), `border.control on ${tint}`).toBeGreaterThanOrEqual(NON_TEXT);
+    expect(ratio(mode, 'danger.solid', tint), `danger.solid on ${tint}`).toBeGreaterThanOrEqual(NON_TEXT);
   });
 });
 

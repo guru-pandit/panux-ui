@@ -1,5 +1,7 @@
 import { colorVars, staticVars } from '@panux-ui/tokens';
-import type { StyleRule } from '@vanilla-extract/css';
+import { fallbackVar, type StyleRule } from '@vanilla-extract/css';
+import { CONTROL_SIZES } from './controlSizes';
+import { fieldSlot } from './fieldSlot.css';
 import { focusRingStyle } from './focusRing.css';
 
 /**
@@ -11,8 +13,8 @@ import { focusRingStyle } from './focusRing.css';
  * shared between the two.
  *
  * The vars object carries the `var(--name)` strings that contract returns.
- * `bg`, `fg`, `placeholder`, `borderColor`, `radius`, `paddingInline` and
- * `fontSize` are required. `height` is optional (a single-line control has it,
+ * `bg`, `fg`, `placeholder`, `borderColor`, `radius`, `paddingInline`,
+ * `fontSize` and `accent` are required. `height` is optional (a single-line control has it,
  * `Textarea` does not). `paddingBlock`, `minBlockSize` and `maxBlockSize` are
  * optional and used by `Textarea` only: a key that is absent emits no
  * declaration for that property.
@@ -24,7 +26,8 @@ import { focusRingStyle } from './focusRing.css';
  *
  * The invalid state has a non-colour cue: the border thickens from hairline to
  * thin and the inline (and block, when present) padding shrinks by the
- * difference, so the text does not move. Disabled is exempt from WCAG 1.4.11,
+ * difference, so the text does not move; its focus ring turns danger (outline
+ * colour only, forced colors keep the system Highlight). Disabled is exempt from WCAG 1.4.11,
  * so its edge falls back to `border.default`; under the contrast theme it also
  * gets a dashed `fg.default` edge, because the theme maps muted text to the
  * default text colour and the fade is no longer a cue.
@@ -37,6 +40,11 @@ export interface ControlVars {
   radius: string;
   paddingInline: string;
   fontSize: string;
+  /**
+   * The colour of the focus ring and of the hover edge: the one variable a
+   * `colorScheme` assigns (see `controlScheme`) and a consumer can override.
+   */
+  accent: string;
   height?: string;
   paddingBlock?: string;
   minBlockSize?: string;
@@ -45,9 +53,37 @@ export interface ControlVars {
 
 export type ControlVariant = 'outline' | 'subtle';
 export type ControlSize = 'sm' | 'md' | 'lg';
+export type ControlScheme = 'accent' | 'neutral' | 'danger' | 'success' | 'warning';
+
+/**
+ * What each `colorScheme` paints, from semantic tokens only (no new token):
+ * `accent` is the colour of the focus ring AND of the hover edge (one variable,
+ * so a consumer override moves both) and `tint` is the fill of the subtle
+ * variant. The accent scheme keeps `focusRing`, so the default ring is the
+ * ring the control always had (`accent.solid`, the hover edge now, resolves to
+ * the same colour in every mode; `colors.forms.test.ts` pins that). Neutral has
+ * no hue, so it follows Button: `fg.muted` for the edge and `bg.subtle` for the
+ * tint. Warning uses `warning.text`, the darker step: `warning.solid` is 2.97:1
+ * on `bg.subtle` in light and contrast, under the 3:1 non-text bound (measured
+ * in `packages/tokens/src/primitives/colors.forms.test.ts`).
+ */
+export const controlSchemes: Record<ControlScheme, { accent: string; tint: string }> = {
+  accent: { accent: colorVars.focusRing, tint: colorVars.accent.bg },
+  neutral: { accent: colorVars.fg.muted, tint: colorVars.bg.subtle },
+  danger: { accent: colorVars.danger.solid, tint: colorVars.danger.bg },
+  success: { accent: colorVars.success.solid, tint: colorVars.success.bg },
+  warning: { accent: colorVars.warning.text, tint: colorVars.warning.bg },
+};
 
 // The extra border width an invalid control gains, as a CSS length.
 const invalidExtra = `(${staticVars.borderWidth.thin} - ${staticVars.borderWidth.hairline})`;
+
+// The slot padding, read with a fallback so a control outside a Field (or in a
+// Field that does not float its label) has no block padding at all, as before. A
+// multi-line control (one with its own block padding variable) falls back to that
+// variable instead, so it keeps its own padding outside a Field and takes the slot
+// padding (room for the label over the first line) inside one that overlays it.
+const slotFallback = (v: ControlVars): string => v.paddingBlock ?? '0rem';
 
 export function controlStyle(v: ControlVars): StyleRule[] {
   const optionalVars: Record<string, string> = {};
@@ -61,7 +97,12 @@ export function controlStyle(v: ControlVars): StyleRule[] {
     borderWidth: staticVars.borderWidth.thin,
     paddingInline: `calc(${v.paddingInline} - ${invalidExtra})`,
   };
-  if (v.paddingBlock) invalid.paddingBlock = `calc(${v.paddingBlock} - ${invalidExtra})`;
+  if (v.paddingBlock) {
+    // Longhands, because the slot may replace either side: the invalid edge takes the same
+    // difference off whichever padding the control paints.
+    invalid.paddingBlockStart = `calc(${fallbackVar(fieldSlot.paddingBlockStart, slotFallback(v))} - ${invalidExtra})`;
+    invalid.paddingBlockEnd = `calc(${fallbackVar(fieldSlot.paddingBlockEnd, slotFallback(v))} - ${invalidExtra})`;
+  }
 
   const forcedInvalid: Record<string, string> = {
     borderColor: 'FieldText',
@@ -73,13 +114,22 @@ export function controlStyle(v: ControlVars): StyleRule[] {
     {
       boxSizing: 'border-box',
       inlineSize: '100%',
-      ...(v.height ? { blockSize: v.height } : {}),
+      // The block size never falls under what a floating or inside label needs:
+      // the larger of the control height and the slot padding plus one line plus
+      // the two edges. With no slot value the second term is smaller than every
+      // height token, so the height token is the size, as before.
+      ...(v.height
+        ? {
+            blockSize: `max(${v.height}, calc(${fallbackVar(fieldSlot.paddingBlockStart, slotFallback(v))} + ${fallbackVar(fieldSlot.paddingBlockEnd, slotFallback(v))} + ${v.fontSize} * ${staticVars.font.lineHeight.tight} + 2 * ${staticVars.borderWidth.hairline}))`,
+          }
+        : {}),
       minBlockSize: v.minBlockSize
         ? `max(${v.minBlockSize}, ${staticVars.target.min})`
         : staticVars.target.min,
       ...(v.maxBlockSize ? { maxBlockSize: v.maxBlockSize } : {}),
       paddingInline: v.paddingInline,
-      ...(v.paddingBlock ? { paddingBlock: v.paddingBlock } : {}),
+      paddingBlockStart: fallbackVar(fieldSlot.paddingBlockStart, slotFallback(v)),
+      paddingBlockEnd: fallbackVar(fieldSlot.paddingBlockEnd, slotFallback(v)),
       margin: 0,
       appearance: 'none',
       fontFamily: staticVars.font.family.ui,
@@ -100,16 +150,30 @@ export function controlStyle(v: ControlVars): StyleRule[] {
         [v.radius]: staticVars.radius.md,
         [v.paddingInline]: staticVars.space['3'],
         [v.fontSize]: staticVars.font.size.md,
+        [v.accent]: controlSchemes.accent.accent,
         ...optionalVars,
       },
       selectors: {
-        '&::placeholder': { color: v.placeholder, opacity: 1 },
+        '&::placeholder': {
+          color: v.placeholder,
+          opacity: fallbackVar(fieldSlot.placeholderOpacity, '1'),
+        },
+        // The scheme ring: only the colour, from the accent variable, in a rule
+        // after the shared ring at the same specificity (0,2,0). The invalid ring
+        // below (0,3,0) still wins; the forced-colors Highlight rule is in the
+        // media block, which is emitted after every selector.
+        '&:focus-visible': { outlineColor: v.accent },
         '&:hover:not([data-disabled]):not([data-readonly]):not([data-invalid])': {
-          borderColor: colorVars.fg.muted,
+          borderColor: v.accent,
         },
         '&[data-validating]': { cursor: 'progress' },
         '&[data-readonly]': { cursor: 'default' },
         '&[data-invalid]': invalid,
+        // The ring of an invalid control is danger, not the teal focus colour.
+        // Only the colour is overridden: the width and the offset come from
+        // `focusRingStyle`, so the offset gap keeps the ring apart from the thick
+        // danger edge. (0,3,0) beats the base `:focus-visible` rule at (0,2,0).
+        '&[data-invalid]:focus-visible': { outlineColor: colorVars.danger.solid },
         '&[data-disabled]': {
           cursor: 'not-allowed',
           color: colorVars.fg.muted,
@@ -131,10 +195,15 @@ export function controlStyle(v: ControlVars): StyleRule[] {
         '(forced-colors: active)': {
           borderColor: 'FieldText',
           selectors: {
+            // Restores the system ring colour over the scheme ring above.
+            '&:focus-visible': { outlineColor: 'Highlight' },
             '&:hover:not([data-disabled]):not([data-readonly]):not([data-invalid])': {
               borderColor: 'Highlight',
             },
             '&[data-invalid]': forcedInvalid,
+            // The danger override above (0,3,0) would otherwise beat the
+            // forced-colors ring at (0,2,0): restore the system colour.
+            '&[data-invalid]:focus-visible': { outlineColor: 'Highlight' },
             '&[data-disabled]': { color: 'GrayText', borderColor: 'GrayText' },
           },
         },
@@ -155,14 +224,24 @@ export function controlVariant(v: ControlVars, variant: ControlVariant): StyleRu
   };
 }
 
-const SIZES = {
-  sm: { height: 'sm', padInline: '2', padBlock: '1', font: 'sm' },
-  md: { height: 'md', padInline: '3', padBlock: '2', font: 'md' },
-  lg: { height: 'lg', padInline: '4', padBlock: '2', font: 'lg' },
-} as const;
+/**
+ * The `colorScheme` axis step: assigns the accent variable (focus ring and hover
+ * edge) at one class, after the base rule that seeds it, so a per-instance
+ * `--panux-<control>-accent` override still wins. The subtle tint depends on the
+ * variant too, so it is a separate rule (`controlSchemeTint`) that a recipe
+ * applies as a compound variant of the subtle variant and this scheme.
+ */
+export function controlScheme(v: ControlVars, scheme: ControlScheme): StyleRule {
+  return { vars: { [v.accent]: controlSchemes[scheme].accent } };
+}
+
+/** The subtle variant's fill for a scheme (compound variant: subtle x scheme). */
+export function controlSchemeTint(v: ControlVars, scheme: ControlScheme): StyleRule {
+  return { vars: { [v.bg]: controlSchemes[scheme].tint } };
+}
 
 export function controlSizeVars(v: ControlVars, size: ControlSize): StyleRule {
-  const s = SIZES[size];
+  const s = CONTROL_SIZES[size];
   const vars: Record<string, string> = {
     [v.paddingInline]: staticVars.space[s.padInline],
     [v.fontSize]: staticVars.font.size[s.font],

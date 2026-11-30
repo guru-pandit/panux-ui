@@ -1,20 +1,22 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { staticVars } from '@panux-ui/tokens';
+import { colorVars, staticVars } from '@panux-ui/tokens';
 import type { StyleRule } from '@vanilla-extract/css';
 import { transformCss } from '@vanilla-extract/css/transformCss';
 import { describe, expect, it } from 'vitest';
 import {
+  controlScheme,
+  controlSchemes,
+  controlSchemeTint,
   controlSizeVars,
   controlStyle,
   controlVariant,
+  type ControlScheme,
   type ControlVars,
 } from './control';
 
 /**
  * Contract tests for the shared text-control box fragment (F1 Step 3). The
- * fragment is plain style-rule factories with no consumer yet (Input and
- * Textarea arrive in Steps 6 and 8), so a test-only in-memory vanilla-extract
+ * fragment is plain style-rule factories (Input and Textarea are its consumers),
+ * so a test-only in-memory vanilla-extract
  * adapter compiles the produced rules to CSS here; nothing is written to dist.
  */
 
@@ -27,6 +29,7 @@ const input: ControlVars = {
   height: 'var(--t-height)',
   paddingInline: 'var(--t-padding-inline)',
   fontSize: 'var(--t-font-size)',
+  accent: 'var(--t-accent)',
 };
 // The Textarea shape: no height, plus the optional block-axis keys.
 const textarea: ControlVars = {
@@ -37,6 +40,7 @@ const textarea: ControlVars = {
   radius: input.radius,
   paddingInline: input.paddingInline,
   fontSize: input.fontSize,
+  accent: input.accent,
   paddingBlock: 'var(--t-padding-block)',
   minBlockSize: 'var(--t-min-block-size)',
   maxBlockSize: 'var(--t-max-block-size)',
@@ -56,8 +60,11 @@ function assertNoLiteralColorOrPx(value: unknown, path: string) {
   expect(value, `${path} looks like a literal px value`).not.toMatch(/\d+px/);
 }
 
+const SCHEME_NAMES = Object.keys(controlSchemes) as ControlScheme[];
+
 function all(v: ControlVars): (StyleRule | StyleRule[])[] {
   return [
+    ...SCHEME_NAMES.flatMap((scheme) => [controlScheme(v, scheme), controlSchemeTint(v, scheme)]),
     ...controlStyle(v),
     controlVariant(v, 'outline'),
     controlVariant(v, 'subtle'),
@@ -119,8 +126,10 @@ describe('styles/control (shape)', () => {
     const css = compile(controlStyle(textarea));
     expect(css).not.toMatch(/(^|[\s;{])block-size: /);
     expect(css).toContain('max-block-size: var(--t-max-block-size)');
-    expect(css).toContain('padding-block: var(--t-padding-block)');
-    expect(compile(controlStyle(input))).toContain('block-size: var(--t-height)');
+    expect(css).toContain(
+      'padding-block-start: var(--panux-field-control-padding-block-start, var(--t-padding-block))',
+    );
+    expect(compile(controlStyle(input))).toContain('block-size: max(var(--t-height), calc(');
     expect(compile(controlStyle(input))).not.toContain('max-block-size');
   });
 });
@@ -146,6 +155,14 @@ describe('styles/control (compiled CSS)', () => {
     expect(rule).toContain(`border-width: ${staticVars.borderWidth.thin}`);
     expect(rule).toMatch(/padding-inline: calc\(var\(--t-padding-inline\) - /);
     expect(rule).toContain(staticVars.borderWidth.hairline);
+  });
+
+  it('data-invalid recolours the focus ring to danger.solid, in a rule of its own', () => {
+    expect(css).toMatch(
+      new RegExp(
+        `\\[data-invalid\\]:focus-visible \\{[^}]*outline-color: ${colorVars.danger.solid.replace(/[()]/g, '\\$&')}`,
+      ),
+    );
   });
 
   it('has the coarse-pointer font rule (16px floor against iOS zoom)', () => {
@@ -174,29 +191,44 @@ describe('styles/control (compiled CSS)', () => {
     expect(css).toContain(':hover:not([data-disabled]):not([data-readonly]):not([data-invalid])');
   });
 
+  it('the ring colour and the hover edge both read the accent variable', () => {
+    expect(css).toMatch(/\.ctl:focus-visible \{[^}]*outline-color: var\(--t-accent\)/);
+    expect(css).toMatch(
+      /:hover:not\(\[data-disabled\]\):not\(\[data-readonly\]\):not\(\[data-invalid\]\) \{[^}]*border-color: var\(--t-accent\)/,
+    );
+  });
+
+  it('reads the Field slot with a fallback, never bare (a control outside a Field is unchanged)', () => {
+    expect(css).toContain('padding-block-start: var(--panux-field-control-padding-block-start, 0rem)');
+    expect(css).toContain('padding-block-end: var(--panux-field-control-padding-block-end, 0rem)');
+    expect(css).toContain('opacity: var(--panux-field-placeholder-opacity, 1)');
+    // The Textarea shape falls back to its own block padding variable, on both sides, not to 0rem.
+    const ta = compile(controlStyle(textarea));
+    expect(ta).toContain(
+      'padding-block-start: var(--panux-field-control-padding-block-start, var(--t-padding-block))',
+    );
+    expect(ta).toContain(
+      'padding-block-end: var(--panux-field-control-padding-block-end, var(--t-padding-block))',
+    );
+    expect(ta).toContain('opacity: var(--panux-field-placeholder-opacity, 1)');
+  });
+
+  it('every scheme assigns only the accent variable, and its tint only the fill variable', () => {
+    for (const scheme of SCHEME_NAMES) {
+      const ring = compile(controlScheme(input, scheme));
+      expect(ring).toContain(`--t-accent: ${controlSchemes[scheme].accent}`);
+      expect(ring.match(/--t-/g)).toHaveLength(1);
+      const tint = compile(controlSchemeTint(input, scheme));
+      expect(tint).toContain(`--t-bg: ${controlSchemes[scheme].tint}`);
+      expect(tint.match(/--t-/g)).toHaveLength(1);
+    }
+  });
+
   it('variants and sizes compile and set only vars', () => {
     expect(compile(controlVariant(input, 'subtle'))).toContain('--t-bg: ');
     expect(compile(controlVariant(input, 'outline'))).toContain('--t-bg: transparent');
     expect(compile(controlSizeVars(input, 'lg'))).toContain('--t-height: ');
     expect(compile(controlSizeVars(textarea, 'sm'))).toContain('--t-padding-block: ');
     expect(compile(controlSizeVars(textarea, 'sm'))).not.toContain('--t-height');
-  });
-});
-
-describe('styles/control (no consumer yet)', () => {
-  it('is imported by no source file other than tests', () => {
-    const root = resolve(__dirname, '..');
-    const hits: string[] = [];
-    const scan = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const p = join(dir, name);
-        if (statSync(p).isDirectory()) scan(p);
-        else if (/\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) && name !== 'control.ts') {
-          if (/from\s+['"][^'"]*\/control(\.css)?['"]/.test(readFileSync(p, 'utf8'))) hits.push(p);
-        }
-      }
-    };
-    scan(root);
-    expect(hits).toEqual([]);
   });
 });

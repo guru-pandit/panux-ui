@@ -1,0 +1,113 @@
+/*
+ * Layout for the Input demos (InputDemos.tsx). Docs scaffolding only: label and
+ * cell layout, the type grid, the form rows and the two styling overrides.
+ * Nothing here styles the Input recipe except the two styling-section classes.
+ */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+}
+
+.stack {
+  display: grid;
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+  max-inline-size: 22rem;
+}
+
+.cell {
+  display: grid;
+  gap: var(--panux-space-1);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+/* Date and time inputs have a content width wider than a narrow grid cell (Firefox
+   at a 720px viewport measured 242px in a 202px cell); let the control take the
+   cell's width and shrink below its content width. */
+.cell > input {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.label {
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
+  color: var(--panux-fg-default);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-muted);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-danger-text);
+}
+
+.readout {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-muted);
+}
+
+.form {
+  display: grid;
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+  max-inline-size: 22rem;
+}
+
+.measured {
+  display: grid;
+  gap: var(--panux-space-1);
+  inline-size: 100%;
+}
+
+/*
+ * Backing stylesheet for `InputClassNameStylingExample`: a real consumer class
+ * passed through `className`. `letter-spacing` and `font-family` are properties
+ * Input's recipe sets only through the font-size token, so the override needs
+ * no extra specificity.
+ */
+.mono {
+  font-family: var(--panux-font-family-mono);
+  letter-spacing: 0.04em;
+}
+
+/*
+ * The colour-by-state matrix (InputColorsAndStatesExample): one row per
+ * colorScheme, one column per state. It scrolls sideways on a narrow screen
+ * instead of squeezing the inputs.
+ */
+.matrixScroll {
+  inline-size: 100%;
+  overflow-x: auto;
+  padding-block-end: var(--panux-space-2);
+}
+
+.matrix {
+  display: grid;
+  grid-template-columns: 4.5rem repeat(5, minmax(7.5rem, 1fr));
+  gap: var(--panux-space-2);
+  align-items: center;
+  min-inline-size: 46rem;
+}
+
+.matrixHead {
+  margin: 0;
+  font-size: var(--panux-font-size-xs);
+  color: var(--panux-fg-muted);
+}
+
+.matrixRow {
+  margin: 0;
+  font-family: var(--panux-font-family-mono);
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-default);
+}

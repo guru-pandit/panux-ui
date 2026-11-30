@@ -1,0 +1,325 @@
+---
+title: Input
+description: A single-line text input with outline and subtle variants, size, radius and colorScheme axes, twelve text-entry types, Field wiring and native form behavior.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Input/Input.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Input/Input.css.ts
+---
+
+```tsx
+import { Input } from '@panux-ui/react';
+// or, from its own entry point:
+import { Input } from '@panux-ui/react/input';
+```
+
+```tsx
+<Input aria-label="Email" type="email" placeholder="you@example.com" />
+```
+
+## Usage
+
+`Input` renders a native `<input>` with four style axes (`variant`, `size`, `radius`, `colorScheme`) and a `type` limited to the twelve text-entry types. It is not a wrapper with an addon, icon or clear button: it is the text box. The value is the native one, not React state, so `form.reset()` and browser autofill keep working. `Input` can be rendered by a Server Component.
+
+<InputUsageExample />
+
+An input needs an accessible name: a `<label>` that points at it, an `aria-label` or an `aria-labelledby` (a `title` also names it). A placeholder is not a name and disappears as soon as the user types, so never use one in place of a label. In development, an input with no name logs one warning. Inside a [`Field`](/docs/components/field) the `Field.Label` is the name (see [Inside a Field](#inside-a-field)); the simple examples on this page use a native `<label htmlFor>`.
+
+There is no `as` prop, and no icon, addon or clear-button prop. `size` is the control size, not the native character-width attribute. The input always renders a `placeholder` attribute: a single space when you pass none, which a `Field` reads with the CSS `:placeholder-shown` state to tell an empty input from a filled one. A placeholder you pass wins, an empty `''` included (a floating label then stays floated), and so does the placeholder of an `asChild` child.
+
+## Examples
+
+### Variants
+
+Use the `variant` prop to change the surface. `outline` (default) is a transparent field with a border. `subtle` fills the field with the tint of its `colorScheme` and keeps the border: with the default `accent` scheme that is a faint teal. A disabled `subtle` input takes the neutral surface; a disabled `outline` input stays transparent.
+
+<InputVariantsExample />
+
+### Sizes
+
+Use the `size` prop to change the control height, inline padding and type size. `md` is the default. The height reads the density-aware `--panux-control-height-*` token and never falls under the minimum target size (see [Density](#density)).
+
+<InputSizesExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the color of the focus ring, of the hover border and of the `subtle` fill: `accent` (default), `neutral`, `danger`, `success` and `warning`. It changes nothing else. The resting border stays the control border color, the text keeps its color, and an invalid input stays the danger color whatever the scheme (see [Colors and states](#colors-and-states)). With the default `accent` scheme `subtle` has a faint teal fill and hovering draws a teal edge; `neutral` gives a gray fill and a gray edge. The `warning` scheme uses the darker `warning.text` step, so its ring keeps 3:1 against the subtle fill.
+
+The `danger` scheme looks like an invalid input on hover and focus (a danger edge and ring), apart from the thicker edge and the error text; at rest it keeps the neutral edge (`outline`) or the danger tint fill (`subtle`). Use it for a destructive or critical field (such as one that confirms a deletion), never to report an error: that is `invalid`. Tab into each input to see its ring and hover to see its edge.
+
+<InputColorsExample />
+
+### Colors and states
+
+Every scheme crosses every state in the matrix below (the `subtle` variant, so the tint shows). A state never reads as a scheme: `invalid` always draws the danger edge, the thicker border and the danger focus ring, so the invalid column is the same red in all five rows. A disabled input is unaffected by the scheme. The matrix scrolls sideways on a narrow screen. Tab into the cells to compare the rings.
+
+<InputColorsAndStatesExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius, read from the radius tokens: `none`, `sm`, `md` (default), `lg` and `full`.
+
+<InputRadiusExample />
+
+### Types
+
+Use the `type` prop to choose the kind of text the input collects. It accepts exactly the twelve text-entry types below and keeps each type's native keyboard and mobile keyboard. `checkbox`, `radio`, `file`, `button`, `range`, `color` and the other non-text types are rejected by the TypeScript type: they have their own components or no styled text box. How `date`, `datetime-local`, `month`, `time` and `week` look inside the field (the picker, the segments) is the browser's, and differs between browsers.
+
+<InputTypesExample />
+
+### States
+
+State comes from the native attributes: `invalid`, `disabled`, `readOnly` and `required`. Each sets the matching `data-*` attribute, which the recipe styles (see [Data Attributes](#data-attributes)). `invalid` sets `aria-invalid="true"` and draws a thicker danger-color border, so it is not carried by color alone. A disabled input fades its text and takes the default border color. In the **contrast** theme the faded text is no cue (it maps the muted foreground to the default one), so a disabled input also gets a dashed border. A read-only input keeps the normal edge and a default cursor, and it takes focus and its text can be selected, unlike a disabled one.
+
+The `validating` state shows `data-validating` and a progress cursor while an asynchronous validator of the surrounding [`Field`](/docs/components/field) runs. An input cannot show it on its own, and a `data-validating` you pass by hand is ignored, so the last cell is a real `Field` whose validator takes a fixed 3 seconds: click into it and out again, and it is in the validating state until the timer ends (or until you edit and leave again, which aborts the first run through the validator's `signal`).
+
+<InputStatesExample />
+
+### With a label and an error
+
+Inside a [`Field`](/docs/components/field), `Field.Label` names the input through `for`, `Field.Description` and `Field.Error` join its `aria-describedby` (after any ids you set yourself), and the Field's validation moves it in and out of the invalid state. `Input` merges the Field's state with its own `invalid` prop (either one being invalid makes the input invalid). The first Field validates on blur (click in, then out): it clears the error as soon as the value is valid. Its input has `type="text"` on purpose: with `type="email"` the browser's own constraint check would find `ada@` invalid first, and its message would replace the validator's. The second Field is invalid from the start, through the Field's `invalid` prop and an error written as `Field.Error` children.
+
+<InputLabelAndErrorExample />
+
+### Inside a Field
+
+Use `Field.Root`'s `labelPlacement` prop to move the label: `stacked` above the control, `floating` resting inside the control and floating to its top edge on focus or once it has a value, `inline` in a column beside the control, and `inside` as a compact label always at the top of the box. The grid shows the four placements at each `size` of the input. Tab through the fields to see the focus rings, and hover to see the hover edge. Floating and inside labels are for **short labels**: they stay on one line and end in an ellipsis (see [Long labels](/docs/components/field#long-labels) on the Field page), and the full text stays the accessible name.
+
+<InputInsideFieldExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, `defaultValue` is the initial text and the browser owns it afterwards. Controlled, pass `value` together with `onValueChange` (or `onChange`) and keep the text in your own state, as the left input does: it forces upper case, so a handler that sets a different value than the one typed wins. `onValueChange(value, event)` runs on every change, after `onChange`, including each step of an IME composition. `value` and `defaultValue` are the native attributes: `Input` does not mirror the value into React state. A `value` with no `onValueChange`, `onChange` or `readOnly` logs a development warning.
+
+<InputControlledUncontrolledExample />
+
+### Form reset
+
+Because the value is not held in React state, a native form reset restores `defaultValue`. Edit the name below and press Reset: the field returns to its default text with no state to clear. A controlled input follows its `value` prop instead, so a form reset does not change what a parent keeps in state.
+
+<InputFormResetExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `Input`. `density` scales every `--panux-control-height-*` token inside the provider (`compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x), and the input reads its height from them, with a floor of the 24 CSS pixel minimum target size (`--panux-target-min`, which becomes `max(44px, 2.75rem)` under a coarse pointer, `@media (pointer: coarse)`). The readout is each input's measured height, so what the page says is what the browser lays out.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`.
+
+<InputDensityExample />
+
+### As Child
+
+Use `asChild` to render `Input`'s recipe, state attributes and ref onto a single child element instead of the native input, such as an `<input>` you configure yourself or an input-like component that forwards its ref and props. The child's own `id`, `disabled`, `required` and `readOnly` are honored, and the data attributes are always the input's own. The child must be an input-like element: a `<div>` is not a text box.
+
+<InputAsChildExample />
+
+### Server Rendering
+
+`Input` uses no hook of its own and has no `'use client'` directive, so a Server Component can render it, with `asChild` too. The state wiring lives in the headless field control it renders, a client component of `@panux-ui/core`. This page's `FormsServerDemos.tsx` has no `'use client'` directive, imports `Input` from its subpath and renders it, and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it.
+
+<InputServerRenderedExample />
+
+### Ref
+
+`Input` forwards its ref to the underlying DOM node: an `HTMLInputElement`, or the child element with `asChild`.
+
+```tsx
+const ref = useRef<HTMLInputElement>(null);
+<Input ref={ref} aria-label="Name" />;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add input` command today.
+
+```bash
+npx panux add input
+```
+
+`Input.css.ts` holds the recipe: four variant axes (`variant`, `size`, `radius`, `colorScheme`) built on the shared text-control fragment in `styles/control.ts`, five compound variants that tint the `subtle` variant per scheme, and `defaultVariants`. The recipe emits the nine `--panux-input-*` variables, and the base rule seeds each one from a semantic token. The public unions in `Input.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`Input.css.test.ts` pins the unions to the recipe keys: 'the hand-declared prop unions equal the recipe keys'). Axis order matters: each step reassigns variables at the same specificity as the base, so the recipe's `variant`, `size`, `radius`, `colorScheme` order is the cascade order, and the compound variants come after every axis.
+
+### Adding a new variant
+
+A `filled` variant is a subtle input with no visible edge at rest. `controlVariant` builds the fill and its disabled fill; a new step overrides the border color variable on top of it:
+
+```ts
+// Input.css.ts
+variants: {
+  variant: {
+    outline: controlVariant(inputVars, 'outline'),
+    subtle: controlVariant(inputVars, 'subtle'),
+    filled: [
+      controlVariant(inputVars, 'subtle'),
+      { vars: { [inputVars.borderColor]: 'transparent' } },
+    ],
+  },
+  // ...existing size and radius axes
+},
+```
+
+```tsx
+// Input.tsx
+variant?: 'outline' | 'subtle' | 'filled';
+```
+
+```tsx
+{/* Illustrative: `filled` is not a shipped Input variant today. */}
+<Input variant="filled" aria-label="Search" />
+```
+
+### Adding a new size
+
+A size is three variables set by `controlSizeVars` (the height, inline padding and font size). An `xl` step that reads the density-aware height of `lg` and scales it:
+
+```ts
+// Input.css.ts
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [inputVars.height]: `calc(${staticVars.control.height.lg} * 1.25)`,
+      [inputVars.paddingInline]: staticVars.space['5'],
+      [inputVars.fontSize]: staticVars.font.size.xl,
+    },
+  },
+},
+```
+
+```tsx
+// Input.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Input size today. */}
+<Input size="xl" aria-label="Search" />
+```
+
+### Changing the default size
+
+Set the default in the recipe, never as a prop default in `Input.tsx`, or the recipe and the component drift out of sync. `Input.tsx` does not destructure a default for `size`, so changing `defaultVariants.size` changes every bare `<Input>`:
+
+```ts
+// Input.css.ts
+defaultVariants: {
+  variant: 'outline',
+  size: 'lg', // was 'md'
+  radius: 'md',
+  colorScheme: 'accent',
+},
+```
+
+```tsx
+<Input aria-label="Name" /> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+The same applies to `variant`. This makes every bare input a subtle input:
+
+```ts
+// Input.css.ts
+defaultVariants: {
+  variant: 'subtle', // was 'outline'
+  size: 'md',
+  radius: 'md',
+  colorScheme: 'accent',
+},
+```
+
+```tsx
+<Input aria-label="Name" /> {/* now renders as a subtle input */}
+```
+
+## Props
+
+<PropsTable component="Input" />
+
+`variant`, `size`, `radius`, `colorScheme` and `type` show a real default above because `Input.tsx` documents each with a `@default` JSDoc tag. The actual default of `variant`, `size`, `radius` and `colorScheme` lives in `Input.css.ts`'s `defaultVariants`, never as a prop default in the component. `Input` has no `as`, addon, icon or clear-button prop, on purpose.
+
+**Accepted props.** `Input` accepts every native `<input>` prop except `size` and a narrowed `type`: `size` (the native character-width attribute) is replaced by the style axis, and `type` is narrowed to the twelve text-entry types. Your `onBlur`, `onChange`, `onCompositionStart` and `onCompositionEnd` run before the engine's own handlers, so a handler of yours never replaces the Field's validation triggers or the `onValueChange` call.
+
+## Data Attributes
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-invalid` | `""` | The input is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The input is required, from its own `required` prop or from the surrounding `Field`. |
+| `data-disabled` | `""` | The input is disabled, from its own `disabled` prop, the surrounding `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The input is read-only, from its own `readOnly` prop or from the surrounding `Field`. |
+
+There is no `data-state`. The attributes are set by `Input`, not by you: a `data-invalid` you pass by hand is not applied ('a consumer cannot set a state data attribute by hand'). The native `disabled`, `required` and `readOnly` attributes are always set as well, and `invalid` also sets `aria-invalid="true"` (see [Accessibility](#accessibility)). Style a state with `input[data-invalid]` or `[data-disabled]`.
+
+## CSS Variables
+
+`Input` ships nine component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling)). Every default reads a semantic token, never a primitive, so a theme change moves the input with no edit.
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/input.css`. The `variant`, `size`, `radius` and `colorScheme` classes then reassign some of them (for example `size="lg"` sets `--panux-input-height` to `var(--panux-control-height-lg)`, `colorScheme="danger"` sets `--panux-input-accent` to `var(--panux-danger-solid)`, and a `subtle` input with the default `accent` scheme sets `--panux-input-bg` to `var(--panux-accent-bg)`), and a disabled `subtle` input reassigns the fill to `var(--panux-neutral-bg)`. An inline `style` still wins over all of them.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-input-bg` | `transparent` | Background color. |
+| `--panux-input-fg` | `var(--panux-fg-default)` | Text color. |
+| `--panux-input-placeholder` | `var(--panux-fg-muted)` | Placeholder color. |
+| `--panux-input-border-color` | `var(--panux-border-control)` | The resting edge only. Hover and focus use `--panux-input-accent`, an invalid input always draws `var(--panux-danger-solid)`, and a disabled input uses its own border color, so this variable changes none of those. |
+| `--panux-input-radius` | `var(--panux-radius-md)` | Corner radius. |
+| `--panux-input-height` | `var(--panux-control-height-md)` | Block size. A floor of `--panux-target-min` always applies. |
+| `--panux-input-padding-inline` | `var(--panux-space-3)` | Inline padding. An invalid input subtracts the extra border width, so the text does not move. |
+| `--panux-input-font-size` | `var(--panux-font-size-md)` | Font size. On a coarse pointer the size is at least `1rem`, whatever this is set to. |
+| `--panux-input-accent` | `var(--panux-focusring)` | The focus ring color and the hover border color together (the `colorScheme` sets it per scheme). An invalid input keeps the danger color, and forced colors keep the system `Highlight`. |
+
+## Keyboard Interactions
+
+`Input` renders a native `<input>` (or the `asChild` element), so keyboard behavior is the browser's.
+
+| Key | Behavior |
+|---|---|
+| `Tab` | Moves focus to the input (native browser behavior). |
+| `Shift+Tab` | Moves focus to the previous focusable element (native browser behavior). |
+| `Enter` | Submits the enclosing form (native implicit submission). |
+
+This table matches `Input.test.tsx`: 'Tab moves focus into the input and on to the next control', 'Shift+Tab moves focus back to the previous focusable element' and 'Enter submits the enclosing form (native implicit submission), once, with the typed value'. A disabled input is not in the tab order ('a disabled input is not in the tab order'). Typing, selection and editing keys are the browser's own, and they differ by `type`.
+
+## Accessibility
+
+- **Role and name.** A native `<input>` of a text type has the `textbox` role (`searchbox` for `type="search"`, `spinbutton` for `type="number"`, and so on, as the browser maps them). It takes its name from a `<label>`, `aria-label`, `aria-labelledby` or `title`; a placeholder is not a name (see [Usage](#usage)). Inside a `Field`, the `Field.Label` names it through `for`, which is computed during render and is in the server HTML.
+- **Invalid is not color alone.** `invalid` sets `aria-invalid="true"` and `data-invalid`, draws the danger border, and thickens the border (hairline to thin) with the padding reduced by the difference, so the text does not move. An invalid error message must still say what is wrong in text: the demo error paragraphs are consumer markup, tied by `aria-describedby`.
+- **Description and error wiring.** Outside a `Field` you own `aria-describedby` (see [With a label and an error](#with-a-label-and-an-error)). Inside a `Field` it lists the description, then the error. In server-rendered output the Field's description and error register in a layout effect, so `aria-describedby` appears on the input only after hydration. That is a documented gap: the label's `for` is present on the server, the description reference is not.
+- **Native states.** `required`, `readOnly` and `disabled` are the native attributes, so assistive technology reads them as for any input. A read-only input stays focusable and is submitted with its form. A disabled one leaves the tab order and is not submitted.
+- **Text entry and IME.** `onValueChange` fires on every change, including each step of an IME composition. Inside a `Field`, validation waits for `compositionend` ('IME composition does not trigger validation until compositionend (onValueChange still fires)'), so a half-composed character is not reported as an error.
+- **Target size and zoom (WCAG 2.5.8).** The block size has a floor of `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer. Under a coarse pointer the text is at least `1rem`, so mobile browsers do not zoom the page on focus.
+- **Forced colors.** Under `@media (forced-colors: active)` the border is `FieldText` (`Highlight` on hover), an invalid input keeps the thicker border in `FieldText`, and a disabled one is `GrayText`. These rules are in the compiled `input.css`.
+- **Contrast theme.** A disabled input gets a dashed border in the default foreground color, a cue that does not rely on the faded text.
+- **Focus ring.** `:focus-visible` shows the shared focus ring, the same as every other control.
+- **Client-side validation is not a security boundary.** The `invalid` flag, `maxLength`, `required` and the `type` constraints are a convenience for the user, and anyone can bypass them. Validate every value again on the server.
+- **Screen-reader behavior is unverified.** The tests check the attributes, the focus behavior and axe-core in jsdom. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader.
+
+## Composition
+
+A sign-up form with an email input, an invite code input grouped with a submit [`Button`](/docs/components/button), and a native submit handler. Each input sits in a [`Field`](/docs/components/field) that owns its label wiring, the email Field is `required` (the state goes on the Field, not on the input), and the form reads the values with `FormData`. The `Form` component, which would own the submit lifecycle, is not shipped yet, so the submit handler is the native one.
+
+<InputCompositionExample />
+
+## Styling
+
+- **`className`**: every component spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here `font-family` and `letter-spacing`):
+
+<InputClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`InputDemos.module.css`) via `className={styles.mono}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.mono {
+  font-family: var(--panux-font-family-mono);
+  letter-spacing: 0.04em;
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add input` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the nine tokens (see [CSS Variables](#css-variables)) with an inline `style` on one instance, no recipe ejection needed. The first input below changes the resting border color, the second its height and inline padding, and the third its accent, which moves the focus ring and the hover edge together (Tab into it, or hover):
+
+<InputStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Input)
