@@ -17,7 +17,6 @@ import { useFormStatus } from 'react-dom';
 import { announce } from '../announce/announce';
 import { FieldFormContext, type FieldFormSeam, type FieldHandle } from '../Field/Field';
 import { canShowExternalMessage } from '../Field/useFieldValidation';
-import { getFieldStateProps } from '../fieldState/fieldState';
 import { Slot, type SlotProps } from '../Slot/Slot';
 import { useAction, type ActionState } from '../useAction/useAction';
 import { useControllableState } from '../useControllableState/useControllableState';
@@ -254,7 +253,11 @@ function isCheckable(element: Element): element is HTMLInputElement {
  *
  * The `action` arm (a URL or a function) validates the same way and then
  * submits the form again once, with an internal flag, so React 19 or the
- * browser performs the action. `noValidate` is set on that arm only after
+ * browser performs the action. The second submit is queued as a timer task
+ * after the first submit event has finished (a browser ignores `requestSubmit`
+ * while it is still firing the first event); a reset, an unmount or a newer
+ * submit before it runs cancels it, so the action runs after validation and a
+ * moment later, never inside the click's own event. `noValidate` is set on that arm only after
  * hydration, so without JavaScript the browser's own validation still applies.
  * The `onAction` arm renders `noValidate` and defaults `method` to `post`, so
  * values never reach the URL before hydration.
@@ -605,16 +608,23 @@ export const FormRoot = forwardRef<HTMLFormElement, FormRootProps>(function Form
         return;
       }
 
-      // The action arm: submit again, once, with the bypass flag, so React or the browser performs the action.
-      bypass.current = true;
-      try {
-        if (submitter && typeof form.requestSubmit === 'function') form.requestSubmit(submitter);
-        else form.requestSubmit();
-      } catch {
-        form.requestSubmit();
-      } finally {
-        bypass.current = false;
-      }
+      // The action arm: submit again, once, with the bypass flag, so React or the browser performs the action. The
+      // re-submit is deferred to a later task: with synchronous validation this code still runs in a microtask of the
+      // first submit event, while the browser's "firing submission events" flag is set, and `requestSubmit` then
+      // returns without firing a second event (Chromium and WebKit never run the action, Firefox only on Enter).
+      // A reset, an unmount or a newer submit before the timer fires makes this one stale and cancels it.
+      window.setTimeout(() => {
+        if (stale() || !form.isConnected) return;
+        bypass.current = true;
+        try {
+          if (submitter && typeof form.requestSubmit === 'function') form.requestSubmit(submitter);
+          else form.requestSubmit();
+        } catch {
+          form.requestSubmit();
+        } finally {
+          bypass.current = false;
+        }
+      }, 0);
     },
     [
       announceInvalid,
@@ -791,12 +801,14 @@ export const FormRoot = forwardRef<HTMLFormElement, FormRootProps>(function Form
     [displayed, invalid, validating],
   );
 
-  // Applied after the rest props, so a consumer cannot override them.
-  const stateAttributes = getFieldStateProps({ invalid, validating });
+  // Applied after the rest props, so a consumer cannot override them without `asChild` (with it, the child's
+  // own props win: see the `asChild` JSDoc of the react Form). The two flags are written inline,
+  // with the same values `getFieldStateProps` gives (an empty string or absent), so the docs spec scan
+  // sees exactly the three attributes a Form emits and not the five a Field emits.
   const lifecycle = {
     'data-state': displayed,
-    'data-invalid': stateAttributes['data-invalid'],
-    'data-validating': stateAttributes['data-validating'],
+    'data-invalid': invalid ? '' : undefined,
+    'data-validating': validating ? '' : undefined,
     'aria-busy': displayed === 'pending' ? (true as const) : undefined,
   };
 

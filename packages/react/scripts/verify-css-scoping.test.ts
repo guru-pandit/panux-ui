@@ -84,6 +84,9 @@ const COMPOSES: Record<string, string[]> = {
   IconButton: ['Button'],
   // CloseButton imports IconButton directly; Button reaches it through IconButton.
   CloseButton: ['IconButton'],
+  // Form.Submit renders Button (a client entry bundles the server entry it renders), so form.css holds
+  // Button's whole rule set and no rule of its own (Form has no recipe).
+  Form: ['Button'],
 };
 
 for (const [composer, composed] of Object.entries(COMPOSES)) {

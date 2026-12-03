@@ -80,22 +80,24 @@ for (const dir of componentDirs) {
  * carried a second private ThemeContext next to dist/theme-provider.js.
  * clientEntryExternalsPlugin (client-entry-externals-plugin.ts) now rewrites
  * an import of a CLIENT ENTRY (an entry whose source graph declares
- * "use client"; found by reading directives, today `announce` and
+ * "use client"; found by reading directives, today `announce`, `form` and
  * `theme-provider`) to the external sibling output, so the barrel re-exports
- * `./announce.js` and `./theme-provider.js` (and the `.cjs` pair) and ThemeProvider/useTheme/ThemeScript are one module instance
+ * `./announce.js`, `./form.js` and `./theme-provider.js` (and the `.cjs` pair) and ThemeProvider/useTheme/ThemeScript are one module instance
  * across barrel and subpath. SERVER entries are still bundled into the barrel
  * on purpose, which is what keeps dist/index.css a superset of every entry's
  * CSS (see item 1 above). Future fix path: the day a client component first
- * has CSS of its own, index.css would no longer contain that rule, so add a
+ * has CSS of its own, index.css would no longer contain that rule (`form` has
+ * none of its own: its `form.css` holds only the Button rules it bundles, which
+ * index.css contains), so add a
  * dedicated stylesheet entry (and re-point `./styles.css`) at that point; the
  * completeness guard in scripts/verify-css-scoping.test.ts (G6) fails until
  * then. So importing the barrel (`@panux-ui/react`) from a Server Component
- * yields server code for every component, and only the theme exports are
- * client references. Subpath imports remain the minimal-graph form, and
+ * yields server code for every component, and only the announce, form and theme
+ * exports are client references. Subpath imports remain the minimal-graph form, and
  * refs are unavailable in a Server Component (a React rule), `asChild`
  * included. Every compiled entry WITHOUT `"use client"` imports only
  * per-primitive `@panux-ui/core` subpaths (`/slot`, `/warn`,
- * `/visually-hidden`) that carry no hooks (only the client entries, `announce` and
+ * `/visually-hidden`) that carry no hooks (only the client entries, `announce`, `form` and
  * `theme-provider`, are client boundaries and may import the client-hook subpaths) — never the bare
  * `@panux-ui/core` barrel, which is forbidden in packages/react/src by an
  * ESLint rule and by scripts/verify-rsc-import-graph.test.ts. `@panux-ui/core`

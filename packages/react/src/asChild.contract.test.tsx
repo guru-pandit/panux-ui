@@ -31,6 +31,7 @@ import {
   FieldsetLegend,
   FieldsetRoot,
 } from './Fieldset/Fieldset';
+import { FormRoot, FormSubmit } from './Form/Form';
 import { Flex } from './Flex/Flex';
 import { Float } from './Float/Float';
 import { Grid } from './Grid/Grid';
@@ -196,6 +197,17 @@ const table: Record<string, Row> = {
     C: FieldsetError as unknown as AnyComponent,
     props: {},
     wrap: (node) => <FieldsetRoot invalid>{node}</FieldsetRoot>,
+  },
+  // Form is a compound over the core form root, one row per part. The Root is probed with a `span`
+  // child like every other row (the development warning that a Form child should render a `<form>`
+  // is only a warning), and carries no recipe class (Form has no recipe); Form.Submit only works inside
+  // the Root, so `wrap` supplies it. The completeness guard asks for the Submit row (its `<Button>` is
+  // the asChild Slot it renders); the Root row is an extra.
+  'Form (Root)': { C: FormRoot as unknown as AnyComponent, props: { onAction: () => {} } },
+  'Form (Submit)': {
+    C: FormSubmit as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <FormRoot onAction={() => {}}>{node}</FormRoot>,
   },
   // Input renders the core FieldControl (an input, so a void element): its plain render has no children.
   Input: { C: Input as unknown as AnyComponent, props: {}, childless: true },
@@ -433,9 +445,9 @@ describe('asChild contract matrix: rows carry their own component output', () =>
     },
   );
 
-  it('every row except Box (a bare passthrough with no recipe) has a recipe className to lose', () => {
+  it('every row except Box and Form (Root) (bare passthroughs with no recipe) has a recipe className to lose', () => {
     for (const [name, { C, props, wrap }] of Object.entries(table)) {
-      if (name === 'Box') continue;
+      if (name === 'Box' || name === 'Form (Root)') continue;
       const { getByTestId, unmount } = render(
         place(
           wrap,

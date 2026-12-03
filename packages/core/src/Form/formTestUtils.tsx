@@ -59,3 +59,12 @@ export function SeamProbe({ onSeam }: { onSeam: (seam: FieldFormSeam | null) => 
   onSeam(useContext(FieldFormContext));
   return null;
 }
+
+/** Like `settle`, and also lets one timer task pass: the action arm re-submits the form from a `setTimeout(0)`. */
+export async function settleTask(): Promise<void> {
+  await settle(2);
+  await act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
+  await settle(2);
+}

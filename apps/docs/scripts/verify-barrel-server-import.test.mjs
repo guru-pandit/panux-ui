@@ -38,6 +38,7 @@ const NEXT_INTERNAL =
   '[project]/node_modules/.pnpm/next@16/node_modules/next/dist/esm/client/components/layout-router.js';
 const THEME = '[project]/packages/react/dist/theme-provider.js';
 const ANNOUNCE = '[project]/packages/react/dist/announce.js';
+const FORM = '[project]/packages/react/dist/form.js';
 const BARREL = '[project]/packages/react/dist/index.js';
 
 /** Runs the script against a fixture; returns { status, output }. */
@@ -74,6 +75,14 @@ describe('verify-barrel-server-import.mjs', () => {
     });
     assert.equal(status, 0, output);
     assert.match(output, /OK; .*dist\/announce\.js, dist\/theme-provider\.js/);
+  });
+
+  it('passes when form is also a client reference (the third client entry)', () => {
+    const { status, output } = run({
+      manifest: manifestFor([NEXT_INTERNAL, ANNOUNCE, FORM, THEME]),
+    });
+    assert.equal(status, 0, output);
+    assert.match(output, /OK; .*dist\/announce\.js, dist\/form\.js, dist\/theme-provider\.js/);
   });
 
   it('passes when theme-provider is the only client reference', () => {

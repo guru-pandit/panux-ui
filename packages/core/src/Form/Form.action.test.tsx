@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode, useActionState, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRoot, type ActionState } from './Form';
-import { deferred, NamedField, removeAnnouncer, settle } from './formTestUtils';
+import { deferred, NamedField, removeAnnouncer, settleTask } from './formTestUtils';
 
 beforeEach(() => {
   removeAnnouncer();
@@ -30,7 +30,7 @@ describe.each([
         ),
       );
       await user.click(submitButton());
-      await settle();
+      await settleTask();
       expect(action).not.toHaveBeenCalled();
       expect(input('email')).toHaveFocus();
       expect(input('email')).toHaveAttribute('aria-invalid', 'true');
@@ -51,7 +51,7 @@ describe.each([
       );
       await user.type(input('email'), 'a@b.co');
       await user.click(screen.getByRole('button', { name: 'Send' }));
-      await settle();
+      await settleTask();
       expect(action).toHaveBeenCalledTimes(1);
       expect(action.mock.calls[0]).toHaveLength(1);
       const data = action.mock.calls[0]![0] as FormData;
@@ -72,10 +72,10 @@ describe.each([
         ),
       );
       await user.click(submitButton());
-      await settle();
+      await settleTask();
       expect(action).not.toHaveBeenCalled();
       await act(async () => gate.resolve(undefined));
-      await settle();
+      await settleTask();
       expect(action).toHaveBeenCalledTimes(1);
     });
 
@@ -92,7 +92,7 @@ describe.each([
         ),
       );
       await user.click(submitButton());
-      await settle();
+      await settleTask();
       expect(onSubmit).toHaveBeenCalledTimes(1);
       expect(action).toHaveBeenCalledTimes(1);
     });
@@ -113,7 +113,7 @@ describe.each([
         ),
       );
       await user.click(submitButton());
-      await settle();
+      await settleTask();
       expect(action).not.toHaveBeenCalled();
     });
 
@@ -131,7 +131,7 @@ describe.each([
         ),
       );
       await user.click(submitButton());
-      await settle();
+      await settleTask();
       expect(action).toHaveBeenCalledTimes(1);
     });
 
@@ -146,7 +146,7 @@ describe.each([
         ),
       );
       act(() => form().requestSubmit());
-      await settle();
+      await settleTask();
       expect(action).not.toHaveBeenCalled();
       expect(input('email')).toHaveAttribute('aria-invalid', 'true');
     });
@@ -265,7 +265,7 @@ describe.each([
           </FormRoot>,
         ),
       );
-      await settle();
+      await settleTask();
       expect(input('email')).toHaveAttribute('aria-invalid', 'true');
       await user.click(submitButton());
       await waitFor(() => expect(form()).toHaveAttribute('data-state', 'pending'));

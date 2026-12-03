@@ -62,7 +62,7 @@ function graphDeclaresUseClient(entryFile: string): boolean {
  * Keeps CLIENT ENTRIES out of the barrel, so the barrel is a Server Component
  * safe module (R5, .claude/PROGRESS.md). A client entry is an entry whose
  * source graph contains a file that opens with "use client" (today `announce`:
- * `Announce.tsx`, and `theme-provider`: `ThemeProvider.tsx`). Every entry is its own esbuild
+ * `Announce.tsx`, `form`: `Form.tsx`, and `theme-provider`: `ThemeProvider.tsx`). Every entry is its own esbuild
  * bundle (`splitting: false`), and `preserveDirectivesPlugin` prepends
  * "use client" to any output whose inputs include such a file, so a barrel that
  * inlines `ThemeProvider` becomes a client boundary for every component it
@@ -97,14 +97,14 @@ function graphDeclaresUseClient(entryFile: string): boolean {
  *   specifier are followed; computed specifiers are not. A graph that reaches a
  *   client file only through such an import is missed, so the barrel would
  *   inline it: the directive then lands on `dist/index.js` and
- *   verify-rsc-import-graph.test.ts ("only announce and theme-provider are client
+ *   verify-rsc-import-graph.test.ts ("only announce, form and theme-provider are client
  *   entries; the barrel and every other entry is server-importable") fails.
  * - The regular expression also matches an `import type` and a specifier inside
  *   a comment. A type-only or commented import of a client file marks the entry
  *   client although nothing is bundled from it. The extra client entry is then
  *   rewritten to an external sibling output and the same G3 test fails
- *   ("only announce and theme-provider are client entries ...") because the client
- *   set is not exactly `announce` and `theme-provider`.
+ *   ("only announce, form and theme-provider are client entries ...") because the client
+ *   set is not exactly `announce`, `form` and `theme-provider`.
  * - There is no `.js`/`.jsx`/`.mts` specifier mapping (`./Foo.js` for `Foo.ts`).
  *   The source uses extensionless specifiers; an unresolved specifier is not
  *   followed, with the same G3 consequence as the first case.

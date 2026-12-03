@@ -21,6 +21,7 @@ import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { FieldRoot as ReactFieldRoot } from './Field/Field';
 import { FieldsetLegend, FieldsetRoot } from './Fieldset/Fieldset';
+import { FormRoot as ReactFormRoot } from './Form/Form';
 import { Input } from './Input/Input';
 import { Textarea } from './Textarea/Textarea';
 import { coreElementsRendered } from './test-utils';
@@ -362,7 +363,45 @@ const SCENARIOS: Record<string, ScenarioFactory> = {
       expectation: { state: {}, native: NONE, describedBy: [], value: 'edited' },
     };
   },
+  // F1b-4: the real react Form.Root (not a stand-in seam) pushes its validator message after a real
+  // submit event; the control must look exactly as it does for an engine error.
+  'inside a real Form.Root with a validate message': (ctl) => ({
+    ui: realFormUi(ctl),
+    drive: async (element) => {
+      fireEvent.submit(element.closest('form')!);
+      await settle();
+    },
+    expectation: {
+      state: { invalid: true },
+      native: NONE,
+      describedBy: ['error'],
+      message: 'Taken',
+    },
+  }),
+  'inside a real Form.Root with a validate message cleared after a change': (ctl) => ({
+    ui: realFormUi(ctl),
+    drive: async (element) => {
+      fireEvent.submit(element.closest('form')!);
+      await settle();
+      fireEvent.change(element, { target: { value: 'edited' } });
+      await settle();
+    },
+    expectation: { state: {}, native: NONE, describedBy: [], value: 'edited' },
+  }),
 };
+
+/** A control with a Field.Error inside the real react Form.Root, whose validator names the control. */
+function realFormUi(ctl: Subject['render']): ReactElement {
+  return (
+    <ReactFormRoot onAction={() => {}} validate={() => ({ name: 'Taken' })}>
+      <FieldRoot>
+        <FieldLabel>Name</FieldLabel>
+        <FieldError data-testid="error" />
+        {ctl(withTestId({ name: 'name' }))}
+      </FieldRoot>
+    </ReactFormRoot>
+  );
+}
 
 /** A control with a Field.Error inside a stand-in Form seam; `handles` collects the registered handles. */
 function externalMessageUi(ctl: Subject['render'], handles: FieldHandle[]): ReactElement {
@@ -407,6 +446,8 @@ const REQUIRED_STATES = [
   'inside a FieldFormContext provider',
   'inside a Form seam with an external message',
   'inside a Form seam with an external message cleared after a change',
+  'inside a real Form.Root with a validate message',
+  'inside a real Form.Root with a validate message cleared after a change',
 ];
 
 // `data-panux-*` is the reserved internal namespace (the `data-panux-control` hook a Field reads):

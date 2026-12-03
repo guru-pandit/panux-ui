@@ -59,6 +59,7 @@ export {
   type FieldsetLegendProps,
   type FieldsetRootProps,
 } from './Fieldset/Fieldset';
+export { Form, FormRoot, FormSubmit, type FormRootProps, type FormSubmitProps } from './Form/Form';
 export { Group, type GroupProps } from './Group/Group';
 export { Highlight, type HighlightProps } from './Highlight/Highlight';
 export { IconButton, type IconButtonProps } from './IconButton/IconButton';
