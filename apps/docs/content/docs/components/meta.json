@@ -35,6 +35,7 @@
     "field",
     "textarea",
     "fieldset",
+    "form",
     "---Utilities---",
     "announce"
   ]

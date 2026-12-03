@@ -1,0 +1,387 @@
+---
+title: Form
+description: A form that validates every Field in one pass, focuses the first invalid control, shows messages from the server and follows idle, pending, success and error, with a Submit button that draws each state.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Form/Form.tsx
+---
+
+```tsx
+import { Form } from '@panux-ui/react';
+// or, from its own entry point:
+import { Form } from '@panux-ui/react/form';
+```
+
+```tsx
+<Form.Root onAction={save} pendingLabel="Saving" successLabel="Saved" invalidLabel="Fix the errors">
+  <Field.Root required>
+    <Field.Label>Email</Field.Label>
+    <Input name="email" />
+    <Field.Error />
+  </Field.Root>
+  <Form.Submit>Save</Form.Submit>
+</Form.Root>
+```
+
+## Usage
+
+`Form` is a compound component: `Form.Root` renders a native `<form>` and owns the submit, and `Form.Submit` is a [`Button`](/docs/components/button) that always submits and draws the state of the form. The [`Field`](/docs/components/field)s inside register with the Root, so one submit validates all of them together. `Form.Submit` is optional: any submit button works in a `Form.Root`, and `Form.Submit` adds the visuals. It throws when rendered outside `Form.Root`.
+
+On a submit, `Form.Root` runs your own `onSubmit` first (a `preventDefault` there stops the Form), then validates in one pass: every Field's validator, the native validity of controls that are not in a Field, and the optional form-level `validate`. If anything is invalid it focuses the first invalid control in document order, announces `invalidLabel` once and stops: `onAction` is not called and the state stays `idle`. If everything is valid it calls `onAction` with a snapshot `FormData` (one argument, taken when the submit started, including the submitter's `name` and `value`) and follows `idle`, `pending`, then `success` or `error`. While the returned promise is pending the form is busy and a further submit is ignored. A synchronous `onAction` leaves the state at `idle`.
+
+The lifecycle is the four-state one of [`Button`](/docs/components/button#lifecycle): `data-state` is always present on the form, `aria-busy="true"` is set while it is `pending`, and `pendingLabel`, `successLabel` and `errorLabel` are announced politely once when the state changes. The labels have no defaults: without a label nothing is announced for that state. After `success` or `error` the state returns to `idle` once `resetAfter` milliseconds have passed (2000 by default).
+
+`Form.Root` has two arms, chosen by the props you pass. The `onAction` arm (the one this page mostly shows) takes a client handler and a form-level `validate`, renders `noValidate` and defaults `method` to `post`, so a submit before hydration never puts values in the URL. The `action` arm takes a URL or a function and lets React 19 or the browser run it after the same validation (see [Action Arm and Server Actions](#action-arm-and-server-actions)). The two arms are exclusive in the types.
+
+`Form` has no variant, size, `colorScheme` or radius of its own, no stylesheet and no CSS variables: `Form.Root` is a bare `<form>`. `Form.Submit` takes the four axes of `Button` (see [Customization](#customization)). It is a client component, because `Form.Submit` reads the form's context, and it renders on the server too (see [Accessibility](#accessibility)).
+
+<FormUsageExample />
+
+### Server Components
+
+**In a Server Component, `Form.Root` and `Form.Submit` are `undefined`.** `Form` is a client entry (it reads the form's context), so a Server Component receives it as a client reference and cannot read its members: `<Form.Root>` fails with "Element type is invalid ... got undefined". `Field.Root` and the other server-safe parts are not affected. Import the flat exports instead, or put the form in a small Client Component:
+
+```tsx
+// app/page.tsx, a Server Component (no 'use client')
+import { FormRoot, FormSubmit } from '@panux-ui/react/form';
+import { subscribe } from './actions'; // a 'use server' file
+
+export default function Page() {
+  return (
+    <FormRoot action={subscribe}>
+      <FormSubmit>Subscribe</FormSubmit>
+    </FormRoot>
+  );
+}
+```
+
+`subscribe` above stands for a Server Action you import from a `'use server'` file. Inside a file that starts with `'use client'`, `Form.Root` and `Form.Submit` work as shown everywhere else on this page, and the import block at the top of the page is the right one there.
+
+## Examples
+
+### Sizes
+
+Use the `size` prop of `Form.Submit` to change its size. It is `Button`'s `size` axis, so the three values are the three control heights. Press any of them: all three follow the one form.
+
+<FormSubmitSizesExample />
+
+### Variants
+
+Use the `variant` prop of `Form.Submit` to change its style. It is `Button`'s `variant` axis, so the four values are `Button`'s four styles.
+
+<FormSubmitVariantsExample />
+
+### Colors
+
+Use the `colorScheme` prop of `Form.Submit` to change its color scheme. Every `variant` is shown in every scheme, so the grid is the whole matrix. Press one button and the whole grid goes `pending` together, because they belong to one form.
+
+<FormSubmitColorsExample />
+
+### Radius
+
+Use the `radius` prop of `Form.Submit` to change its corner radius, from `none` to `full`.
+
+<FormSubmitRadiusExample />
+
+### Disabled
+
+Use the `disabled` prop of `Form.Submit` to turn it off. A disabled `Form.Submit` is natively disabled and does not submit, while the enabled one beside it in the same form still does. Press Save and the form submits; the disabled one stays disabled and never submits it.
+
+<FormSubmitDisabledExample />
+
+### Lifecycle
+
+Use the `state` prop of `Form.Root` to display a lifecycle state: `idle`, `pending`, `success` or `error`. Each form below is held in one state, and the line under each button prints the real attributes of its `<form>`. `Form.Submit` draws a ring while `pending`, a check on `success` and a cross on `error`, and keeps its width through every state. It draws glyphs only: the labels are announced by the Form, never rendered by the button. A state you force on mount is not announced, because nothing changed.
+
+<FormLifecycleExample />
+
+### Async Action
+
+Use `onAction` to run work when the form is valid. A promise makes the form `pending`, and its settlement makes the state `success` (resolved) or `error` (rejected or thrown). A rejection is absorbed into the state and never rethrown. The line under the buttons reads the real polite announcer region, which is what a screen reader is told: once for `pending`, once for the outcome. The first form resolves, the second rejects and holds its error for three seconds through `resetAfter`.
+
+<FormAsyncActionExample />
+
+### Controlled and Uncontrolled
+
+Without `state`, the Form keeps the state itself and `onStateChange` only reports it. With `state`, the displayed state is exactly what you pass and the transitions `onAction` causes are only reported: the second form below shows the state you chose, and submitting it changes the last reported state and nothing on screen. There is no `defaultState`: uncontrolled, the state starts at `idle`. `onStateChange` is not called when you change `state` yourself.
+
+<FormControlledExample />
+
+### As Child
+
+Use `asChild` on `Form.Root` to render its single child in place of the `<form>`, with the Form's props, state attributes and ref merged onto it. The child must render a `<form>` (for example `next/form`): anything else logs one development warning. Use `asChild` on `Form.Submit` to render another element as the button, here a `<button>` that carries its own `name` and `value`, which join the form data when it is the submitter. With `asChild` on the Root the pending bridge of the `action` arm is not rendered. The child's own `method`, `noValidate`, `type` and state attributes override the Form's, so leave them off the child.
+
+<FormAsChildExample />
+
+### Validation
+
+An invalid submit never reaches `onAction`. The form below holds a name that is required and an email with no `@`, so pressing Join is blocked. Read the readouts: the form is `data-invalid`, focus moved to the first invalid control (`name`), `onAction` has not run, and the announcer holds the `invalidLabel`. The messages are linked to their controls by the Fields, which never announce for themselves while a Form owns the submit, so the screen reader is told once. A submitter with `formNoValidate` skips the Field and form validators (the Form tests pin it: 'a submitter with formNoValidate skips the Field validators').
+
+<FormValidationExample />
+
+### Server Errors from onAction
+
+`onAction` may resolve with a map of messages by field `name`. The state then goes to `idle` (no `success`), each message is shown on the Field with that `name`, focus moves to the first invalid control and `invalidLabel` is announced. A resolved map is a plain object with at least one non-empty string value; any other resolved value is a success. A key that no Field can show (none has that `name`, or its control is disabled or read-only) is ignored with a development warning and never blocks the form. The message goes away when the user changes that field. Press Register: the stand-in server answers after 0.9 seconds that the address is taken.
+
+<FormReturnedErrorsExample />
+
+### Server Errors from the errors Prop
+
+Use the `errors` prop to hand the Form messages by field `name` that you hold yourself, for example the result of an action kept in state. It is compared by content, not identity, so a new object with the same entries does nothing. A content change after mount applies every entry, moves focus to the first invalid control and announces `invalidLabel`; nothing happens on mount. An entry goes away when the user changes its field, is hidden when a new submit starts and is applied again when the submission settles, whatever its outcome, so an identical repeated server answer survives React 19's automatic form reset. A user reset (the reset button or `form.reset()`) dismisses the entries until the next submit settles. A message needs a `Field.Error` to be seen: a Field with none logs a development warning (`Field:external-no-error-part`).
+
+<FormErrorsPropExample />
+
+### Schema Validation
+
+Use `validate` with `schemaFormValidator` to validate the whole form against a [Standard Schema](/docs/get-started/validation#form-level-validation) and show the messages on the Fields. It validates the form data (through `formDataToObject`), returns the messages by field name, and runs in parallel with every Field's own validation. An issue's path is the field name, so `refine(..., { path: ['confirm'] })` lands the password mismatch on the `confirm` field. A schema issue that names no field (an empty path) has nowhere to be seen, so it blocks the submit and logs a development warning that names the path and the fix. A validator that throws or rejects fails open: the form is treated as valid, with a development warning, so validate again on the server. The three fields below start invalid.
+
+<FormSchemaExample />
+
+`schemaFormValidator` is tested with zod, valibot and yup: `validation.form.libraries.test.tsx` runs the same sign-up, nested-path and refinement checks for each of the three inside a real `Form.Root`. The live form above uses zod, the only one of the three that this site installs. The valibot and yup versions are code, not demos run on this page:
+
+```tsx
+import * as v from 'valibot';
+
+const validate = schemaFormValidator(
+  v.object({
+    email: v.pipe(v.string(), v.email('Enter a valid email address')),
+    password: v.pipe(v.string(), v.minLength(8, 'Use at least 8 characters')),
+  }),
+);
+```
+
+```tsx
+import * as yup from 'yup';
+
+const validate = schemaFormValidator(
+  yup.object({
+    email: yup.string().email('Enter a valid email address').required('Enter a valid email address'),
+    password: yup.string().min(8, 'Use at least 8 characters').required('Use at least 8 characters'),
+  }),
+);
+```
+
+The [Validation guide](/docs/get-started/validation#form-level-validation) documents `schemaFormValidator`, `issuesToErrors` and `formDataToObject`, and their options, in full. They are exported from `@panux-ui/react/validation`, not from `@panux-ui/react/form`.
+
+### Controlled Invalid Field
+
+A Field whose `invalid` prop is controlled shows exactly what you pass, and the Form counts it as invalid. A `<Field.Root invalid>` with nothing that clears it therefore blocks every submit: this is documented behavior, pinned by a test in the core Form ('invalid={true} with no way to clear it blocks every submit'), and the maintainers may still rule otherwise. A prop that follows `onInvalidChange` does not block: the submit runs the Field's validation, the run reports it valid, `onInvalidChange(false)` clears the prop and the submit goes on ('a prop that follows onInvalidChange does not block the submit (the run reports valid and the prop clears)'). The left form never runs `onAction`; the right one runs it once.
+
+<FormControlledInvalidExample />
+
+### Action Arm and Server Actions
+
+Use `action` instead of `onAction` to give the form a URL or a function that React 19 (or the browser) runs on submit. Form validates first, exactly as on the `onAction` arm, and only then lets the action run: after hydration, once validation has passed, it submits the form again, once, with an internal flag. That second submit is queued as a timer task right after the first submit event has finished (a browser ignores `requestSubmit` while it is still firing the first event), so the action starts a moment after the click, not inside it; a reset, an unmount or a newer submit in between cancels it. On this arm Form only knows that the action is pending, through `useFormStatus`, so `success` and `error` can come only from the controlled `state` prop. The form below uses `useActionState`: it passes `state={isPending ? 'pending' : result}`. The action is a client function (the form data here is read in the browser), not a Server Action.
+
+<FormActionArmExample />
+
+A Server Action has the signature `(formData: FormData) => ...`, and `onAction` is called with exactly one argument, so one can be passed as it is. What is verified: the types accept a Server Action shaped function as both `onAction` and `action` ('a Server Action shaped function is a valid onAction and a valid action' in `Form.types.test.ts`), the argument is a `FormData` snapshot ('calls onAction with exactly one argument, a FormData snapshot that includes the Fields values'), and the action arm runs a function action once, after validation, with one `FormData` (the core Form test 'a valid submit runs the action ONCE, with one FormData argument, after validation'). What is not verified on this site: a deployed Next.js app with a real Server Action. This site has no POST endpoint and no Server Action, so the code below is a design snippet, not a demo:
+
+```tsx
+// actions.ts
+'use server';
+import { formDataToObject, issuesToErrors } from '@panux-ui/react/validation';
+
+// `signUp` is a Standard Schema, as in the Validation guide.
+export async function createAccount(formData: FormData) {
+  const result = await signUp['~standard'].validate(formDataToObject(formData));
+  if (result.issues) return issuesToErrors(result.issues);
+}
+```
+
+```tsx
+// A Client Component receives the action as a prop.
+<Form.Root onAction={createAccount} pendingLabel="Creating the account">
+  <Field.Root>
+    <Field.Label>Email</Field.Label>
+    <Input name="email" />
+    <Field.Error />
+  </Field.Root>
+  <Form.Submit>Create account</Form.Submit>
+</Form.Root>
+```
+
+The map the action returns is shown on the Fields (see [Server Errors from onAction](#server-errors-from-onaction)). Server messages arrive after hydration, so they are not in the server HTML: a round trip with no JavaScript uses `<Field.Root invalid>` with `Field.Error` children instead. Keep the null-prototype caveat of `formDataToObject` in mind: read its result with `Object.hasOwn` and return `issuesToErrors(...)`, not the object.
+
+### Ref
+
+`Form.Root` forwards its ref to an `HTMLFormElement` (the child with `asChild`), and `Form.Submit` to an `HTMLButtonElement`.
+
+```tsx
+const formRef = useRef<HTMLFormElement>(null);
+const submitRef = useRef<HTMLButtonElement>(null);
+<Form.Root ref={formRef} onAction={save}>
+  <Form.Submit ref={submitRef}>Save</Form.Submit>
+</Form.Root>;
+```
+
+## Customization
+
+`Form` has no `.css.ts` recipe, so there is nothing for `npx panux add form` to eject: `Form.Root` is a bare `<form>`, and `Form.Submit` renders `Button`, whose recipe it uses unchanged (the built `form.css` holds Button's rules and no `--panux-form-*` variable). The command that ejects the visual part is the Button one:
+
+```bash
+npx panux add button
+```
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). There is no working `npx panux add` command today.
+
+The four sub-sections below say what to do instead. Each points at `Button`, because `Form.Submit` is a `Button` with the type and the lifecycle fixed.
+
+### Adding a new variant
+
+Not applicable to `Form`: it has no `variant` axis. A new `variant` for `Form.Submit` is a new step on `Button`'s `variant` axis, plus its colors: see [Button's Customization](/docs/components/button#adding-a-new-variant). `FormSubmitProps` takes its `variant` type from `ButtonProps`, so it accepts the new value with no edit to `Form`:
+
+```tsx
+<Form.Submit variant="soft">Save</Form.Submit>
+```
+
+### Adding a new size
+
+Not applicable to `Form`: it has no `size` axis. A new size is a new step on `Button`'s `size` axis ([Button's Customization](/docs/components/button#adding-a-new-size)); `Form.Submit` takes it with no change.
+
+```tsx
+<Form.Submit size="xl">Save</Form.Submit>
+```
+
+### Changing the default size
+
+Not applicable to `Form`: `Form.Submit` has no size default of its own and inherits `Button`'s. Change it with `defaultVariants.size` in Button's recipe ([Changing the default size](/docs/components/button#changing-the-default-size)), never with a prop default in `Form.tsx`.
+
+### Changing the default variant
+
+Not applicable to `Form`: it inherits `Button`'s `defaultVariants.variant` ([Changing the default variant](/docs/components/button#changing-the-default-variant)).
+
+## Props
+
+Each part has its own table, generated from its named export. `Form.Root` also accepts every `<form>` prop except `noValidate` (it owns that) and `action` (typed by its arm); `Form.Submit` accepts every `<button>` prop and `Button`'s props except the ones the Form owns.
+
+### Form.Root
+
+<PropsTable component="FormRoot" />
+
+### Form.Submit
+
+<PropsTable component="FormSubmit" />
+
+`Form.Root` has no `variant`, `size`, `colorScheme` or `radius` prop, on purpose, and no `defaultState`. `Form.Submit` has no `type` (it is always `submit`), and no `state`, `onStateChange`, `onAction`, `resetAfter`, `pendingLabel`, `successLabel` or `errorLabel`: the Form owns the lifecycle and the announcements, so the button takes them from its Root. The `Form` object (`Form.Root` and `Form.Submit`) is a plain namespace, not a component, so it has no table of its own.
+
+## Data Attributes
+
+On `Form.Root`, set by the Form and never by you (an attribute you pass by hand is not applied: 'a consumer cannot override data-state, data-invalid or aria-busy'):
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-state` | `idle`, `pending`, `success`, `error` | Always. It is `idle` until a submit, and on the server. |
+| `data-invalid` | `""` | Any Field of the form shows as invalid, or a message from `validate` that no Field can show blocks the form. The second case clears when the next submit starts and on a reset. |
+| `data-validating` | `""` | From the start of a submit until its validation has settled. |
+
+Beyond these, `Form.Root` sets `aria-busy="true"` while `pending`. `Form.Submit` renders a `Button`, so it carries `Button`'s attributes: `data-state` (the same state as its Root), `data-disabled` while it is `disabled`, and `aria-busy="true"` while `pending` (see [Button's Data Attributes](/docs/components/button#data-attributes)). Style a state with `form[data-state="pending"]`, `[data-invalid]` or `[data-validating]`.
+
+## CSS Variables
+
+`Form` defines no `--panux-form-*` variable: `Form.Root` has no stylesheet of its own and `Form.Submit` adds no tokens. `Form.Submit` reads the eleven component-tier tokens of [`Button`](/docs/components/button#css-variables), which you can override per instance or on a wrapper (see [Styling](#styling)):
+
+| Token | Controls |
+|---|---|
+| `--panux-button-bg`, `--panux-button-bg-hover` | Background color at rest and on hover. |
+| `--panux-button-fg` | Text and icon color. |
+| `--panux-button-border-color` | Border color. |
+| `--panux-button-radius` | Corner radius. |
+| `--panux-button-height` | Block size, with a floor of `--panux-target-min`. |
+| `--panux-button-padding-inline` | Inline padding. |
+| `--panux-button-gap` | Gap inside each status layer. |
+| `--panux-button-font-size`, `--panux-button-font-weight` | Label type. |
+| `--panux-button-icon-size` | The size of the pending ring and the status glyphs. |
+
+The defaults are in [Button's table](/docs/components/button#css-variables). All eleven appear in the built `form.css`, which holds Button's rules.
+
+## Keyboard Interactions
+
+`Form.Root` renders a native `<form>` and `Form.Submit` a native `<button>`, so the keyboard behavior is the browser's.
+
+| Key | Behavior |
+|---|---|
+| `Enter` | In a text field, submits the form (native implicit submission), through the same validation as a click. |
+| `Enter` | On `Form.Submit`, activates the button and submits the form. |
+| `Space` | On `Form.Submit`, activates the button on key release and submits the form. |
+
+This table matches the Form tests 'Enter in a text field submits the form through the same validation as a click', 'Enter on Form.Submit activates it and submits the form' and 'Space on Form.Submit activates it on key release and submits the form'. The browser decides when `Enter` in a field submits (it needs a submit button, or a single text field), and `Enter` in a `<textarea>` adds a line. `Tab` and `Shift+Tab` move focus as for any native form. A submit while the form is validating or pending is ignored ('a click while the form is pending does not start a second run'), and a `disabled` `Form.Submit` is natively disabled and does not submit ('a disabled submit is natively disabled and does not submit'). `requestSubmit()` takes the same path as a click, and `form.submit()` bypasses every handler, so Form does not see it.
+
+## Accessibility
+
+- **A native form.** `Form.Root` renders a `<form>` and adds no role. A `<form>` is a landmark only when it has an accessible name, so give the Root `aria-label` or `aria-labelledby` when you want one (the `asChild` demo above does).
+- **Announcements.** The Form announces through the global polite announcer, once per change of state, and never on mount: `pendingLabel` when it becomes `pending`, `successLabel` on `success`, `errorLabel` on `error`, and `invalidLabel` when a submit is stopped or new `errors` arrive. None has a default, so an unset label announces nothing. `Form.Submit` renders none of them ('draws glyphs only: the Form announces the labels once and the button never renders them'), and a Field never announces its own message while a Form is present: the Form announces once.
+- **Busy.** `aria-busy="true"` is on the form and on `Form.Submit` while `pending`. A `pending` button stays focusable and ignores a second activation.
+- **Invalid submit.** The Form moves focus to the first invalid control in document order with the browser's own instant `focus()`, and each message is linked to its control (`aria-invalid`, `aria-describedby`) by the Field. For a sticky header, give the controls `scroll-margin-block-start`. A key that no Field can show (none has that `name`, or its control is disabled or read-only) is ignored with a development warning when it comes from the `errors` prop or a returned map, and blocks the submit with a warning when it comes from `validate`, because nobody could see it.
+- **Native validation is off on the `onAction` arm.** `Form.Root` renders `noValidate`, so the browser's bubbles are replaced by the Field messages; constraints such as `required` and `type` are still evaluated. The `action` arm leaves `noValidate` out of the server HTML (so without JavaScript the browser validates), and sets it after hydration.
+- **Server rendering.** The onAction arm renders `noValidate`, `method="post"` and `data-state="idle"` in the server HTML ('the onAction arm renders noValidate, method post and data-state idle in the server HTML'), and `Form.Submit` is a submit button there with `data-state="idle"` and no status text. `Form.Root` adds no class or style on the server. **Server gap:** messages from `errors` or a returned map arrive after hydration, so they are not in the server HTML and a page with no JavaScript does not show them. For that case render `<Field.Root invalid>` with `Field.Error` children yourself.
+- **Reset and race.** A reset (the reset button, `form.reset()` or React 19's automatic reset) clears the server messages and `data-invalid` and aborts the form validator; a pending action is not cancelled. Values typed while an asynchronous validator runs are not in that submission.
+- **Verified.** The Form behavior is covered by axe-core in jsdom in light, dark and contrast for the states that file lists (`Form.a11y.test.tsx`: idle, pending, success, error, a blocked submit, a server message map, the action arm, an `asChild` form and a disabled submit). A live pass in Chromium, Firefox and WebKit (the Playwright builds, not Safari itself) found zero axe-core violations on this page in light, dark and contrast, and after a blocked submit, during `pending` and after `success` and `error`; the `onAction` lifecycle, the single announcement, focus on the first invalid control and the action arm (the action runs once per submit) behaved the same in the three engines. A real `'use server'` function was exercised as `onAction` and as `action` in a Next.js 16 app in development mode only; a production build of that app and a deployed Server Action have not been verified. A screen-reader pass has not been recorded, so this page does not claim that a message is read in any particular screen reader.
+- **Client-side validation is not a security boundary.** `noValidate`, validators and `validate` all run in the browser. Validate and authorize every value again on the server.
+
+## Composition
+
+A profile form: a `Form.Root` around a [`Fieldset`](/docs/components/fieldset) with a legend and a description, a required [`Field`](/docs/components/field) with an [`Input`](/docs/components/input), a [`Field`](/docs/components/field) with a [`Textarea`](/docs/components/textarea), a `Form.Submit` and a reset [`Button`](/docs/components/button) in a [`Group`](/docs/components/group). Press Save with the name empty: the Form focuses the name and announces `invalidLabel`. Fill it in and save: the button goes `pending`, then `success`, and the line under the form reads the data. The reset button clears the form and any server message.
+
+<FormCompositionExample />
+
+## Styling
+
+- **`className`**: `Form.Root` spreads `className` onto the `<form>`, which has no class of its own, so yours is the only one. A native `<form>` is a block with no padding or border; here a consumer class makes it a dashed card:
+
+<FormClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`FormDemos.module.css`) via `className={styles.card}`, shown here as a static code block since the live Code tab only extracts the demo's JSX:
+
+```css
+.card {
+  display: grid;
+  gap: var(--panux-space-3);
+  padding: var(--panux-space-4);
+  border: 1px dashed var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+}
+```
+
+- **Extending the recipe**: `Form` has no recipe to extend; `Form.Submit` uses `Button`'s. For a change on every submit button, eject `Button`'s recipe with `npx panux add button` and edit it; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **State from the data attributes**: style the lifecycle from `data-state`, `data-invalid` and `data-validating`, never from a class. The first form below changes its border for `pending`, `success`, `error`, `data-invalid` and `data-validating` with the rules below (a style as well as a color, so no state rests on color alone, and the readout prints it in words). The second sets two of `Button`'s variables on one `Form.Submit` with an inline `style`:
+
+<FormStylingExample />
+
+```css
+.stateCard {
+  display: grid;
+  gap: var(--panux-space-3);
+  padding: var(--panux-space-4);
+  border: 2px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+}
+
+.stateCard[data-state='pending'] {
+  border-style: dotted;
+  border-color: var(--panux-accent-solid);
+}
+
+.stateCard[data-state='success'] {
+  border-style: double;
+  border-width: 4px;
+  border-color: var(--panux-success-solid);
+}
+
+.stateCard[data-state='error'] {
+  border-style: dashed;
+  border-color: var(--panux-danger-solid);
+}
+
+.stateCard[data-invalid] {
+  border-style: dashed;
+  border-color: var(--panux-danger-solid);
+}
+
+.stateCard[data-validating] {
+  border-style: dotted;
+}
+```
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Form)

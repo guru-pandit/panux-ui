@@ -69,9 +69,10 @@
 //                    (props come from this component's own props table).
 //                    Composition is transitive (CloseButton composes IconButton,
 //                    which composes Button, so CloseButton inherits both). An own
-//                    entry wins on a collision (the same data attribute name; the
+//                    entry wins on a collision (the same data attribute name or the
 //                    same keys on the same part); inherited entries come after the
-//                    own ones and carry this component's root part name. An empty
+//                    own ones and carry the name of the part whose export has the
+//                    tag (Form.Submit for Form), else the root part name. An empty
 //                    tag, a value with spaces, an invalid slug, a duplicate, a self
 //                    reference, a slug that is not a component and a cycle are all
 //                    rejected. The spec lists the direct slugs, sorted, as the

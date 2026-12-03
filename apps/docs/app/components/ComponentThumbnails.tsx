@@ -16,6 +16,7 @@ import {
   Field,
   Fieldset,
   Float,
+  Form,
   Grid,
   Group,
   Heading,
@@ -491,6 +492,40 @@ function FieldsetThumbnail() {
   );
 }
 
+function FormThumbnail() {
+  // A real Form.Root holding one Field and a Form.Submit. An `asChild` button draws no status
+  // glyph, so the thumbnail leaves the state at `idle`. The card is one anchor, so the label, the
+  // control and the submit are spans (`asChild`) with the real recipes: no <label>, <input> or
+  // <button> nests inside the link. The whole preview is aria-hidden: the card's one anchor names it.
+  const text = { display: 'flex', alignItems: 'center' } as const;
+  return (
+    <div aria-hidden="true" style={{ ...wrapperStyle, padding: 16 }}>
+      <Form.Root
+        onAction={() => undefined}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+          inlineSize: '100%',
+          maxInlineSize: 208,
+        }}
+      >
+        <Field.Root>
+          <Field.Label asChild>
+            <span>Email</span>
+          </Field.Label>
+          <Input asChild size="sm" aria-label="Email">
+            <span style={text}>ada@example.com</span>
+          </Input>
+        </Field.Root>
+        <Form.Submit asChild size="sm">
+          <span>Subscribe</span>
+        </Form.Submit>
+      </Form.Root>
+    </div>
+  );
+}
+
 function IconButtonThumbnail() {
   // Same reason as ButtonThumbnail: the card is one anchor, so `asChild` onto a
   // <span> keeps the real IconButton recipe (square box, fill, radius) with no
@@ -615,6 +650,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   field: FieldThumbnail,
   textarea: TextareaThumbnail,
   fieldset: FieldsetThumbnail,
+  form: FormThumbnail,
   announce: AnnounceThumbnail,
 };
 

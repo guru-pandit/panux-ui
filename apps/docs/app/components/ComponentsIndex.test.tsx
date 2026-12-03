@@ -198,6 +198,20 @@ describe('ComponentsIndex', () => {
     expect(figure?.closest('.not-prose')).not.toBeNull();
   });
 
+  it('renders the form thumbnail from the real Form: a form with a Field and a submit, and nothing interactive inside the link', () => {
+    render(<ComponentsIndex />);
+    const card = screen
+      .getAllByRole('link')
+      .find((el) => el.getAttribute('href') === '/docs/components/form');
+    expect(card).toBeTruthy();
+    const form = card?.querySelector('[aria-hidden="true"] form');
+    expect(form).not.toBeNull();
+    expect(form).toHaveAttribute('data-state', 'idle');
+    expect(form?.querySelector('[type="submit"][data-state="idle"]')).not.toBeNull();
+    expect(form?.querySelector('[data-label-placement]')).not.toBeNull();
+    expect(form?.querySelectorAll('a, button, input, textarea, label, [href], [tabindex]')).toHaveLength(0);
+  });
+
   it('renders the prose thumbnail from the real component, inside a not-prose wrapper, with no anchors', () => {
     render(<ComponentsIndex />);
     const card = screen

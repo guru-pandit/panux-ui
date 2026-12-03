@@ -200,7 +200,7 @@ The description color is not a variable: it is `var(--panux-fg-muted)` (`GrayTex
 
 ## Composition
 
-A profile form: a `Fieldset` with a legend and a description, a [`Field`](/docs/components/field) with an [`Input`](/docs/components/input) (required, with its own error) and a [`Field`](/docs/components/field) with a [`Textarea`](/docs/components/textarea), a submit [`Button`](/docs/components/button), and a second button that locks the group by switching `disabled` on the Fieldset. Lock it and the browser disables the controls and the Fields dim, while the buttons outside the group stay usable. The submit handler is the native one and reads the values with `FormData`; the `Form` component, which would own the submit lifecycle, is not shipped yet.
+A profile form: a `Fieldset` with a legend and a description, a [`Field`](/docs/components/field) with an [`Input`](/docs/components/input) (required, with its own error) and a [`Field`](/docs/components/field) with a [`Textarea`](/docs/components/textarea), a submit [`Button`](/docs/components/button), and a second button that locks the group by switching `disabled` on the Fieldset. Lock it and the browser disables the controls and the Fields dim, while the buttons outside the group stay usable. The submit handler is the native one and reads the values with `FormData`; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it, and its [Composition](/docs/components/form#composition) section wraps this same profile form.
 
 <FieldsetCompositionExample />
 

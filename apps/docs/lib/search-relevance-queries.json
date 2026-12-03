@@ -40,6 +40,16 @@
     { "q": "schema", "pages": ["/docs/get-started/validation"], "top": 3 },
     { "q": "standard schema", "pages": ["/docs/get-started/validation"], "top": 1 },
     { "q": "react hook form", "pages": ["/docs/get-started/validation"], "top": 1 },
-    { "q": "validation", "pages": ["/docs/get-started/validation", "/docs/components/field"], "top": 3 }
+    { "q": "validation", "pages": ["/docs/get-started/validation", "/docs/components/field"], "top": 3 },
+    { "q": "form", "pages": ["/docs/components/form"], "top": 3 },
+    { "q": "form submit", "pages": ["/docs/components/form"], "top": 3 },
+    { "q": "submit", "pages": ["/docs/components/form"], "top": 3 },
+    { "q": "server action", "pages": ["/docs/components/form", "/docs/get-started/validation"], "top": 3 },
+    { "q": "schemaFormValidator", "pages": ["/docs/components/form", "/docs/get-started/validation"], "top": 1 },
+    { "q": "invalidLabel", "pages": ["/docs/components/form"], "top": 1 },
+    { "q": "resetAfter", "pages": ["/docs/components/form", "/docs/components/button"], "top": 3 },
+    { "q": "errors prop", "pages": ["/docs/components/form"], "top": 1 },
+    { "q": "onAction formdata", "pages": ["/docs/components/form"], "top": 3 },
+    { "q": "Form.Submit", "pages": ["/docs/components/form"], "top": 3 }
   ]
 }

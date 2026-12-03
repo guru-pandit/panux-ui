@@ -168,6 +168,12 @@
     "description": "Groups related fields under a named legend; disabled passes to every Field inside, invalid marks the group and shows its error."
   },
   {
+    "slug": "form",
+    "name": "Form",
+    "category": "Forms",
+    "description": "A form that validates every Field in one pass, focuses the first invalid control, shows messages from the server and follows idle, pending, success and error, with a Submit button that draws each state."
+  },
+  {
     "slug": "announce",
     "name": "Announce",
     "category": "Utilities",

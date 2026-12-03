@@ -296,7 +296,7 @@ This table matches `Input.test.tsx`: 'Tab moves focus into the input and on to t
 
 ## Composition
 
-A sign-up form with an email input, an invite code input grouped with a submit [`Button`](/docs/components/button), and a native submit handler. Each input sits in a [`Field`](/docs/components/field) that owns its label wiring, the email Field is `required` (the state goes on the Field, not on the input), and the form reads the values with `FormData`. The `Form` component, which would own the submit lifecycle, is not shipped yet, so the submit handler is the native one.
+A sign-up form with an email input, an invite code input grouped with a submit [`Button`](/docs/components/button), and a native submit handler. Each input sits in a [`Field`](/docs/components/field) that owns its label wiring, the email Field is `required` (the state goes on the Field, not on the input), and the form reads the values with `FormData`. The submit handler is the native one; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it.
 
 <InputCompositionExample />
 

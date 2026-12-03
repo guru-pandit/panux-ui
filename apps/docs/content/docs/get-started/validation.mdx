@@ -223,7 +223,21 @@ The returned object is a plain `Record<string, string>`: a Server Action can ret
 
 **Values are strings.** The data a form holds is text, so a schema for numbers or dates needs a coercing schema, or a `toInput` function that builds the object, for example `schemaFormValidator(schema, { toInput: (formData) => ({ age: Number(formData.get('age')) }) })`. An empty field is `''`, not absent, so an optional text field needs the same care as in Optional fields and empty strings above.
 
-These functions are tested with zod, valibot and yup, as the rest of this entry is. The `Form` component that runs `schemaFormValidator` on submit and shows the map on each Field is not available in `@panux-ui/react` yet; until it is, call them from your own submit handler or a Server Action.
+These functions are tested with zod, valibot and yup, as the rest of this entry is. `Form.Root` from `@panux-ui/react/form` runs the validator that `schemaFormValidator` builds, on submit, and shows the map on each Field: pass it as `validate`. The same functions also run in your own submit handler or a Server Action.
+
+```tsx
+import { Form } from '@panux-ui/react/form';
+import { schemaFormValidator } from '@panux-ui/react/validation';
+
+<Form.Root validate={schemaFormValidator(signUp)} onAction={createAccount} invalidLabel="The form has errors">
+  {/* a Field with an Input named email, password and confirm */}
+  <Form.Submit>Create account</Form.Submit>
+</Form.Root>;
+```
+
+All three fields below start invalid. Press Create account: each message lands on the Field with that `name`, focus moves to the first invalid control, and `onAction` does not run until the form is valid. The [Form page](/docs/components/form#schema-validation) has the rest of its behavior.
+
+<FormSchemaExample />
 
 ## React Hook Form
 
@@ -354,4 +368,4 @@ Any other library that implements Standard Schema v1 has the shape the adapter r
 - **Client validation is not a security boundary.** Anyone can bypass the browser. Validate every value again on the server, with the same schema if you like: the entry is safe to import in a Server Component or a Server Action.
 - **A validator that throws or rejects fails open.** The Field discards that run and does not mark the field invalid, and in development it logs a warning. This holds for a schema that throws, and for a validator inside `composeValidators`.
 - **The adapter cannot cancel a schema's own async work.** It can discard a late result and skip a schema once the signal is aborted. To cancel real work, use a plain validator with `signal`, as above.
-- **Running form-level validation on submit is your code for now.** The functions in Form-level validation above produce the messages by field name, but the `Form` component that runs them on submit and shows them on each Field is not available in `@panux-ui/react` yet. Until then a schema validates one Field at a time inside a Panux Field, and a whole form only in your own code or a Server Action.
+- **Form-level validation runs in `Form.Root`, and only there.** The functions in Form-level validation above produce the messages by field name, and `Form.Root` runs them on submit and shows them on each Field (see the [Form page](/docs/components/form#schema-validation)). Outside a `Form.Root` a schema validates one Field at a time inside a Panux Field, and a whole form only in your own code or a Server Action.

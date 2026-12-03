@@ -77,9 +77,11 @@ describe('the Validation guide: voice and honesty', () => {
     for (const name of others) expect(lower, name).not.toMatch(new RegExp(String.raw`\b${name}\b`));
   });
 
-  it('never states that Form-level validation exists before it does, and links no Form page', () => {
-    expect(guide).toMatch(/Running form-level validation on submit is your code for now/);
-    expect(guide).not.toMatch(/\/docs\/components\/form\b/);
+  it('says Form.Root runs form-level validation on submit, links the Form page and no longer says it is missing', () => {
+    expect(guide).toMatch(/Form-level validation runs in `Form\.Root`, and only there/);
+    expect(guide).toContain('/docs/components/form#schema-validation');
+    expect(guide).not.toMatch(/not available in `@panux-ui\/react` yet/);
+    expect(guide).not.toMatch(/is your code for now/);
   });
 
   it('has every section of the plan, in order', () => {
@@ -139,9 +141,11 @@ describe('the Form-level validation section', () => {
     expect(section).toContain('`toInput`');
   });
 
-  it('claims no library beyond the tested ones and says the Form component is not available in @panux-ui/react yet', () => {
+  it('claims no library beyond the tested ones and says Form.Root runs schemaFormValidator on submit', () => {
     expect(section).toContain('tested with zod, valibot and yup');
-    expect(section).toMatch(/`Form` component[^.]*not available in `@panux-ui\/react` yet/);
+    expect(section).toMatch(/`Form\.Root`[^.]*schemaFormValidator[^.]*on submit/);
+    expect(section).toContain('<FormSchemaExample />');
+    expect(section).not.toMatch(/not available in/);
     expect(section).not.toMatch(/works with (all|any)/i);
   });
 

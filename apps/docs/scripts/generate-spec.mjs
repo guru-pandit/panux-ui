@@ -60,7 +60,8 @@
 // attribution rule above ignores composed variables, and not `props`) and lists
 // the direct slugs under the optional `composes` key. `resolveComposes` applies it
 // after every component is built, transitively; an own entry wins, inherited
-// entries follow and carry the composing component's root part name. Inherited
+// entries follow and carry the name of the part whose export has the tag (the root
+// part when none is known). Inherited
 // entries never enter the two-way data-attribute guard below, which runs on the
 // tags written on each component itself: a composing component must still tag
 // exactly the attributes its own source emits. A root part with no element of its
@@ -466,8 +467,11 @@ function duplicateValues(values) {
  * components it composes carry (themselves already resolved, so composition is
  * transitive). Collisions keep the earlier entry: own over inherited, then the
  * composed components in slug order. A data attribute collides on its name, a
- * keyboard entry on keys and part. An inherited entry takes the composing
- * component's root part name. A composing component whose own root part has no
+ * keyboard entry on keys and part. An inherited entry takes the name of the part
+ * whose export carries the `@composes` tag (the internal `composesParts` map, slug to
+ * part name, which is removed from the output), falling back to the root part: Form
+ * composes Button on Form.Submit, so the Button entries describe Submit, not the
+ * form. A composing component whose own root part has no
  * fixed element (`element` is null) and that composes exactly one component takes
  * that component's resolved root element, so IconButton and CloseButton report
  * `button`. An unknown slug and a cycle are pushed to `problems` (naming the
@@ -498,23 +502,25 @@ export function resolveComposes(components, problems) {
     const rootPart = component.parts[0]?.name ?? 'Root';
     const dataAttributes = [...component.dataAttributes];
     const keyboard = [...component.keyboard];
-    const attributeNames = new Set(dataAttributes.map((a) => a.name));
+    const attributeNames = new Set(dataAttributes.map((a) => `${a.name}\0${a.part}`));
     const keySeen = new Set(keyboard.map((k) => `${k.keys}\0${k.part}`));
     const composedSlugs = [...graph.get(slug)].sort();
     let element = component.parts[0]?.element ?? null;
     if (element === null && composedSlugs.length === 1) element = resolve(composedSlugs[0]).element;
     for (const composed of composedSlugs) {
       const inherited = resolve(composed);
+      const target = component.composesParts?.[composed] ?? rootPart;
       for (const attribute of inherited.dataAttributes) {
-        if (attributeNames.has(attribute.name)) continue;
-        attributeNames.add(attribute.name);
-        dataAttributes.push({ ...attribute, part: rootPart });
+        const key = `${attribute.name}\0${target}`;
+        if (attributeNames.has(key)) continue;
+        attributeNames.add(key);
+        dataAttributes.push({ ...attribute, part: target });
       }
       for (const entry of inherited.keyboard) {
-        const key = `${entry.keys}\0${rootPart}`;
+        const key = `${entry.keys}\0${target}`;
         if (keySeen.has(key)) continue;
         keySeen.add(key);
-        keyboard.push({ ...entry, part: rootPart });
+        keyboard.push({ ...entry, part: target });
       }
     }
     active.delete(slug);
@@ -524,10 +530,12 @@ export function resolveComposes(components, problems) {
   };
   return components.map((c) => {
     const { element, ...inherited } = resolve(c.slug);
+    const entry = { ...c };
+    delete entry.composesParts;
     const [root, ...rest] = c.parts;
     const parts =
       root && root.element === null && element !== null ? [{ ...root, element }, ...rest] : c.parts;
-    return { ...c, ...inherited, parts };
+    return { ...entry, ...inherited, parts };
   });
 }
 
@@ -779,6 +787,11 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
       problems.push(`${def.slug}: duplicate @composes ${slug}`);
     if (composed.includes(def.slug)) problems.push(`${def.slug}: @composes itself`);
     const composes = [...new Set(composed)].filter((slug) => slug !== def.slug).sort();
+    // The part whose export carries each tag: inherited entries describe that part (internal, see resolveComposes).
+    const composesParts = {};
+    for (const exportName of def.partNames) {
+      for (const slug of composesOf.get(exportName) ?? []) composesParts[slug] ??= partOf(exportName);
+    }
 
     return {
       name: def.displayName,
@@ -807,7 +820,7 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
         })),
       ),
       lintRules: lintBySlug.get(def.slug) ?? [],
-      ...(composes.length > 0 ? { composes } : {}),
+      ...(composes.length > 0 ? { composes, composesParts } : {}),
     };
   });
   // Every @composes slug must still be rendered: the composed component's root
@@ -927,7 +940,7 @@ export function buildLlmsTxt(spec, { validationEntry = false } = {}) {
     '- Component state that needs a styling hook is exposed as a `data-*` attribute (listed per component under dataAttributes in the spec), not as a class name.',
     ...(spec.components.some((c) => c.composes)
       ? [
-          "- A component that renders another one (listed under `composes` in the spec) also lists that component's data attributes and keyboard entries, as they apply to its root element.",
+          "- A component that renders another one (listed under `composes` in the spec) also lists that component's data attributes and keyboard entries, as they apply to the part that renders it.",
         ]
       : []),
     ...(spec.components.some((c) => c.slug === 'field')

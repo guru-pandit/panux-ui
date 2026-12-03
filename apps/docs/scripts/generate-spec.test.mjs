@@ -912,8 +912,10 @@ describe('the real repository', () => {
         slug,
       );
     }
-    // The Forms rules (F1): each is mapped to its components through meta.docs.components.
+    // The Forms rules (F1, F1b): each is mapped to its components through meta.docs.components.
     for (const [slug, rule] of [
+      // F1b-6: Form.Submit is covered by icon-button-label, so the rule is listed on Form.
+      ['form', 'panux/icon-button-label'],
       ['input', 'panux/control-name'],
       ['textarea', 'panux/control-name'],
       ['field', 'panux/field-parts'],
@@ -1006,6 +1008,33 @@ describe('the real repository', () => {
     }
   });
 
+  it('Form tags data-state, data-invalid and data-validating on its Root, and the Button attributes it inherits describe Submit (the part that renders Button), not Root', () => {
+    const form = spec.components.find((c) => c.slug === 'form');
+    assert.deepEqual(
+      form.dataAttributes.map((d) => [d.name, d.part]),
+      [
+        ['data-state', 'Root'],
+        ['data-invalid', 'Root'],
+        ['data-validating', 'Root'],
+        ['data-state', 'Submit'],
+        ['data-disabled', 'Submit'],
+      ],
+    );
+    assert.deepEqual(
+      form.dataAttributes.find((d) => d.name === 'data-state' && d.part === 'Submit').values,
+      spec.components.find((c) => c.slug === 'button').dataAttributes[0].values,
+      'Submit carries Button data-state exactly as Button documents it',
+    );
+    assert.ok(
+      !JSON.stringify(spec).includes('composesParts'),
+      'the internal composesParts map never reaches the output',
+    );
+    assert.deepEqual(form.dataAttributes[0].values, ['idle', 'pending', 'success', 'error']);
+    assert.deepEqual(form.composes, ['button']);
+    assert.deepEqual(form.cssVariables, [], 'Form has no stylesheet of its own and no --panux-form-* variable');
+    assert.deepEqual(form.parts.map((p) => p.name), ['Root', 'Submit']);
+  });
+
   it('the Forms components tag exactly their attributes: Field six, Input and Textarea five, Fieldset two', () => {
     const by = (slug) => spec.components.find((c) => c.slug === slug);
     const names = (slug) => by(slug).dataAttributes.map((d) => d.name).sort();
@@ -1081,7 +1110,10 @@ describe('the real repository', () => {
     );
     // Every other component is native with no keyboard map of its own; one that
     // composes another (IconButton, CloseButton) carries only the composed entries.
-    for (const c of spec.components.filter((c) => c.slug !== 'button' && c.slug !== 'input' && c.slug !== 'textarea')) {
+    // Form is the one composing component with keyboard tags of its own (F1b-6): see the assertion below.
+    for (const c of spec.components.filter(
+      (c) => c.slug !== 'button' && c.slug !== 'input' && c.slug !== 'textarea' && c.slug !== 'form',
+    )) {
       if (c.composes) {
         assert.deepEqual(
           c.keyboard.map((k) => [k.keys, k.part]),
@@ -1115,6 +1147,31 @@ describe('the real repository', () => {
       'Textarea documents Enter (a line break, never a submit) and the two Tab keys with @keyboard tags',
     );
     assert.deepEqual(by('fieldset').keyboard, [], 'Fieldset adds no keys of its own');
+    // Form tags Enter on its Root (implicit submission) and Enter and Space on Submit. The inherited Button
+    // keys are attributed by resolveComposes to the part whose export carries @composes (Submit), where they
+    // are the entries Submit already tags, so nothing is repeated and Root keeps only Enter.
+    assert.deepEqual(
+      by('form').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Enter', 'Root'],
+        ['Enter', 'Submit'],
+        ['Space', 'Submit'],
+      ],
+      'Form documents Enter on the Root and Enter and Space on Submit, and nothing on Root from Button',
+    );
+    // IconButton and CloseButton have one part, so their inherited entries stay on Root, exactly Button's.
+    for (const slug of ['icon-button', 'close-button']) {
+      assert.deepEqual(
+        by(slug).dataAttributes,
+        by('button').dataAttributes.map((d) => ({ ...d, part: 'Root' })),
+        `${slug}: inherited data attributes unchanged, on Root`,
+      );
+      assert.deepEqual(
+        by(slug).keyboard,
+        by('button').keyboard.map((k) => ({ ...k, part: 'Root' })),
+        `${slug}: inherited keyboard unchanged, on Root`,
+      );
+    }
     assert.deepEqual(
       by('button').keyboard.map((k) => [k.keys, k.part]),
       [
@@ -2862,6 +2919,12 @@ export const CloseButton = forwardRef(function CloseButton(p, r) {
   it('llms.txt mentions composition only when a component composes another', () => {
     const composed = build(composeFixture()).llms;
     assert.match(composed, /A component that renders another one \(listed under `composes`/);
+    assert.match(
+      composed,
+      /keyboard entries, as they apply to the part that renders it\.$/m,
+      'the entries belong to the part that renders the composed component, not to the root',
+    );
+    assert.doesNotMatch(composed, /as they apply to its root element/);
     assert.doesNotMatch(build(makeFixture()).llms, /`composes`/);
   });
 });
@@ -2998,6 +3061,64 @@ describe('resolveComposes (unit)', () => {
     const resolved = resolveComposes([button, card], []).find((c) => c.slug === 'card');
     assert.equal(resolved.dataAttributes[0].part, 'Frame');
     assert.equal(resolved.keyboard[0].part, 'Frame');
+  });
+
+  it('puts inherited entries on the part named in composesParts, keys collisions by name and part, and strips the map', () => {
+    const button = base('button', {
+      dataAttributes: [
+        { name: 'data-state', part: 'Root', values: ['idle'], description: 'S.' },
+        { name: 'data-disabled', part: 'Root', description: 'D.' },
+      ],
+      keyboard: [
+        { keys: 'Enter', part: 'Root', action: 'A.' },
+        { keys: 'Space', part: 'Root', action: 'B.' },
+      ],
+    });
+    const card = base('card', {
+      composes: ['button'],
+      composesParts: { button: 'Submit' },
+      parts: [part('Root'), part('Submit')],
+      dataAttributes: [{ name: 'data-state', part: 'Root', description: 'Own.' }],
+      keyboard: [{ keys: 'Enter', part: 'Root', action: 'Own.' }],
+    });
+    const problems = [];
+    const resolved = resolveComposes([button, card], problems).find((c) => c.slug === 'card');
+    assert.deepEqual(problems, []);
+    assert.deepEqual(
+      resolved.dataAttributes.map((d) => [d.name, d.part]),
+      [
+        ['data-state', 'Root'],
+        ['data-state', 'Submit'],
+        ['data-disabled', 'Submit'],
+      ],
+      'data-state on two parts is allowed',
+    );
+    assert.deepEqual(
+      resolved.keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Enter', 'Root'],
+        ['Enter', 'Submit'],
+        ['Space', 'Submit'],
+      ],
+    );
+    assert.equal('composesParts' in resolved, false);
+    assert.equal(card.composesParts.button, 'Submit', 'the input entry is untouched');
+  });
+
+  it('an own entry still wins over an inherited one on the same part', () => {
+    const button = base('button', {
+      dataAttributes: [{ name: 'data-state', part: 'Root', description: 'Inherited.' }],
+    });
+    const card = base('card', {
+      composes: ['button'],
+      composesParts: { button: 'Submit' },
+      parts: [part('Root'), part('Submit')],
+      dataAttributes: [{ name: 'data-state', part: 'Submit', description: 'Own.' }],
+    });
+    const resolved = resolveComposes([button, card], []).find((c) => c.slug === 'card');
+    assert.deepEqual(resolved.dataAttributes, [
+      { name: 'data-state', part: 'Submit', description: 'Own.' },
+    ]);
   });
 });
 

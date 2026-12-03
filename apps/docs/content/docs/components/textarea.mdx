@@ -322,7 +322,7 @@ This table matches `Textarea.test.tsx`: 'Enter inserts a line break and never su
 
 ## Composition
 
-A feedback form: a [`Fieldset`](/docs/components/fieldset) that names the group, an email [`Input`](/docs/components/input) and a message `Textarea` that grows with its text, each in a floating [`Field`](/docs/components/field), and a submit [`Button`](/docs/components/button) in a [`Group`](/docs/components/group). Press Enter in the message to add a line: it does not submit. The submit handler is the native one and reads the values with `FormData`; the `Form` component, which would own the submit lifecycle, is not shipped yet.
+A feedback form: a [`Fieldset`](/docs/components/fieldset) that names the group, an email [`Input`](/docs/components/input) and a message `Textarea` that grows with its text, each in a floating [`Field`](/docs/components/field), and a submit [`Button`](/docs/components/button) in a [`Group`](/docs/components/group). Press Enter in the message to add a line: it does not submit. The submit handler is the native one and reads the values with `FormData`; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it.
 
 <TextareaCompositionExample />
 

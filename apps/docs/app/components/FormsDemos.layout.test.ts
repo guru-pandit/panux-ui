@@ -46,3 +46,30 @@ describe('Forms cards on the components index (issue 10)', () => {
     );
   });
 });
+
+describe('Form.Submit Colors gallery (ISSUE-F1B-2)', () => {
+  it('keeps every column at its natural width: no shrinkable minmax(0, ...) track', () => {
+    const rule = block(read('FormDemos.module.css'), '.colorGrid {');
+    expect(rule).toMatch(/grid-template-columns:\s*max-content repeat\(5,\s*max-content\)\s*;/);
+    expect(rule).not.toContain('minmax(');
+    expect(rule).toMatch(/inline-size:\s*max-content\s*;/);
+  });
+
+  it('lets the form shrink below the grid width: it is a flex item of the preview, which clips overflow', () => {
+    expect(block(read('FormDemos.module.css'), '.colorForm {')).toMatch(/min-inline-size:\s*0\s*;/);
+    const tsx = read('FormDemos.tsx');
+    const demo = tsx.slice(tsx.indexOf('export function FormSubmitColorsExample'));
+    expect(demo.slice(0, demo.indexOf('colorScroll'))).toContain('className={styles.colorForm}');
+  });
+
+  it('scrolls sideways inside a labelled, keyboard-focusable group instead of squeezing the buttons', () => {
+    expect(block(read('FormDemos.module.css'), '.colorScroll {')).toMatch(/overflow-x:\s*auto\s*;/);
+    const tsx = read('FormDemos.tsx');
+    const demo = tsx.slice(tsx.indexOf('export function FormSubmitColorsExample'));
+    const scroller = demo.slice(demo.indexOf('<div'), demo.indexOf('>', demo.indexOf('colorScroll')));
+    expect(scroller).toContain('styles.colorScroll');
+    expect(scroller).toContain('role="group"');
+    expect(scroller).toContain('aria-label="Form.Submit colors, scrollable"');
+    expect(scroller).toContain('tabIndex={0}');
+  });
+});

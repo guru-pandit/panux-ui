@@ -1,0 +1,145 @@
+/*
+ * Layout for the Form demos (FormDemos.tsx). Docs scaffolding only: the grids, the captions and
+ * the readouts, plus the two consumer classes that back the Styling and As Child demos
+ * (`.card` and `.stateCard`). Nothing here styles the Form: it has no recipe.
+ */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--panux-space-6);
+  inline-size: 100%;
+  align-items: start;
+}
+
+.gridWide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: var(--panux-space-6);
+  inline-size: 100%;
+  align-items: start;
+}
+
+.stack {
+  display: grid;
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+  max-inline-size: 28rem;
+}
+
+.cell {
+  display: grid;
+  gap: var(--panux-space-3);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.caption {
+  margin: 0;
+  font-size: var(--panux-font-size-xs);
+  color: var(--panux-fg-muted);
+}
+
+.caption code {
+  font-family: var(--panux-font-family-mono);
+  color: var(--panux-fg-default);
+}
+
+.readout {
+  margin: 0;
+  font-size: var(--panux-font-size-xs);
+  color: var(--panux-fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.readout code {
+  font-family: var(--panux-font-family-mono);
+  color: var(--panux-fg-default);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--panux-space-3);
+  align-items: center;
+}
+
+/*
+ * The Colors gallery keeps every cell at its natural width (`max-content` columns, never `minmax(0, ...)`), so a
+ * Form.Submit label is never squeezed or clipped. When the preview is narrower than the grid (phone widths), the
+ * scroll region below scrolls sideways (the form is a flex item of the preview, so `.colorForm` lets it shrink below its content width, otherwise the preview clips the gallery instead); it is a labelled, keyboard-focusable group (see FormSubmitColorsExample).
+ */
+.colorForm {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.colorScroll {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  padding-block: var(--panux-space-1);
+}
+
+.colorGrid {
+  display: grid;
+  grid-template-columns: max-content repeat(5, max-content);
+  inline-size: max-content;
+  gap: var(--panux-space-3) var(--panux-space-4);
+  align-items: center;
+}
+
+.colorHead {
+  font-size: var(--panux-font-size-xs);
+  color: var(--panux-fg-muted);
+  font-family: var(--panux-font-family-mono);
+}
+
+/*
+ * Backing stylesheet for `FormClassNameStylingExample` and `FormAsChildExample`: a real consumer
+ * class passed through `className`. A padded dashed card is something the Form never sets, because
+ * it renders a bare <form>.
+ */
+.card {
+  display: grid;
+  gap: var(--panux-space-3);
+  padding: var(--panux-space-4);
+  border: 1px dashed var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+}
+
+/*
+ * Backing stylesheet for `FormStylingExample`: the Form's state read from `data-state` and
+ * `data-invalid`, never from a class. Each state also changes the border style and a text cue
+ * (the readout), so no state rests on color alone.
+ */
+.stateCard {
+  display: grid;
+  gap: var(--panux-space-3);
+  padding: var(--panux-space-4);
+  border: 2px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+}
+
+.stateCard[data-state='pending'] {
+  border-style: dotted;
+  border-color: var(--panux-accent-solid);
+}
+
+.stateCard[data-state='success'] {
+  border-style: double;
+  border-width: 4px;
+  border-color: var(--panux-success-solid);
+}
+
+.stateCard[data-state='error'] {
+  border-style: dashed;
+  border-color: var(--panux-danger-solid);
+}
+
+.stateCard[data-invalid] {
+  border-style: dashed;
+  border-color: var(--panux-danger-solid);
+}
+
+.stateCard[data-validating] {
+  border-style: dotted;
+}

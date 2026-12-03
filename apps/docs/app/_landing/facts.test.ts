@@ -153,7 +153,10 @@ describe('loadFacts (real files)', () => {
     const tables = JSON.parse(
       readFileSync(join(process.cwd(), '.generated', 'props-tables.json'), 'utf8'),
     ) as Record<string, { props: Record<string, unknown> }>;
-    const withOnAction = Object.keys(tables).filter((name) => 'onAction' in tables[name]!.props);
+    // A compound component's table is keyed by its part (`FormRoot`), the spec entry by the component (`Form`).
+    const withOnAction = Object.keys(tables)
+      .filter((name) => 'onAction' in tables[name]!.props)
+      .map((name) => name.replace(/Root$/, ''));
     const fromFacts = facts.lifecycle.components.map((c) => c.name.replace(/\s+/g, ''));
     expect(fromFacts.sort()).toEqual(withOnAction.sort());
     expect(facts.lifecycle.states).toEqual(['idle', 'pending', 'success', 'error']);

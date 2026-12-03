@@ -79,7 +79,7 @@ Floating and inside labels are for **short labels**. They stay on one line and e
 
 ### Validation timing
 
-Use the `validateOn` prop of `Field.Root` to choose when the validator runs: `blur` (default), `change` (on every change) or `submit` (only when the form is submitted). Whatever the setting, once a field shows invalid it re-validates on every change, and a form submit always validates. Each form below holds the invalid text `ada` and a validator that needs an `@`. Type in each field, leave it, and press Submit to compare. A synchronous validator that finds the field invalid cancels the native submission, as the readout shows. An asynchronous validator cannot hold a native submit back: that needs a form component that awaits its fields, and `Form` is not shipped yet, so a Field with an async validator does not block a native submit on its own.
+Use the `validateOn` prop of `Field.Root` to choose when the validator runs: `blur` (default), `change` (on every change) or `submit` (only when the form is submitted). Whatever the setting, once a field shows invalid it re-validates on every change, and a form submit always validates. Each form below holds the invalid text `ada` and a validator that needs an `@`. Type in each field, leave it, and press Submit to compare. A synchronous validator that finds the field invalid cancels the native submission, as the readout shows. An asynchronous validator cannot hold a native submit back on its own: that needs a form component that awaits its fields, which is [`Form`](/docs/components/form) (inside a `Form.Root` the submit waits for every Field's validator before `onAction` runs). A Field with an async validator, outside a `Form.Root`, does not block a native submit.
 
 <FieldValidationTimingExample />
 
