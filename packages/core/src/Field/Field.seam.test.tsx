@@ -12,12 +12,18 @@ import {
 } from './Field';
 import { silenceConsoleError } from './fieldTestUtils';
 
-/** A stand-in for the F1b Form: records registrations and exposes the live handles. */
+/** A stand-in for the F1b Form: records registrations and notifications and exposes the live handles. */
 function createSeam(announcementsSuppressed = false) {
   const registered: FieldHandle[] = [];
   const unregistered: FieldHandle[] = [];
+  const notified: FieldHandle[] = [];
   const seam: FieldFormSeam = {
     announcementsSuppressed,
+    // The stand-in Form owns the one <form> of the test document.
+    formElement: () => document.querySelector('form'),
+    notify(handle) {
+      notified.push(handle);
+    },
     register(handle) {
       registered.push(handle);
       return () => {
@@ -26,7 +32,7 @@ function createSeam(announcementsSuppressed = false) {
     },
   };
   const live = () => registered.filter((handle) => !unregistered.includes(handle));
-  return { seam, registered, unregistered, live };
+  return { seam, registered, unregistered, notified, live };
 }
 
 function Fields({

@@ -16,16 +16,20 @@ import {
   FieldsetError,
   FieldsetLegend,
   FieldsetRoot,
+  formDataToObject,
+  FormRoot,
   getButtonStateProps,
   getFieldControlAria,
   getFieldStateProps,
   getLayers,
   invariant,
   isTopLayer,
+  issuesToErrors,
   joinIds,
   Portal,
   pushLayer,
   resolveFieldMessage,
+  schemaFormValidator,
   schemaValidator,
   shouldBlockClick,
   Slot,
@@ -35,6 +39,7 @@ import {
   useFieldContext,
   useFieldsetContext,
   useFocusTrap,
+  useFormContext,
   useId,
   useMergedRefs,
   useScrollLock,
@@ -52,6 +57,8 @@ describe('@panux-ui/core barrel', () => {
     for (const part of [FieldRoot, FieldLabel, FieldDescription, FieldError, FieldControl, FieldsetRoot, FieldsetDescription, FieldsetError, FieldsetLegend]) {
       expect(typeof part).toBe('object'); // forwardRef components
     }
+    expect(typeof FormRoot).toBe('object'); // forwardRef component
+    expect(typeof useFormContext).toBe('function');
     expect(typeof FieldFormContext).toBe('object');
     expect(typeof useFieldContext).toBe('function');
     expect(typeof useFieldsetContext).toBe('function');
@@ -63,6 +70,9 @@ describe('@panux-ui/core barrel', () => {
     expect(typeof announce).toBe('function');
     expect(typeof schemaValidator).toBe('function');
     expect(typeof composeValidators).toBe('function');
+    expect(typeof schemaFormValidator).toBe('function');
+    expect(typeof issuesToErrors).toBe('function');
+    expect(typeof formDataToObject).toBe('function');
     expect(typeof pushLayer).toBe('function');
     expect(typeof isTopLayer).toBe('function');
     expect(typeof getLayers).toBe('function');

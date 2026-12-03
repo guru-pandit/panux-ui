@@ -60,7 +60,9 @@ describe('ValidationSchemaExample (zod in a real Field)', () => {
     await user.type(input, 'ada');
     expect(screen.queryByText('Enter an address like ada@example.com.')).toBeNull();
     await user.tab();
-    expect(await screen.findByText('Enter an address like ada@example.com.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Enter an address like ada@example.com.', { selector: '[data-invalid]' }),
+    ).toBeInTheDocument();
     expect(input).toHaveAttribute('aria-invalid', 'true');
     await user.type(input, '@example.com');
     await waitFor(() => expect(input).not.toHaveAttribute('aria-invalid'));
@@ -168,7 +170,9 @@ describe('ValidationNativeFirstExample (native validation comes first)', () => {
     expect(screen.getByText(/The schema has been called/)).toHaveTextContent('called 0 times');
     await user.type(input, 'ab');
     await user.tab();
-    expect(await screen.findByText('Use at least 3 characters.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Use at least 3 characters.', { selector: '[data-invalid]' }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/The schema has been called/)).not.toHaveTextContent('called 0 times');
   });
 });
@@ -182,7 +186,9 @@ describe('ValidationAsyncExample (data-validating and discarded runs)', () => {
     await user.type(input, 'ada');
     await waitFor(() => expect(root).toHaveAttribute('data-validating'));
     expect(readoutOf('data-validating')).toHaveTextContent('present');
-    expect(await screen.findByText('That username is taken.', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText('That username is taken.', { selector: '[data-invalid]' }, { timeout: 4000 }),
+    ).toBeInTheDocument();
     expect(root).not.toHaveAttribute('data-validating');
     expectNoConsoleNoise();
   });
@@ -209,25 +215,33 @@ describe('ValidationComposeExample (order, first message wins)', () => {
     const readout = () => screen.getByText(/Validators called on the last run/);
     await user.type(input, 'ab');
     await user.tab();
-    expect(await screen.findByText('Use at least 3 characters.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Use at least 3 characters.', { selector: '[data-invalid]' }),
+    ).toBeInTheDocument();
     expect(readout()).toHaveTextContent('format.');
     expect(readout()).not.toHaveTextContent('reserved');
 
     await user.clear(input);
     await user.type(input, 'Ada');
     await user.tab();
-    expect(await screen.findByText('Use lowercase letters and digits only.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Use lowercase letters and digits only.', { selector: '[data-invalid]' }),
+    ).toBeInTheDocument();
 
     await user.clear(input);
     await user.type(input, 'admin');
     await user.tab();
-    expect(await screen.findByText('That name is reserved.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('That name is reserved.', { selector: '[data-invalid]' }),
+    ).toBeInTheDocument();
     expect(readout()).toHaveTextContent('format, reserved.');
 
     await user.clear(input);
     await user.type(input, 'ada');
     await user.tab();
-    expect(await screen.findByText('That username is taken.', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText('That username is taken.', { selector: '[data-invalid]' }, { timeout: 4000 }),
+    ).toBeInTheDocument();
     expect(readout()).toHaveTextContent('format, reserved, availability.');
     expectNoConsoleNoise();
   });
@@ -240,11 +254,15 @@ describe('ValidationReactHookFormExample (useForm and register)', () => {
     const email = screen.getByLabelText(/^Email/);
     await user.click(email);
     await user.tab();
-    expect(await screen.findByText('Enter your email.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Enter your email.', { selector: '[data-invalid]' }),
+    ).toBeInTheDocument();
     expect(email).toHaveAttribute('aria-invalid', 'true');
     await user.type(email, 'ada');
     await user.tab();
-    expect(await screen.findByText('Enter an address like ada@example.com.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Enter an address like ada@example.com.', { selector: '[data-invalid]' }),
+    ).toBeInTheDocument();
     await user.clear(email);
     await user.type(email, 'ada@example.com');
     await user.tab();
@@ -256,8 +274,12 @@ describe('ValidationReactHookFormExample (useForm and register)', () => {
     const user = userEvent.setup();
     render(<ValidationReactHookFormExample />);
     await user.click(screen.getByRole('button', { name: 'Create account' }));
-    expect(await screen.findByText('Enter your email.')).toBeInTheDocument();
-    expect(screen.getByText('Enter your name.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Enter your email.', { selector: '[data-invalid]' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Enter your name.', { selector: '[data-invalid]' }),
+    ).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText(/^Email/)).toHaveFocus());
     expect(screen.getByText('Nothing submitted yet.')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/^Email/), 'ada@example.com');

@@ -78,7 +78,7 @@ describe('the Validation guide: voice and honesty', () => {
   });
 
   it('never states that Form-level validation exists before it does, and links no Form page', () => {
-    expect(guide).toMatch(/Form-level schema validation is planned/);
+    expect(guide).toMatch(/Running form-level validation on submit is your code for now/);
     expect(guide).not.toMatch(/\/docs\/components\/form\b/);
   });
 
@@ -115,6 +115,41 @@ describe('the Validation guide: voice and honesty', () => {
   it('renders every library name and version range through the derived component, not typed in prose', () => {
     expect(guide).toContain('<ValidationTestedLibraries />');
     expect(prose(guide)).not.toMatch(/\^\d+\.\d+/);
+  });
+});
+
+describe('the Form-level validation section', () => {
+  const section = guide.slice(
+    guide.indexOf('\n## Form-level validation\n'),
+    guide.indexOf('\n## React Hook Form\n'),
+  );
+
+  it('sits between the examples and React Hook Form and documents the three helpers', () => {
+    expect(section.length).toBeGreaterThan(500);
+    for (const name of ['schemaFormValidator', 'issuesToErrors', 'formDataToObject']) {
+      expect(section, name).toContain('`' + name + '(');
+    }
+  });
+
+  it('explains the path rules, the root key, the first-message rule and the string values', () => {
+    expect(section).toContain('`items.0.name`');
+    expect(section).toContain("`''`");
+    expect(section).toContain('path: [');
+    expect(section).toMatch(/first issue's message/);
+    expect(section).toContain('`toInput`');
+  });
+
+  it('claims no library beyond the tested ones and says the Form component is not available in @panux-ui/react yet', () => {
+    expect(section).toContain('tested with zod, valibot and yup');
+    expect(section).toMatch(/`Form` component[^.]*not available in `@panux-ui\/react` yet/);
+    expect(section).not.toMatch(/works with (all|any)/i);
+  });
+
+  it('lists the five functions in the signatures section', () => {
+    expect(guide).toContain('The entry exports five functions and their types.');
+    for (const name of ['schemaFormValidator', 'issuesToErrors', 'formDataToObject']) {
+      expect(guide, name).toMatch(new RegExp(String.raw`function ${name}\(`));
+    }
   });
 });
 

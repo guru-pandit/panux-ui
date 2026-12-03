@@ -16,7 +16,7 @@ import { Fieldset } from '@panux-ui/react/fieldset';
 import { Input } from '@panux-ui/react/input';
 import { Textarea } from '@panux-ui/react/textarea';
 import { composeValidators, schemaValidator } from '@panux-ui/react/validation';
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { z } from 'zod';
 import { Example } from './Example';
 import styles from './FieldDemos.module.css';
@@ -615,6 +615,7 @@ export function FieldInsideFieldsetExample() {
 }
 
 export function FieldAsChildExample() {
+  const nameId = useId();
   return (
     <Example>
       <div className={styles.grid}>
@@ -635,12 +636,12 @@ export function FieldAsChildExample() {
           </Field.Root>
         </div>
         <div className={styles.cell}>
-          <p className={styles.caption}>Label asChild a span: aria-labelledby</p>
+          <p className={styles.caption}>Not a label: you write aria-labelledby</p>
           <Field.Root>
-            <Field.Label asChild>
-              <span>Display name</span>
-            </Field.Label>
-            <Input />
+            <span id={nameId} className={styles.ownLabel}>
+              Display name
+            </span>
+            <Input aria-labelledby={nameId} />
           </Field.Root>
         </div>
       </div>

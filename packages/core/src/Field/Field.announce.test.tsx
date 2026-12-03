@@ -163,7 +163,12 @@ describe.each([
   });
 
   it('stays silent while the Form seam suppresses announcements', async () => {
-    const seam: FieldFormSeam = { register: () => () => {}, announcementsSuppressed: true };
+    const seam: FieldFormSeam = {
+      register: () => () => {},
+      notify: () => {},
+      formElement: () => null,
+      announcementsSuppressed: true,
+    };
     render(
       wrap(
         <FieldFormContext.Provider value={seam}>
@@ -181,6 +186,8 @@ describe.each([
   it('announces again once the seam stops suppressing, for a new message', async () => {
     const seam = (announcementsSuppressed: boolean): FieldFormSeam => ({
       register: () => () => {},
+      notify: () => {},
+      formElement: () => null,
       announcementsSuppressed,
     });
     const ui = (suppressed: boolean) =>

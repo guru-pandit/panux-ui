@@ -58,6 +58,18 @@ function asValidatable(element: HTMLElement | null): Validatable | null {
     : null;
 }
 
+/**
+ * Whether a control can show a message a Form pushes in: it takes part in
+ * validation (not disabled, also through a disabled ancestor fieldset, not
+ * read-only and not barred from constraint validation). The Form asks it to
+ * decide whether a message has a visible home, and `setExternalMessage` applies
+ * the same rule, so the two cannot disagree.
+ */
+export function canShowExternalMessage(element: HTMLElement | null): boolean {
+  const el = asValidatable(element);
+  return el !== null && !el.matches(':disabled') && !el.readOnly && el.willValidate !== false;
+}
+
 function isThenable<T>(value: unknown): value is PromiseLike<T> {
   return (
     typeof value === 'object' &&
@@ -103,6 +115,10 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
   });
   const [validating, setValidating] = useState(false);
   const [messages, setMessages] = useState<Messages>(NO_MESSAGES);
+  // The Form's message for this field: one slot, set only through the handle, cleared by a user change, `reset()` or the Form itself, never by an engine run.
+  const [external, setExternal] = useState<string | undefined>(undefined);
+  // Counts user changes that cleared an external message, so the Form is notified once per clearing (see the notify effect).
+  const [clearTick, setClearTick] = useState(0);
   // A fresh object per user-driven or submit result, so the announce effect runs once per result and never because of a prop change.
   const [surfaced, setSurfaced] = useState<{ announce: boolean } | null>(null);
 
@@ -121,21 +137,44 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
   const nativeInvalid = useRef(false);
   const composing = useRef(false);
   const lastSurfaced = useRef<string | undefined>(undefined);
+  // Mirrors `external` synchronously, for the callbacks that must see a message set in the same tick.
+  const externalRef = useRef<string | undefined>(undefined);
+  // Whether the engine itself (the browser or the validator) found the field invalid: an external message never changes it.
+  const engineInvalid = useRef(false);
+  // Whether the handle is registered with the Form: the notify effect stays quiet until then (the Form reads the handle when it registers).
+  const registered = useRef(false);
 
-  /** The message the user sees right now for the given sources: the Error's own text, else the validator's, else the native one. */
-  const displayedMessage = useCallback(
-    (validator: string | undefined, native: string | undefined) => {
+  /** The message the user sees right now for the given sources, and where it came from: the Error's own text, else the validator's, else the native one, else the Form's. */
+  const shownMessage = useCallback(
+    (validator: string | undefined, native: string | undefined, withExternal: boolean) => {
       const info = latest.current.errorInfo.current;
       const text = info.hasChildren ? info.element?.textContent?.trim() || undefined : undefined;
       const resolved = resolveFieldMessage({
         hasChildren: Boolean(text),
         validatorMessage: validator,
         nativeMessage: native,
+        externalMessage: withExternal ? externalRef.current : undefined,
       });
-      return resolved.source === 'children' ? text : resolved.message;
+      return {
+        source: resolved.source,
+        message: resolved.source === 'children' ? text : resolved.message,
+      };
     },
     [],
   );
+  const displayedMessage = useCallback(
+    (validator: string | undefined, native: string | undefined, withExternal = true) =>
+      shownMessage(validator, native, withExternal).message,
+    [shownMessage],
+  );
+
+  /** Asks the invalid state to become `target` unless it already is. Uncontrolled, the same-tick view follows at once so two calls in one tick cannot disagree. */
+  const requestInvalid = useCallback((target: boolean) => {
+    const current = latest.current;
+    if (target === current.invalid) return;
+    current.setInvalid(target);
+    if (current.invalidProp === undefined) current.invalid = target;
+  }, []);
 
   const cancel = useCallback(() => {
     runId.current += 1;
@@ -156,14 +195,16 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
         return;
       }
       if (nativeInvalid.current) return;
-      const message = displayedMessage(shown.validator, shown.native);
+      const { message, source } = shownMessage(shown.validator, shown.native, true);
       if (!message) return;
+      // An external message arrives without a run, so the control can be natively invalid without this engine knowing: the browser's own message stays.
+      if (source === 'external' && !ownCustomValidity.current && !el.validity.valid) return;
       if (!ownCustomValidity.current || el.validationMessage !== message) {
         el.setCustomValidity(message);
         ownCustomValidity.current = true;
       }
     },
-    [displayedMessage],
+    [shownMessage],
   );
 
   const run = useCallback(
@@ -193,9 +234,12 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
             ? previous
             : next,
         );
-        if (isInvalid !== latest.current.invalid) latest.current.setInvalid(isInvalid);
+        engineInvalid.current = isInvalid;
+        // An external message keeps the field invalid when the engine finds it valid; only a clear (a user change, a reset or the Form) lifts it.
+        const target = isInvalid || externalRef.current !== undefined;
+        requestInvalid(target);
         // What is displayed: the prop when controlled, this result otherwise. The native validity follows it right now, not only on the next render.
-        mirror(el, latest.current.invalidProp ?? isInvalid, next);
+        mirror(el, latest.current.invalidProp ?? target, next);
         if (isInvalid) {
           const message = displayedMessage(next.validator, next.native);
           if (!message && !latest.current.errorInfo.current.hasChildren) {
@@ -269,11 +313,37 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
       latestRun.current = result;
       return result;
     },
-    [displayedMessage, mirror],
+    [displayedMessage, mirror, requestInvalid],
+  );
+
+  /** Shows (or clears) the message a Form pushed in. See `FieldHandle.setExternalMessage`. */
+  const setExternalMessage = useCallback(
+    (message: string | undefined) => {
+      const next = message ? message : undefined;
+      if (next === externalRef.current) return;
+      if (next !== undefined) {
+        // The same skip as `run`: a disabled (also through a disabled ancestor fieldset), read-only or otherwise barred control takes no message.
+        if (!canShowExternalMessage(latest.current.controlEl)) return;
+        if (process.env.NODE_ENV !== 'production' && !latest.current.errorInfo.current.present) {
+          warnOnce(
+            'Field:external-no-error-part',
+            'A Form pushed a message into a Field that has no Field.Error, so nobody can see it. Add a Field.Error to the Field.',
+          );
+        }
+      }
+      externalRef.current = next;
+      setExternal(next);
+      if (next !== undefined) requestInvalid(true);
+      else if (!engineInvalid.current) requestInvalid(false);
+    },
+    [requestInvalid],
   );
 
   const reset = useCallback(() => {
     cancel();
+    externalRef.current = undefined;
+    engineInvalid.current = false;
+    setExternal(undefined);
     const el = asValidatable(latest.current.controlEl);
     if (el && ownCustomValidity.current) el.setCustomValidity('');
     ownCustomValidity.current = false;
@@ -283,8 +353,8 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
     setValidating(false);
     setMessages(NO_MESSAGES);
     setSurfaced(null);
-    if (latest.current.invalid) latest.current.setInvalid(false);
-  }, [cancel]);
+    requestInvalid(false);
+  }, [cancel, requestInvalid]);
 
   // Aborts the in-flight run on unmount; a result that lands afterwards is ignored by its run id.
   useEffect(() => cancel, [cancel]);
@@ -300,7 +370,8 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
     if (!surfaced) return;
     const current = latest.current;
     if (!current.invalid) return;
-    const message = displayedMessage(current.messages.validator, current.messages.native);
+    // Never an external message: the Form announces those once, as a summary.
+    const message = displayedMessage(current.messages.validator, current.messages.native, false);
     if (!message || message === lastSurfaced.current) return;
     lastSurfaced.current = message;
     if (surfaced.announce && !current.seam?.announcementsSuppressed)
@@ -322,8 +393,9 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
       void run('submit');
     };
     const onSubmit = (event: Event) => {
-      // A Form (seam) validates every field itself through its handle; running here too would call the validator twice.
-      if (latest.current.seam) return;
+      // A Form (seam) validates every field of its own form through the handle; running here too would call the validator twice. A control of another form keeps this path.
+      const seamForm = latest.current.seam?.formElement();
+      if (seamForm && seamForm === form) return;
       void run('submit');
       const submitter = (event as SubmitEvent).submitter as
         | (HTMLElement & { formNoValidate?: boolean })
@@ -343,24 +415,60 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
     };
   }, [controlEl, formEl, run, reset]);
 
-  // Registers with the surrounding Form, if any.
-  const register = seam?.register;
-  useEffect(() => {
-    if (!register || !controlEl) return;
-    const handle: FieldHandle = {
+  // A fresh handle per registration (a swapped control registers its own): its identity is what a Form keys on, and it is stable from register to unregister.
+  const createHandle = useCallback(
+    (): FieldHandle => ({
       get name() {
         return asValidatable(latest.current.controlEl)?.name || undefined;
+      },
+      get invalid() {
+        return latest.current.invalid;
       },
       element: () => latest.current.controlEl,
       validate: () => run('submit'),
       focus: () => latest.current.controlEl?.focus(),
+      setExternalMessage,
       reset,
+    }),
+    [run, setExternalMessage, reset],
+  );
+  const handleRef = useRef<FieldHandle | null>(null);
+
+  // Tells the Form when the displayed invalid state changes and when a user change clears the external message. Declared after the layout effect that refreshes `latest`.
+  const seen = useRef({ invalid, clearTick });
+  useLayoutEffect(() => {
+    const changed = seen.current.invalid !== invalid || seen.current.clearTick !== clearTick;
+    seen.current = { invalid, clearTick };
+    const handle = handleRef.current;
+    if (changed && registered.current && handle) latest.current.seam?.notify(handle);
+  });
+
+  // Registers with the surrounding Form, if any.
+  const register = seam?.register;
+  useEffect(() => {
+    if (!register || !controlEl) return;
+    const handle = createHandle();
+    handleRef.current = handle;
+    const unregister = register(handle);
+    registered.current = true;
+    return () => {
+      registered.current = false;
+      handleRef.current = null;
+      unregister();
     };
-    return register(handle);
-  }, [register, controlEl, run, reset]);
+  }, [register, controlEl, createHandle]);
 
   const controlEvents = useMemo(() => {
     const shouldRevalidate = () => latest.current.validateOn === 'change' || latest.current.invalid;
+    /** Dismisses the external message because the user changed the value. Returns whether there was one. */
+    const clearExternal = () => {
+      if (externalRef.current === undefined) return false;
+      externalRef.current = undefined;
+      setExternal(undefined);
+      if (!engineInvalid.current) requestInvalid(false);
+      setClearTick((tick) => tick + 1);
+      return true;
+    };
     return {
       onBlur() {
         composing.current = false;
@@ -369,17 +477,18 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
       onChange(isComposing: boolean) {
         // IME: nothing is validated or announced mid-composition; compositionend validates once.
         if (isComposing || composing.current) return;
-        if (shouldRevalidate()) void run('change');
+        // The user's change dismisses the Form's message first; the field was invalid, so it re-validates.
+        if (clearExternal() || shouldRevalidate()) void run('change');
       },
       onCompositionStart() {
         composing.current = true;
       },
       onCompositionEnd() {
         composing.current = false;
-        if (shouldRevalidate()) void run('compositionend');
+        if (clearExternal() || shouldRevalidate()) void run('compositionend');
       },
     };
-  }, [run]);
+  }, [run, requestInvalid]);
 
-  return { invalid, validating, messages, controlEvents };
+  return { invalid, validating, messages, external, controlEvents };
 }

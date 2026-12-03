@@ -61,6 +61,15 @@
   color: var(--panux-fg-muted);
 }
 
+/* The As Child demo's hand-named label: a plain span that looks like a Field label (block, so the control sits at the same height as in the other cells). */
+.ownLabel {
+  display: block;
+  line-height: var(--panux-font-lineheight-tight);
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
+  color: var(--panux-fg-muted);
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));

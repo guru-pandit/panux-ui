@@ -292,7 +292,8 @@ describe('Field.Error', () => {
     );
     await userEvent.type(screen.getByRole('textbox'), 'a');
     await tick();
-    const error = screen.getByText('Too short');
+    // The polite announcer region repeats the text once it lands (under load before this line), so pick the part itself.
+    const error = screen.getByText('Too short', { selector: '[data-invalid]' });
     expect(error.children).toHaveLength(0);
   });
 

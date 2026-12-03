@@ -188,6 +188,43 @@ A Field validates in this order: the `Field.Error` children, the validator's mes
 
 If the browser's wording is not what you want, remove the native constraint from the control and put the rule in the schema instead.
 
+## Form-level validation
+
+A whole form has one schema and many fields. Three functions from `@panux-ui/react/validation` turn a schema result into the map of messages by field name that a form needs. They have no React in them, so they also run in a Server Component or a Server Action.
+
+- `schemaFormValidator(schema, options?)` validates the form's data and returns the messages by field name, or `undefined` when the data is valid. It stays synchronous for a schema that validates synchronously, skips the schema when the signal it is given is already aborted, and does not catch a schema that throws.
+- `issuesToErrors(issues, options?)` turns the `issues` of a failed result into that same map. Use it when you call `schema['~standard'].validate` yourself, as a Server Action does.
+- `formDataToObject(formData, options?)` turns a `FormData` into the flat object a schema reads. A name that occurs once gives its value, a name that occurs more than once gives an array, and the `arrays` option forces an array for a name such as a checkbox group. A name the form does not contain stays absent, an empty field is the empty string, and a `File` is kept as it is. The result has a null prototype, so a field named `constructor` or `__proto__` is an ordinary key: read its keys with `Object.hasOwn(result, key)`, and do not return it from a Server Action (return `issuesToErrors(...)` instead).
+
+```ts
+import { formDataToObject, issuesToErrors } from '@panux-ui/react/validation';
+import { z } from 'zod';
+
+const signUp = z.object({
+  email: z.string().email('Enter a valid email address.'),
+  password: z.string().min(8, 'Use at least 8 characters.'),
+});
+
+export async function createAccount(formData: FormData) {
+  'use server';
+  const result = await signUp['~standard'].validate(formDataToObject(formData));
+  if (result.issues) return issuesToErrors(result.issues);
+  // ...create the account
+}
+```
+
+The returned object is a plain `Record<string, string>`: a Server Action can return it, and its keys are the `name` of each control.
+
+**How a path becomes a name.** The path of an issue is joined with dots: `['items', 0, 'name']` becomes `items.0.name`, and a `{ key }` segment counts as its key. Give the control that exact `name`. An issue with an empty path, or a path with a symbol or an empty segment, has no field, and its key is the empty string `''`. To change the rule, pass `pathToName`, which receives the path and returns the name. Two paths that join to the same name (`['a.b']` and `['a', 'b']` both become `a.b`) share one entry and the first message wins; use `pathToName` to tell them apart.
+
+**One message per field.** The message is the first issue's message for that name. The `message` option receives the issues of one name and returns the message, as it does for `schemaValidator`. A field whose message is empty or only whitespace is left out and a development warning explains why.
+
+**Issues that belong to no field.** A schema check on the whole object, such as `refine` in zod, reports no path unless you give one, so its message has no field to show. Give it a path, for example `refine(check, { message: 'Passwords differ', path: ['confirm'] })`, and the message lands on that field.
+
+**Values are strings.** The data a form holds is text, so a schema for numbers or dates needs a coercing schema, or a `toInput` function that builds the object, for example `schemaFormValidator(schema, { toInput: (formData) => ({ age: Number(formData.get('age')) }) })`. An empty field is `''`, not absent, so an optional text field needs the same care as in Optional fields and empty strings above.
+
+These functions are tested with zod, valibot and yup, as the rest of this entry is. The `Form` component that runs `schemaFormValidator` on submit and shows the map on each Field is not available in `@panux-ui/react` yet; until it is, call them from your own submit handler or a Server Action.
+
 ## React Hook Form
 
 React Hook Form works with `Field` through two things a Panux `Input` already does: it forwards its `ref`, `onChange` and `onBlur` to the native input, and it leaves the value in the DOM, which is where `register` reads it. Spread `register(name)` onto the `Input` and read the message from `formState.errors`.
@@ -220,7 +257,7 @@ The live form is the one this page tests. Blur an empty field to see a message, 
 
 ## TypeScript signatures
 
-The entry exports two functions and their types. The signatures are shown here as the source declares them; the TSDoc in your editor has the full description of each option and each case. There is no props table, because these are functions, not a component.
+The entry exports five functions and their types. The signatures are shown here as the source declares them; the TSDoc in your editor has the full description of each option and each case. There is no props table, because these are functions, not a component.
 
 ```ts
 // A schema must accept a string, or you must pass toInput.
@@ -268,6 +305,42 @@ type SchemaValidator = (
 type ValidatorResult = string | null | undefined | PromiseLike<string | null | undefined>;
 ```
 
+The form-level functions:
+
+```ts
+function schemaFormValidator(
+  schema: StandardSchemaV1Like,
+  options?: SchemaFormValidatorOptions,
+): (
+  formData: FormData,
+  context: SchemaValidatorContext,
+) => FormErrors | undefined | PromiseLike<FormErrors | undefined>;
+
+function issuesToErrors(
+  issues: ReadonlyArray<StandardSchemaIssue>,
+  options?: IssuesToErrorsOptions,
+): Record<string, string>;
+
+function formDataToObject(
+  formData: FormData,
+  options?: { arrays?: readonly string[] },
+): Record<string, FormDataEntryValue | FormDataEntryValue[]>;
+
+interface IssuesToErrorsOptions {
+  /** Chooses the field name from an issue's path. Without it the segments are joined with ".". */
+  pathToName?: (path: ReadonlyArray<PropertyKey>) => string | undefined;
+  /** Chooses the message from the issues of one name. Without it the first issue's message is used. */
+  message?: (issues: readonly StandardSchemaIssue[]) => string;
+}
+
+interface SchemaFormValidatorOptions extends IssuesToErrorsOptions {
+  /** Builds the value the schema validates. Without it the form data goes through formDataToObject. */
+  toInput?: (formData: FormData) => unknown;
+}
+
+type FormErrors = Readonly<Record<string, string>>;
+```
+
 ## What is tested
 
 The adapter's tests run real schemas of each library below inside a real `Field`: the message after a blur, the single announcement, the native-required case and the submit behaviour. The list is read from the package manifests when this page is built, so it names the ranges that are installed and tested, not the ones a person last remembered.
@@ -281,4 +354,4 @@ Any other library that implements Standard Schema v1 has the shape the adapter r
 - **Client validation is not a security boundary.** Anyone can bypass the browser. Validate every value again on the server, with the same schema if you like: the entry is safe to import in a Server Component or a Server Action.
 - **A validator that throws or rejects fails open.** The Field discards that run and does not mark the field invalid, and in development it logs a warning. This holds for a schema that throws, and for a validator inside `composeValidators`.
 - **The adapter cannot cancel a schema's own async work.** It can discard a late result and skip a schema once the signal is aborted. To cancel real work, use a plain validator with `signal`, as above.
-- **Form-level schema validation is planned.** It arrives together with the `Form` component, which is not built yet. Until then a schema validates one Field at a time.
+- **Running form-level validation on submit is your code for now.** The functions in Form-level validation above produce the messages by field name, but the `Form` component that runs them on submit and shows them on each Field is not available in `@panux-ui/react` yet. Until then a schema validates one Field at a time inside a Panux Field, and a whole form only in your own code or a Server Action.

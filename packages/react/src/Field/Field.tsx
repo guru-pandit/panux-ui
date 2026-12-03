@@ -89,7 +89,9 @@ export type FieldLabelProps = ComponentPropsWithoutRef<'label'> & {
    * Render the single child element in place of the label. The child owns its own
    * content, so the label text is not wrapped for ellipsis and there is no required
    * marker. A child that is not a native label cannot label the control through its
-   * for attribute, so the control gets aria-labelledby pointing at it instead.
+   * for attribute, so the control gets aria-labelledby pointing at it instead, but
+   * only after hydration: the server HTML and a page without JavaScript leave that
+   * control unnamed. Prefer a label child, which is named from the first byte of HTML.
    */
   asChild?: boolean;
 };

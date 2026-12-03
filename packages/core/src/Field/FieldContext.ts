@@ -43,12 +43,18 @@ export type FieldValidator = (
   context: FieldValidatorContext,
 ) => string | null | undefined | PromiseLike<string | null | undefined>;
 
-/** What a Form can do with one registered field. */
+/**
+ * What a Form can do with one registered field. A Form only ever calls the
+ * handle: it never treats `element()` as an input, so a composite control can
+ * register without the Form knowing its parts.
+ */
 export interface FieldHandle {
   /** The control's `name`, or `undefined` when it has none. */
   name: string | undefined;
-  /** The control element, or `null` when it is gone. */
+  /** The node used for DOM order and scrolling (the control's element), or `null` when it is gone. Use `focus()` to move focus, not this node. */
   element(): HTMLElement | null;
+  /** Whether the field shows as invalid right now: the displayed state (the `invalid` prop when controlled, the engine or an external message otherwise). */
+  readonly invalid: boolean;
   /**
    * Runs validation as a submit and resolves to whether the field is valid. A
    * run that a newer run supersedes resolves to the newest run's result. When
@@ -58,23 +64,49 @@ export interface FieldHandle {
    * validity; server-side validation is still required.
    */
   validate(reason: 'submit'): Promise<boolean>;
-  /** Moves focus to the control. */
+  /** Moves focus to the field's primary focus target (the control itself for a native control). */
   focus(): void;
-  /** Clears the invalid state, the custom validity and any pending validation. */
+  /**
+   * Shows a message that comes from the Form (its `errors` map merged with the
+   * form-level validator, one slot per field), or clears it with `undefined`
+   * (an empty string counts as `undefined`). A message makes the field invalid
+   * through the same path as an engine error (the controlled `onInvalidChange`
+   * fires and the display follows the prop), shows after the error children,
+   * the validator message and the native message, is mirrored with
+   * `setCustomValidity` unless the control is natively invalid, and is never
+   * announced by the field (the Form announces). It is ignored for a disabled,
+   * read-only or otherwise barred control, the same skip as `validate`;
+   * clearing always works. The user's next change clears it before the usual
+   * re-validation, and so does `reset()`; validation runs never clear it.
+   */
+  setExternalMessage(message: string | undefined): void;
+  /** Clears the invalid state, the external message, the custom validity and any pending validation. */
   reset(): void;
 }
 
 /**
  * The registration seam between a Form and its fields. A Form provides it; a
- * field outside a Form sees `null`. While a seam is present the field's own
- * form `submit` listener does not run validation (the Form calls
- * `handle.validate('submit')` once per field, so the validator is not called
- * twice); the native `invalid` listener stays. A validator that throws fails
- * open, see {@link FieldHandle.validate}.
+ * field outside a Form sees `null`. While a seam is present and the control's
+ * own form is the seam's form (`formElement()`), the field's form `submit`
+ * listener does not run validation (the Form calls `handle.validate('submit')`
+ * once per field, so the validator is not called twice); the native `invalid`
+ * listener stays. A control associated with another form keeps the standalone
+ * behaviour. A validator that throws fails open, see {@link FieldHandle.validate}.
+ *
+ * A Form must give `register` and `notify` a stable identity (memoise them):
+ * a field re-registers whenever `register` changes.
  */
 export interface FieldFormSeam {
-  /** Registers a field and returns its unregister function. Calling it again for the same handle is harmless. */
+  /** Registers a field and returns its unregister function. Calling it again for the same handle is harmless. The handle's identity is stable from `register` to the returned unregister function; a field that re-registers (a swapped control, a new seam) passes a new handle. */
   register(handle: FieldHandle): () => void;
+  /**
+   * Called by a registered field, in a layout effect, when its displayed
+   * `invalid` state changes and when its external message is cleared by a user
+   * change. The Form reads the handle again.
+   */
+  notify(handle: FieldHandle): void;
+  /** The Form's own `<form>` element, or `null` before it mounts. */
+  formElement(): HTMLFormElement | null;
   /** While `true`, fields announce nothing: the Form announces one summary instead. */
   announcementsSuppressed: boolean;
 }
@@ -86,6 +118,8 @@ export const FieldFormContext = createContext<FieldFormSeam | null>(null);
 export interface FieldErrorInfo {
   hasChildren: boolean;
   element: HTMLElement | null;
+  /** A `Field.Error` part is mounted (it renders nothing while there is no message, so `element` can be `null` while it is present). */
+  present: boolean;
 }
 
 /** The public value of `Field.Root`'s context, what `useFieldContext()` returns. */
@@ -108,6 +142,8 @@ export interface FieldContextValue {
   validatorMessage: string | undefined;
   /** The browser's `validationMessage` for a natively invalid control, if any. */
   nativeMessage: string | undefined;
+  /** The message a Form pushed into this field, if any (it shows after the error children, the validator and the native message). */
+  externalMessage: string | undefined;
 }
 
 /** @internal What the parts of the Field entry share on top of the public value. Not exported from the entry. */

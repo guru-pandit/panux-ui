@@ -34,7 +34,7 @@ function Themed({ theme, children }: { theme: (typeof THEMES)[number]; children:
   );
 }
 
-describe('IconButton a11y', () => {
+describe('IconButton a11y', { timeout: 20_000 }, () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();

@@ -39,12 +39,14 @@ export interface FieldMessageSources {
   validatorMessage?: string | null;
   /** The browser's own `validationMessage`. */
   nativeMessage?: string | null;
+  /** A message a Form pushed into the field. It is the last source: every other one wins over it. */
+  externalMessage?: string | null;
 }
 
 /** Which source supplied the displayed error message. */
 export interface ResolvedFieldMessage {
-  source: 'children' | 'validator' | 'native' | 'none';
-  /** The text for `validator` and `native`. Absent for `children` (the children are the message) and `none`. */
+  source: 'children' | 'validator' | 'native' | 'external' | 'none';
+  /** The text for `validator`, `native` and `external`. Absent for `children` (the children are the message) and `none`. */
   message?: string;
 }
 
@@ -115,7 +117,8 @@ export function joinIds(...ids: Array<string | null | undefined | false>): strin
 /**
  * Decides where the displayed error message comes from. The precedence is the
  * error part's own children, then the validator message, then the browser's
- * native `validationMessage`; an empty string counts as absent. For
+ * native `validationMessage`, then the message a Form pushed in (`external`);
+ * an empty string counts as absent. For
  * `children` no text is returned because the children themselves are the
  * message.
  */
@@ -123,9 +126,11 @@ export function resolveFieldMessage({
   hasChildren,
   validatorMessage,
   nativeMessage,
+  externalMessage,
 }: FieldMessageSources): ResolvedFieldMessage {
   if (hasChildren) return { source: 'children' };
   if (validatorMessage) return { source: 'validator', message: validatorMessage };
   if (nativeMessage) return { source: 'native', message: nativeMessage };
+  if (externalMessage) return { source: 'external', message: externalMessage };
   return { source: 'none' };
 }

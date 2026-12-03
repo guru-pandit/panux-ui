@@ -78,6 +78,9 @@ function createSeam() {
   const registered: FieldHandle[] = [];
   const seam: FieldFormSeam = {
     announcementsSuppressed: false,
+    // The stand-in Form owns the one <form> of the test document.
+    formElement: () => document.querySelector('form'),
+    notify() {},
     register(handle) {
       registered.push(handle);
       return () => {};

@@ -4,8 +4,21 @@
 // `@panux-ui/core/validation`. Consumers install react and tokens only and
 // cannot import core under pnpm, which is why the react package re-exports it
 // (the same precedent as Slot, Portal and VisuallyHidden in the barrel).
-export { composeValidators, schemaValidator } from '@panux-ui/core/validation';
+export {
+  composeValidators,
+  formDataToObject,
+  issuesToErrors,
+  schemaFormValidator,
+  schemaValidator,
+} from '@panux-ui/core/validation';
 export type {
+  FormDataObject,
+  FormDataToObjectOptions,
+  FormErrors,
+  FormValidator,
+  IssuesToErrorsOptions,
+  SchemaFormValidator,
+  SchemaFormValidatorOptions,
   SchemaValidator,
   SchemaValidatorContext,
   SchemaValidatorOptions,

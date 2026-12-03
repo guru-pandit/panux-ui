@@ -47,6 +47,14 @@ export type {
   ValidateOn,
 } from './Field/Field';
 
+export { FormRoot, useFormContext } from './Form/Form';
+export type {
+  FormActionProps,
+  FormContextValue,
+  FormOnActionProps,
+  FormRootProps,
+} from './Form/Form';
+
 export {
   getFieldControlAria,
   getFieldStateProps,
@@ -91,8 +99,21 @@ export { useMergedRefs } from './useMergedRefs/useMergedRefs';
 /** Re-exported for a consistent import surface alongside this package's other hooks. */
 export { useId } from 'react';
 
-export { composeValidators, schemaValidator } from './validation/validation';
+export {
+  composeValidators,
+  formDataToObject,
+  issuesToErrors,
+  schemaFormValidator,
+  schemaValidator,
+} from './validation/validation';
 export type {
+  FormDataObject,
+  FormDataToObjectOptions,
+  FormErrors,
+  FormValidator,
+  IssuesToErrorsOptions,
+  SchemaFormValidator,
+  SchemaFormValidatorOptions,
   SchemaValidator,
   SchemaValidatorContext,
   SchemaValidatorOptions,

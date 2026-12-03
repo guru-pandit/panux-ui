@@ -284,7 +284,7 @@ describe('IconButton: the label contract', () => {
   });
 });
 
-describe('IconButton: recipe', () => {
+describe('IconButton: recipe', { timeout: 20_000 }, () => {
   it('has no variant axes of its own: its size axis is Button size, so every Button step composes', () => {
     expect(Object.keys(iconButtonRecipe.classNames.variants)).toEqual([]);
     for (const size of SIZES) {

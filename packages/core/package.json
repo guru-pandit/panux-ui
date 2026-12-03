@@ -34,6 +34,11 @@
       "import": "./dist/field-state.js",
       "require": "./dist/field-state.cjs"
     },
+    "./form": {
+      "types": "./dist/form.d.ts",
+      "import": "./dist/form.js",
+      "require": "./dist/form.cjs"
+    },
     "./slot": {
       "types": "./dist/slot.d.ts",
       "import": "./dist/slot.js",

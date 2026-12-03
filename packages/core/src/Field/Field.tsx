@@ -76,7 +76,10 @@ export interface FieldRootProps extends ComponentPropsWithoutRef<'div'> {
    * the displayed state always follows the prop, and the validation engine
    * reports what it found through `onInvalidChange` without changing what is
    * displayed. There is no `defaultInvalid`: uncontrolled, the validator and
-   * the browser's constraint validation drive it.
+   * the browser's constraint validation drive it. Inside a Form the displayed
+   * state is what blocks a submit, so a controlled `invalid` of `true` blocks
+   * every submit until your `onInvalidChange` handler brings the prop back to
+   * `false`.
    */
   invalid?: boolean;
   /**
@@ -163,7 +166,7 @@ export const FieldRoot = forwardRef<HTMLDivElement, FieldRootProps>(function Fie
   const [hasDescription, registerDescription] = useCounter();
   const [hasError, registerError] = useCounter();
   const [labelledBy, registerLabelledBy] = useCounter();
-  const errorInfo = useRef<FieldErrorInfo>({ hasChildren: false, element: null });
+  const errorInfo = useRef<FieldErrorInfo>({ hasChildren: false, element: null, present: false });
 
   const registerControl = useCallback((element: HTMLElement, id: string | undefined) => {
     const list = controls.current;
@@ -187,7 +190,7 @@ export const FieldRoot = forwardRef<HTMLDivElement, FieldRootProps>(function Fie
     };
   }, []);
 
-  const { invalid, validating, messages, controlEvents } = useFieldValidation({
+  const { invalid, validating, messages, external, controlEvents } = useFieldValidation({
     invalid: invalidProp,
     onInvalidChange,
     validate,
@@ -219,6 +222,7 @@ export const FieldRoot = forwardRef<HTMLDivElement, FieldRootProps>(function Fie
       labelledBy,
       validatorMessage: messages.validator,
       nativeMessage: messages.native,
+      externalMessage: external,
       registerControl,
       registerDescription,
       registerError,
@@ -238,6 +242,7 @@ export const FieldRoot = forwardRef<HTMLDivElement, FieldRootProps>(function Fie
       hasError,
       labelledBy,
       messages,
+      external,
       registerControl,
       registerDescription,
       registerError,
@@ -265,7 +270,10 @@ export interface FieldLabelProps extends ComponentPropsWithoutRef<'label'> {
   /**
    * Render the single child element in place of the `<label>`. A child that is
    * not a native `<label>` cannot label the control through `for`, so the
-   * control gets `aria-labelledby` pointing at it instead.
+   * control gets `aria-labelledby` pointing at it instead, but only after
+   * hydration (the registration is a layout effect): the server HTML and a page
+   * without JavaScript leave that control unnamed. Prefer a `<label>` child,
+   * which is named from the first byte of HTML.
    */
   asChild?: boolean;
 }
@@ -277,6 +285,16 @@ export interface FieldLabelProps extends ComponentPropsWithoutRef<'label'> {
  * required marker: a styled layer reads `required` from the field context. Its
  * `id` and `for` are the Field's: a consumer `id` or `htmlFor` (on the label or
  * on an `asChild` child) is replaced, and so are the state data attributes.
+ *
+ * Server rendering gap: with `asChild` and a child that is not a `<label>`
+ * (a `<span>`, say) the control is named through `aria-labelledby`, which is
+ * added by a layout effect after hydration, so the server HTML has no accessible
+ * name for that control (a page without JavaScript, and the moment before
+ * hydration, are unnamed). The sibling parts cannot share a render-time flag
+ * (the label may render after the control, and a streamed boundary renders
+ * separately), so no render-time fix is deterministic. Use a `<label>` child
+ * (`asChild` onto a real label is named in the server HTML), or skip
+ * `Field.Label` and write `aria-labelledby` on the control yourself.
  */
 export const FieldLabel = forwardRef<HTMLLabelElement, FieldLabelProps>(function FieldLabel(
   { asChild, children, ...rest },
@@ -337,7 +355,8 @@ export interface FieldErrorProps extends ComponentPropsWithoutRef<'div'> {
 /**
  * The error message of the field. It renders nothing unless the field is
  * invalid and a message resolves; the message is this part's own children,
- * then the validator's message, then the browser's native `validationMessage`.
+ * then the validator's message, then the browser's native `validationMessage`,
+ * then the message a Form pushed into the field.
  * It must be rendered inside `Field.Root`, otherwise it throws. It is not a
  * live region: the Field announces a new message itself, once, after a user
  * action. While it renders, the control's `aria-describedby` includes its id.
@@ -357,9 +376,17 @@ export const FieldError = forwardRef<HTMLDivElement, FieldErrorProps>(function F
     hasChildren: childrenPresent,
     validatorMessage: field.validatorMessage,
     nativeMessage: field.nativeMessage,
+    externalMessage: field.externalMessage,
   });
   const show = field.invalid && resolved.source !== 'none';
 
+  // The part exists even while it renders nothing: a Form message with no part to show it is a developer mistake (a warning).
+  useLayoutEffect(() => {
+    errorInfo.current.present = true;
+    return () => {
+      errorInfo.current.present = false;
+    };
+  }, [errorInfo]);
   useLayoutEffect(() => {
     errorInfo.current.hasChildren = childrenPresent;
     return () => {

@@ -49,7 +49,7 @@ const subpaths = primitiveDirs.map(kebabCase);
 const entries = ['index', ...subpaths];
 
 /** Entries whose single source file declares "use client" (they use state, effects or refs-to-DOM). */
-const CLIENT_ENTRIES = ['action-button', 'field', 'portal', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
+const CLIENT_ENTRIES = ['action-button', 'field', 'form', 'portal', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
 const SERVER_SAFE_ENTRIES = ['announce', 'button-state', 'field-state', 'layer-stack', 'slot', 'visually-hidden', 'use-merged-refs', 'validation', 'warn', 'index'];
 
 function read(name: string, format: 'esm' | 'cjs'): string {
@@ -197,6 +197,27 @@ describe('@panux-ui/core real build output (G2)', () => {
       expect(code).not.toMatch(/composeRefs|mergeProps|new Set\(/);
       // The shared announcer is called, never copied: no live-region DOM work in this entry.
       expect(code).not.toMatch(/data-panux-announcer|aria-live/);
+    });
+
+    it('form imports the shared entries instead of inlining them (one Field seam context, one announcer, one controllable-state, one warned-set)', () => {
+      const code = read('form', format);
+      expect(siblingImports(code, format)).toEqual(
+        [
+          'announce',
+          'field',
+          'field-state',
+          'slot',
+          'use-action',
+          'use-controllable-state',
+          'use-merged-refs',
+          'warn',
+        ].sort(),
+      );
+      // The seam context lives in ./field.js and is imported, never recreated: a second createContext here would split Fields from their Form.
+      const contexts = code.match(/createContext\)?\(/g) ?? [];
+      expect(contexts).toHaveLength(1);
+      expect(code).not.toContain('@panux-ui/core/announce@1');
+      expect(code).not.toMatch(/composeRefs|mergeProps|data-panux-announcer|aria-live/);
     });
 
     it('field-state is server-safe and self-contained: it imports no sibling and no react', () => {
@@ -399,13 +420,29 @@ describe('@panux-ui/core real build output (G2)', () => {
     },
   );
 
-  it('the built validation.js exports exactly schemaValidator and composeValidators, and runs in plain node', async () => {
+  it('the built validation.js exports exactly the five validation functions, and runs in plain node', async () => {
     const built = (await import(pathToFileURL(join(outDir, 'validation.js')).href)) as Record<string, unknown>;
-    expect(Object.keys(built).sort()).toEqual(['composeValidators', 'schemaValidator']);
+    expect(Object.keys(built).sort()).toEqual(['composeValidators', 'formDataToObject', 'issuesToErrors', 'schemaFormValidator', 'schemaValidator']);
     const validate = (built.schemaValidator as typeof import('../src/validation/validation').schemaValidator)({
       '~standard': { version: 1, vendor: 'dist', validate: () => ({ issues: [{ message: 'From dist' }] }) },
     } as never);
     expect(validate('a', { signal: new AbortController().signal })).toBe('From dist');
+  });
+
+  it('the built validation.js runs the form helpers in plain node (a Server Action can import them)', async () => {
+    const built = (await import(pathToFileURL(join(outDir, 'validation.js')).href)) as typeof import('../src/validation/validation');
+    const data = new FormData();
+    data.append('a', '1');
+    data.append('a', '2');
+    data.append('__proto__', 'x');
+    const object = built.formDataToObject(data);
+    expect(Object.getPrototypeOf(object)).toBeNull();
+    expect(object.a).toEqual(['1', '2']);
+    expect(built.issuesToErrors([{ message: 'Bad', path: ['items', 0, 'name'] }])).toEqual({ 'items.0.name': 'Bad' });
+    const validate = built.schemaFormValidator({
+      '~standard': { version: 1, vendor: 'dist', validate: () => ({ issues: [{ message: 'Nope', path: ['a'] }] }) },
+    } as never);
+    expect(validate(data, { signal: new AbortController().signal })).toEqual({ a: 'Nope' });
   });
 
   it('package.json keeps "sideEffects": false (the tree-shaking claim every subpath relies on)', () => {

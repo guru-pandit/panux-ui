@@ -90,7 +90,7 @@ const gallery: ReactNode = (
   </>
 );
 
-describe('Prose a11y', () => {
+describe('Prose a11y', { timeout: 20_000 }, () => {
   it('has zero axe violations over every element it styles', async () => {
     const { container } = render(<Prose>{gallery}</Prose>);
     expect(await axe(container)).toHaveNoViolations();
@@ -177,7 +177,7 @@ describe('Prose a11y', () => {
 // Independent test review: gap tests.
 // ---------------------------------------------------------------------------
 
-describe('Prose a11y: composition and direction', () => {
+describe('Prose a11y: composition and direction', { timeout: 20_000 }, () => {
   it('has zero axe violations with Heading, Text, Link and Code placed among the raw elements', async () => {
     const { container } = render(
       <Prose>

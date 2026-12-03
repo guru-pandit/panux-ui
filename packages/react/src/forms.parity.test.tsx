@@ -6,6 +6,7 @@ import {
   FieldLabel,
   FieldRoot,
   type FieldFormSeam,
+  type FieldHandle,
 } from '@panux-ui/core/field';
 import {
   getFieldControlAria,
@@ -308,6 +309,8 @@ const SCENARIOS: Record<string, ScenarioFactory> = {
     const registered: unknown[] = [];
     const seam: FieldFormSeam = {
       announcementsSuppressed: false,
+      formElement: () => null,
+      notify() {},
       register(handle) {
         registered.push(handle);
         return () => {};
@@ -328,7 +331,60 @@ const SCENARIOS: Record<string, ScenarioFactory> = {
       },
     };
   },
+  // F1b-1: a Form pushes a message through the handle; the control must look exactly like an
+  // engine error (core computes the attributes) and mirror the text into its native validity.
+  'inside a Form seam with an external message': (ctl) => {
+    const handles: FieldHandle[] = [];
+    return {
+      ui: externalMessageUi(ctl, handles),
+      drive: async () => {
+        act(() => handles.at(-1)!.setExternalMessage('Taken'));
+        await settle();
+      },
+      expectation: {
+        state: { invalid: true },
+        native: NONE,
+        describedBy: ['error'],
+        message: 'Taken',
+      },
+    };
+  },
+  'inside a Form seam with an external message cleared after a change': (ctl) => {
+    const handles: FieldHandle[] = [];
+    return {
+      ui: externalMessageUi(ctl, handles),
+      drive: async (element) => {
+        act(() => handles.at(-1)!.setExternalMessage('Taken'));
+        await settle();
+        fireEvent.change(element, { target: { value: 'edited' } });
+        await settle();
+      },
+      expectation: { state: {}, native: NONE, describedBy: [], value: 'edited' },
+    };
+  },
 };
+
+/** A control with a Field.Error inside a stand-in Form seam; `handles` collects the registered handles. */
+function externalMessageUi(ctl: Subject['render'], handles: FieldHandle[]): ReactElement {
+  const seam: FieldFormSeam = {
+    announcementsSuppressed: false,
+    formElement: () => null,
+    notify() {},
+    register(handle) {
+      handles.push(handle);
+      return () => {};
+    },
+  };
+  return (
+    <FieldFormContext.Provider value={seam}>
+      <FieldRoot>
+        <FieldLabel>Name</FieldLabel>
+        <FieldError data-testid="error" />
+        {ctl(withTestId({ name: 'name' }))}
+      </FieldRoot>
+    </FieldFormContext.Provider>
+  );
+}
 
 /** The states the matrix must cover (the plan's list). SCENARIOS must have exactly these keys. */
 const REQUIRED_STATES = [
@@ -349,6 +405,8 @@ const REQUIRED_STATES = [
   'controlled value',
   'uncontrolled value',
   'inside a FieldFormContext provider',
+  'inside a Form seam with an external message',
+  'inside a Form seam with an external message cleared after a change',
 ];
 
 // `data-panux-*` is the reserved internal namespace (the `data-panux-control` hook a Field reads):

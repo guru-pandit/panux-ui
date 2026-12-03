@@ -368,9 +368,18 @@ describe('composeValidators edge', () => {
 });
 
 describe('the public surface', () => {
-  it('the entry exports exactly two values, and the core barrel re-exports the same functions', () => {
-    expect(Object.keys(entry).sort()).toEqual(['composeValidators', 'schemaValidator']);
+  it('the entry exports exactly the five functions, and the core barrel re-exports the same functions', () => {
+    expect(Object.keys(entry).sort()).toEqual([
+      'composeValidators',
+      'formDataToObject',
+      'issuesToErrors',
+      'schemaFormValidator',
+      'schemaValidator',
+    ]);
     expect(barrel.schemaValidator).toBe(entry.schemaValidator);
     expect(barrel.composeValidators).toBe(entry.composeValidators);
+    expect(barrel.schemaFormValidator).toBe(entry.schemaFormValidator);
+    expect(barrel.issuesToErrors).toBe(entry.issuesToErrors);
+    expect(barrel.formDataToObject).toBe(entry.formDataToObject);
   });
 });

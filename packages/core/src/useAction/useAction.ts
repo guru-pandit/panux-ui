@@ -7,7 +7,7 @@ export type ActionState = 'idle' | 'pending' | 'success' | 'error';
 
 export type ActionResult = { status: 'success' } | { status: 'error'; error: unknown };
 
-export interface UseActionOptions {
+export interface UseActionOptions<Result = void> {
   /**
    * Milliseconds after entering `success` or `error` before returning to
    * `idle`. Only a finite number from just above `0` up to `2147483647` (the
@@ -22,6 +22,21 @@ export interface UseActionOptions {
    * asynchronously (see `useAction`) and the lifecycle carries on unharmed.
    */
   onStateChange?: (state: ActionState) => void;
+  /**
+   * Decides where a handler that RESOLVES (returns a thenable that fulfils)
+   * ends: `'success'` (the default, and what happens without this option) or
+   * `'idle'`, for a resolved value that is not a success, such as a map of
+   * validation errors the server returned. It receives the resolved value,
+   * runs once per resolution (never for a rejection, a synchronous return or a
+   * discarded run) and its result is read at that moment. With `'idle'` the
+   * state goes `pending -> idle`: `success` is never entered, so no
+   * `resetAfter` timer starts, and `run` still resolves with
+   * `{ status: 'success' }` because the handler did not fail. A synchronous
+   * handler already ends at `idle`, so it is not passed to this function. If it
+   * throws, the run ends as an error, like a rejection. Any other return value
+   * is treated as `'success'`.
+   */
+  resolveAs?: (value: Result) => 'success' | 'idle';
 }
 
 export interface UseActionReturn<Args extends unknown[]> {
@@ -66,13 +81,18 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
  * and `run` still never rejects. A handler that throws, rejects or returns a
  * thenable whose `then` throws (or whose `then` getter throws) goes to `error`.
  *
+ * The optional `resolveAs` (see {@link UseActionOptions}) lets a handler that
+ * resolves with a value that is not a success, such as a map of validation
+ * errors, end at `idle` instead of `success`. Without it nothing changes, and a
+ * handler typed as before (`void | PromiseLike<void>`) still type-checks.
+ *
  * The hook does not announce, sets no attributes and has no strings.
  * Components compose it with `announce()` from `@panux-ui/core/announce` for
  * screen-reader feedback and expose `state` as `data-state` for styling.
  */
-export function useAction<Args extends unknown[] = []>(
-  handler: (...args: Args) => void | PromiseLike<void>,
-  { resetAfter, onStateChange }: UseActionOptions = {},
+export function useAction<Args extends unknown[] = [], Result = void>(
+  handler: (...args: Args) => Result | PromiseLike<Result>,
+  { resetAfter, onStateChange, resolveAs }: UseActionOptions<Result> = {},
 ): UseActionReturn<Args> {
   const [snapshot, setSnapshot] = useState<{ state: ActionState; error: unknown }>({
     state: 'idle',
@@ -85,6 +105,8 @@ export function useAction<Args extends unknown[] = []>(
   resetAfterRef.current = resetAfter;
   const onStateChangeRef = useRef(onStateChange);
   onStateChangeRef.current = onStateChange;
+  const resolveAsRef = useRef(resolveAs);
+  resolveAsRef.current = resolveAs;
 
   const stateRef = useRef<ActionState>('idle');
   const runIdRef = useRef(0);
@@ -164,15 +186,21 @@ export function useAction<Args extends unknown[] = []>(
         }
         return { status: 'error', error };
       };
-      const succeed = (): ActionResult => {
+      const succeed = (value: Result): ActionResult => {
         if (id === runIdRef.current) {
+          let target: 'success' | 'idle' = 'success';
+          try {
+            target = resolveAsRef.current?.(value) === 'idle' ? 'idle' : 'success';
+          } catch (error) {
+            return fail(error);
+          }
           inflightRef.current = null;
-          transition('success');
+          transition(target);
         }
         return { status: 'success' };
       };
 
-      let returned: void | PromiseLike<void>;
+      let returned: Result | PromiseLike<Result>;
       let thenable: boolean;
       try {
         returned = handlerRef.current(...args);
@@ -189,7 +217,7 @@ export function useAction<Args extends unknown[] = []>(
       }
 
       transition('pending');
-      const inflight = Promise.resolve(returned).then(succeed, fail);
+      const inflight = Promise.resolve(returned as PromiseLike<Result>).then(succeed, fail);
       inflightRef.current = inflight;
       return inflight;
     },

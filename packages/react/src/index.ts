@@ -73,7 +73,17 @@ export { Textarea, type TextareaProps } from './Textarea/Textarea';
 export { Heading, type HeadingProps } from './Heading/Heading';
 export {
   composeValidators,
+  formDataToObject,
+  issuesToErrors,
+  schemaFormValidator,
   schemaValidator,
+  type FormDataObject,
+  type FormDataToObjectOptions,
+  type FormErrors,
+  type FormValidator,
+  type IssuesToErrorsOptions,
+  type SchemaFormValidator,
+  type SchemaFormValidatorOptions,
   type SchemaValidator,
   type SchemaValidatorContext,
   type SchemaValidatorOptions,

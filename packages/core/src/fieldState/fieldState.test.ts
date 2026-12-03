@@ -146,6 +146,31 @@ describe('resolveFieldMessage', () => {
   it('skips an empty validator message for the native one', () => {
     expect(resolveFieldMessage({ validatorMessage: '', nativeMessage: 'n' }).source).toBe('native');
   });
+
+  describe('the external source (a message a Form pushed in)', () => {
+    it('is the last source: used only when every other one is absent', () => {
+      expect(resolveFieldMessage({ externalMessage: 'e' })).toEqual({
+        source: 'external',
+        message: 'e',
+      });
+    });
+
+    it('loses to the children, the validator and the native message, in that order', () => {
+      const all = { validatorMessage: 'v', nativeMessage: 'n', externalMessage: 'e' };
+      expect(resolveFieldMessage({ hasChildren: true, ...all })).toEqual({ source: 'children' });
+      expect(resolveFieldMessage(all)).toEqual({ source: 'validator', message: 'v' });
+      expect(resolveFieldMessage({ nativeMessage: 'n', externalMessage: 'e' })).toEqual({
+        source: 'native',
+        message: 'n',
+      });
+    });
+
+    it('treats an empty or null external message as absent', () => {
+      expect(resolveFieldMessage({ externalMessage: '' })).toEqual({ source: 'none' });
+      expect(resolveFieldMessage({ externalMessage: null })).toEqual({ source: 'none' });
+      expect(resolveFieldMessage({ nativeMessage: 'n', externalMessage: '' }).source).toBe('native');
+    });
+  });
 });
 
 describe('fieldState.ts is server-safe (G2 source guard)', () => {
