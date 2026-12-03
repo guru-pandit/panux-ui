@@ -4,6 +4,7 @@ import { SUBLINE, TAGLINE } from '../scripts/lib/site.mjs';
 import { highlightCode } from '../lib/highlight';
 import { CopyButton } from './_landing/CopyButton';
 import { formatKilobytes, loadFacts, SAMPLE_VARIABLES } from './_landing/facts';
+import { FormStateMiniature } from './_landing/FormStateMiniature';
 import { LifecycleDemo } from './_landing/LifecycleDemo';
 import { SiteFooter } from './_landing/SiteFooter';
 import { SiteHeader } from './_landing/SiteHeader';
@@ -38,24 +39,27 @@ export function SaveButton({ save }: { save: () => Promise<void> }) {
 /** The four lifecycle states as real Buttons forced through the `state` prop. Inert: they illustrate, they are not controls. */
 function LifecycleVisual({ states }: { states: readonly string[] }) {
   return (
-    <ul className={styles.stateList} aria-label="The four lifecycle states">
-      {states.map((state) => (
-        <li key={state} className={styles.stateItem}>
-          <div inert>
-            <Button
-              size="sm"
-              state={state as 'idle' | 'pending' | 'success' | 'error'}
-              pendingLabel="Saving…"
-              successLabel="Saved"
-              errorLabel="Save failed"
-            >
-              Save
-            </Button>
-          </div>
-          <span className={styles.visualCaption}>{state}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className={styles.stateList} aria-label="The four lifecycle states">
+        {states.map((state) => (
+          <li key={state} className={styles.stateItem}>
+            <div inert>
+              <Button
+                size="sm"
+                state={state as 'idle' | 'pending' | 'success' | 'error'}
+                pendingLabel="Saving…"
+                successLabel="Saved"
+                errorLabel="Save failed"
+              >
+                Save
+              </Button>
+            </div>
+            <span className={styles.visualCaption}>{state}</span>
+          </li>
+        ))}
+      </ul>
+      <FormStateMiniature />
+    </>
   );
 }
 
@@ -133,6 +137,7 @@ export default async function HomePage() {
   const lintRules = facts.lintRuleNames.join(', ');
   const lifecycleNames = joinNames(facts.lifecycle.components.map((component) => component.name));
   const lifecycleStates = joinNames(facts.lifecycle.states, 'or');
+  const lifecycleHasForm = facts.lifecycle.components.some((component) => component.slug === 'form');
   const validationNames = joinNames(facts.validation.components.map((component) => component.name));
 
   const pillars = [
@@ -145,6 +150,9 @@ export default async function HomePage() {
         `${lifecycleNames}: onAction sets data-state to ${lifecycleStates}.` +
         (validationNames
           ? ` Validity is data-invalid on ${validationNames}, and a Field owns it for its control.`
+          : '') +
+        (lifecycleHasForm
+          ? " A Form runs its fields' validation before onAction, and its Form.Submit button shows the same lifecycle."
           : ''),
       visual: <LifecycleVisual states={facts.lifecycle.states} />,
     },

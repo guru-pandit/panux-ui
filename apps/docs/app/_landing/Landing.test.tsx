@@ -117,6 +117,24 @@ describe('landing page', () => {
     }
   });
 
+  it('shows a real Form.Submit following a forced pending Form, and makes no claim beyond the repo', async () => {
+    const { container } = await renderLanding();
+    const form = container.querySelector('form[data-state="pending"]');
+    expect(form).not.toBeNull();
+    const submit = form!.querySelector('button[type="submit"]');
+    expect(submit).not.toBeNull();
+    expect(submit).toHaveAttribute('data-state', 'pending');
+    // Inert and unseen by assistive technology: it carries no accessible name and no announcement label.
+    expect(form).not.toHaveAttribute('aria-label');
+    expect(form!.closest('[inert]')).not.toBeNull();
+    expect(document.querySelector('[data-panux-announcer] [aria-live="polite"]')?.textContent ?? '').toBe('');
+    expect(screen.getByText(/A Form runs its fields' validation before onAction/)).toBeInTheDocument();
+    expect(screen.getByText('Forms', { exact: false, selector: 'h3' })).toBeInTheDocument();
+    const text = document.body.textContent ?? '';
+    expect(text).not.toMatch(/Server Action/i);
+    expect(text).not.toMatch(/zod|valibot|yup/i);
+  });
+
   it('states the Context pillar from what the components do: container queries as well as size tokens', async () => {
     await renderLanding();
     expect(document.body.textContent).toMatch(/container queries \(an inline Field label stacks/);
@@ -146,10 +164,17 @@ describe('landing page', () => {
   });
 
   it('has client islands that import react subpaths and never the barrel', () => {
-    for (const file of ['LifecycleDemo.tsx', 'CopyButton.tsx', 'liveDom.ts']) {
+    for (const file of ['LifecycleDemo.tsx', 'FormStateMiniature.tsx', 'CopyButton.tsx', 'liveDom.ts']) {
       const source = readFileSync(join(process.cwd(), 'app', '_landing', file), 'utf8');
       expect(source, file).not.toMatch(/from\s+['"]@panux-ui\/react['"]/);
     }
+  });
+
+  it('centres the Form miniature caption so it matches the other captions when it wraps at 360px (ISSUE-F1B-8)', () => {
+    const css = readFileSync(join(process.cwd(), 'app', '_landing', 'landing.module.css'), 'utf8');
+    const start = css.indexOf('.visualCaption {');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(css.slice(start, css.indexOf('}', start))).toMatch(/text-align:\s*center\s*;/);
   });
 
   it.each<ThemeMode>(['light', 'contrast'])(

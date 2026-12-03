@@ -442,6 +442,7 @@
 .visualCaption {
   color: var(--panux-fg-muted);
   font-size: var(--panux-font-size-sm);
+  text-align: center;
 }
 
 .variableList {
@@ -856,4 +857,13 @@
   .segmentFace {
     transition: background-color var(--panux-duration-fast) var(--panux-easing-standard);
   }
+}
+
+/* The Form miniature under the four lifecycle states: a figure reset to a centered column. */
+.formMini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--panux-space-2);
+  margin: var(--panux-space-6) 0 0;
 }
