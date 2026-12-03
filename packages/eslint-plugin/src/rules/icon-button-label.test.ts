@@ -4,6 +4,8 @@ import { asEslintRule, createRuleTester } from '../testing/ruleTester';
 const IB = "import { IconButton } from '@panux-ui/react';\n";
 const CB = "import { CloseButton } from '@panux-ui/react';\n";
 const BT = "import { Button } from '@panux-ui/react';\n";
+const FS = "import { Form } from '@panux-ui/react';\n";
+const FSF = "import { FormSubmit } from '@panux-ui/react';\n";
 
 createRuleTester().run('icon-button-label', asEslintRule(iconButtonLabel), {
   valid: [
@@ -263,6 +265,88 @@ createRuleTester().run('icon-button-label', asEslintRule(iconButtonLabel), {
       name: 'an IconButton in a .jsx file with a label',
       code: IB + `const a = <IconButton label="Copy" />;`,
       filename: 'file.jsx',
+    },
+    // Form.Submit with a name.
+    {
+      name: 'a Form.Submit with text',
+      code: FS + `const a = <Form.Submit>Save</Form.Submit>;`,
+    },
+    {
+      name: 'a Form.Submit with an icon and text',
+      code: FS + `const a = <Form.Submit><svg aria-hidden="true" /> Save</Form.Submit>;`,
+    },
+    {
+      name: 'a Form.Submit with an aria-label',
+      code: FS + `const a = <Form.Submit aria-label="Save"><svg aria-hidden="true" /></Form.Submit>;`,
+    },
+    {
+      name: 'a Form.Submit with an aria-labelledby',
+      code: FS + `const a = <Form.Submit aria-labelledby="save-name"><svg aria-hidden="true" /></Form.Submit>;`,
+    },
+    {
+      name: 'a Form.Submit with a title',
+      code: FS + `const a = <Form.Submit title="Save"><svg /></Form.Submit>;`,
+    },
+    {
+      name: 'a Form.Submit whose svg has a title is named by it',
+      code: FS + `const a = <Form.Submit><svg><title>Save</title></svg></Form.Submit>;`,
+    },
+    {
+      name: 'a Form.Submit with asChild: the child decides',
+      code: FS + `const a = <Form.Submit asChild><button><svg /></button></Form.Submit>;`,
+    },
+    {
+      name: 'a Form.Submit with asChild and no children',
+      code: FS + `const a = <Form.Submit asChild />;`,
+    },
+    {
+      name: 'a Form.Submit with a spread attribute may carry the name',
+      code: FS + `const a = <Form.Submit {...props}><svg /></Form.Submit>;`,
+    },
+    {
+      name: 'a Form.Submit whose child is an expression is unknown',
+      code: FS + `const a = <Form.Submit>{icon}</Form.Submit>;`,
+    },
+    {
+      name: 'a Form.Submit whose child is a component is unknown',
+      code: FS + `const a = <Form.Submit><SaveIcon /></Form.Submit>;`,
+    },
+    {
+      name: 'a Form.Submit with children as a prop is unknown',
+      code: FS + `const a = <Form.Submit children={icon} />;`,
+    },
+    {
+      name: 'an aliased Form namespace with text',
+      code: `import { Form as F } from '@panux-ui/react';
+        const a = <F.Submit>Save</F.Submit>;`,
+    },
+    {
+      name: 'a FormSubmit with text',
+      code: FSF + `const a = <FormSubmit>Save</FormSubmit>;`,
+    },
+    {
+      name: 'a FormSubmit with an aria-label',
+      code: FSF + `const a = <FormSubmit aria-label="Save"><svg /></FormSubmit>;`,
+    },
+    {
+      name: 'a Form.Root is not a submit and is not judged',
+      code: FS + `const a = <Form.Root />;`,
+    },
+    {
+      name: 'a Form.Submit.Extra member path is not Form.Submit',
+      code: FS + `const a = <Form.Submit.Extra />;`,
+    },
+    {
+      name: 'a Form.Submit from another package is ignored',
+      code: `import { Form } from 'some-other-ui'; const a = <Form.Submit><svg /></Form.Submit>;`,
+    },
+    {
+      name: 'a local FormSubmit is ignored',
+      code: `const FormSubmit = (p: object) => <button {...p} />; const a = <FormSubmit />;`,
+    },
+    {
+      name: 'a type-only Form import is not a binding',
+      code: `import type { Form } from '@panux-ui/react'; const a = <Form.Submit />;`,
     },
   ],
   invalid: [
@@ -548,6 +632,84 @@ createRuleTester().run('icon-button-label', asEslintRule(iconButtonLabel), {
         { messageId: 'missingLabel' },
         { messageId: 'emptyLabel' },
       ],
+    },
+    // iconOnlySubmitNoName
+    {
+      name: 'a self-closing Form.Submit with no text and no name',
+      code: FS + `const a = <Form.Submit />;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName', data: { name: 'Form.Submit' } }],
+    },
+    {
+      name: 'a Form.Submit holding only an svg',
+      code: FS + `const a = <Form.Submit><svg aria-hidden="true" /></Form.Submit>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName', data: { name: 'Form.Submit' } }],
+    },
+    {
+      name: 'a Form.Submit with whitespace children only',
+      code: FS + `const a = <Form.Submit>   {' '}</Form.Submit>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName' }],
+    },
+    {
+      name: 'a Form.Submit with an empty aria-label and an svg',
+      code: FS + `const a = <Form.Submit aria-label=""><svg /></Form.Submit>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName' }],
+    },
+    {
+      name: 'a Form.Submit with an svg whose title is empty',
+      code: FS + `const a = <Form.Submit><svg><title /></svg></Form.Submit>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName' }],
+    },
+    {
+      name: 'a Form.Submit with asChild={false} and only an svg',
+      code: FS + `const a = <Form.Submit asChild={false}><svg /></Form.Submit>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName' }],
+    },
+    {
+      name: 'a Form.Submit with variant props and only an svg',
+      code: FS + `const a = <Form.Submit variant="ghost" size="sm"><svg /></Form.Submit>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName' }],
+    },
+    {
+      name: 'a FormSubmit holding only an svg, reporting the written name',
+      code: FSF + `const a = <FormSubmit><svg /></FormSubmit>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName', data: { name: 'FormSubmit' } }],
+    },
+    {
+      name: 'an aliased FormSubmit',
+      code: `import { FormSubmit as Send } from '@panux-ui/react';
+        const a = <Send />;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName', data: { name: 'Send' } }],
+    },
+    {
+      name: 'an aliased Form namespace',
+      code: `import { Form as F } from '@panux-ui/react';
+        const a = <F.Submit><svg /></F.Submit>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName', data: { name: 'F.Submit' } }],
+    },
+    {
+      name: 'a namespace import reaching P.Form.Submit',
+      code: `import * as P from '@panux-ui/react';
+        const a = <P.Form.Submit><svg /></P.Form.Submit>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName', data: { name: 'P.Form.Submit' } }],
+    },
+    {
+      name: 'a namespace import reaching P.FormSubmit',
+      code: `import * as P from '@panux-ui/react';
+        const a = <P.FormSubmit />;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName', data: { name: 'P.FormSubmit' } }],
+    },
+    {
+      name: 'subpath imports of Form and FormSubmit',
+      code: `import { Form } from '@panux-ui/react/form';
+        import { FormSubmit } from '@panux-ui/react/form';
+        const a = <><Form.Submit /><FormSubmit /></>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName' }, { messageId: 'iconOnlySubmitNoName' }],
+    },
+    {
+      name: 'a Form.Submit inside a Form.Root in a .jsx file',
+      code: FS + `const a = <Form.Root><Form.Submit><svg /></Form.Submit></Form.Root>;`,
+      filename: 'file.jsx',
+      errors: [{ messageId: 'iconOnlySubmitNoName' }],
     },
   ],
 });

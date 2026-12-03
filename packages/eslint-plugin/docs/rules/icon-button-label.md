@@ -1,12 +1,12 @@
 # panux/icon-button-label
 
-Reports icon-only buttons from `@panux-ui/react` that provably have no accessible name: an `IconButton` or `CloseButton` without a usable `label`, and a `Button` that holds only an icon and is not named.
+Reports icon-only buttons from `@panux-ui/react` that provably have no accessible name: an `IconButton` or `CloseButton` without a usable `label`, a `Button` that holds only an icon and is not named, and a `Form.Submit` that holds only an icon and is not named.
 
-`IconButton` and `CloseButton` require a `label` in their types, and the component logs a development warning for an empty one, but neither can stop a call site that bypasses the types (JavaScript, a cast) from rendering a button a screen reader announces as just "button". A spread (`{...props}`) is not judged at all: the rule cannot see what it carries. A plain `Button` that holds only an svg has the same problem and no type to catch it. This rule is the static check for all three. It is enabled as an error by `panux.configs.recommended`.
+`IconButton` and `CloseButton` require a `label` in their types, and the component logs a development warning for an empty one, but neither can stop a call site that bypasses the types (JavaScript, a cast) from rendering a button a screen reader announces as just "button". A spread (`{...props}`) is not judged at all: the rule cannot see what it carries. A plain `Button` that holds only an svg has the same problem and no type to catch it. `Form.Submit` is a Button that passes no `pendingLabel`, `successLabel` or `errorLabel` to the button (the form announces them), so a submit with no text has no accessible name either. This rule is the static check for all four. It is enabled as an error by `panux.configs.recommended`.
 
 ## What it reports
 
-The rule reports only what it can prove from the one file being linted. It stays silent whenever the answer depends on code it cannot see (see [What it does not report](#what-it-does-not-report)). It has four message ids: `missingLabel`, `emptyLabel`, `labelNotText` and `iconOnlyButtonNoName`.
+The rule reports only what it can prove from the one file being linted. It stays silent whenever the answer depends on code it cannot see (see [What it does not report](#what-it-does-not-report)). It has five message ids: `missingLabel`, `emptyLabel`, `labelNotText`, `iconOnlyButtonNoName` and `iconOnlySubmitNoName`.
 
 ### `missingLabel`
 
@@ -174,15 +174,57 @@ import { Button } from '@panux-ui/react';
 </Button>;
 ```
 
+### `iconOnlySubmitNoName`
+
+A `Form.Submit` (or the flat export `FormSubmit`) that has no accessible name the rule can see and holds only an icon. The judgement is the one of [`iconOnlyButtonNoName`](#icononlybuttonnoname): no children, or exactly one intrinsic `svg` with no `title` with content, no `text`, no `use`, no text and no `aria-label` or `aria-labelledby`, and no `aria-label`, `aria-labelledby` or `title` with a value. It has its own message because the fix differs: `Form.Submit` has no `label` prop, and it passes no pending, success or error label to the button, so the name must be text, `aria-label` or `aria-labelledby` on the submit itself. A spread attribute, `asChild` that is on or unknown, a `children` or `dangerouslySetInnerHTML` attribute and any child the rule cannot see through stay silent, as for `Button`.
+
+Incorrect:
+
+```tsx
+import { Form } from '@panux-ui/react';
+
+<Form.Submit>
+  <svg aria-hidden="true" />
+</Form.Submit>;
+```
+
+```tsx
+import { FormSubmit } from '@panux-ui/react';
+
+<FormSubmit />;
+```
+
+Correct:
+
+```tsx
+import { Form } from '@panux-ui/react';
+
+<Form.Submit>Save</Form.Submit>;
+
+<Form.Submit aria-label="Save">
+  <svg aria-hidden="true" />
+</Form.Submit>;
+
+// With asChild the child is the button, so its own name counts.
+<Form.Submit asChild>
+  <button type="submit">
+    <svg aria-hidden="true" /> Save
+  </button>
+</Form.Submit>;
+
+// A spread may carry the name, so it is not judged.
+<Form.Submit {...props} />;
+```
+
 ## What it does not report
 
 The policy is to report only provable misuse and to produce no false positives where the code cannot be judged. The rule is silent when:
 
 - a spread attribute (`{...props}`) is on the element: it may carry the label, the `aria-label`, or anything else. For `emptyLabel` only a spread written after the `label` matters, because it may override it,
 - the `label` is a variable, a call, a conditional, a template literal with expressions or any other expression that might be a non-empty string (only a `label` that is certainly not text is `labelNotText`),
-- a `Button` has `asChild` on or not provably off (`asChild`, `asChild={true}`, `asChild={flag}`): the child is the button and decides the name,
-- a `Button` has an `aria-label`, `aria-labelledby` or `title` whose value the rule cannot read (a variable, a call), or a `children` or `dangerouslySetInnerHTML` attribute (the rule does not judge those values; only a provably empty or whitespace-only name attribute counts as absent),
-- a `Button`'s children are anything other than nothing or exactly one plain `svg`: text, an expression (`{icon}`), a component (`<SaveIcon />`), a fragment, several children. The `svg` is not judged when it has a `title` with content, a `text`, a `foreignObject` or a `use` element, text, an expression other than a blank one, a component child, a spread attribute, or an `aria-label` or `aria-labelledby`,
+- a `Button` or `Form.Submit` has `asChild` on or not provably off (`asChild`, `asChild={true}`, `asChild={flag}`): the child is the button and decides the name,
+- a `Button` or `Form.Submit` has an `aria-label`, `aria-labelledby` or `title` whose value the rule cannot read (a variable, a call), or a `children` or `dangerouslySetInnerHTML` attribute (the rule does not judge those values; only a provably empty or whitespace-only name attribute counts as absent),
+- a `Button`'s or `Form.Submit`'s children are anything other than nothing or exactly one plain `svg`: text, an expression (`{icon}`), a component (`<SaveIcon />`), a fragment, several children. The `svg` is not judged when it has a `title` with content, a `text`, a `foreignObject` or a `use` element, text, an expression other than a blank one, a component child, a spread attribute, or an `aria-label` or `aria-labelledby`,
 - the component is not imported from `@panux-ui/react` or one of its subpaths (a local or third-party `IconButton` is ignored; a shadowing local binding is ignored; a type-only import is ignored).
 
 An icon button wrapped in your own helper component is judged where its JSX is written: `function Copy({ label }) { return <IconButton label={label} />; }` is fine, and the call site of `Copy` is not checked.
@@ -195,7 +237,8 @@ Named imports, aliased imports, namespace imports and subpath imports:
 import { IconButton } from '@panux-ui/react';
 import { CloseButton as Dismiss } from '@panux-ui/react/close-button';
 import { Button } from '@panux-ui/react/button';
-import * as P from '@panux-ui/react'; // P.IconButton, P.CloseButton, P.Button
+import * as P from '@panux-ui/react'; // P.IconButton, P.CloseButton, P.Button, P.Form.Submit
+import { Form, FormSubmit } from '@panux-ui/react/form'; // Form.Submit and the flat FormSubmit
 ```
 
 If a report is wrong for your code, disable it on that line with a comment that says why.

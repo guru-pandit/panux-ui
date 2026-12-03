@@ -62,10 +62,16 @@ function lint(code: string) {
 }
 
 const all = examples();
-const IDS = ['missingLabel', 'emptyLabel', 'labelNotText', 'iconOnlyButtonNoName'];
+const IDS = [
+  'missingLabel',
+  'emptyLabel',
+  'labelNotText',
+  'iconOnlyButtonNoName',
+  'iconOnlySubmitNoName',
+];
 
 describe('docs/rules/icon-button-label.md examples', () => {
-  it('has incorrect and correct examples for each of the four message ids (the extractor is not vacuous)', () => {
+  it('has incorrect and correct examples for each of the five message ids (the extractor is not vacuous)', () => {
     for (const id of IDS) {
       expect(
         all.some((e) => e.section === id && e.kind === 'Incorrect'),

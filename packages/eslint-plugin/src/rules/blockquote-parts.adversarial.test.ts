@@ -482,7 +482,13 @@ describe('blockquote-parts: file types and configuration as a consumer sees them
       'blockquote-parts': ['asChildTagMismatch', 'captionOutsideRoot'],
       'control-name': ['emptyFieldLabel', 'fieldWithoutLabel'],
       'field-parts': ['asChildTagMismatch', 'labelHtmlFor', 'legendOutsideFieldset', 'multipleControls'],
-      'icon-button-label': ['emptyLabel', 'iconOnlyButtonNoName', 'labelNotText', 'missingLabel'],
+      'icon-button-label': [
+        'emptyLabel',
+        'iconOnlyButtonNoName',
+        'iconOnlySubmitNoName',
+        'labelNotText',
+        'missingLabel',
+      ],
     };
     expect(Object.keys(panux.rules).sort()).toEqual(Object.keys(messageIds).sort());
     for (const [name, rule] of Object.entries(panux.rules)) {

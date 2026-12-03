@@ -6,6 +6,8 @@ import {
   BUTTON_COMPONENTS,
   BUTTON_COMPONENT_NAMES,
   BUTTON_NAME_ATTRIBUTES,
+  FORM_SUBMIT,
+  iconButtonImportTable,
   type ButtonComponentName,
 } from './components';
 
@@ -165,5 +167,45 @@ describe('button components table against packages/react', () => {
   it('has Button declare asChild, the prop under which the rule stays silent', () => {
     const { optional } = declaredProps(propsParts(sourceOf('Button').file, 'Button'));
     expect(optional).toContain('asChild');
+  });
+});
+
+describe('Form.Submit entry against packages/react', () => {
+  const formSource = readFileSync(`${reactRoot}src/Form/Form.tsx`, 'utf8');
+  const formFile = ts.createSourceFile('Form.tsx', formSource, ts.ScriptTarget.Latest, true);
+
+  it('exports the flat FormSubmit and the Form.Submit part from the barrel and its own source', () => {
+    expect(barrel.split(/\W+/)).toContain(FORM_SUBMIT.flatExport);
+    expect(formSource).toContain(`export const ${FORM_SUBMIT.flatExport} = forwardRef`);
+    expect(formSource).toMatch(
+      new RegExp(`export const ${FORM_SUBMIT.compound} = \\{[^}]*${FORM_SUBMIT.part}: ${FORM_SUBMIT.flatExport}`),
+    );
+  });
+
+  it('has the ./form subpath in the package exports', () => {
+    expect(Object.keys(reactPkg.exports)).toContain(`./${FORM_SUBMIT.subpath}`);
+  });
+
+  it('builds FormSubmitProps from ButtonProps without omitting the name attributes, children or asChild', () => {
+    const parts = propsParts(formFile, 'FormSubmit');
+    const wrapped = omits(parts);
+    expect(wrapped.map((o) => o.from)).toEqual(['ButtonProps']);
+    for (const kept of [...BUTTON_NAME_ATTRIBUTES, 'title', 'children', 'asChild']) {
+      expect(wrapped[0]?.keys).not.toContain(kept);
+    }
+    // The lifecycle labels are the reason a text-less submit has no name: they stay omitted.
+    expect(wrapped[0]?.keys).toEqual(
+      expect.arrayContaining(['pendingLabel', 'successLabel', 'errorLabel']),
+    );
+  });
+
+  it('resolves Form.Submit, the flat FormSubmit and the plain buttons, and nothing else', () => {
+    expect(iconButtonImportTable.resolve(['Form', 'Submit'])).toBe('Form.Submit');
+    expect(iconButtonImportTable.resolve(['FormSubmit'])).toBe('Form.Submit');
+    expect(iconButtonImportTable.resolve(['Button'])).toBe('Button');
+    expect(iconButtonImportTable.resolve(['Form'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['Form', 'Root'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['Form', 'Submit', 'Extra'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['FormSubmit', 'Extra'])).toBeUndefined();
   });
 });

@@ -22,8 +22,8 @@ export const components = `${root}apps/docs/app/components/`;
 
 /** The globs of every real file that renders the icon-only buttons. */
 export const PATTERNS = [
-  'apps/docs/app/components/{IconButtonDemos,CloseButtonDemos,ButtonDemos,ButtonServerDemos,ComponentDemos,ComponentThumbnails}.tsx',
-  'packages/react/src/{Button,IconButton,CloseButton}/*.{ts,tsx}',
+  'apps/docs/app/components/{IconButtonDemos,CloseButtonDemos,ButtonDemos,ButtonServerDemos,ComponentDemos,ComponentThumbnails,FormDemos}.tsx',
+  'packages/react/src/{Button,IconButton,CloseButton,Form}/*.{ts,tsx}',
   'packages/react/src/asChild.contract.test.tsx',
   // The Forms components (panux/control-name and panux/field-parts): the docs
   // demos, the server demos and the package's own stories, tests and parity harness.

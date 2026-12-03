@@ -88,6 +88,7 @@ describe('plugin entry', () => {
       'icon-button',
       'close-button',
       'button',
+      'form',
     ]);
   });
 });

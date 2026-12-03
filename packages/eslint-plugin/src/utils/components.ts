@@ -29,6 +29,27 @@ export type ButtonComponentName = keyof typeof BUTTON_COMPONENTS;
 
 export const BUTTON_COMPONENT_NAMES = Object.keys(BUTTON_COMPONENTS) as ButtonComponentName[];
 
+/**
+ * The submit button of a Form. It is a Button that is always `type="submit"` and
+ * passes no `pendingLabel`, `successLabel` or `errorLabel` to Button (the Form
+ * announces them), so, like a plain `Button`, its accessible name is its text,
+ * an `aria-label`, an `aria-labelledby` or a `title`. It is reached as
+ * `Form.Submit` or as the flat export `FormSubmit`, both from the `form` subpath.
+ * `components.drift.test.ts` checks the source and the package export.
+ */
+export const FORM_SUBMIT = {
+  id: 'Form.Submit',
+  compound: 'Form',
+  part: 'Submit',
+  flatExport: 'FormSubmit',
+  subpath: 'form',
+} as const;
+
+export type FormSubmitId = typeof FORM_SUBMIT.id;
+
+/** What `panux/icon-button-label` resolves a JSX name to: a button component or the Form submit. */
+export type IconButtonTargetId = ButtonComponentName | FormSubmitId;
+
 /** The attributes that give a plain `Button` an accessible name, besides its children. */
 export const BUTTON_NAME_ATTRIBUTES = ['aria-label', 'aria-labelledby'] as const;
 
@@ -46,6 +67,24 @@ export const buttonImportTable: ImportTable<ButtonComponentName> = {
     const [exported, ...extra] = segments;
     if (exported === undefined || extra.length > 0) return undefined;
     return isButtonComponentName(exported) ? exported : undefined;
+  },
+};
+
+/**
+ * The table of `panux/icon-button-label`: the plain button components of
+ * `buttonImportTable` plus `Form.Submit` and `FormSubmit`. Any other member path
+ * (`Form.Root`, `Form.Submit.Foo`) or export does not resolve.
+ */
+export const iconButtonImportTable: ImportTable<IconButtonTargetId> = {
+  resolve(segments) {
+    const [exported, part, ...extra] = segments;
+    if (exported === FORM_SUBMIT.compound) {
+      return part === FORM_SUBMIT.part && extra.length === 0 ? FORM_SUBMIT.id : undefined;
+    }
+    if (exported === FORM_SUBMIT.flatExport) {
+      return part === undefined ? FORM_SUBMIT.id : undefined;
+    }
+    return buttonImportTable.resolve(segments);
   },
 };
 

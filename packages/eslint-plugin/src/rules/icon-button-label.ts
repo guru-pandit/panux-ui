@@ -11,14 +11,15 @@ import {
 import {
   BUTTON_COMPONENTS,
   BUTTON_NAME_ATTRIBUTES,
-  buttonImportTable,
-  type ButtonComponentName,
+  FORM_SUBMIT,
+  iconButtonImportTable,
+  type IconButtonTargetId,
 } from '../utils/components';
 import { createRule } from '../utils/createRule';
 import { intrinsicTag, meaningfulChildren } from '../utils/jsx';
 import { createPanuxImports } from '../utils/panuxImports';
 
-type MessageIds = 'missingLabel' | 'emptyLabel' | 'labelNotText' | 'iconOnlyButtonNoName';
+type MessageIds = 'missingLabel' | 'emptyLabel' | 'labelNotText' | 'iconOnlyButtonNoName' | 'iconOnlySubmitNoName';
 
 /**
  * Elements whose content may give an svg (and so the button around it) an
@@ -137,6 +138,13 @@ function svgHasNoName(svg: TSESTree.JSXElement): boolean {
  * expression, a component, a fragment or text is unknown or named and is
  * silent.
  *
+ * `iconOnlySubmitNoName` is the same judgement for `Form.Submit` (and the flat
+ * `FormSubmit`), which is a Button that passes no pending, success or error label
+ * to Button, so a submit with no text has no accessible name of its own. It
+ * follows exactly the rules of `iconOnlyButtonNoName` (name attributes, spread,
+ * `asChild`, `children` attributes, one nameless `svg`) and differs only in its
+ * message, which does not suggest `IconButton`.
+ *
  * Names are resolved through imports from `@panux-ui/react` and its subpaths
  * (named, aliased, namespace); a non-Panux `IconButton` is ignored.
  */
@@ -145,9 +153,9 @@ export const iconButtonLabel = createRule<[], MessageIds>({
   meta: {
     type: 'problem',
     docs: {
-      components: ['icon-button', 'close-button', 'button'],
+      components: ['icon-button', 'close-button', 'button', 'form'],
       description:
-        'Require an accessible name on icon-only buttons: a non-empty label on IconButton and CloseButton, and an aria-label or aria-labelledby on a Button that holds only an icon.',
+        'Require an accessible name on icon-only buttons: a non-empty label on IconButton and CloseButton, and an aria-label or aria-labelledby on a Button or Form.Submit that holds only an icon.',
     },
     messages: {
       missingLabel:
@@ -158,13 +166,15 @@ export const iconButtonLabel = createRule<[], MessageIds>({
         'The `label` of {{name}} is {{kind}}, not text, so the button has no accessible name. Pass a string that says what the button does, such as label="Close".',
       iconOnlyButtonNoName:
         '{{name}} holds only an icon and has no accessible name. Add `aria-label` or `aria-labelledby`, put text in it, or use IconButton, which requires a `label`.',
+      iconOnlySubmitNoName:
+        '{{name}} holds only an icon and has no accessible name, because Form.Submit passes no pending, success or error label to the button. Add text, `aria-label` or `aria-labelledby`.',
     },
     schema: [],
   },
   defaultOptions: [],
   create(context) {
     const sourceCode = context.sourceCode;
-    const imports = createPanuxImports(sourceCode, buttonImportTable);
+    const imports = createPanuxImports(sourceCode, iconButtonImportTable);
 
     /** `undefined` is the global when no scope in the chain declares a variable of that name. */
     function isGlobalUndefined(identifier: TSESTree.Identifier): boolean {
@@ -196,7 +206,11 @@ export const iconButtonLabel = createRule<[], MessageIds>({
       context.report({ node: attribute, messageId: 'emptyLabel', data: { name } });
     }
 
-    function checkButton(element: TSESTree.JSXElement, name: string): void {
+    function checkButton(
+      element: TSESTree.JSXElement,
+      name: string,
+      messageId: 'iconOnlyButtonNoName' | 'iconOnlySubmitNoName',
+    ): void {
       if (hasSpread(element)) return;
       // With asChild the child is the button: its own name counts.
       if (asChildValue(element) !== false) return;
@@ -213,20 +227,24 @@ export const iconButtonLabel = createRule<[], MessageIds>({
       if (!iconOnly) return;
       context.report({
         node: element.openingElement.name,
-        messageId: 'iconOnlyButtonNoName',
+        messageId,
         data: { name },
       });
     }
 
     return {
       JSXElement(element) {
-        const id: ButtonComponentName | undefined = imports.resolveJsxName(
+        const id: IconButtonTargetId | undefined = imports.resolveJsxName(
           element.openingElement.name,
         );
         if (!id) return;
         const name = sourceCode.getText(element.openingElement.name);
+        if (id === FORM_SUBMIT.id) {
+          checkButton(element, name, 'iconOnlySubmitNoName');
+          return;
+        }
         const { labelProp } = BUTTON_COMPONENTS[id];
-        if (labelProp === undefined) checkButton(element, name);
+        if (labelProp === undefined) checkButton(element, name, 'iconOnlyButtonNoName');
         else checkLabel(element, labelProp, name);
       },
     };
