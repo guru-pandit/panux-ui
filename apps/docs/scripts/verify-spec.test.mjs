@@ -306,8 +306,8 @@ const specOfSize = (target) => {
 
 describe('verify-spec size ceilings', () => {
   it('pins the documented ceilings', () => {
-    assert.equal(MAX_SPEC_RAW_BYTES, 150_000);
-    assert.equal(MAX_SPEC_GZIP_BYTES, 30_000);
+    assert.equal(MAX_SPEC_RAW_BYTES, 250_000);
+    assert.equal(MAX_SPEC_GZIP_BYTES, 45_000);
     assert.equal(MAX_LLMS_BYTES, 20_000);
     assert.equal(MAX_SCHEMA_BYTES, 30_000);
   });
@@ -319,20 +319,20 @@ describe('verify-spec size ceilings', () => {
       [],
     );
     const over = check({ specText: specOfSize(MAX_SPEC_RAW_BYTES + 1) });
-    assert.match(over.join('\n'), /spec raw size 150001 B exceeds 150000 B/);
+    assert.match(over.join('\n'), /spec raw size 250001 B exceeds 250000 B/);
   });
 
   it('rejects a spec over the gzip ceiling even when it is under the raw ceiling', () => {
-    // Random bytes do not compress: about 20 kB of them add about 20 kB of gzip, which lifts the
-    // real spec (about 17 kB gzip) over the 30 kB ceiling while the raw size (about 132 kB) stays under
-    // the 150 kB one. Resize this if the real spec grows by a third.
-    const noise = randomBytes(20_000).toString('base64');
+    // Random bytes do not compress: 40 kB of them (about 53 kB of base64) add about 40 kB of gzip,
+    // which lifts the real spec (about 20 kB gzip) over the 45 kB ceiling while the raw size
+    // (about 130 kB plus 53 kB) stays under the 250 kB one. Resize this if the real spec grows by a third.
+    const noise = randomBytes(40_000).toString('base64');
     const text = mutated((s) => {
       s.components[0].description = noise;
     });
     assert.ok(Buffer.byteLength(text) < MAX_SPEC_RAW_BYTES);
     const failures = check({ specText: text }).join('\n');
-    assert.match(failures, /spec gzip size \d+ B exceeds 30000 B/);
+    assert.match(failures, /spec gzip size \d+ B exceeds 45000 B/);
     assert.doesNotMatch(failures, /raw size/);
   });
 

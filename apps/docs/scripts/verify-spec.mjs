@@ -38,9 +38,13 @@
 //   8. the bodies stay inside the size ceilings below.
 //
 // Size ceilings: measured 63.8 KB raw / 11.4 KB gzip for the spec, 5.8 KB for
-// llms.txt and 7.5 KB for the schema at 23 components. Ceilings leave about 2x
-// headroom so growth is visible without failing on the next few components:
-// spec 150000 B raw and 30000 B gzip, llms.txt 20000 B, schema 30000 B.
+// llms.txt and 7.5 KB for the schema at 23 components (the first ceilings were
+// 150000 B raw and 30000 B gzip). RAISED 2026-12-04 (F2-0, developer decision):
+// spec 250000 B raw and 45000 B gzip, because F2, F3, F4 and the data
+// components grow the spec and it stays ONE complete file (no split, no
+// truncation); llms.txt stays 20000 B and the schema 30000 B. At the raise the
+// built spec was about 130 KB raw. The ceilings still leave visible headroom
+// and still fail a runaway body.
 //
 // Run after `next build` (the docs `build` script does). Exits non-zero with a
 // message naming every failed expectation.
@@ -58,8 +62,8 @@ import {
   specSchema,
 } from './spec-schema.mjs';
 
-export const MAX_SPEC_RAW_BYTES = 150_000;
-export const MAX_SPEC_GZIP_BYTES = 30_000;
+export const MAX_SPEC_RAW_BYTES = 250_000;
+export const MAX_SPEC_GZIP_BYTES = 45_000;
 export const MAX_LLMS_BYTES = 20_000;
 export const MAX_SCHEMA_BYTES = 30_000;
 
