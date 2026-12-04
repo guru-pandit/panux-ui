@@ -16,6 +16,8 @@ import {
   type SearchItemType,
 } from 'fumadocs-ui/components/dialog/search';
 import type { SharedProps } from 'fumadocs-ui/contexts/search';
+import searchAliases from '../../.generated/search-aliases.json';
+import { CANDIDATE_LIMIT, rankSearchResults } from '../../lib/search-boost';
 import {
   use,
   useCallback,
@@ -31,7 +33,7 @@ import {
 /**
  * The docs site's Cmd+K search dialog. It is composed from Fumadocs' own
  * dialog parts and the static Orama client (the same wiring as Fumadocs'
- * `search-default`), and fixes three gaps the stock dialog has:
+ * `search-default`), and changes the stock dialog in five ways:
  *
  * Focus return. The stock provider mounts a Radix Dialog controlled and with no
  * `Trigger`, so closing it drops focus on `<body>` (WCAG 2.4.3). This dialog
@@ -49,6 +51,12 @@ import {
  * Announcements. A visually hidden polite live region reports the result count,
  * and "No results" renders outside the listbox so the listbox is never an
  * option-less container.
+ *
+ * Exact titles first. The wrapper around `client.search` asks for a longer
+ * candidate list, runs `boostExactTitle` (lib/search-boost.ts) over it and trims
+ * it to the usual 60 items (`rankSearchResults`), so a query that is a page's title
+ * or one of its export names (`form`, `Form.Submit`, `FormRoot`) puts that
+ * page first; the aliases come from the generated `search-aliases.json`.
  *
  * Inert results. Fumadocs' stock result renderer feeds the index text through a
  * markdown pipeline with raw HTML enabled, and its highlighter inserts the
@@ -328,7 +336,8 @@ export function PanuxSearchDialog({
     search: async (term: string) => {
       const from = failuresRef.current === 0 ? api : api + '?retry=' + failuresRef.current;
       try {
-        return await oramaStatic.oramaStaticClient({ from }).search(term);
+        const candidates = await oramaStatic.oramaStaticClient({ from, search: { limit: CANDIDATE_LIMIT } }).search(term);
+        return rankSearchResults(candidates, term, searchAliases);
       } catch (error) {
         failuresRef.current += 1;
         throw error;

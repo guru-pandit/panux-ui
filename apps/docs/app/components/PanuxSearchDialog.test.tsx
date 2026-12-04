@@ -9,9 +9,13 @@ import { SearchHarness, TEXT_RESULTS, router, type SearchItemFixture } from './P
 // Radix Dialog and the provider's hotkey are all real.
 const search = vi.hoisted(() => ({
   impl: async (_query: string): Promise<SearchItemFixture[]> => [],
+  options: [] as unknown[],
 }));
 vi.mock('fumadocs-core/search/client/orama-static', () => ({
-  oramaStaticClient: () => ({ deps: [], search: (query: string) => search.impl(query) }),
+  oramaStaticClient: (options: unknown) => {
+    search.options.push(options);
+    return { deps: [], search: (query: string) => search.impl(query) };
+  },
 }));
 
 const ARROW_RESULTS: SearchItemFixture[] = TEXT_RESULTS;
@@ -63,6 +67,51 @@ describe('PanuxSearchDialog opening', () => {
     expect(await screen.findByRole('combobox')).toHaveFocus();
     await user.keyboard(keys);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('PanuxSearchDialog exact-title ranking', () => {
+  const FIELD: SearchItemFixture[] = [
+    { id: '/docs/components/field', type: 'page', content: 'Field', url: '/docs/components/field' },
+    { id: 'f-1', type: 'text', content: 'Inside a form', url: '/docs/components/field#x' },
+  ];
+  const FORM: SearchItemFixture[] = [
+    { id: '/docs/components/form', type: 'page', content: '<mark>Form</mark>', url: '/docs/components/form' },
+    { id: 'h-usage', type: 'heading', content: 'Usage', url: '/docs/components/form#usage' },
+  ];
+
+  it('puts the page whose title is the query first, and asks the client for a longer candidate list', async () => {
+    search.options = [];
+    search.impl = async () => [...FIELD, ...FORM];
+    const { user } = await setup();
+    await openAndType(user, 'form');
+    const options = screen.getAllByRole('option');
+    expect(options[0]).toHaveTextContent('Form');
+    expect(options.map((o) => o.textContent)).toEqual(['Form', 'Usage', 'Field', 'Inside a form']);
+    expect(search.options.length).toBeGreaterThan(0);
+    for (const given of search.options) expect(given).toMatchObject({ search: { limit: 200 } });
+  });
+
+  it('puts the component page first for the dotted export spelling (alias)', async () => {
+    search.impl = async () => [...FIELD, ...FORM];
+    const { user } = await setup();
+    await openAndType(user, 'Form.Submit');
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Form');
+  });
+
+  it('leaves the order alone for a query that is no title, and trims to 60 items', async () => {
+    const many: SearchItemFixture[] = Array.from({ length: 70 }, (_, i) => ({
+      id: `t-${i}`,
+      type: 'text' as const,
+      content: `row ${i}`,
+      url: `/docs/x#${i}`,
+    }));
+    search.impl = async () => [...FIELD, ...FORM, ...many];
+    const { user } = await setup();
+    await openAndType(user, 'zq');
+    const options = screen.getAllByRole('option');
+    expect(options[0]).toHaveTextContent('Field');
+    expect(options).toHaveLength(60);
   });
 });
 
