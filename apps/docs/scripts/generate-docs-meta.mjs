@@ -133,8 +133,12 @@ for (const entry of registry) {
   pages.push(entry.slug);
 }
 
+// `description` is the one line a tab shows beside its name in the mobile section
+// dropdown (fumadocs reads it from the folder's meta.json); the other tabs carry theirs
+// by hand in their own meta.json (OQ-10).
 const meta = {
   title: 'Components',
+  description: 'Every component, with live examples, props and accessibility notes.',
   root: true,
   pages,
 };

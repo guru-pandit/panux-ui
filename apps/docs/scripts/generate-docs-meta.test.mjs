@@ -117,6 +117,14 @@ describe('generate-docs-meta.mjs — baseline', () => {
     assert.equal(meta.root, true);
     assert.deepEqual(meta.pages, ['index', '---Layout---', 'widget']);
   });
+
+  it('writes a one-line tab description for the mobile section dropdown', () => {
+    const { scriptPath, componentsContentDir } = makeFixture();
+    assert.equal(run(scriptPath).status, 0);
+    const meta = JSON.parse(readFileSync(join(componentsContentDir, 'meta.json'), 'utf8'));
+    assert.equal(typeof meta.description, 'string');
+    assert.ok(meta.description.length > 0 && !meta.description.includes('\n'));
+  });
 });
 
 describe('generate-docs-meta.mjs — categories exist only through registry entries', () => {

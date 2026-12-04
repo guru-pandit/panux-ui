@@ -1,5 +1,5 @@
 {
-  "comment": "Real queries the docs search must answer. For each, one of `pages` must be among the first `top` distinct pages of the result list (the page-level order the dialog shows). Recorded against the 2026-11-28 unslimmed index (baseline: every row passes) and kept as the guard for the slimmed one. Add a row for a query a user reports as missing; never loosen a row to make a change pass.",
+  "comment": "Real queries the docs search must answer. For each, one of `pages` must be among the first `top` distinct pages of the result list (the page-level order the dialog shows). Recorded against the 2026-11-28 unslimmed index (baseline: every row passes) and kept as the guard for the slimmed one. Add a row for a query a user reports as missing; never loosen a row to make a change pass. Rows run through the same exact-title boost the dialog applies (lib/search-boost.ts); `form` and `Form.Submit` were tightened from top 3 to top 1 by EX-1a when that boost shipped.",
   "queries": [
     { "q": "button", "pages": ["/docs/components/button"], "top": 1 },
     { "q": "icon button", "pages": ["/docs/components/icon-button"], "top": 1 },
@@ -20,7 +20,7 @@
     { "q": "aria-busy", "pages": ["/docs/components/button", "/docs/components/icon-button", "/docs/components/close-button"], "top": 3 },
     { "q": "--panux-control-height-md", "pages": ["/docs/components/button", "/docs/components/input"], "top": 3 },
     { "q": "asChild", "pages": ["/docs/components/box", "/docs/components/button", "/docs/components/flex"], "top": 3 },
-    { "q": "keyboard", "pages": ["/docs/components/button", "/docs/components/input", "/docs/components/icon-button", "/docs/components/close-button"], "top": 3 },
+    { "q": "keyboard", "pages": ["/docs/components/button", "/docs/components/input", "/docs/components/icon-button", "/docs/components/close-button", "/docs/accessibility/keyboard"], "top": 3 },
     { "q": "rtl", "pages": ["/docs/components/blockquote", "/docs/components/text", "/docs/styling", "/docs/theming"], "top": 3 },
     { "q": "lineClamp", "pages": ["/docs/components/heading", "/docs/components/text"], "top": 3 },
     { "q": "reduced motion", "pages": ["/docs/components/button", "/docs/components/icon-button", "/docs/components/close-button", "/docs/theming"], "top": 3 },
@@ -41,7 +41,7 @@
     { "q": "standard schema", "pages": ["/docs/get-started/validation"], "top": 1 },
     { "q": "react hook form", "pages": ["/docs/get-started/validation"], "top": 1 },
     { "q": "validation", "pages": ["/docs/get-started/validation", "/docs/components/field"], "top": 3 },
-    { "q": "form", "pages": ["/docs/components/form"], "top": 3 },
+    { "q": "form", "pages": ["/docs/components/form"], "top": 1 },
     { "q": "form submit", "pages": ["/docs/components/form"], "top": 3 },
     { "q": "submit", "pages": ["/docs/components/form"], "top": 3 },
     { "q": "server action", "pages": ["/docs/components/form", "/docs/get-started/validation"], "top": 3 },
@@ -50,6 +50,18 @@
     { "q": "resetAfter", "pages": ["/docs/components/form", "/docs/components/button"], "top": 3 },
     { "q": "errors prop", "pages": ["/docs/components/form"], "top": 1 },
     { "q": "onAction formdata", "pages": ["/docs/components/form"], "top": 3 },
-    { "q": "Form.Submit", "pages": ["/docs/components/form"], "top": 3 }
+    { "q": "Form.Submit", "pages": ["/docs/components/form"], "top": 1 },
+    { "q": "form root", "pages": ["/docs/components/form"], "top": 1 },
+    { "q": "IconButton", "pages": ["/docs/components/icon-button"], "top": 1 },
+    { "q": "CloseButton", "pages": ["/docs/components/close-button"], "top": 1 },
+    { "q": "AspectRatio", "pages": ["/docs/components/aspect-ratio"], "top": 1 },
+    { "q": "vite", "pages": ["/docs/get-started/vite"], "top": 1 },
+    { "q": "contract", "pages": ["/docs/contract"], "top": 1 },
+    { "q": "lint rules", "pages": ["/docs/contract/lint-rules"], "top": 1 },
+    { "q": "tokens", "pages": ["/docs/theming/tokens"], "top": 1 },
+    { "q": "data attributes", "pages": ["/docs/styling/data-attributes"], "top": 1 },
+    { "q": "server components", "pages": ["/docs/get-started/server-components"], "top": 1 },
+    { "q": "FormRoot", "pages": ["/docs/get-started/server-components", "/docs/components/form"], "top": 1 },
+    { "q": "FormSubmit", "pages": ["/docs/get-started/server-components", "/docs/components/form"], "top": 1 }
   ]
 }

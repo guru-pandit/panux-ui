@@ -1,0 +1,32 @@
+---
+title: Contract
+description: The machine-readable contract of @panux-ui/react (llms.txt, panux.spec.json and its JSON Schema), how it is generated, how it is versioned, and the lint rules that check usage.
+---
+
+The contract of `@panux-ui/react` is a set of files that tools and AI assistants can read, so they do not have to scrape these pages. It lists every component with its parts, props, data attributes, CSS variables and keyboard map, and the lint rules that cover it. This site serves the files; they are not part of the npm package.
+
+<DerivedNote of="spec" />
+
+## The three files
+
+- [`/llms.txt`](/llms.txt) is an index in the [llms.txt](https://llmstxt.org) format: the tagline, every component grouped by category with its docs page, one-line description and import path, links to the two spec files below, and a short list of conventions.
+- [`/panux.spec.json`](/panux.spec.json) lists every component with its parts (and the element each renders), props (type, default, required, description), data attributes, `--panux-*` CSS variables, keyboard map and the lint rules that cover it. A component that renders another one also names it under `composes`, and lists that component's data attributes and keyboard entries too.
+- [`/panux.spec.schema.json`](/panux.spec.schema.json) is the JSON Schema of the spec, so a consumer can validate it.
+
+Every URL inside the files is absolute, on the `https://panux-ui.design` origin. The domain is not live yet, so those links do not resolve until the first deploy; each component in the spec also keeps its site-relative `docsPath`.
+
+## Where it comes from
+
+All three are generated at build time from the same sources as the props tables on each component page: the props-table output (the TypeScript types and the component JSDoc, including the `@dataAttribute` and `@keyboard` tags), the built component CSS and the built eslint plugin's rules. Nothing in them is written by hand, so a change to a component changes its entry on the next build. The pages in this tab and in [Styling](/docs/styling/data-attributes) are read from the same output.
+
+## Versioning
+
+The spec has a `specVersion`, currently 1. The schema allows keys it does not list: a new key is an additive change that keeps `specVersion` 1, so a consumer ignores keys it does not know. A breaking change would bump `specVersion` and be served from a versioned schema URL.
+
+Button, Icon Button and Close Button, Input, Textarea and Form document a keyboard map. The other components keep native keyboard behavior and list none. The spec lists the data attributes a component renders; a hook that you put on your own markup, such as the Prose `data-prose-ignore` opt-out, is documented on that component's page but not in the spec.
+
+## Reference
+
+- [Spec explorer](/docs/contract/spec-explorer): every component in the spec, with its parts and props, read from the same file.
+- [Lint rules](/docs/contract/lint-rules): the rules of `@panux-ui/eslint-plugin` that check usage the types cannot.
+- [Size budgets](/docs/contract/size-budgets): the size limit set for each built file.

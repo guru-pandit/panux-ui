@@ -43,7 +43,7 @@ This will copy `Container.tsx` and `Container.css.ts` into your project (default
 
 ## 3. Per-instance CSS variable overrides
 
-Some components expose their own component-tier CSS variables (`--panux-<component>-*`) — a semantic override point narrower than the whole theme, scoped to a single instance via inline `style`. `Text` is the first component in the library to ship real component-tier tokens (`--panux-text-color`, `--panux-text-font-size`, `--panux-text-font-weight`, `--panux-text-line-height`, `--panux-text-letter-spacing`, `--panux-text-line-clamp`) — see its own [CSS Variables](/docs/components/text#css-variables) section:
+Some components expose their own component-tier CSS variables (`--panux-<component>-*`) — a semantic override point narrower than the whole theme, scoped to a single instance via inline `style`. Most Typography, Buttons and Forms components ship real component-tier tokens, and the [CSS variables](/docs/styling/css-variables) page lists every one with its default. `Text` is an example (`--panux-text-color`, `--panux-text-font-size`, `--panux-text-font-weight`, `--panux-text-line-height`, `--panux-text-letter-spacing`, `--panux-text-line-clamp`, which is set at run time from `lineClamp` and is not in the spec, so the CSS variables page does not list it); see its own [CSS Variables](/docs/components/text#css-variables) section:
 
 ```tsx
 <Text style={{ '--panux-text-color': 'var(--panux-accent-text)' } as React.CSSProperties}>
@@ -51,7 +51,7 @@ Some components expose their own component-tier CSS variables (`--panux-<compone
 </Text>
 ```
 
-This is the narrowest override: it changes one instance, reads from the token system (never a literal value), and needs no build step. Not every component has component-tier tokens yet — check a component's own **CSS Variables** docs section for what it actually emits; a component with none documents that explicitly rather than silently supporting nothing (e.g. [Container](/docs/components/container#css-variables), a layout primitive that reads global `space`/theme tokens directly instead).
+This is the narrowest override: it changes one instance, reads from the token system (never a literal value), and needs no build step. Not every component has component-tier tokens: the layout components, for one, read the global tokens directly. Check a component's own **CSS Variables** docs section for what it actually emits; a component with none documents that explicitly rather than silently supporting nothing (e.g. [Container](/docs/components/container#css-variables), a layout primitive that reads global `space`/theme tokens directly instead).
 
 ## Choosing between them
 
@@ -62,3 +62,12 @@ This is the narrowest override: it changes one instance, reads from the token sy
 | CSS variable override | One instance | The component already exposes the exact override point you need |
 
 All three read from the same token system (`@panux-ui/tokens`) — see the [Theming](/docs/theming) tab for the full token contract.
+
+## Reference
+
+The two reference pages in this tab are generated at build time from the component spec, so they list every component's hooks without being typed by hand:
+
+- [Data attributes](/docs/styling/data-attributes): the `data-*` attributes each component renders, and what each value means. They are the selectors for state styling.
+- [CSS variables](/docs/styling/css-variables): the component-tier `--panux-<component>-*` variables, with their defaults. They are the override points for the third way above.
+
+The global `--panux-*` tokens (colors, space, type) are on [Tokens](/docs/theming/tokens).

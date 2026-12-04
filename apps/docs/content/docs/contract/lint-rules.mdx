@@ -1,0 +1,15 @@
+---
+title: Lint rules
+description: The four rules of @panux-ui/eslint-plugin that report provable misuse of Panux UI components, with what each reports and what it leaves alone.
+searchTier: summary
+---
+
+`@panux-ui/eslint-plugin` reports misuse that the types cannot see, such as an input with no accessible name or an icon button with an empty label. A rule reports only what it can prove from the one file being linted and stays silent when the answer depends on code it cannot see. The plugin is built in the repository and is not published yet, so these rules are in the repository, not on npm.
+
+Each rule below is read from the built plugin, and its document is the rule's own document in the plugin's `docs/rules` folder.
+
+<DerivedNote of="lintRules" />
+
+## Rules
+
+<LintRulesReference />

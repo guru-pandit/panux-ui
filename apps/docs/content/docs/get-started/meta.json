@@ -1,5 +1,6 @@
 {
   "title": "Get Started",
+  "description": "Install, wire a framework and validate a form.",
   "root": true,
-  "pages": ["index", "validation"]
+  "pages": ["index", "---Frameworks---", "nextjs", "vite", "server-components", "---Guides---", "validation"]
 }

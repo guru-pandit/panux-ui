@@ -1,0 +1,32 @@
+{
+  "comment": "The manual accessibility checks no automated run can do, per interactive component. Every cell starts 'not-run' and the Accessibility page shows it as 'Not yet run'. A cell may leave 'not-run' only with an `evidence` object (who ran it, when, with which versions, and where the notes are), and app/manualQa.test.ts fails otherwise. Owned by the docs site; this file is the only place a result is recorded.",
+  "checks": [
+    { "id": "nvda-firefox", "label": "NVDA with Firefox", "platform": "Windows" },
+    { "id": "voiceover-safari", "label": "VoiceOver with Safari", "platform": "macOS" },
+    { "id": "voiceover-ios", "label": "VoiceOver with Safari", "platform": "iOS" },
+    { "id": "touch-device", "label": "A real touch device", "platform": "Android or iOS" },
+    { "id": "windows-high-contrast", "label": "Windows High Contrast", "platform": "Windows" }
+  ],
+  "surfaces": [
+    { "slug": "button", "label": "Button" },
+    { "slug": "icon-button", "label": "Icon Button" },
+    { "slug": "close-button", "label": "Close Button" },
+    { "slug": "input", "label": "Input" },
+    { "slug": "textarea", "label": "Textarea" },
+    { "slug": "field", "label": "Field" },
+    { "slug": "fieldset", "label": "Fieldset" },
+    { "slug": "form", "label": "Form" },
+    { "slug": "announce", "label": "Announce" }
+  ],
+  "cells": {
+    "button": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "icon-button": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "close-button": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "input": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "textarea": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "field": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "fieldset": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "form": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "announce": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } }
+  }
+}

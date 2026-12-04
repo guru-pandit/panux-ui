@@ -1,0 +1,15 @@
+---
+title: Contrast pairings
+description: The contrast ratio of each text, edge and focus pairing of the theme contract in the light, dark and contrast themes, measured from the built token stylesheet.
+searchTier: summary
+---
+
+A color pairing is only accessible if the two colors are far enough apart. Each row below is a foreground and a background from the theme contract, with the ratio the built stylesheet gives in each of the three themes and the ratio it needs: 4.5 to 1 for text, 3 to 1 for the edge of a control or a focus ring (WCAG 2.2 success criteria 1.4.3 and 1.4.11).
+
+The ratios are computed when this site is built, from the values in the built token stylesheet, and the build fails if a pairing is under its threshold, so a row can never show a failing pair as passing. The list of pairings is owned by the docs site: it names the pairings a reader is told about and nothing more. It is not the library's own contrast check, which lives in the tokens package tests. A pairing that is not on this page has not been measured here.
+
+<DerivedNote of="contrast" />
+
+## Pairings
+
+<ContrastReference />

@@ -1,0 +1,72 @@
+---
+title: Server Components
+description: Which Panux UI components render in a React Server Component, which entries are client components, and what to do when a prop is a function.
+---
+
+React 19 Server Components render on the server and send no JavaScript for themselves. A component can be rendered there only if it uses no state, effect or ref hook, and it can be given only props that can cross the boundary: strings, numbers, elements, plain objects. A function cannot. This page says which Panux UI components fit, derived from the built package where it can be.
+
+This page serves the pillar of a contract that tools can check. The observable is the first line of each built entry, which this site reads at build time into the list below; the `verify-barrel-server-import` check fails the build if the barrel stops being server-importable.
+
+## Client entries
+
+These `@panux-ui/react` entries start with `"use client"` in the built package. This list is read from the first line of each built file when this site is built, so it cannot name an entry that is not one or miss one that is.
+
+<ClientEntries />
+
+Everything else in `@panux-ui/react` is server-importable: some of it renders client parts from `@panux-ui/core` that hydrate in the browser. The `@panux-ui/react` barrel is server-importable too: it re-exports the three entries above from their own files instead of inlining them, so importing `Container` from the barrel does not make the barrel a client reference. A build check on this site (`verify-barrel-server-import`) fails the build if that changes.
+
+## What renders on the server
+
+| Component | In a Server Component | Condition |
+|---|---|---|
+| Layout and typography components | Yes, `asChild` included | No ref is passed. Refs are not available in a Server Component, which is a React rule. |
+| [Button](/docs/components/button) | Yes | No `onAction` or `state`. With either it is the lifecycle form, a client component. |
+| [Input](/docs/components/input), [Textarea](/docs/components/textarea) | Yes | Native constraints and a `defaultValue` only, no function props. |
+| [Field](/docs/components/field), [Fieldset](/docs/components/fieldset) | Yes | No `validate` or `onInvalidChange`, which are functions. |
+| [Form](/docs/components/form) | Only as `FormRoot` and `FormSubmit` | See below. |
+
+The pages for Button, Input, Textarea, Field and Fieldset each render the component from a server module on the page itself, and the docs site's `next build` prerenders it. A test (`serverDemos.test.ts`) fails if someone puts a `"use client"` directive back on those demo files.
+
+## `Form.Root` and `Form.Submit` are undefined in a Server Component
+
+`Form` is a client entry. A Server Component receives it as a client reference and cannot read members off it, so `<Form.Root>` fails with "Element type is invalid ... got undefined". The two exports that work there are the flat ones, `FormRoot` and `FormSubmit`:
+
+```tsx
+// app/page.tsx, a Server Component (no 'use client')
+import { FormRoot, FormSubmit } from '@panux-ui/react/form';
+
+export default function Page() {
+  return (
+    <FormRoot action="/subscribe" method="post">
+      <FormSubmit>Subscribe</FormSubmit>
+    </FormRoot>
+  );
+}
+```
+
+The other way is a small Client Component that imports `Form` and renders `Form.Root` and `Form.Submit`. Inside a file that starts with `"use client"` they work as on every other page. The export shape is unchanged, and it will be reviewed before the first release.
+
+## Function props need a Client Component
+
+A prop that is a function cannot be passed from a Server Component to a client part. The usual ones are `onAction`, `validate`, `onInvalidChange`, `onChange` and `onStateChange`. Put the component that passes them in a file that starts with `"use client"`:
+
+```tsx
+'use client';
+
+import { Button } from '@panux-ui/react/button';
+
+export function SaveButton({ save }: { save: () => Promise<void> }) {
+  return <Button onAction={save}>Save changes</Button>;
+}
+```
+
+`save` here is a prop of the Client Component, so it also has to cross the boundary. A Server Action can: it is a function the framework turns into a reference. `Form`'s `onAction` receives exactly one argument, a snapshot `FormData`, which is the shape of a Server Action. The Next.js page shows [a Server Action as `action`](/docs/get-started/nextjs#server-actions) and says where that was tested.
+
+## No refs
+
+A Server Component cannot pass a `ref`: the server renderer throws if an element carries one. Panux UI attaches none of its own when you pass none, so a primitive such as `Slot` is safe in a Server Component. If a component needs a ref, it belongs in a Client Component.
+
+## Next
+
+- [Next.js App Router](/docs/get-started/nextjs): the layout and the Server Action.
+- [Components](/docs/components): each page says whether the component renders on the server.

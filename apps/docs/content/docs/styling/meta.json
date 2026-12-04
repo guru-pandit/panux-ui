@@ -1,5 +1,6 @@
 {
   "title": "Styling",
+  "description": "className, recipes and CSS variables, with the data attributes to select state.",
   "root": true,
-  "pages": ["index"]
+  "pages": ["index", "---Reference---", "data-attributes", "css-variables"]
 }

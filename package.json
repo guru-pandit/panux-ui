@@ -37,6 +37,9 @@
     "onlyBuiltDependencies": ["esbuild", "sharp"],
     "overrides": {
       "undici": ">=7.29.0 <8.0.0"
+    },
+    "patchedDependencies": {
+      "fumadocs-ui@16.12.1": "patches/fumadocs-ui@16.12.1.patch"
     }
   }
 }

@@ -20,6 +20,13 @@ import type { StructuredData } from 'fumadocs-core/mdx-plugins';
  * is pruned of index data nothing queries (`slimExport`), which together keep
  * the gzipped export well under its budget (the measured sizes are recorded in
  * `.claude/PROGRESS.md`, not repeated here).
+ *
+ * A page whose frontmatter sets `searchTier: summary` (the derived reference
+ * pages, whose body is generated tables that repeat what the component pages
+ * already say) is indexed as a summary instead: its title and description (the
+ * page record itself), its headings at TOC depth 2 or less, and its intro
+ * paragraph capped at `SUMMARY_INTRO_MAX_CHARS` characters. Nothing else from
+ * its body and no props names are indexed.
  */
 
 /** Shape of `.generated/props-tables.json` that this module reads: component name to its props. */
@@ -32,8 +39,17 @@ export interface IndexablePage {
     title?: string;
     description?: string;
     structuredData?: StructuredData | (() => StructuredData | Promise<StructuredData>);
+    /** The page's table of contents (Fumadocs' `toc`); a summary page needs it to know each heading's depth. */
+    toc?: ReadonlyArray<{ url: string; depth: number }>;
+    /** Frontmatter `searchTier`; absent means `full`. */
+    searchTier?: 'full' | 'summary';
   };
 }
+
+/** Longest intro paragraph a summary page indexes (the same cap as a full page's longest chunk). */
+export const SUMMARY_INTRO_MAX_CHARS = 320;
+/** Deepest TOC depth a summary page indexes a heading at (`##` is depth 2). */
+export const SUMMARY_MAX_HEADING_DEPTH = 2;
 
 /** The heading id every component page's `## Props` section slugs to. */
 export const PROPS_HEADING_ID = 'props';
@@ -274,6 +290,33 @@ export function slimExport<T>(exported: T): T {
   return { ...exported, index: slim };
 }
 
+/**
+ * The summary form of a page's structured data: the headings whose TOC depth is
+ * at most `SUMMARY_MAX_HEADING_DEPTH` and the intro paragraph (the first text
+ * chunk that sits before any heading, or failing that the first chunk of the
+ * page), cut at a word boundary to `SUMMARY_INTRO_MAX_CHARS`. A heading with no
+ * TOC entry is dropped rather than guessed at.
+ */
+export function summarizeStructure(
+  structured: StructuredData,
+  toc: NonNullable<IndexablePage['data']['toc']>,
+): StructuredData {
+  const depthById = new Map<string, number>();
+  for (const entry of toc) depthById.set(entry.url.replace(/^#/, ''), entry.depth);
+  const headings = structured.headings.filter((heading) => {
+    const depth = depthById.get(heading.id);
+    return depth !== undefined && depth <= SUMMARY_MAX_HEADING_DEPTH;
+  });
+  const clean = (text: string) => text.replace(/\*\*/g, '').replace(/^>\s?/, '').replace(/\s+/g, ' ').trim();
+  const intro =
+    structured.contents.find((chunk) => chunk.heading === undefined && clean(chunk.content) !== '') ??
+    structured.contents.find((chunk) => clean(chunk.content) !== '');
+  const contents: Contents = intro
+    ? [{ heading: intro.heading, content: cutAtWord(clean(intro.content), SUMMARY_INTRO_MAX_CHARS) }]
+    : [];
+  return { headings, contents };
+}
+
 export async function buildIndex(
   page: IndexablePage,
   propsJson: PropsTablesJson,
@@ -283,6 +326,18 @@ export async function buildIndex(
   const structured = typeof raw === 'function' ? await raw() : raw;
   if (!structured) {
     throw new Error(`search index: page ${page.url} has no structuredData`);
+  }
+  if (page.data.searchTier === 'summary') {
+    if (!page.data.toc) {
+      throw new Error(`search index: summary page ${page.url} has no toc`);
+    }
+    return {
+      id: page.url,
+      title: page.data.title ?? page.url,
+      description: page.data.description,
+      url: page.url,
+      structuredData: summarizeStructure(structured, page.data.toc),
+    };
   }
   const names = propNamesForPage(page.url, propsJson, allPageUrls);
   const contents = slimContents(structured.contents);

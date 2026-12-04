@@ -1,0 +1,15 @@
+---
+title: Size budgets
+description: The size budget set for every built file of @panux-ui/react. A budget is a limit that a check enforces, not a measured size.
+searchTier: summary
+---
+
+Every built file of `@panux-ui/react` has a size budget, and a check fails when a file goes over it. The budget for a JavaScript file is a limit on its brotli size after bundling with `@panux-ui/core`, `@panux-ui/tokens` and the recipe runtime counted and React left out. The budget for a stylesheet is a limit on its brotli size.
+
+These are **budgets, not measured sizes**. A file normally weighs less than its budget, because a budget keeps some headroom above the size when it was set. This page does not show what a file weighs today, so do not read a number here as a download size.
+
+<DerivedNote of="sizeBudgets" />
+
+## Budgets
+
+<SizeBudgetsReference />

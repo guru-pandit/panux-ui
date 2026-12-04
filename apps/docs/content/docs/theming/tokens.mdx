@@ -1,0 +1,34 @@
+---
+title: Tokens
+description: Every --panux-* token of the theme contract, with its value in the light, dark and contrast themes, its TypeScript path and the media query that changes it.
+searchTier: summary
+---
+
+Every component reads its colors, spacing, type and motion from `--panux-*` CSS variables. The color tokens change with the theme (`data-theme`), and the rest do not, apart from the few that a media query changes. This page lists them all with the value they hold in the built stylesheet.
+
+```tsx
+import { colorVars, staticVars } from '@panux-ui/tokens';
+
+colorVars.accent.solid; // "var(--panux-accent-solid)"
+staticVars.space['4']; // "var(--panux-space-4)"
+```
+
+The TypeScript path in each table is the key to read in `@panux-ui/tokens`; the value it returns is the `var(--panux-...)` reference, so a style written with it follows the theme. The contract and why it has two halves are on the [Theming](/docs/theming#the-token-contract) page.
+
+<DerivedNote of="tokens" />
+
+## Color tokens
+
+Each swatch shows the value the built stylesheet holds for that theme, and the value is written next to it.
+
+<TokensReference kind="colors" />
+
+## Other tokens
+
+<TokensReference kind="static" />
+
+## Density
+
+The density multiplier scales the control heights. See [Density](/docs/theming#density) for the rules, and [Context](/docs/theming/context) for the three densities side by side.
+
+<TokensReference kind="density" />

@@ -1,0 +1,38 @@
+---
+title: Accessibility
+description: What the accessibility checks on Panux UI actually run, what they cannot see, and the manual checks nobody has run yet.
+---
+
+Every component is built to a WAI-ARIA practice: correct roles and states, full keyboard use, visible focus, text direction and reduced motion handled. This page says what is checked by a program, what is checked by hand, and what has not been checked at all. A claim of accessibility is only as good as the check behind it, so each claim here names its check.
+
+This page serves two pillars: a contract that tools can check (the checks below run from the repository) and defaults that adapt to context (contrast, coarse targets, reduced motion). The observable is the matrix further down, whose cells change only when a recorded result carries its evidence.
+
+## Checks that run
+
+- **axe-core on every component.** Each component folder has an axe test that renders the component in each documented state and fails on any violation; the components whose colors depend on the theme run it in the light, dark and contrast themes. It runs in jsdom with `jest-axe`, as part of the test run. The docs site's own pages and demos have axe tests the same way.
+- **Contrast ratios as numbers.** jsdom has no layout or style engine, so axe's color-contrast rule cannot run there. The contrast of each token pairing is measured instead: the tokens package tests assert a ratio against its threshold, and the pairings in [Contrast pairings](/docs/accessibility/contrast) are recomputed from the built stylesheet each time this site is built, and the build fails if one is under its threshold.
+- **Lint rules.** Of the four rules of [`@panux-ui/eslint-plugin`](/docs/contract/lint-rules), two catch a control with no accessible name: `control-name` (an `Input` or `Textarea` in a `Field` with no `Field.Label`) and `icon-button-label` (an `IconButton` with an empty `label`). The other two, `blockquote-parts` and `field-parts`, check structure. Once the plugin is published and added to your ESLint config, they run in your editor and in CI.
+- **Keyboard and focus tests.** The interaction tests of each component press the keys listed in [Keyboard](/docs/accessibility/keyboard) and assert the result and where focus goes.
+- **A live browser pass by hand.** At the end of a family of components, the pages are run in Chromium, Firefox and WebKit (the Playwright builds, not Safari itself) with axe in the three themes, at several widths. This is a person running a script, not part of the automated test run, so it is a record of one day and not a standing guarantee.
+
+## What these checks cannot see
+
+axe-core finds what a program can decide: a missing name, a bad role, a failing ratio. It does not tell you whether a screen reader reads a message in a sensible order, whether a focus move is surprising, or whether a control is comfortable on a touch screen.
+
+These have **not been checked** on any component, and the matrix below shows each cell as not yet run:
+
+- **Screen readers.** NVDA with Firefox on Windows, and VoiceOver with Safari on macOS and on iOS. No page here claims that a message is read in a particular screen reader.
+- **Safari screen-reader testing.** VoiceOver has not been run on any component, on macOS or on iOS: the maintainers have no Apple device. If you have a Mac or an iPhone, you are invited to run it and record the result in `lib/manual-qa.json`, with who ran it, when, with what, and where the notes are. The two VoiceOver columns stay not run until someone does.
+- **A real touch device.** The coarse-pointer target sizes are measured in a browser with a simulated pointer.
+- **Windows High Contrast.** The forced-colors rules are in the component CSS and tested for their presence, not seen on a real system.
+- **Real Safari**, a deployed Server Action, browser autofill and IME composition during asynchronous validation.
+
+<ManualQaMatrix />
+
+A cell changes only when `lib/manual-qa.json` holds a result with who ran it, when, with what, and where the notes are. A test fails if a result is recorded without that evidence.
+
+## Reference
+
+- [Keyboard](/docs/accessibility/keyboard): the keys each component handles, read from the component spec.
+- [Contrast pairings](/docs/accessibility/contrast): the ratio of each text, edge and focus pairing in the three themes.
+- [Context](/docs/theming/context): density, coarse pointers, text direction, themes and reduced motion side by side.

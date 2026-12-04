@@ -10,7 +10,7 @@ Every example on this site is the real component, rendered live, with the code b
 ## Four ideas
 
 - **[Async work is a lifecycle.](/docs/components/button)** An `onAction` handler can return a promise, and its outcome sets one `data-state` value (`idle`, `pending`, `success` or `error`), `aria-busy` and a polite announcement.
-- **[The contract is machine-readable.](/docs/get-started#machine-readable-spec)** Props, parts, data attributes and CSS variables are generated into `/panux.spec.json` and `/llms.txt`.
+- **[The contract is machine-readable.](/docs/contract)** Props, parts, data attributes and CSS variables are generated into `/panux.spec.json` and `/llms.txt`.
 - **[Styling is documented hooks.](/docs/styling)** You change a component through CSS variables and `data-*` attributes. There is no style-prop surface and no runtime CSS.
 - **[Defaults adapt to context.](/docs/theming#density)** Density, larger touch targets on coarse pointers, logical properties for RTL, forced colors, a contrast theme and reduced motion are handled without a prop for each case.
 
@@ -28,6 +28,12 @@ Every example on this site is the real component, rendered live, with the code b
   </SectionCard>
   <SectionCard href="/docs/theming" title="Theming">
     `ThemeProvider`, the light, dark and contrast modes, and the token contract.
+  </SectionCard>
+  <SectionCard href="/docs/contract" title="Contract">
+    The machine-readable spec, the lint rules and the size budgets.
+  </SectionCard>
+  <SectionCard href="/docs/accessibility" title="Accessibility">
+    What the checks run, what they cannot see, keyboard maps and contrast pairings.
   </SectionCard>
 </SectionCards>
 

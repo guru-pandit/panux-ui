@@ -1,0 +1,198 @@
+/*
+ * Styles for the derived reference pages (Reference*.tsx): the build-time note,
+ * per-component headings, the token swatches, the contrast samples and the spec
+ * explorer. Colours, radii and spacing are --panux-* tokens; the only literal
+ * colours on these pages are the token values the tables show, set inline on
+ * the swatches (data, not styling). Logical properties throughout, so
+ * everything mirrors in RTL.
+ */
+
+.note {
+  margin-block: var(--panux-space-4) var(--panux-space-6);
+  padding: var(--panux-space-3) var(--panux-space-4);
+  border-radius: var(--panux-radius-md);
+  background-color: var(--panux-bg-subtle);
+  color: var(--panux-fg-muted);
+  font-size: var(--panux-font-size-sm);
+  line-height: var(--panux-font-lineheight-normal);
+}
+
+.note > p + p {
+  margin-block-start: var(--panux-space-2);
+}
+
+.note > p {
+  margin: 0;
+}
+
+.noteLabel {
+  color: var(--panux-fg-default);
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+.componentHeading {
+  scroll-margin-block-start: var(--panux-space-16);
+}
+
+.empty {
+  color: var(--panux-fg-muted);
+}
+
+.mono {
+  font-family: var(--docs-font-mono), var(--panux-font-family-mono);
+  font-size: 0.875em;
+  overflow-wrap: anywhere;
+}
+
+/* ----- Swatches (Tokens) ----- */
+
+.swatchCell {
+  display: flex;
+  align-items: center;
+  gap: var(--panux-space-2);
+  white-space: nowrap;
+}
+
+.swatch {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-sm);
+  /* The swatch shows the token's real value in every theme, even under forced colors. */
+  forced-color-adjust: none;
+}
+
+/* ----- Contrast ----- */
+
+.pairLabel {
+  display: block;
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+.pairTokens {
+  display: block;
+  color: var(--panux-fg-muted);
+  font-size: var(--panux-font-size-sm);
+}
+
+.ratioCell {
+  display: flex;
+  align-items: center;
+  gap: var(--panux-space-2);
+  white-space: nowrap;
+}
+
+.sample {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 1.75rem;
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-sm);
+  font-weight: var(--panux-font-weight-semibold);
+  forced-color-adjust: none;
+}
+
+.sampleBar {
+  inline-size: 1.25rem;
+  block-size: 0.375rem;
+  border-radius: var(--panux-radius-sm);
+}
+
+.pass {
+  color: var(--panux-success-text);
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+.fail {
+  color: var(--panux-danger-text);
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+/* ----- Spec explorer and lint rules (native details) ----- */
+
+.disclosure {
+  margin-block: var(--panux-space-3);
+  border-radius: var(--panux-radius-md);
+  background-color: var(--panux-bg-subtle);
+}
+
+.disclosure > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--panux-space-1) var(--panux-space-3);
+  padding: var(--panux-space-3) var(--panux-space-4);
+  border-radius: var(--panux-radius-md);
+  cursor: pointer;
+}
+
+.disclosure > summary:focus-visible {
+  outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  outline-offset: -2px;
+}
+
+.summaryName {
+  /* An h3 inside the summary: the prose heading margin, size and anchor styles do not apply. */
+  margin: 0;
+  color: var(--panux-fg-default);
+  font-size: inherit;
+  font-weight: var(--panux-font-weight-semibold);
+  line-height: inherit;
+}
+
+.summaryMeta {
+  color: var(--panux-fg-muted);
+  font-size: var(--panux-font-size-sm);
+}
+
+.disclosureBody {
+  padding: 0 var(--panux-space-4) var(--panux-space-4);
+}
+
+.disclosureBody > :first-child {
+  margin-block-start: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--panux-space-1) var(--panux-space-4);
+  margin-block: var(--panux-space-3);
+}
+
+.facts dt {
+  margin: 0;
+  color: var(--panux-fg-muted);
+}
+
+.facts dd {
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.partHeading {
+  margin-block: var(--panux-space-4) var(--panux-space-2);
+  font-size: var(--panux-font-size-md);
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+/* ----- Lint rule documentation (rendered from the rule's markdown file) ----- */
+
+.ruleDoc > :first-child {
+  margin-block-start: 0;
+}
+
+.ruleDoc h4,
+.ruleDoc h5,
+.ruleDoc h6 {
+  margin-block: var(--panux-space-4) var(--panux-space-2);
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+.ruleDoc ul {
+  padding-inline-start: var(--panux-space-5);
+}

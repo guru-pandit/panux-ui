@@ -1,0 +1,50 @@
+---
+title: Context
+description: How Panux UI adapts to density, a coarse pointer, text direction, the theme and reduced motion without a prop for each, shown side by side with the real components.
+---
+
+A page is read on a phone and on a desktop, by people who prefer a compact layout or larger targets, in right-to-left languages, in a dark room or with the OS asking for less motion. Panux UI components read those facts from the environment instead of taking a prop for each. This page shows each one side by side. Where a browser cannot be told to report a condition from a page, the pane is a **simulation**, and the page and the pane say so.
+
+This page serves the pillar that defaults adapt to context. The observable under each pane is a measured value: a control height in pixels, the side a quote rule sits on, the distance a square travels.
+
+## Density
+
+`density` on `ThemeProvider` scales every control height beneath it, so the same `Button` and `Input` are shorter in a compact app and taller in a spacious one. The readout under each pane is the measured height of its `Button`. How density works, and its floor, are on [Theming](/docs/theming#density).
+
+<ContextDensityExample />
+
+## Coarse pointers
+
+On a touch screen the minimum target size rises from 24 to 44 CSS pixels: `--panux-target-min` is `max(24px, 1.5rem)`, and `max(44px, 2.75rem)` under `@media (pointer: coarse)`. A small `Button` is 32 pixels tall by density alone, so a coarse pointer makes it 44.
+
+<Callout title="This pane is a simulation">
+  A page cannot make a browser report a touch screen. The right pane sets `--panux-target-min` to its coarse-pointer value by hand, the one declaration the media query would set. On a real touch device the left pane would match the right one.
+</Callout>
+
+<ContextCoarsePointerExample />
+
+## Text direction
+
+Components use logical CSS properties (`margin-inline-start`, `border-inline-start`, `inset-inline`) and no physical left or right, so a component follows `dir` with nothing to configure. Each pane below sets its own `dir`, so both directions show at once whatever the site's RTL toggle says.
+
+<ContextDirectionExample />
+
+## Light, dark and contrast
+
+Three color modes are built in. A component reads its colors from the root above it, so the same markup renders in each. The panes below are three `ThemeProvider` roots, each with a fixed mode. The contrast ratios of the pairings behind them are on [Contrast pairings](/docs/accessibility/contrast).
+
+<ContextThemesExample />
+
+## Reduced motion
+
+Motion tokens (`--panux-duration-fast`, `-normal` and `-slow`) become `0.01ms` under `@media (prefers-reduced-motion: reduce)`, so a transition that reads them finishes at once. Press the button to move both squares.
+
+<Callout title="The right pane is a simulation">
+  A page cannot set the OS motion preference. The right pane sets `--panux-duration-normal` to its reduced value by hand. If your own device asks for reduced motion, both squares already jump.
+</Callout>
+
+<ContextMotionExample />
+
+## Forced colors
+
+Under `@media (forced-colors: active)`, such as Windows High Contrast, the browser replaces author colors with system colors. Components keep an edge that does not depend on color: for example, `Button` has a border on every variant for that reason, and the Button page lists its forced-colors rules. There is no demo here, because a page cannot switch the mode on and a screenshot of it would be a drawing. Real Windows High Contrast has not been tested on these pages.

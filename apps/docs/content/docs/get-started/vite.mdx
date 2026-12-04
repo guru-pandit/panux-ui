@@ -1,0 +1,47 @@
+---
+title: Vite
+description: Use Panux UI in a Vite and React 19 app by importing both stylesheets in the entry file and mounting ThemeProvider once at the root.
+---
+
+A Vite app renders on the client, so every Panux UI component runs as a client component and there is no server boundary to plan around. The wiring is two stylesheet imports and one `ThemeProvider`. The packages are not on npm yet, so [Installation](/docs/get-started) has the install command and its pre-release note.
+
+This page serves the pillar that defaults adapt to context. The observable is `data-theme` on the `ThemeProvider` root, which is set on the first render in a client-rendered app.
+
+## The entry file
+
+Import both stylesheets once, in the file that renders the app, and wrap the app in `ThemeProvider`:
+
+```tsx
+// src/main.tsx
+import '@panux-ui/tokens/styles.css';
+import '@panux-ui/react/styles.css';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { ThemeProvider } from '@panux-ui/react';
+import { App } from './App';
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <ThemeProvider>
+      <App />
+    </ThemeProvider>
+  </StrictMode>,
+);
+```
+
+The tokens stylesheet defines the `--panux-*` variables for the three themes, and the react stylesheet holds the component styles. Without the second one a component renders with its class names and none of its styles.
+
+In a client-rendered app, `ThemeProvider` reads the stored preference on its first render. The inline script it also renders only runs in server-rendered HTML (see [Next.js](/docs/get-started/nextjs)), so a Content Security Policy does not need to allow it here.
+
+## `'use client'` lines in the built files
+
+A few built files in `@panux-ui/react` start with a `"use client"` directive. It matters to a framework that splits server and client code, such as [Next.js](/docs/get-started/nextjs). A Vite app has no such split, so you write nothing for it.
+
+## What this was checked against
+
+The repository has its own Vite 8 sandbox with `@vitejs/plugin-react`, built by every full build of the repository. It renders in `StrictMode` and mounts `ThemeProvider` at the root of its `App`, as above. It imports the tokens stylesheet only, so it does not show the styled result; the react stylesheet import above is the one this site uses in Next.js. No other Vite version, and no other bundler, has been checked.
+
+## Next
+
+- [Theming](/docs/theming): `ThemeProvider`, the three modes and runtime token overrides.
+- [Components](/docs/components): every component, with live examples.

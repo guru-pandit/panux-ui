@@ -12,11 +12,16 @@ import {
   slimContents,
   slimExport,
   slugToComponentName,
+  summarizeStructure,
   SLIM_DEFAULTS,
+  SUMMARY_INTRO_MAX_CHARS,
   type IndexablePage,
   type PropsTablesJson,
 } from '../lib/search-index';
+import { tocFromMarkdown } from '../lib/docsContent';
+import { CANDIDATE_LIMIT, RESULT_LIMIT, rankSearchResults } from '../lib/search-boost';
 import relevanceQueries from '../lib/search-relevance-queries.json';
+import searchAliases from '../.generated/search-aliases.json';
 
 /**
  * Unit tests for the docs search index (`lib/search-index.ts`) and the route
@@ -143,6 +148,108 @@ describe('search index', () => {
     // ...while prose and table cells are indexed.
     expect(everything).toContain('Text is an inline element.');
     expect(everything).toContain('data-state');
+  });
+});
+
+describe('summary search tier', () => {
+  const longIntro = Array.from({ length: 90 }, (_, i) => `word${i}`).join(' ');
+  const summaryMdx = `${longIntro}
+
+## Button
+
+### Variants
+
+Variant text that a summary page must not index.
+
+\`\`\`tsx
+# not a heading
+\`\`\`
+
+## Forms
+
+Paragraph under forms that a summary page must not index.
+
+#### Deep
+
+Deep text.
+`;
+
+  async function summaryPage(over: Partial<IndexablePage['data']> = {}): Promise<IndexablePage> {
+    const structured = await structure(summaryMdx);
+    return {
+      url: '/docs/styling/css-variables',
+      data: {
+        title: 'CSS variables',
+        description: 'Every variable.',
+        structuredData: structured,
+        toc: tocFromMarkdown(summaryMdx, structured.headings),
+        searchTier: 'summary',
+        ...over,
+      },
+    };
+  }
+
+  it('tocFromMarkdown skips code fences and pairs depths with the extracted ids in order', async () => {
+    const structured = await structure(summaryMdx);
+    expect(tocFromMarkdown(summaryMdx, structured.headings)).toEqual([
+      { url: '#button', depth: 2 },
+      { url: '#variants', depth: 3 },
+      { url: '#forms', depth: 2 },
+      { url: '#deep', depth: 4 },
+    ]);
+    expect(() => tocFromMarkdown('## One\n\n## Two', structured.headings)).toThrow('toc:');
+  });
+
+  it('keeps the title, the description, the headings at depth 2 and the capped intro, and nothing else', async () => {
+    const index = await buildIndex(await summaryPage(), { Button: { props: { variant: {} } } }, ['/docs/styling/css-variables']);
+    expect(index.title).toBe('CSS variables');
+    expect(index.description).toBe('Every variable.');
+    expect(index.structuredData.headings.map((h) => h.id)).toEqual(['button', 'forms']);
+    expect(index.structuredData.contents).toHaveLength(1);
+    const intro = index.structuredData.contents[0]!;
+    expect(intro.heading).toBeUndefined();
+    expect(intro.content.length).toBeLessThanOrEqual(SUMMARY_INTRO_MAX_CHARS);
+    expect(intro.content.startsWith('word0 word1')).toBe(true);
+    expect(intro.content.endsWith('...')).toBe(true);
+    const everything = JSON.stringify(index.structuredData);
+    for (const dropped of ['must not index', 'Variants', 'Deep', 'not a heading']) expect(everything).not.toContain(dropped);
+  });
+
+  it('indexes no props names even on a component URL', async () => {
+    const index = await buildIndex(await summaryPage({}), { CssVariables: { props: { colorScheme: {} } } }, ['/docs/components/css-variables']);
+    expect(JSON.stringify(index)).not.toContain('colorScheme');
+    const onComponentUrl = await buildIndex({ ...(await summaryPage()), url: '/docs/components/text' }, propsJson);
+    expect(onComponentUrl.structuredData.contents.some((c) => c.heading === 'props')).toBe(false);
+  });
+
+  it('falls back to the first chunk when the page has no text before its first heading', () => {
+    const structured = { headings: [{ id: 'a', content: 'A' }], contents: [{ heading: 'a', content: '**First** chunk.' }, { heading: 'a', content: 'Second.' }] };
+    expect(summarizeStructure(structured, [{ url: '#a', depth: 2 }]).contents).toEqual([{ heading: 'a', content: 'First chunk.' }]);
+    expect(summarizeStructure({ headings: [], contents: [] }, []).contents).toEqual([]);
+  });
+
+  it('drops a heading that has no toc entry instead of guessing a depth', () => {
+    const structured = { headings: [{ id: 'a', content: 'A' }, { id: 'b', content: 'B' }], contents: [] };
+    expect(summarizeStructure(structured, [{ url: '#a', depth: 2 }]).headings.map((h) => h.id)).toEqual(['a']);
+  });
+
+  it('throws a named error when a summary page has no toc', async () => {
+    await expect(buildIndex(await summaryPage({ toc: undefined }), propsJson)).rejects.toThrow('summary page /docs/styling/css-variables has no toc');
+  });
+
+  it('a page with searchTier full, or none, is indexed in full exactly as before', async () => {
+    const structured = await structure(textMdx);
+    const base = page('/docs/components/text', 'Text', structured);
+    const none = await buildIndex(base, propsJson);
+    const full = await buildIndex({ ...base, data: { ...base.data, searchTier: 'full', toc: [] } }, propsJson);
+    expect(full).toEqual(none);
+    expect(none.structuredData.contents.length).toBeGreaterThan(1);
+  });
+
+  it('is smaller than the full index of the same page', async () => {
+    const summary = await buildIndex(await summaryPage(), propsJson);
+    const full = await buildIndex(await summaryPage({ searchTier: 'full' }), propsJson);
+    expect(JSON.stringify(summary).length).toBeLessThan(JSON.stringify(full).length);
   });
 });
 
@@ -692,26 +799,37 @@ describe('search relevance on the real docs content (before and after slimming)'
         const front = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(source);
         const field = (name: string) =>
           new RegExp(`^${name}:\\s*(.+)$`, 'm').exec(front?.[1] ?? '')?.[1]?.trim().replace(/^['"]|['"]$/g, '');
+        const body = source.slice(front?.[0].length ?? 0);
+        const structured = await structure(body);
+        const searchTier = field('searchTier') === 'summary' ? ('summary' as const) : undefined;
         return {
           url: urlFor(file),
           data: {
             title: field('title') ?? urlFor(file),
             description: field('description'),
-            structuredData: await structure(source.slice(front?.[0].length ?? 0)),
+            structuredData: structured,
+            searchTier,
+            // Only a summary page reads the toc, and deriving it is only exact for MDX without headings inside JSX.
+            toc: searchTier ? tocFromMarkdown(body, structured.headings) : undefined,
           },
         };
       }),
     );
   }
 
-  async function searchOver(exportBody: unknown) {
+  async function searchOver(exportBody: unknown, boost = true) {
     const { oramaStaticClient } = await import('fumadocs-core/search/client/orama-static');
     const original = globalThis.fetch;
     globalThis.fetch = (async () => ({ ok: true, json: async () => JSON.parse(JSON.stringify(exportBody)) })) as unknown as typeof fetch;
-    const client = oramaStaticClient({ from: `/real-${Math.random()}` });
+    // The shipped list is the dialog's: a longer candidate list, boosted, trimmed (PanuxSearchDialog.tsx); the raw one is the client's default.
+    const client = oramaStaticClient({ from: `/real-${Math.random()}`, search: boost ? { limit: CANDIDATE_LIMIT } : undefined });
     await client.search('warm-up');
     globalThis.fetch = original;
-    return (query: string) => client.search(query);
+    // The dialog's wrapper (PanuxSearchDialog.tsx) runs the same function over the client's list.
+    return async (query: string) => {
+      const results = await client.search(query);
+      return boost ? rankSearchResults(results, query, searchAliases) : results;
+    };
   }
 
   async function failures(search: (q: string) => PromiseLike<{ url: string }[]> | { url: string }[]) {
@@ -760,5 +878,94 @@ describe('search relevance on the real docs content (before and after slimming)'
     expect(await failures(await searchOver(after))).toEqual([]);
     const bytes = (body: unknown) => gzipSync(JSON.stringify(body)).length;
     expect(bytes(after)).toBeLessThan(bytes(before) * 0.65);
+  }, 60_000);
+
+  async function shippedSearch() {
+    const pages = await realPages();
+    const pageUrls = pages.map((p) => p.url);
+    const body = slimExport(
+      await initAdvancedSearch({
+        indexes: await Promise.all(pages.map((p) => buildIndex(p, generated, pageUrls))),
+        language: 'english',
+        sort: { enabled: false },
+      }).export(),
+    );
+    return { pages, search: await searchOver(body), raw: await searchOver(body, false) };
+  }
+
+  /** The distinct page URLs of a result list, in order. */
+  function pageOrder(results: { url: string }[]): string[] {
+    const order: string[] = [];
+    for (const hit of results) {
+      const url = hit.url.split('#')[0]!;
+      if (!order.includes(url)) order.push(url);
+    }
+    return order;
+  }
+
+  it('derived: a query equal to a page title puts that page first, for every page', async () => {
+    const { pages, search } = await shippedSearch();
+    const wrong: string[] = [];
+    for (const p of pages) {
+      const order = pageOrder(await search(p.data.title!));
+      if (order[0] !== p.url) wrong.push(`${p.data.title} -> ${order[0]} (wanted ${p.url})`);
+    }
+    expect(wrong).toEqual([]);
+  }, 60_000);
+
+  it('derived: every search alias puts its page first whenever the search returns that page at all', async () => {
+    const { pages, search, raw } = await shippedSearch();
+    const urls = new Set(pages.map((p) => p.url));
+    const wrong: string[] = [];
+    const unreachable: string[] = [];
+    for (const [alias, url] of Object.entries(searchAliases)) {
+      expect(urls.has(url), `${alias} points at a page that exists`).toBe(true);
+      const candidates = pageOrder(await search(alias));
+      if (!pageOrder(await raw(alias)).includes(url) && candidates.length === 0) {
+        // A one-word export name (`formroot`) that no page text contains returns nothing at all; the boost
+        // only reorders what the search found, so there is nothing to move (reported, not hidden).
+        unreachable.push(alias);
+        continue;
+      }
+      if (candidates.length > 0 && candidates[0] !== url && candidates.includes(url)) wrong.push(`${alias} -> ${candidates[0]} (wanted ${url})`);
+    }
+    expect(wrong).toEqual([]);
+    // Most aliases are also component names, which the search does find; keep the unreachable set small and visible.
+    expect(unreachable.length).toBeLessThan(Object.keys(searchAliases).length / 2);
+  }, 60_000);
+
+  it('derived: every Base.Part spelling of a multi-part export (Form.Submit, Field.Label) puts its component page first', async () => {
+    const { search } = await shippedSearch();
+    const spec = JSON.parse(readFileSync(resolve(process.cwd(), '.generated/panux.spec.json'), 'utf8')) as {
+      components: Array<{ slug: string; docsPath: string; parts: Array<{ name: string }> }>;
+    };
+    const wrong: string[] = [];
+    let checked = 0;
+    for (const component of spec.components.filter((c) => c.parts.length > 1)) {
+      const base = slugToComponentName(component.slug);
+      for (const part of component.parts) {
+        const query = `${base}.${part.name}`;
+        const order = pageOrder(await search(query));
+        checked += 1;
+        if (order[0] !== component.docsPath) wrong.push(`${query} -> ${order[0]} (wanted ${component.docsPath})`);
+      }
+    }
+    expect(checked).toBeGreaterThan(10);
+    expect(wrong).toEqual([]);
+  }, 60_000);
+
+  it('the shipped list is the raw list with exact matches moved up: same length, no duplicates, untouched when nothing matches', async () => {
+    const { search, raw } = await shippedSearch();
+    for (const q of ['form', 'Form.Submit', 'styling', 'button', 'theme', 'input', 'icon button', 'validation', 'density']) {
+      const before = await raw(q);
+      const after = await search(q);
+      expect(after.length, q).toBe(before.length);
+      expect(new Set(after.map((r) => r.id)).size, q).toBe(after.length);
+      expect(after.length).toBeLessThanOrEqual(RESULT_LIMIT);
+    }
+    // No exact title or alias: the list is exactly the client's own.
+    for (const q of ['theme', 'density', 'keyboard', 'asChild']) {
+      expect((await search(q)).map((r) => r.id), q).toEqual((await raw(q)).map((r) => r.id));
+    }
   }, 60_000);
 });

@@ -1,0 +1,27 @@
+{
+  "comment": "The pairings the Contrast reference page measures. This list is owned by the docs site: it names which token pairings a reader is told about, nothing more. The ratios are computed at build time by scripts/generate-reference-data.mjs from the built token sheet (packages/tokens/dist/index.css), in light, dark and contrast, and the run fails if any ratio is under its row's threshold, so a page can never show a failing pair as passing. It is not the library's contrast gate: that lives in packages/tokens/src/primitives/colors*.test.ts. `foreground` and `background` are paths under `colorVars`. `threshold` is 4.5 for text and 3 for non-text parts (an edge or an indicator, WCAG 2.2 1.4.11).",
+  "pairs": [
+    { "id": "fg-default-on-canvas", "label": "Default text on the canvas", "foreground": "fg.default", "background": "bg.canvas", "threshold": 4.5 },
+    { "id": "fg-default-on-subtle", "label": "Default text on the subtle surface", "foreground": "fg.default", "background": "bg.subtle", "threshold": 4.5 },
+    { "id": "fg-default-on-overlay", "label": "Default text on the overlay surface", "foreground": "fg.default", "background": "bg.overlay", "threshold": 4.5 },
+    { "id": "fg-muted-on-canvas", "label": "Muted text on the canvas", "foreground": "fg.muted", "background": "bg.canvas", "threshold": 4.5 },
+    { "id": "fg-muted-on-subtle", "label": "Muted text on the subtle surface", "foreground": "fg.muted", "background": "bg.subtle", "threshold": 4.5 },
+    { "id": "accent-text-on-canvas", "label": "Accent text on the canvas", "foreground": "accent.text", "background": "bg.canvas", "threshold": 4.5 },
+    { "id": "accent-text-on-accent-bg", "label": "Accent text on the accent tint", "foreground": "accent.text", "background": "accent.bg", "threshold": 4.5 },
+    { "id": "danger-text-on-canvas", "label": "Danger text on the canvas", "foreground": "danger.text", "background": "bg.canvas", "threshold": 4.5 },
+    { "id": "danger-text-on-danger-bg", "label": "Danger text on the danger tint", "foreground": "danger.text", "background": "danger.bg", "threshold": 4.5 },
+    { "id": "success-text-on-canvas", "label": "Success text on the canvas", "foreground": "success.text", "background": "bg.canvas", "threshold": 4.5 },
+    { "id": "success-text-on-success-bg", "label": "Success text on the success tint", "foreground": "success.text", "background": "success.bg", "threshold": 4.5 },
+    { "id": "warning-text-on-canvas", "label": "Warning text on the canvas", "foreground": "warning.text", "background": "bg.canvas", "threshold": 4.5 },
+    { "id": "warning-text-on-warning-bg", "label": "Warning text on the warning tint", "foreground": "warning.text", "background": "warning.bg", "threshold": 4.5 },
+    { "id": "on-accent-on-accent-solid", "label": "Text on a solid accent fill", "foreground": "fg.onAccent", "background": "accent.solid", "threshold": 4.5 },
+    { "id": "on-danger-on-danger-solid", "label": "Text on a solid danger fill", "foreground": "fg.onDanger", "background": "danger.solid", "threshold": 4.5 },
+    { "id": "on-success-on-success-solid", "label": "Text on a solid success fill", "foreground": "fg.onSuccess", "background": "success.solid", "threshold": 4.5 },
+    { "id": "on-warning-on-warning-solid", "label": "Text on a solid warning fill", "foreground": "fg.onWarning", "background": "warning.solid", "threshold": 4.5 },
+    { "id": "border-control-on-canvas", "label": "Form control edge on the canvas", "foreground": "border.control", "background": "bg.canvas", "threshold": 3 },
+    { "id": "border-control-on-subtle", "label": "Form control edge on the subtle surface", "foreground": "border.control", "background": "bg.subtle", "threshold": 3 },
+    { "id": "focus-ring-on-canvas", "label": "Focus ring on the canvas", "foreground": "focusRing", "background": "bg.canvas", "threshold": 3 },
+    { "id": "focus-ring-on-subtle", "label": "Focus ring on the subtle surface", "foreground": "focusRing", "background": "bg.subtle", "threshold": 3 },
+    { "id": "danger-solid-on-canvas", "label": "Invalid edge on the canvas", "foreground": "danger.solid", "background": "bg.canvas", "threshold": 3 }
+  ]
+}

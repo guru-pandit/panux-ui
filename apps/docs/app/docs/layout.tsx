@@ -29,13 +29,13 @@ export default function Layout({ children }: { children: ReactNode }) {
           </>
         ),
       }}
-      // Tab row (Get Started · Components · Styling · Theming) intentionally
+      // Tab row (Get Started · Components · Styling · Theming · Contract · Accessibility) intentionally
       // NOT hardcoded here — `tabs` is left unset so DocsLayout falls back to
       // its own `getLayoutTabs(tree)` derivation (verified by reading
       // fumadocs-ui's dist/layouts/docs/index.js: `tabs: layoutTabs = _tabs`
       // then `if (layoutTabs !== false) return getLayoutTabs(tree)`), which
       // walks the page tree for folders whose meta.json sets `root: true`
-      // (content/docs/{get-started,components,styling,theming}/meta.json) —
+      // (content/docs/{get-started,components,styling,theming,contract,accessibility}/meta.json) —
       // "one generated source drives both the sidebar and the tabs" per
       // .claude/context/architecture.md. Don't hand-list tabs here; add a
       // new tab by adding a new `root: true` folder instead.

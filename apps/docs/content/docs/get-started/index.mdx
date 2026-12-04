@@ -1,5 +1,5 @@
 ---
-title: Get Started
+title: Installation
 description: Install Panux UI, load the two stylesheets, wrap your app in ThemeProvider, and render a Button with an async onAction handler.
 ---
 
@@ -99,21 +99,16 @@ Four steps take an empty React 19 app to a working `Button`. The packages are no
 
 ## Frameworks
 
-Panux UI is framework-agnostic React 19 — no framework-specific wiring is required beyond mounting `ThemeProvider` once near your app root.
+Panux UI is React 19 and needs no framework-specific wiring beyond mounting `ThemeProvider` once near your app root. Each framework has its own page:
 
-- **Next.js (App Router)** — mount `ThemeProvider` in `app/layout.tsx` as shown above. A component with no client-only behaviour (for example `Container`, `Text`, `Heading`, `Link`, `Blockquote`) can be imported from its subpath, such as `@panux-ui/react/text`, into a Server Component and rendered there, `asChild` included; refs are not available in a Server Component, which is a React rule. `ThemeProvider` carries `"use client"`; the `@panux-ui/react` barrel is also server-importable (it re-exports the `theme-provider` module instead of inlining it, so only the theme exports and `Announce` are client references), and the subpath keeps each import's graph minimal.
-- **Next.js (Pages Router)** — mount `ThemeProvider` in `pages/_app.tsx`, wrapping `<Component {...pageProps} />`.
-- **Vite** — mount `ThemeProvider` once at the root of your app (typically in `main.tsx`, wrapping `<App />`).
+- [Next.js App Router](/docs/get-started/nextjs): the layout, both stylesheets and what runs on the server.
+- **Next.js Pages Router**: mount `ThemeProvider` in `pages/_app.tsx`, wrapping `<Component {...pageProps} />`. It has no page of its own.
+- [Vite](/docs/get-started/vite): the entry file and the two stylesheet imports.
+- [Server Components](/docs/get-started/server-components): which entries are client components and what to do when a function prop is needed.
 
 ## Machine-readable spec
 
-The docs site also serves the contract of `@panux-ui/react` as files that tools and AI assistants can read, so they do not have to scrape these pages.
-
-- `/llms.txt` is an index in the [llms.txt](https://llmstxt.org) format: the tagline, every component grouped by category with its docs page, one-line description and import path, links to the two spec files below, and a short list of conventions.
-- `/panux.spec.json` lists every component with its parts (and the element each renders), props (type, default, required, description), data attributes, `--panux-*` CSS variables, keyboard map and the lint rules that cover it. A component that renders another one also names it under `composes`, and lists that component's data attributes and keyboard entries too.
-- `/panux.spec.schema.json` is the JSON Schema of the spec, so a consumer can validate it.
-
-All three are generated at build time from the same sources as the props tables on each page: the props-table output (the TypeScript types and the component JSDoc, including the `@dataAttribute` and `@keyboard` tags), plus the built component CSS and the built eslint plugin's rules. They are served by this site only; they are not part of the npm package. Every URL inside them is absolute, on the `https://panux-ui.design` origin (the domain is not live yet, so those links do not resolve until the first deploy); each component in the spec also keeps its site-relative `docsPath`. The schema allows keys it does not list: a new key is an additive change that keeps `specVersion` 1, so a consumer ignores keys it does not know, and a breaking change would bump `specVersion` and be served from a versioned schema URL. Button, Icon Button and Close Button document their keyboard map; the other components keep native keyboard behavior and list none. The spec lists the data attributes a component renders; a hook that you put on your own markup, such as the Prose `data-prose-ignore` opt-out, is documented on that component's page but not in the spec.
+The docs site serves the contract of `@panux-ui/react` as files that tools and AI assistants can read: `/llms.txt`, `/panux.spec.json` and `/panux.spec.schema.json`. What they contain, how they are generated and how the spec is versioned is on the [Contract](/docs/contract) page.
 
 ## CLI
 

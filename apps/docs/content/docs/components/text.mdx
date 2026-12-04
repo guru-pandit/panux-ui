@@ -192,7 +192,7 @@ The **Default** column shows the actual emitted CSS custom property this token r
 | `--panux-text-font-weight` | `var(--panux-font-weight-regular)` (`staticVars.font.weight.regular` in source; default at `weight="regular"`) | Font weight — reassigned by every `weight` step |
 | `--panux-text-line-height` | `var(--panux-font-lineheight-normal)` (`staticVars.font.lineHeight.normal` in source, via `bodyMetrics`) | Line height — no dedicated prop; override via this variable |
 | `--panux-text-letter-spacing` | `var(--panux-font-letterspacing-normal)` (`staticVars.font.letterSpacing.normal` in source) | Letter spacing — no dedicated prop; override via this variable |
-| `--panux-text-line-clamp` | Unset until `lineClamp` is passed | Line count read by `-webkit-line-clamp` when `lineClamp` is set |
+| `--panux-text-line-clamp` | Set at run time from `lineClamp`; not in the spec | Line count read by `-webkit-line-clamp` when `lineClamp` is set |
 
 ## Keyboard Interactions
 

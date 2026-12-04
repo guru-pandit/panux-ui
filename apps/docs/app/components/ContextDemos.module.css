@@ -1,0 +1,75 @@
+/*
+ * Backing stylesheet for ContextDemos.tsx (the Context page demos). Each pane is a
+ * real nested ThemeProvider root painted from its own tokens, so a pane shows the
+ * mode, density or direction it is set to, whatever mode the surrounding docs page
+ * is in. Colours, radii, spacing and motion are --panux-* tokens only; logical
+ * properties throughout, so the page mirrors in RTL.
+ */
+
+.row {
+  display: grid;
+  /* Three panes (density, themes) fit one row in the docs content column at 1280 px: 3 x 10rem plus two gaps. */
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--panux-space-3);
+  inline-size: 100%;
+}
+
+.surface {
+  padding: var(--panux-space-4);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+  background-color: var(--panux-bg-canvas);
+  color: var(--panux-fg-default);
+  min-inline-size: 0;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--panux-space-3);
+}
+
+.paneTitle {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+.readout {
+  margin: 0;
+  color: var(--panux-fg-muted);
+  font-size: var(--panux-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.motion {
+  display: grid;
+  gap: var(--panux-space-3);
+  justify-items: start;
+  inline-size: 100%;
+}
+
+.track {
+  position: relative;
+  inline-size: 100%;
+  min-inline-size: 8rem;
+  block-size: 2rem;
+  border-radius: var(--panux-radius-sm);
+  background-color: var(--panux-bg-subtle);
+}
+
+.square {
+  position: absolute;
+  inset-block: 0.25rem;
+  inset-inline-start: 0.25rem;
+  inline-size: 1.5rem;
+  border-radius: var(--panux-radius-sm);
+  background-color: var(--panux-accent-solid);
+  transition: inset-inline-start var(--panux-duration-normal) var(--panux-easing-standard);
+  forced-color-adjust: none;
+}
+
+.square[data-moved] {
+  inset-inline-start: calc(100% - 1.75rem);
+}

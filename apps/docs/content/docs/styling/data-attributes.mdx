@@ -1,0 +1,38 @@
+---
+title: Data attributes
+description: Every data-* attribute a Panux UI component renders, by component, with its values. They are the selectors for styling a component's state.
+searchTier: summary
+---
+
+A component expresses its state as a `data-*` attribute on the element that has it, never as a conditional class name, so a style can target the state with an attribute selector and no script. This page lists every attribute, read from the component spec.
+
+```css
+/* Style the pending state of any Button, or the invalid state of an Input */
+button[data-state='pending'] {
+  cursor: progress;
+}
+
+input[data-invalid] {
+  outline-offset: 2px;
+}
+```
+
+An attribute with a list of values always carries one of them. An attribute with no list is either present with an empty value or absent. The root of a theme carries `data-theme` and `data-density`, and the theme script carries its two options; they are listed last, under Theming.
+
+<DerivedNote of="dataAttributes" />
+
+## Typography
+
+<DataAttributesReference category="Typography" />
+
+## Buttons
+
+<DataAttributesReference category="Buttons" />
+
+## Forms
+
+<DataAttributesReference category="Forms" />
+
+## Theming
+
+<DataAttributesReference category="Theming" />

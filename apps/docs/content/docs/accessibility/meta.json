@@ -1,0 +1,6 @@
+{
+  "title": "Accessibility",
+  "description": "What the checks run, keyboard maps and contrast pairings.",
+  "root": true,
+  "pages": ["index", "---Reference---", "keyboard", "contrast"]
+}

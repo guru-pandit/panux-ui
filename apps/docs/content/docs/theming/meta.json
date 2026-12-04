@@ -1,5 +1,6 @@
 {
   "title": "Theming",
+  "description": "ThemeProvider, the three modes, density and the token contract.",
   "root": true,
-  "pages": ["index"]
+  "pages": ["index", "context", "---Reference---", "tokens"]
 }

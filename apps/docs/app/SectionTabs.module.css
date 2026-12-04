@@ -6,6 +6,14 @@
  * `--color-fd-*` palette because the row sits on Fumadocs' page surface; the
  * active tab is marked by a 2px underline AND the primary colour (not colour
  * alone), and `aria-current="page"` carries it for assistive tech.
+ *
+ * The row scrolls instead of wrapping or squeezing when the tabs do not fit
+ * (eight tabs at the 768px minimum): `overflow-x: auto` with a thin scrollbar,
+ * tabs that never shrink (`flex: none`), and `scroll-padding-inline` equal to the
+ * row's own inline padding, which `revealInline` in SectionTabs.tsx reads as the
+ * margin to keep around the active tab. Every tab stays an ordinary link, so
+ * keyboard users reach all of them; the browser scrolls a focused link into view
+ * on its own. Logical properties only: nothing here names a physical side.
  */
 .nav {
   grid-area: main;
@@ -15,24 +23,30 @@
   flex-direction: row;
   align-items: flex-end;
   gap: 1.5rem;
-  overflow: auto;
-  padding: 0.75rem 1.5rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-fd-border) transparent;
+  scroll-padding-inline: 1.5rem;
+  padding-block: 0.75rem 0;
+  padding-inline: 1.5rem;
   background-color: var(--color-fd-background);
-  border-bottom: 1px solid var(--color-fd-border);
+  border-block-end: 1px solid var(--color-fd-border);
 }
 
 .tab {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding-bottom: 0.375rem;
+  padding-block-end: 0.375rem;
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
   color: var(--color-fd-muted-foreground);
-  border-bottom: 2px solid transparent;
+  border-block-end: 2px solid transparent;
   transition: color 150ms;
 }
 
@@ -42,17 +56,22 @@
 
 .tab[aria-current='page'] {
   color: var(--color-fd-primary);
-  border-bottom-color: var(--color-fd-primary);
+  border-block-end-color: var(--color-fd-primary);
 }
 
+/*
+ * The row clips its own overflow, so an outline drawn outside the tab would be cut
+ * off by it; the focus ring is drawn inside the tab's box instead.
+ */
 .tab:focus-visible {
   outline: 2px solid var(--color-fd-ring);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 @media (min-width: 1280px) {
   .nav {
     padding-inline: 2rem;
+    scroll-padding-inline: 2rem;
   }
 }
 

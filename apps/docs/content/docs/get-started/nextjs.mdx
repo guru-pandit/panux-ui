@@ -1,0 +1,76 @@
+---
+title: Next.js App Router
+description: Wire Panux UI into a Next.js App Router app with both stylesheets and ThemeProvider in the root layout, and learn what renders on the server and what needs a Client Component.
+---
+
+Panux UI is built for React 19 and the Next.js App Router. This site is a Next.js 16 App Router app and renders every example on it, so the wiring on this page is the wiring this site uses. The packages are not on npm yet, so [Installation](/docs/get-started) has the install command and its pre-release note.
+
+This page serves the pillar that defaults adapt to context. The observable is `data-theme` on the `ThemeProvider` root, set from the stored preference before first paint; the inline script that does it is in [Theming](/docs/theming#content-security-policy).
+
+## The root layout
+
+Import both stylesheets once and mount `ThemeProvider` in `app/layout.tsx`. The layout is a Server Component, and `ThemeProvider` is a client entry, so it is rendered from the layout as a client reference that takes `children`. The page content you pass through it stays server-rendered.
+
+```tsx
+// app/layout.tsx (a Server Component, no 'use client')
+import '@panux-ui/tokens/styles.css';
+import '@panux-ui/react/styles.css';
+import { ThemeProvider } from '@panux-ui/react/theme-provider';
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+`ThemeProvider` renders an inline script that applies the stored theme before first paint. If your site sends a Content Security Policy, see [Content Security Policy](/docs/theming#content-security-policy) for the nonce and the hash to allow.
+
+## Barrel imports and subpath imports
+
+Both of these import `Button` into a Server Component:
+
+```tsx
+import { Button } from '@panux-ui/react';
+import { Button } from '@panux-ui/react/button';
+```
+
+The `@panux-ui/react` barrel carries no `"use client"` directive. It re-exports the client entries from their own files, so only the theme exports, `Announce` and the Form exports are client references and the rest is server code. A subpath import keeps each import's graph to that one component. This site checks the barrel claim on every build: a post-build script (`verify-barrel-server-import`) reads the client references of the home page, which imports from the barrel, and fails the build if the barrel itself becomes one or if any client reference other than the three client entries appears. Which entries those are is derived on [Server Components](/docs/get-started/server-components).
+
+## What needs a Client Component
+
+A component renders on the server when you pass it no function. `Button`, `Input`, `Field` and the layout and typography components do. A function prop, such as `onAction`, `validate` or an `onChange` handler, cannot be passed from a Server Component to a client part, so the component that passes it is a Client Component. [Server Components](/docs/get-started/server-components) lists each case and the one trap: in a Server Component `Form.Root` and `Form.Submit` are `undefined`, and `FormRoot` and `FormSubmit` are the exports to use there.
+
+## Server Actions
+
+A Server Action receives a `FormData`, and `Form`'s `onAction` calls its handler with exactly one argument: a snapshot `FormData`. A Server Action can therefore be passed as `onAction` as it is, from a Client Component. A Server Component can pass one to the `action` of `FormRoot`:
+
+```tsx
+// app/page.tsx (a Server Component)
+import { FormRoot, FormSubmit } from '@panux-ui/react/form';
+import { subscribe } from './actions'; // a file that starts with 'use server'
+
+export default function Page() {
+  return (
+    <FormRoot action={subscribe}>
+      <FormSubmit>Subscribe</FormSubmit>
+    </FormRoot>
+  );
+}
+```
+
+The two arms, the validation that runs before either, and the messages a server can send back are on the [Form](/docs/components/form#action-arm-and-server-actions) page.
+
+<Callout type="warning" title="Tested in Next.js 16 development mode only">
+  A real `'use server'` function was exercised as `onAction` and as `action` in a Next.js 16 app running `next dev`. A production build of that app, a deployed Server Action and other Next.js versions have not been verified.
+</Callout>
+
+## Next
+
+- [Server Components](/docs/get-started/server-components): the client entries, derived from the built package, and what to do about function props.
+- [Theming](/docs/theming): `ThemeProvider`, the three modes and runtime token overrides.
+- [Accessibility](/docs/accessibility): what the checks cover.

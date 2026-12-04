@@ -1,0 +1,29 @@
+---
+title: CSS variables
+description: The component-tier --panux-* CSS variables each component reads, with their defaults. Override one on a single instance, or on a parent, with plain CSS.
+searchTier: summary
+---
+
+A component with component-tier tokens reads each one as `--panux-<component>-*`, with a default that is a global token reference or a plain CSS value. Set the variable on an element and every instance below it follows, in any theme. This page lists them all, read from the component spec.
+
+```tsx
+<Text style={{ '--panux-text-color': 'var(--panux-accent-text)' } as React.CSSProperties}>
+  One instance, one override.
+</Text>
+```
+
+Most defaults are a `var(--panux-...)` reference to a global token; the rest are plain CSS values such as `transparent`, `none`, `0` or `initial`. An override that reads a token stays correct across light, dark and contrast. The global tokens themselves (colors, space, type, motion) are on [Tokens](/docs/theming/tokens). A component that is not listed here reads the global tokens directly.
+
+<DerivedNote of="cssVariables" />
+
+## Typography
+
+<CssVariablesReference category="Typography" />
+
+## Buttons
+
+<CssVariablesReference category="Buttons" />
+
+## Forms
+
+<CssVariablesReference category="Forms" />

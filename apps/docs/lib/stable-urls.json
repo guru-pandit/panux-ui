@@ -1,0 +1,187 @@
+{
+  "comment": "Every docs URL that existed at commit 3aaad5c (36 pages) and the heading anchors other pages and the search index rely on. app/docsIa.test.ts fails when a listed URL stops resolving to a page or a listed anchor stops being a heading id of its page; adding pages or anchors is always allowed. A page may only be removed or renamed with a redirect decision recorded in .claude/PROGRESS.md and a matching edit here. The `added` list holds the URLs published after that snapshot, by the step that added them; they are protected the same way (a listed URL that stops resolving fails the test).",
+  "urls": [
+    "/docs",
+    "/docs/components",
+    "/docs/components/announce",
+    "/docs/components/aspect-ratio",
+    "/docs/components/bleed",
+    "/docs/components/blockquote",
+    "/docs/components/box",
+    "/docs/components/button",
+    "/docs/components/center",
+    "/docs/components/close-button",
+    "/docs/components/code",
+    "/docs/components/container",
+    "/docs/components/em",
+    "/docs/components/field",
+    "/docs/components/fieldset",
+    "/docs/components/flex",
+    "/docs/components/float",
+    "/docs/components/form",
+    "/docs/components/grid",
+    "/docs/components/group",
+    "/docs/components/heading",
+    "/docs/components/highlight",
+    "/docs/components/icon-button",
+    "/docs/components/input",
+    "/docs/components/link",
+    "/docs/components/mark",
+    "/docs/components/prose",
+    "/docs/components/simple-grid",
+    "/docs/components/stack",
+    "/docs/components/text",
+    "/docs/components/textarea",
+    "/docs/components/wrap",
+    "/docs/get-started",
+    "/docs/get-started/validation",
+    "/docs/styling",
+    "/docs/theming"
+  ],
+  "added": {
+    "EX-1b": [
+      "/docs/get-started/nextjs",
+      "/docs/get-started/vite",
+      "/docs/get-started/server-components",
+      "/docs/styling/data-attributes",
+      "/docs/styling/css-variables",
+      "/docs/theming/context",
+      "/docs/theming/tokens",
+      "/docs/contract",
+      "/docs/contract/spec-explorer",
+      "/docs/contract/lint-rules",
+      "/docs/contract/size-budgets",
+      "/docs/accessibility",
+      "/docs/accessibility/keyboard",
+      "/docs/accessibility/contrast"
+    ]
+  },
+  "anchors": {
+    "/docs/components/announce": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/aspect-ratio": [
+      "customization"
+    ],
+    "/docs/components/bleed": [
+      "customization"
+    ],
+    "/docs/components/blockquote": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/box": [
+      "customization"
+    ],
+    "/docs/components/button": [
+      "density",
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/center": [
+      "customization"
+    ],
+    "/docs/components/close-button": [
+      "density",
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/code": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/container": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/em": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/field": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/fieldset": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/flex": [
+      "customization"
+    ],
+    "/docs/components/float": [
+      "customization"
+    ],
+    "/docs/components/form": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/grid": [
+      "customization"
+    ],
+    "/docs/components/group": [
+      "customization"
+    ],
+    "/docs/components/heading": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/highlight": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/icon-button": [
+      "density",
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/input": [
+      "density",
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/link": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/mark": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/prose": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/simple-grid": [
+      "customization"
+    ],
+    "/docs/components/stack": [
+      "customization"
+    ],
+    "/docs/components/text": [
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/textarea": [
+      "density",
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/wrap": [
+      "customization"
+    ],
+    "/docs/get-started": [
+      "machine-readable-spec",
+      "cli",
+      "frameworks"
+    ],
+    "/docs/styling": [
+      "2-extending-the-recipe"
+    ],
+    "/docs/theming": [
+      "density",
+      "breakpoints"
+    ]
+  }
+}

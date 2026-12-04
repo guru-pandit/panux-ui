@@ -160,8 +160,12 @@ describe('the Form-level validation section', () => {
 describe('the Get Started sidebar', () => {
   it('lists the guide, and every page its meta.json names exists', () => {
     const meta = JSON.parse(read('get-started/meta.json')) as { pages: string[]; root?: boolean };
-    expect(meta.pages).toEqual(['index', 'validation']);
-    for (const page of meta.pages) expect(existsSync(join(docs, 'get-started', `${page}.mdx`)), page).toBe(true);
+    // EX-1b: the sidebar also holds the Frameworks pages; the guide stays last, under its own Guides group.
+    expect(meta.pages.filter((entry) => !entry.startsWith('---'))).toEqual(['index', 'nextjs', 'vite', 'server-components', 'validation']);
+    expect(meta.pages.slice(-2)).toEqual(['---Guides---', 'validation']);
+    for (const page of meta.pages.filter((entry) => !entry.startsWith('---'))) {
+      expect(existsSync(join(docs, 'get-started', `${page}.mdx`)), page).toBe(true);
+    }
   });
 });
 

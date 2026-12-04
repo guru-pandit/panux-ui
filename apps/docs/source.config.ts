@@ -33,6 +33,14 @@ const pageSchemaWithControls = pageSchema.extend({
   source: z.httpUrl().optional(),
   recipe: z.httpUrl().optional(),
   storybook: z.httpUrl().optional(),
+  // How much of the page the search index carries (lib/search-index.ts). `full`
+  // (the default when omitted) indexes every paragraph the way a prose page
+  // needs. `summary` indexes the title, the description, the headings down to
+  // TOC depth 2 and the intro paragraph only: it is for the reference pages that
+  // render derived tables, whose body repeats text that already lives on the
+  // component pages. app/docsIa.test.ts requires `summary` on every page whose
+  // MDX renders a reference component.
+  searchTier: z.enum(['full', 'summary']).optional(),
 });
 
 export const docs = defineDocs({

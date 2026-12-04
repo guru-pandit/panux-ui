@@ -1,0 +1,88 @@
+diff --git a/dist/components/sidebar/base.js b/dist/components/sidebar/base.js
+index 466d90b87b88ce0f21eee176239b10b17884979d..ea9243b8554fafd95ab620dd574f1ab3d53d0541 100644
+--- a/dist/components/sidebar/base.js
++++ b/dist/components/sidebar/base.js
+@@ -12,6 +12,7 @@ import { useTranslations } from "@fuma-translate/react";
+ import { useOnChange } from "fumadocs-core/utils/use-on-change";
+ import { useMediaQuery } from "fumadocs-core/utils/use-media-query";
+ import { Presence } from "@radix-ui/react-presence";
++import { Dialog, DialogContent, DialogTitle } from "@radix-ui/react-dialog";
+ import scrollIntoView from "scroll-into-view-if-needed";
+ //#region src/components/sidebar/base.tsx
+ var base_exports = /* @__PURE__ */ __exportAll({
+@@ -130,17 +131,42 @@ function SidebarDrawerOverlay(props) {
+ 	});
+ }
+ function SidebarDrawerContent({ className, children, ...props }) {
+-	const { open, mode } = useSidebar();
++	const { open, setOpen, mode } = useSidebar();
+ 	const state = open ? "open" : "closed";
+ 	if (mode !== "drawer") return;
+-	return /* @__PURE__ */ jsx(Presence, {
+-		present: open,
+-		children: ({ present }) => /* @__PURE__ */ jsx("aside", {
+-			id: "nd-sidebar-mobile",
+-			"data-state": state,
+-			className: cn(!present && "invisible", className),
+-			...props,
+-			children
++	return /* @__PURE__ */ jsx(Dialog, {
++		open,
++		onOpenChange: setOpen,
++		children: /* @__PURE__ */ jsx(DialogContent, {
++			asChild: true,
++			"aria-modal": true,
++			onCloseAutoFocus: (event) => {
++				const triggers = Array.from(document.querySelectorAll("button[aria-controls=\"nd-sidebar-mobile\"]"));
++				const trigger = triggers.find((el) => el.getClientRects().length > 0) ?? triggers[0];
++				if (!trigger) return;
++				event.preventDefault();
++				trigger.focus();
++			},
++			children: /* @__PURE__ */ jsxs("div", {
++				id: "nd-sidebar-mobile",
++				"data-state": state,
++				className,
++				...props,
++				children: [/* @__PURE__ */ jsx(DialogTitle, {
++					style: {
++						position: "absolute",
++						width: 1,
++						height: 1,
++						margin: -1,
++						padding: 0,
++						overflow: "hidden",
++						clip: "rect(0 0 0 0)",
++						whiteSpace: "nowrap",
++						border: 0
++					},
++					children: "Documentation navigation"
++				}), children]
++			})
+ 		})
+ 	});
+ }
+diff --git a/dist/components/sidebar/tabs/dropdown.js b/dist/components/sidebar/tabs/dropdown.js
+index fed93d0f7269e9e6668f26db5495ab1eea8b6810..6f1898333db756888754abe777ccf9965d8b9835 100644
+--- a/dist/components/sidebar/tabs/dropdown.js
++++ b/dist/components/sidebar/tabs/dropdown.js
+@@ -38,6 +38,7 @@ function SidebarTabsDropdown({ options, placeholder, ...props }) {
+ 			className: cn("flex items-center gap-2 rounded-lg p-2 border bg-fd-secondary/50 text-start text-fd-secondary-foreground transition-colors hover:bg-fd-accent data-[state=open]:bg-fd-accent data-[state=open]:text-fd-accent-foreground", props.className),
+ 			children: [item, /* @__PURE__ */ jsx(ChevronsUpDown, { className: "shrink-0 ms-auto size-4 text-fd-muted-foreground" })]
+ 		}), /* @__PURE__ */ jsx(PopoverContent, {
++			"aria-label": "Documentation sections",
+ 			className: "flex flex-col gap-1 w-(--radix-popover-trigger-width) p-1 fd-scroll-container",
+ 			children: options.map((item) => {
+ 				const isActive = selected && item.url === selected.url;
+diff --git a/dist/layouts/docs/slots/sidebar.js b/dist/layouts/docs/slots/sidebar.js
+index f9f6d5ae5636c1425ebf6d804d5eaf2f5ff14b12..c7fb39f03ae77d8fc046b32fa05904b849f56bff 100644
+--- a/dist/layouts/docs/slots/sidebar.js
++++ b/dist/layouts/docs/slots/sidebar.js
+@@ -276,6 +276,7 @@ function SidebarTabsDropdown({ tabs, placeholder, ...props }) {
+ 			className: cn("flex items-center gap-2 rounded-lg p-2 border bg-fd-secondary/50 text-start text-fd-secondary-foreground transition-colors hover:bg-fd-accent data-[state=open]:bg-fd-accent data-[state=open]:text-fd-accent-foreground", props.className),
+ 			children: [item, /* @__PURE__ */ jsx(ChevronsUpDown, { className: "shrink-0 ms-auto size-4 text-fd-muted-foreground" })]
+ 		}), /* @__PURE__ */ jsx(PopoverContent, {
++			"aria-label": "Documentation sections",
+ 			className: "flex flex-col gap-1 w-(--radix-popover-trigger-width) p-1 fd-scroll-container",
+ 			children: tabs.map((item) => {
+ 				const isActive = selected && item.url === selected.url;
