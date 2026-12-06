@@ -563,6 +563,36 @@ describe('generate-props-tables.mjs — the non-component Validation dir (SV-1)'
   });
 });
 
+describe('generate-props-tables.mjs — the non-component styles dir (F2-3)', () => {
+  it('produces no props table for src/styles, whose exported const objects are not components', () => {
+    const { scriptPath, outputPath, root } = makeFixture({ Widget: widgetSource });
+    const dir = join(root, 'packages', 'react', 'src', 'styles');
+    mkdirSync(dir, { recursive: true });
+    // The real file that broke the gate: docgen read its exported glyph const and its keys as components.
+    writeFileSync(
+      join(dir, 'toggleGlyphs.tsx'),
+      readFileSync(
+        resolve(
+          import.meta.dirname,
+          '..',
+          '..',
+          '..',
+          'packages',
+          'react',
+          'src',
+          'styles',
+          'toggleGlyphs.tsx',
+        ),
+        'utf8',
+      ),
+    );
+    const result = run(scriptPath);
+    assert.equal(result.status, 0, `stderr: ${result.stderr}`);
+    const table = JSON.parse(readFileSync(outputPath, 'utf8'));
+    assert.deepEqual(Object.keys(table), ['Widget']);
+  });
+});
+
 describe('generate-props-tables.mjs — the NON_COMPONENT_DIRS allowlist has no stale entry', () => {
   it('every listed directory exists in the real packages/react/src (a mistyped or removed name is caught)', () => {
     const match = /const NON_COMPONENT_DIRS = new Set\(\[([^\]]*)\]\)/.exec(realScriptSource);

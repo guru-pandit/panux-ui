@@ -5,6 +5,12 @@ import pkg from '../package.json';
 import {
   ActionButton,
   announce,
+  CheckboxControl,
+  CheckboxGroup,
+  CheckboxIndicator,
+  CheckboxInput,
+  CheckboxLabel,
+  CheckboxRoot,
   composeValidators,
   FieldControl,
   FieldDescription,
@@ -28,12 +34,25 @@ import {
   joinIds,
   Portal,
   pushLayer,
+  RadioControl,
+  RadioGroup,
+  RadioIndicator,
+  RadioInput,
+  RadioItem,
+  RadioLabel,
   resolveFieldMessage,
   schemaFormValidator,
   schemaValidator,
   shouldBlockClick,
   Slot,
+  SwitchControl,
+  SwitchInput,
+  SwitchLabel,
+  SwitchRoot,
+  SwitchThumb,
   useAction,
+  useCheckboxContext,
+  useCheckboxGroupContext,
   useControllableState,
   useDismissable,
   useFieldContext,
@@ -42,7 +61,10 @@ import {
   useFormContext,
   useId,
   useMergedRefs,
+  useRadioGroupContext,
+  useRadioItemContext,
   useScrollLock,
+  useSwitchContext,
   VisuallyHidden,
   warnOnce,
 } from './index';
@@ -56,6 +78,30 @@ describe('@panux-ui/core barrel', () => {
     expect(typeof getButtonStateProps).toBe('function');
     for (const part of [FieldRoot, FieldLabel, FieldDescription, FieldError, FieldControl, FieldsetRoot, FieldsetDescription, FieldsetError, FieldsetLegend]) {
       expect(typeof part).toBe('object'); // forwardRef components
+    }
+    for (const part of [
+      CheckboxRoot,
+      CheckboxInput,
+      CheckboxControl,
+      CheckboxIndicator,
+      CheckboxLabel,
+      CheckboxGroup,
+      RadioGroup,
+      RadioItem,
+      RadioInput,
+      RadioControl,
+      RadioIndicator,
+      RadioLabel,
+      SwitchRoot,
+      SwitchInput,
+      SwitchControl,
+      SwitchThumb,
+      SwitchLabel,
+    ]) {
+      expect(typeof part).toBe('object'); // forwardRef components
+    }
+    for (const hook of [useCheckboxContext, useCheckboxGroupContext, useRadioGroupContext, useRadioItemContext, useSwitchContext]) {
+      expect(typeof hook).toBe('function');
     }
     expect(typeof FormRoot).toBe('object'); // forwardRef component
     expect(typeof useFormContext).toBe('function');

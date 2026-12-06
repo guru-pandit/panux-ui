@@ -24,6 +24,11 @@
       "import": "./dist/announce.js",
       "require": "./dist/announce.cjs"
     },
+    "./checkbox": {
+      "types": "./dist/checkbox.d.ts",
+      "import": "./dist/checkbox.js",
+      "require": "./dist/checkbox.cjs"
+    },
     "./field": {
       "types": "./dist/field.d.ts",
       "import": "./dist/field.js",
@@ -38,6 +43,16 @@
       "types": "./dist/form.d.ts",
       "import": "./dist/form.js",
       "require": "./dist/form.cjs"
+    },
+    "./radio-group": {
+      "types": "./dist/radio-group.d.ts",
+      "import": "./dist/radio-group.js",
+      "require": "./dist/radio-group.cjs"
+    },
+    "./switch": {
+      "types": "./dist/switch.d.ts",
+      "import": "./dist/switch.js",
+      "require": "./dist/switch.cjs"
     },
     "./slot": {
       "types": "./dist/slot.d.ts",
@@ -121,8 +136,10 @@
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
+    "@types/jest-axe": "^3.5.9",
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
+    "jest-axe": "^10.0.0",
     "jsdom": "^29.1.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

@@ -211,6 +211,11 @@ export const RTL: Story = {
 
 /** The square follows the ThemeProvider density and never drops under the target minimum. */
 export const Density: Story = {
+  args: {
+    colorScheme: 'danger',
+    variant: 'solid',
+  },
+
   render: () => (
     <div style={column}>
       {(['compact', 'comfortable', 'spacious'] as const).map((density) => (

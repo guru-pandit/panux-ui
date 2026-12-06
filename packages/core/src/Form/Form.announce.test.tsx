@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { announce } from '../announce/announce';
 import { FormRoot } from './Form';
-import { NamedField, removeAnnouncer, settle } from './formTestUtils';
+import { deferred, NamedField, removeAnnouncer, settle } from './formTestUtils';
 
 // The real announcer still runs; the spy counts the calls.
 vi.mock('../announce/announce', async (importOriginal) => {
@@ -18,7 +18,6 @@ beforeEach(() => {
   announceSpy.mockClear();
 });
 
-const later = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
 const messages = () => announceSpy.mock.calls.map(([message]) => message);
 const send = () => screen.getByRole('button', { name: 'Send' });
 
@@ -62,33 +61,12 @@ describe.each([
 
   it('a lifecycle announces pending, then success, once each, and invalidLabel never', async () => {
     const user = userEvent.setup();
+    // The action is held open by a deferred, not a real timer, so a loaded machine cannot starve the wait.
+    const gate = deferred();
     render(
       wrap(
         <FormRoot
-          onAction={later}
-          resetAfter={0}
-          pendingLabel="Sending"
-          successLabel="Sent"
-          invalidLabel="Fix the errors"
-        >
-          <NamedField name="a" />
-          <button type="submit">Send</button>
-        </FormRoot>,
-      ),
-    );
-    await user.click(send());
-    await waitFor(() => expect(messages()).toEqual(['Sending', 'Sent']));
-  });
-
-  it('returned errors announce invalidLabel once and no success label', async () => {
-    const user = userEvent.setup();
-    render(
-      wrap(
-        <FormRoot
-          onAction={async () => {
-            await later();
-            return { a: 'Taken' };
-          }}
+          onAction={() => gate.promise}
           resetAfter={0}
           pendingLabel="Sending"
           successLabel="Sent"
@@ -101,8 +79,36 @@ describe.each([
     );
     await user.click(send());
     await settle();
-    // A generous timeout: this wait sits behind a real timer and lost the 1 s default once under a full parallel gate run.
-    await waitFor(() => expect(messages()).toEqual(['Sending', 'Fix the errors']), { timeout: 5000 });
+    expect(messages()).toEqual(['Sending']);
+    await act(async () => gate.resolve());
+    await settle();
+    await waitFor(() => expect(messages()).toEqual(['Sending', 'Sent']));
+  });
+
+  it('returned errors announce invalidLabel once and no success label', async () => {
+    const user = userEvent.setup();
+    // Held open by a deferred, not a real timer: this test lost its 5 s timeout under a full parallel gate run.
+    const gate = deferred<Record<string, string>>();
+    render(
+      wrap(
+        <FormRoot
+          onAction={() => gate.promise}
+          resetAfter={0}
+          pendingLabel="Sending"
+          successLabel="Sent"
+          invalidLabel="Fix the errors"
+        >
+          <NamedField name="a" />
+          <button type="submit">Send</button>
+        </FormRoot>,
+      ),
+    );
+    await user.click(send());
+    await settle();
+    expect(messages()).toEqual(['Sending']);
+    await act(async () => gate.resolve({ a: 'Taken' }));
+    await settle();
+    await waitFor(() => expect(messages()).toEqual(['Sending', 'Fix the errors']));
   });
 
   it('an empty label announces nothing', async () => {

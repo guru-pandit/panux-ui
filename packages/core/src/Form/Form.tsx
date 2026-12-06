@@ -453,7 +453,10 @@ export const FormRoot = forwardRef<HTMLFormElement, FormRootProps>(function Form
 
   /** The Fields of this form that can show a message: the one shared rule (`canShowExternalMessage`) the Field applies too. */
   const showableHandles = useCallback(
-    (form: HTMLFormElement) => eligibleHandles(form).filter(({ element }) => canShowExternalMessage(element)),
+    (form: HTMLFormElement) =>
+      eligibleHandles(form).filter(({ handle, element }) =>
+        canShowExternalMessage(element, handle.readOnly),
+      ),
     [eligibleHandles],
   );
 
@@ -556,7 +559,8 @@ export const FormRoot = forwardRef<HTMLFormElement, FormRootProps>(function Form
 
         const owned = new Set<Element>(eligible.map((entry) => entry.element));
         eligible.forEach(({ handle, element }, index) => {
-          const pushed = effective(handle.name) !== undefined && canShowExternalMessage(element);
+          const pushed =
+            effective(handle.name) !== undefined && canShowExternalMessage(element, handle.readOnly);
           if (fieldResults[index] === false || pushed || handle.invalid) {
             invalidHandles.push({ element, handle });
           }

@@ -49,7 +49,7 @@ const subpaths = primitiveDirs.map(kebabCase);
 const entries = ['index', ...subpaths];
 
 /** Entries whose single source file declares "use client" (they use state, effects or refs-to-DOM). */
-const CLIENT_ENTRIES = ['action-button', 'field', 'form', 'portal', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
+const CLIENT_ENTRIES = ['action-button', 'checkbox', 'field', 'form', 'portal', 'radio-group', 'switch', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
 const SERVER_SAFE_ENTRIES = ['announce', 'button-state', 'field-state', 'layer-stack', 'slot', 'visually-hidden', 'use-merged-refs', 'validation', 'warn', 'index'];
 
 function read(name: string, format: 'esm' | 'cjs'): string {
@@ -218,6 +218,43 @@ describe('@panux-ui/core real build output (G2)', () => {
       expect(contexts).toHaveLength(1);
       expect(code).not.toContain('@panux-ui/core/announce@1');
       expect(code).not.toMatch(/composeRefs|mergeProps|data-panux-announcer|aria-live/);
+    });
+
+    it('checkbox, radio-group and switch import the shared entries instead of inlining them (one Field seam context, one warned-set, one controllable-state)', () => {
+      for (const name of ['checkbox', 'radio-group', 'switch']) {
+        const code = read(name, format);
+        const siblings = siblingImports(code, format);
+        // The Field seam lives in ./field.js and is imported, never recreated.
+        expect(siblings, `${name} siblings`).toContain('field');
+        expect(siblings, `${name} siblings`).toContain('field-state');
+        expect(siblings, `${name} siblings`).toContain('slot');
+        expect(siblings, `${name} siblings`).toContain('use-controllable-state');
+        expect(siblings, `${name} siblings`).toContain('use-merged-refs');
+        expect(siblings, `${name} siblings`).toContain('warn');
+        // No copy of the Field's registration, the Slot or the warned-set.
+        expect(code, `${name} inlined code`).not.toMatch(/registerControl|composeRefs|mergeProps|new Set\(/);
+        expect(code, `${name} inlined code`).not.toContain('@panux-ui/core/announce@1');
+      }
+    });
+
+    it('each toggle entry creates only its own contexts, never the Field context', () => {
+      const expected: Record<string, number> = { checkbox: 2, 'radio-group': 2, switch: 1 };
+      for (const [name, count] of Object.entries(expected)) {
+        const contexts = read(name, format).match(/createContext\)?\(/g) ?? [];
+        expect(contexts, `${name} createContext calls`).toHaveLength(count);
+      }
+    });
+
+    it('only switch imports the action lifecycle and the announcer; checkbox and radio-group bundle neither', () => {
+      expect(siblingImports(read('switch', format), format)).toEqual(
+        expect.arrayContaining(['announce', 'use-action']),
+      );
+      for (const name of ['checkbox', 'radio-group']) {
+        const siblings = siblingImports(read(name, format), format);
+        expect(siblings, `${name} siblings`).not.toContain('use-action');
+        expect(siblings, `${name} siblings`).not.toContain('announce');
+        expect(read(name, format), `${name} code`).not.toMatch(/useAction|runIdRef|setTimeout\([^)]*resetAfter/);
+      }
     });
 
     it('field-state is server-safe and self-contained: it imports no sibling and no react', () => {

@@ -239,6 +239,101 @@ describe('Forms colorScheme contrast (3 modes x 5 schemes)', () => {
   });
 });
 
+// Toggles (F2: Checkbox, Radio, Switch, decision D13: no new token). A checked box or radio and
+// a switch track in the scheme colour are UI boundaries and fills (WCAG 1.4.11, 3:1 against both
+// surfaces the control sits on, bg.canvas and bg.subtle); the mark drawn on the solid fill (the
+// check, the dash, the dot) and the Switch thumb (bg.canvas) are non-text graphics on that fill
+// (3:1); and the unchecked edge (border.control) is the boundary of an off control. The mark
+// colour of the raw schemes is the matching fg.onX token. Two schemes need a remedy and get one
+// with no new token: warning (the expected failure: warning.solid is 2.97:1 on bg.subtle in light
+// and contrast) and neutral (found by these rows: neutral.solid is 2.80:1 on bg.subtle in dark).
+// The remedy blocks below pin what the recipes use instead.
+const TOGGLE_FILL = {
+  accent: { solid: 'accent.solid', on: 'fg.onAccent' },
+  neutral: { solid: 'neutral.solid', on: 'fg.onNeutral' },
+  danger: { solid: 'danger.solid', on: 'fg.onDanger' },
+  success: { solid: 'success.solid', on: 'fg.onSuccess' },
+  warning: { solid: 'warning.solid', on: 'fg.onWarning' },
+} as const;
+
+// What the toggle recipes paint per scheme (the table `styles/toggle.ts` reads as
+// `toggleSchemes`): the same paths as TOGGLE_FILL except warning, which takes `warning.text`,
+// and neutral, which takes `fg.muted` (as the text controls do for their accent), each for the
+// fill and the edge, with the mark in `bg.canvas`. Restated here by contrast path so a token
+// or remedy change moves one row.
+const TOGGLE_PAINT = {
+  accent: { fill: 'accent.solid', mark: 'fg.onAccent' },
+  neutral: { fill: 'fg.muted', mark: 'bg.canvas' },
+  danger: { fill: 'danger.solid', mark: 'fg.onDanger' },
+  success: { fill: 'success.solid', mark: 'fg.onSuccess' },
+  warning: { fill: 'warning.text', mark: 'bg.canvas' },
+} as const;
+
+describe('Toggles contrast: the schemes as painted (3 modes x 5 schemes)', () => {
+  it.each(schemeByMode)('%s %s fill >= 3:1 on canvas and subtle (WCAG 1.4.11)', (mode, scheme) => {
+    const fill = TOGGLE_PAINT[scheme].fill;
+    for (const surface of SURFACES) {
+      expect(ratio(mode, fill, surface), `${fill} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(schemeByMode)('%s %s mark >= 3:1 on the fill', (mode, scheme) => {
+    const { fill, mark } = TOGGLE_PAINT[scheme];
+    expect(ratio(mode, mark, fill), `${mark} on ${fill}`).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(schemeByMode)('%s %s Switch thumb (bg.canvas) >= 3:1 on the fill', (mode, scheme) => {
+    const { fill } = TOGGLE_PAINT[scheme];
+    expect(ratio(mode, 'bg.canvas', fill), `bg.canvas on ${fill}`).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(schemeByMode)('%s %s outline variant: the fill used as an edge and a mark >= 3:1 on canvas, subtle and the tint', (mode, scheme) => {
+    const fill = TOGGLE_PAINT[scheme].fill;
+    for (const surface of ['bg.canvas', 'bg.subtle', SCHEMES[scheme].tint]) {
+      expect(ratio(mode, fill, surface), `${fill} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(modeBySurface)('%s off-track and unchecked edge: border.control on %s >= 3:1 (WCAG 1.4.11)', (mode, surface) => {
+    expect(ratio(mode, 'border.control', surface)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(MODES)('%s the Switch thumb off (border.control on the off track, bg.subtle) keeps >= 3:1', (mode) => {
+    expect(ratio(mode, 'border.control', 'bg.subtle')).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+});
+
+describe('Toggles contrast: the recorded failures of the raw pairing and their remedies', () => {
+  // The raw token pairings that fail as a fill. Pinning the failures keeps the remedies honest:
+  // if a token edit makes one clear 3:1 everywhere, its row goes red and the remedy can be
+  // dropped on purpose.
+  it.each(['light', 'contrast'] as const)('%s warning.solid is under 3:1 on bg.subtle (2.97:1), so it is not the warning fill', (mode) => {
+    expect(ratio(mode, 'warning.solid', 'bg.subtle')).toBeLessThan(NON_TEXT);
+  });
+
+  it('dark neutral.solid is under 3:1 on bg.subtle (2.80:1), so it is not the neutral fill', () => {
+    expect(ratio('dark', 'neutral.solid', 'bg.subtle')).toBeLessThan(NON_TEXT);
+  });
+
+  // The remedies are existing tokens (D13): warning.text and fg.muted as the fill and edge, with
+  // bg.canvas as the mark, in every mode.
+  it.each(MODES)('%s the remedy fills (warning.text and fg.muted) are >= 3:1 on canvas, subtle and their tints, and the bg.canvas mark >= 3:1 on each', (mode) => {
+    for (const [scheme, fill] of [['warning', 'warning.text'], ['neutral', 'fg.muted']] as const) {
+      for (const surface of ['bg.canvas', 'bg.subtle', SCHEMES[scheme].tint]) {
+        expect(ratio(mode, fill, surface), `${fill} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+      }
+      expect(ratio(mode, 'bg.canvas', fill), `bg.canvas on ${fill}`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(schemeByMode)('%s %s the raw fill pairing (X.solid, fg.onX), measured for the record', (mode, scheme) => {
+    const { solid, on } = TOGGLE_FILL[scheme];
+    // Only measured here (it feeds PANUX_PRINT_CONTRAST); the assertions are the painted rows above.
+    expect(ratio(mode, on, solid)).toBeGreaterThan(1);
+    expect(ratio(mode, solid, 'bg.canvas')).toBeGreaterThan(1);
+  });
+});
+
 // The contrast theme maps fg.muted to a near-black step, so faded text is no
 // disabled cue; the control draws a dashed fg.default edge instead (as Button
 // does). That edge is a UI boundary: 3:1 against every surface a control sits on.

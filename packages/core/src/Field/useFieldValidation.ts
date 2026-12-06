@@ -12,6 +12,7 @@ import { resolveFieldMessage } from '../fieldState/fieldState';
 import { useControllableState } from '../useControllableState/useControllableState';
 import { warnOnce } from '../warn/warn';
 import type {
+  FieldControlAdapter,
   FieldErrorInfo,
   FieldFormSeam,
   FieldHandle,
@@ -26,6 +27,8 @@ export interface UseFieldValidationOptions {
   validate?: FieldValidator;
   validateOn: ValidateOn;
   controlEl: HTMLElement | null;
+  /** Set when the control is composite: the validation engine reads value, validity target, focus and name through it. */
+  adapter?: FieldControlAdapter | null;
   errorInfo: MutableRefObject<FieldErrorInfo>;
   seam: FieldFormSeam | null;
 }
@@ -63,11 +66,31 @@ function asValidatable(element: HTMLElement | null): Validatable | null {
  * validation (not disabled, also through a disabled ancestor fieldset, not
  * read-only and not barred from constraint validation). The Form asks it to
  * decide whether a message has a visible home, and `setExternalMessage` applies
- * the same rule, so the two cannot disagree.
+ * the same rule, so the two cannot disagree. A checkbox, radio or switch has no
+ * native `readOnly`, so a composite control passes its own read-only flag as
+ * `readOnly`.
  */
-export function canShowExternalMessage(element: HTMLElement | null): boolean {
+export function canShowExternalMessage(element: HTMLElement | null, readOnly = false): boolean {
   const el = asValidatable(element);
-  return el !== null && !el.matches(':disabled') && !el.readOnly && el.willValidate !== false;
+  return (
+    el !== null &&
+    !readOnly &&
+    !el.matches(':disabled') &&
+    !el.readOnly &&
+    el.willValidate !== false
+  );
+}
+
+/** A native checkbox or radio: its validator value and its change commit follow the checkable rule. */
+function isCheckableInput(element: HTMLElement | null): element is HTMLInputElement {
+  if (!element || element.tagName !== 'INPUT') return false;
+  const type = (element as HTMLInputElement).type;
+  return type === 'checkbox' || type === 'radio';
+}
+
+/** What the validator receives as the value: `el.value` for most controls, and for a checkbox or radio `el.value` when checked and the empty string when not. */
+function readValue(el: Validatable): string {
+  return isCheckableInput(el) ? (el.checked ? el.value : '') : el.value;
 }
 
 function isThenable<T>(value: unknown): value is PromiseLike<T> {
@@ -96,6 +119,7 @@ function isThenable<T>(value: unknown): value is PromiseLike<T> {
  */
 export function useFieldValidation(options: UseFieldValidationOptions) {
   const { controlEl, seam } = options;
+  const adapter = options.adapter ?? null;
   // A consumer callback that throws must not become an unhandled rejection of a run: it is re-thrown from a microtask, as the other consumer callbacks of the library are.
   const onInvalidChangeRef = useRef(options.onInvalidChange);
   const notifyInvalidChange = useCallback((next: boolean) => {
@@ -123,17 +147,45 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
   const [surfaced, setSurfaced] = useState<{ announce: boolean } | null>(null);
 
   // Everything the stable callbacks below read; refreshed after every commit, never during render.
-  const latest = useRef({ ...options, invalidProp: options.invalid, invalid, messages, setInvalid });
+  const latest = useRef({
+    ...options,
+    adapter,
+    invalidProp: options.invalid,
+    invalid,
+    messages,
+    setInvalid,
+  });
   useLayoutEffect(() => {
-    latest.current = { ...options, invalidProp: options.invalid, invalid, messages, setInvalid };
+    latest.current = {
+      ...options,
+      adapter,
+      invalidProp: options.invalid,
+      invalid,
+      messages,
+      setInvalid,
+    };
     onInvalidChangeRef.current = options.onInvalidChange;
   });
+
+  /** The element that carries the native validity: the control itself, or a composite control's validity target, read live. */
+  const currentTarget = useCallback((): HTMLElement | null => {
+    const { adapter: current, controlEl: element } = latest.current;
+    return current ? current.validityTarget() : element;
+  }, []);
+  // A composite control's target is only known once its parts mount: it is re-read after every commit, like the form below.
+  const [targetEl, setTargetEl] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (adapter) setTargetEl(adapter.validityTarget());
+  });
+  const target = adapter ? targetEl : controlEl;
 
   const runId = useRef(0);
   // The newest run's result: a superseded run resolves to it, so every handle agrees with the final outcome.
   const latestRun = useRef<Promise<boolean>>(Promise.resolve(true));
   const controller = useRef<AbortController | undefined>(undefined);
   const ownCustomValidity = useRef(false);
+  // The element this engine last wrote a custom validity to: a composite control's validity target can move (the first enabled item gets disabled), and the message must not stay behind on the old one.
+  const mirroredEl = useRef<Validatable | null>(null);
   const nativeInvalid = useRef(false);
   const composing = useRef(false);
   const lastSurfaced = useRef<string | undefined>(undefined);
@@ -184,9 +236,20 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
     latestRun.current = Promise.resolve(true);
   }, []);
 
+  /** Clears the custom validity this engine left on an element that is no longer the validity target. */
+  const releaseStale = useCallback((el: Validatable) => {
+    const previous = mirroredEl.current;
+    if (previous && previous !== el && ownCustomValidity.current) {
+      previous.setCustomValidity('');
+      ownCustomValidity.current = false;
+    }
+    if (!ownCustomValidity.current) mirroredEl.current = null;
+  }, []);
+
   /** Keeps the native validity in step with what is displayed: it mirrors the shown message while invalid and is released when valid. */
   const mirror = useCallback(
     (el: Validatable, displayedInvalid: boolean, shown: Messages) => {
+      releaseStale(el);
       if (!displayedInvalid) {
         if (ownCustomValidity.current) {
           el.setCustomValidity('');
@@ -202,18 +265,24 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
       if (!ownCustomValidity.current || el.validationMessage !== message) {
         el.setCustomValidity(message);
         ownCustomValidity.current = true;
+        mirroredEl.current = el;
       }
     },
-    [shownMessage],
+    [shownMessage, releaseStale],
   );
 
   const run = useCallback(
     (reason: FieldValidationReason): Promise<boolean> => {
-      const { controlEl: element, validate } = latest.current;
-      const el = asValidatable(element);
+      const { validate, adapter: composite } = latest.current;
+      const el = asValidatable(currentTarget());
       if (!el) return Promise.resolve(true);
       // A disabled (also through a disabled ancestor fieldset), read-only or otherwise barred control is not validated (the browser does not either).
-      if (el.matches(':disabled') || el.readOnly || el.willValidate === false) {
+      if (
+        composite?.readOnly() ||
+        el.matches(':disabled') ||
+        el.readOnly ||
+        el.willValidate === false
+      ) {
         return Promise.resolve(true);
       }
 
@@ -222,6 +291,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
       controller.current = undefined;
 
       // Order: clear our own custom validity, read the native validity, then ask the validator.
+      releaseStale(el);
       if (ownCustomValidity.current) {
         el.setCustomValidity('');
         ownCustomValidity.current = false;
@@ -272,10 +342,12 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
         controller.current = abort;
         let outcome: string | null | undefined;
         try {
-          const returned = validate(el.value, {
+          const values = composite?.values?.();
+          const returned = validate(composite ? composite.value() : readValue(el), {
             signal: abort.signal,
             validity: el.validity,
             element: el,
+            ...(values ? { values } : {}),
           });
           if (isThenable<string | null | undefined>(returned)) {
             setValidating(true);
@@ -313,7 +385,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
       latestRun.current = result;
       return result;
     },
-    [displayedMessage, mirror, requestInvalid],
+    [currentTarget, displayedMessage, mirror, releaseStale, requestInvalid],
   );
 
   /** Shows (or clears) the message a Form pushed in. See `FieldHandle.setExternalMessage`. */
@@ -323,7 +395,8 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
       if (next === externalRef.current) return;
       if (next !== undefined) {
         // The same skip as `run`: a disabled (also through a disabled ancestor fieldset), read-only or otherwise barred control takes no message.
-        if (!canShowExternalMessage(latest.current.controlEl)) return;
+        if (!canShowExternalMessage(currentTarget(), latest.current.adapter?.readOnly() ?? false))
+          return;
         if (process.env.NODE_ENV !== 'production' && !latest.current.errorInfo.current.present) {
           warnOnce(
             'Field:external-no-error-part',
@@ -336,7 +409,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
       if (next !== undefined) requestInvalid(true);
       else if (!engineInvalid.current) requestInvalid(false);
     },
-    [requestInvalid],
+    [currentTarget, requestInvalid],
   );
 
   const reset = useCallback(() => {
@@ -344,9 +417,11 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
     externalRef.current = undefined;
     engineInvalid.current = false;
     setExternal(undefined);
-    const el = asValidatable(latest.current.controlEl);
+    const el = asValidatable(currentTarget());
+    if (el) releaseStale(el);
     if (el && ownCustomValidity.current) el.setCustomValidity('');
     ownCustomValidity.current = false;
+    mirroredEl.current = null;
     nativeInvalid.current = false;
     composing.current = false;
     lastSurfaced.current = undefined;
@@ -354,14 +429,14 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
     setMessages(NO_MESSAGES);
     setSurfaced(null);
     requestInvalid(false);
-  }, [cancel, requestInvalid]);
+  }, [cancel, currentTarget, releaseStale, requestInvalid]);
 
   // Aborts the in-flight run on unmount; a result that lands afterwards is ignored by its run id.
   useEffect(() => cancel, [cancel]);
 
   // Keeps the native validity in step with what is displayed after every commit.
   useLayoutEffect(() => {
-    const el = asValidatable(controlEl);
+    const el = asValidatable(target);
     if (el) mirror(el, invalid, messages);
   });
 
@@ -381,12 +456,12 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
   // The control's form can change (the `form` attribute, a moved element): it is re-read whenever the Field renders and the listeners follow it.
   const [formEl, setFormEl] = useState<HTMLFormElement | null>(null);
   useLayoutEffect(() => {
-    setFormEl(asValidatable(controlEl)?.form ?? null);
+    setFormEl(asValidatable(target)?.form ?? null);
   });
 
   // Submit and reset are listened to on the control's form; a failed native check fires `invalid` on the control itself.
   useEffect(() => {
-    const el = asValidatable(controlEl);
+    const el = asValidatable(target);
     if (!el) return;
     const form = formEl;
     const onInvalid = () => {
@@ -413,24 +488,34 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
       form?.removeEventListener('submit', onSubmit, true);
       form?.removeEventListener('reset', reset);
     };
-  }, [controlEl, formEl, run, reset]);
+  }, [target, formEl, run, reset]);
 
   // A fresh handle per registration (a swapped control registers its own): its identity is what a Form keys on, and it is stable from register to unregister.
   const createHandle = useCallback(
     (): FieldHandle => ({
       get name() {
+        const composite = latest.current.adapter;
+        if (composite) return composite.name() || undefined;
         return asValidatable(latest.current.controlEl)?.name || undefined;
       },
       get invalid() {
         return latest.current.invalid;
       },
-      element: () => latest.current.controlEl,
+      // A composite control hands the Form its validity target: the Form reads `form` off it and applies the shared `canShowExternalMessage` rule to it.
+      element: () => (latest.current.adapter ? currentTarget() : latest.current.controlEl),
+      get readOnly() {
+        return latest.current.adapter?.readOnly() ?? false;
+      },
       validate: () => run('submit'),
-      focus: () => latest.current.controlEl?.focus(),
+      focus: () => {
+        const composite = latest.current.adapter;
+        if (composite) composite.focus();
+        else latest.current.controlEl?.focus();
+      },
       setExternalMessage,
       reset,
     }),
-    [run, setExternalMessage, reset],
+    [currentTarget, run, setExternalMessage, reset],
   );
   const handleRef = useRef<FieldHandle | null>(null);
 
@@ -478,7 +563,9 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
         // IME: nothing is validated or announced mid-composition; compositionend validates once.
         if (isComposing || composing.current) return;
         // The user's change dismisses the Form's message first; the field was invalid, so it re-validates.
-        if (clearExternal() || shouldRevalidate()) void run('change');
+        // A checkbox or radio has no meaningful blur moment (Safari does not even focus a clicked checkbox), so its change always commits.
+        const cleared = clearExternal();
+        if (cleared || shouldRevalidate() || isCheckableInput(currentTarget())) void run('change');
       },
       onCompositionStart() {
         composing.current = true;
@@ -488,7 +575,7 @@ export function useFieldValidation(options: UseFieldValidationOptions) {
         if (clearExternal() || shouldRevalidate()) void run('compositionend');
       },
     };
-  }, [run, requestInvalid]);
+  }, [run, requestInvalid, currentTarget]);
 
   return { invalid, validating, messages, external, controlEvents };
 }

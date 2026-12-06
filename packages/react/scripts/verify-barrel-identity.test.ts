@@ -147,3 +147,85 @@ describe('@panux-ui/react dist: barrel and ./theme-provider share one module ins
     ]);
   });
 });
+
+/**
+ * F2-3, built F2-4..6: the toggles' context lives in the core client entries
+ * (`@panux-ui/core/checkbox`, `radio-group`, `switch`), which the barrel and each
+ * subpath both import as external modules, so a part from one path works inside a
+ * Root from the other. These rows are skipped until the component exists; each one
+ * also asserts a part outside its Root throws (so a silent no-op cannot pass), and a
+ * source check fails as soon as a toggle directory exists that the barrel does not export.
+ */
+const TOGGLES = [
+  { dir: 'Checkbox', sub: 'checkbox', root: 'Root', part: 'Input' },
+  { dir: 'Radio', sub: 'radio', root: 'Group', part: 'Item' },
+  { dir: 'Switch', sub: 'switch', root: 'Root', part: 'Input' },
+] as const;
+
+type Namespace = Record<string, unknown>;
+
+const toggleExists = (dir: string) => existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`));
+
+describe('@panux-ui/react dist: the toggles share one core context across the barrel and the subpaths (F2)', () => {
+  it('every toggle directory that exists is exported from the barrel source', () => {
+    const index = readFileSync(join(packageRoot, 'src', 'index.ts'), 'utf8');
+    for (const { dir } of TOGGLES) {
+      if (!toggleExists(dir)) continue;
+      expect(index, `${dir} is not exported from src/index.ts`).toContain(`'./${dir}/${dir}'`);
+    }
+  });
+
+  for (const { dir, sub, root, part } of TOGGLES) {
+    it.skipIf(!toggleExists(dir))(
+      `${dir}: ${root} from the barrel renders a ${part} from ./${sub} (CJS), and a part outside its root throws`,
+      () => {
+        const { barrel, sub: subModule, React, server } = requireToggleModules(sub);
+        const fromBarrel = barrel[dir] as Namespace;
+        const fromSub = subModule[dir] as Namespace;
+        expect(typeof fromBarrel[root], `barrel ${dir}.${root}`).not.toBe('undefined');
+        expect(typeof fromSub[part], `subpath ${dir}.${part}`).not.toBe('undefined');
+        const element = (Root: unknown, Part: unknown) =>
+          React.createElement(
+            Root as never,
+            dir === 'Radio' ? { name: 'g' } : null,
+            dir === 'Radio'
+              ? React.createElement(Part as never, { value: 'a' }, React.createElement('i'))
+              : React.createElement(Part as never, null),
+          );
+        // Radio: an Item needs its own Input, so only the throw outside a Group is asserted for it.
+        if (dir !== 'Radio') {
+          expect(() =>
+            server.renderToStaticMarkup(element(fromBarrel[root], fromSub[part])),
+          ).not.toThrow();
+          expect(() =>
+            server.renderToStaticMarkup(element(fromSub[root], fromBarrel[part])),
+          ).not.toThrow();
+        }
+        const spy = console.error;
+        console.error = () => {};
+        try {
+          expect(() =>
+            server.renderToStaticMarkup(React.createElement(fromSub[part] as never)),
+          ).toThrow();
+        } finally {
+          console.error = spy;
+        }
+      },
+    );
+  }
+});
+
+function requireToggleModules(sub: string): {
+  barrel: Namespace;
+  sub: Namespace;
+  React: typeof import('react');
+  server: typeof import('react-dom/server');
+} {
+  const require = createRequire(join(outDir, 'noop.cjs'));
+  return {
+    barrel: require(join(outDir, 'index.cjs')),
+    sub: require(join(outDir, `${sub}.cjs`)),
+    React: require('react'),
+    server: require('react-dom/server'),
+  };
+}

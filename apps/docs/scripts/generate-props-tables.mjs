@@ -15,8 +15,10 @@ const srcDir = resolve(reactPkgDir, 'src');
 
 // Directories under packages/react/src/ that are published subpaths but not
 // components, so they have no props table: `Validation` (SV-1) is a server-safe
-// re-export of the schema-validation functions, not a rendered component.
-const NON_COMPONENT_DIRS = new Set(['Validation']);
+// re-export of the schema-validation functions, not a rendered component, and
+// `styles` holds shared style helpers and private glyph elements (F2-3's
+// `toggleGlyphs.tsx` exports a const object whose keys docgen read as components).
+const NON_COMPONENT_DIRS = new Set(['Validation', 'styles']);
 
 function findComponentFiles(dir) {
   const results = [];

@@ -1338,6 +1338,16 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'styles/control.ts data-readonly',
       'styles/control.ts data-theme',
       'styles/control.ts data-validating',
+      // the shared toggle styles (styles/toggle.ts): selectors that READ the state attributes the core
+      // toggle parts set (data-checked, data-indeterminate, the Switch data-state pending lifecycle and
+      // the Field state hooks), plus the contrast-theme ancestor read of data-theme
+      'styles/toggle.ts data-checked',
+      'styles/toggle.ts data-disabled',
+      'styles/toggle.ts data-indeterminate',
+      'styles/toggle.ts data-invalid',
+      'styles/toggle.ts data-readonly',
+      'styles/toggle.ts data-state',
+      'styles/toggle.ts data-theme',
       // selector for a hook the CONSUMER puts on their own markup
       'Prose/Prose.css.ts data-prose-ignore',
       // getAttribute read, and the text of a dev warning

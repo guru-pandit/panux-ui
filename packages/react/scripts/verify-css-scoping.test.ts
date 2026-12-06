@@ -1993,8 +1993,15 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
 
   // The controls besides Button that draw their own dashed disabled edge in the contrast theme. A
   // new text control with one is added here; the barrel count in B-G15 follows the list, and each
-  // entry's own stylesheet must carry exactly one.
-  const DASHED_TEXT_CONTROLS = ['input', 'textarea'] as const;
+  // entry's own stylesheet must carry exactly one. The toggles (F2) each draw one on their Control
+  // from the shared fragment, so they join the list as soon as their directory exists.
+  const DASHED_TEXT_CONTROLS: string[] = [
+    'input',
+    'textarea',
+    ...['Checkbox', 'Radio', 'Switch']
+      .filter((dir) => componentDirs.includes(dir))
+      .map((dir) => kebabCase(dir)),
+  ];
 
   it("Button's built CSS gives a disabled button a dashed visible edge in fg.default in the contrast theme only, present in button.css, icon-button.css, close-button.css and index.css (B-G15)", () => {
     for (const control of DASHED_TEXT_CONTROLS) {
@@ -2102,6 +2109,43 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       // box-shadow: none neutralises Firefox's native invalid glow without a pseudo-class.
       const root = name === 'Input' ? inputRoot(css) : textareaRoot(css);
       expect(root.body).toMatch(/(?<![-a-z])box-shadow:\s*none\s*;/);
+    },
+  );
+
+  /**
+   * F2-3 (toggles, built F2-4..6). The Checkbox, Radio and Switch recipes consume one shared fragment
+   * (`src/styles/toggle.ts`) through THREE separate contracts, so no class name and no custom property
+   * may be shared between them, and none of the three may compose another's recipe. The generic
+   * guards above already scope every component directory by name; this row names the toggles, runs
+   * once any of them exists, and is vacuous (and says so) until then. The per-rule toggle CSS checks
+   * (hit area, state attributes, forced colors, reduced motion, density) are in verify-css-forms.test.ts.
+   */
+  const TOGGLE_DIRS = ['Checkbox', 'Radio', 'Switch'].filter((dir) => componentDirs.includes(dir));
+
+  it.skipIf(TOGGLE_DIRS.length === 0)(
+    'the toggle recipes emit their own non-empty CSS, share no class name or custom property with each other, and compose nothing (F2)',
+    () => {
+      const classOwners = new Map<string, Set<string>>();
+      const varOwners = new Map<string, Set<string>>();
+      for (const dir of TOGGLE_DIRS) {
+        expect(COMPOSES[dir], `${dir} must not compose another component's recipe`).toBeUndefined();
+        const css = readFileSync(join(outDir, `${kebabCase(dir)}.css`), 'utf-8').replace(
+          /\/\*[\s\S]*?\*\//g,
+          '',
+        );
+        expect(css.length, `${dir} emits CSS`).toBeGreaterThan(500);
+        for (const match of css.matchAll(/\.([a-zA-Z0-9-]+)[\s{,:[]/g)) {
+          if (match[1])
+            classOwners.set(match[1], (classOwners.get(match[1]) ?? new Set()).add(dir));
+        }
+        for (const match of css.matchAll(/(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm)) {
+          if (match[1]) varOwners.set(match[1], (varOwners.get(match[1]) ?? new Set()).add(dir));
+        }
+      }
+      const shared = [...classOwners, ...varOwners]
+        .filter(([, owners]) => owners.size > 1)
+        .map(([name, owners]) => `${name}: ${[...owners].join(', ')}`);
+      expect(shared).toEqual([]);
     },
   );
 

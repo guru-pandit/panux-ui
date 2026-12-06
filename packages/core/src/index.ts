@@ -25,10 +25,13 @@ export {
   FieldsetError,
   FieldsetLegend,
   FieldsetRoot,
+  useFieldCompositeControl,
   useFieldContext,
   useFieldsetContext,
 } from './Field/Field';
 export type {
+  FieldCompositeControl,
+  FieldCompositeControlOptions,
   FieldContextValue,
   FieldControlProps,
   FieldDescriptionProps,
@@ -46,6 +49,65 @@ export type {
   FieldValidatorContext,
   ValidateOn,
 } from './Field/Field';
+
+export {
+  CheckboxControl,
+  CheckboxGroup,
+  CheckboxIndicator,
+  CheckboxInput,
+  CheckboxLabel,
+  CheckboxRoot,
+  useCheckboxContext,
+  useCheckboxGroupContext,
+} from './Checkbox/Checkbox';
+export type {
+  CheckboxContextValue,
+  CheckboxControlProps,
+  CheckboxGroupContextValue,
+  CheckboxGroupProps,
+  CheckboxIndicatorProps,
+  CheckboxInputProps,
+  CheckboxLabelProps,
+  CheckboxRootProps,
+} from './Checkbox/Checkbox';
+
+export {
+  RadioControl,
+  RadioGroup,
+  RadioIndicator,
+  RadioInput,
+  RadioItem,
+  RadioLabel,
+  useRadioGroupContext,
+  useRadioItemContext,
+} from './RadioGroup/RadioGroup';
+export type {
+  RadioControlProps,
+  RadioGroupContextValue,
+  RadioGroupProps,
+  RadioIndicatorProps,
+  RadioInputProps,
+  RadioItemContextValue,
+  RadioItemProps,
+  RadioLabelProps,
+} from './RadioGroup/RadioGroup';
+
+export {
+  SwitchControl,
+  SwitchInput,
+  SwitchLabel,
+  SwitchRoot,
+  SwitchThumb,
+  useSwitchContext,
+} from './Switch/Switch';
+export type {
+  SwitchContextValue,
+  SwitchControlProps,
+  SwitchInputProps,
+  SwitchLabelProps,
+  SwitchRootProps,
+  SwitchThumbProps,
+} from './Switch/Switch';
 
 export { FormRoot, useFormContext } from './Form/Form';
 export type {

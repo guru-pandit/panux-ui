@@ -143,6 +143,51 @@ function resolveCoreSpecifier(specifier: string, format: Format): string {
   return file;
 }
 
+/**
+ * The toggle entries (F2-3, built F2-4..6): each is a server entry over a core client entry, like Input and
+ * the other Forms controls. The registry says which core subpath each must render and the guard is
+ * skipped until the component directory exists; `toggleEntryProblems` is a pure function over built text so
+ * the guard itself is proven on fixtures below.
+ */
+const TOGGLE_ENTRIES: Record<string, { dir: string; core: string }> = {
+  checkbox: { dir: 'Checkbox', core: '@panux-ui/core/checkbox' },
+  radio: { dir: 'Radio', core: '@panux-ui/core/radio-group' },
+  switch: { dir: 'Switch', core: '@panux-ui/core/switch' },
+};
+/** The core entries a toggle may also import: the hook-free slot and warn entries. */
+const TOGGLE_CORE_EXTRAS = ['@panux-ui/core/slot', '@panux-ui/core/warn'];
+
+function toggleEntryProblems(
+  name: string,
+  code: string,
+  format: Format,
+  coreEntry: string,
+  coreEntryCode: string,
+): string[] {
+  const problems: string[] = [];
+  if (hasDirective(code)) problems.push(`${name} has a "use client" directive`);
+  const own = specifiers(code, format).filter((specifier) => specifier.startsWith('.'));
+  if (own.length > 0) problems.push(`${name} imports its own outputs: ${own.join(', ')}`);
+  const core = specifiers(code, format).filter((specifier) =>
+    specifier.startsWith('@panux-ui/core'),
+  );
+  if (core.includes('@panux-ui/core'))
+    problems.push(`${name} imports the bare @panux-ui/core barrel`);
+  if (!core.includes(coreEntry)) problems.push(`${name} does not import ${coreEntry}`);
+  for (const specifier of core) {
+    if (specifier !== coreEntry && !TOGGLE_CORE_EXTRAS.includes(specifier)) {
+      problems.push(`${name} imports ${specifier}`);
+    }
+  }
+  // The primitive really is a client module: the walk stops there as a client reference.
+  if (!hasDirective(coreEntryCode)) problems.push(`${coreEntry} is not a "use client" module`);
+  return problems;
+}
+
+const presentToggles = Object.entries(TOGGLE_ENTRIES).filter(([, { dir }]) =>
+  existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
+);
+
 interface Reached {
   file: string;
   code: string;
@@ -467,7 +512,9 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
       expect(hasDirective(code), `validation.${EXT[format]} has a directive`).toBe(false);
       expect(specifiers(code, format), `${format} imports`).toEqual(['@panux-ui/core/validation']);
       // No styles and no own-output import: re-exports only.
-      expect(code, `validation.${EXT[format]} has no react import`).not.toMatch(/["']react(\/[\w-]+)?["']/);
+      expect(code, `validation.${EXT[format]} has no react import`).not.toMatch(
+        /["']react(\/[\w-]+)?["']/,
+      );
       // Its server graph is the core entry and the core `warn` entry, none of them a client module.
       const graph = walkServerGraph(file, format).map(
         ({ file: reached }) =>
@@ -490,6 +537,85 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
         /^\s*["']use server["']/.test(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8')),
       );
       expect(offenders, `${format} entries with "use server"`).toEqual([]);
+    }
+  });
+
+  // F2-3: the toggle entries, skipped until the component exists (then they run for ESM and CJS).
+  for (const [name, { core }] of Object.entries(TOGGLE_ENTRIES)) {
+    const present = presentToggles.some(([key]) => key === name);
+    it.skipIf(!present)(
+      `${name} is server-importable: no "use client", and its core imports are @panux-ui/core/${core.split('/').pop()} (a client reference) plus at most slot and warn, never the barrel`,
+      () => {
+        expect(entries).toContain(name);
+        for (const format of ['esm', 'cjs'] as const) {
+          const code = readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8');
+          expect(
+            toggleEntryProblems(
+              name,
+              code,
+              format,
+              core,
+              readFileSync(resolveCoreSpecifier(core, format), 'utf8'),
+            ),
+            `${format} problems`,
+          ).toEqual([]);
+        }
+      },
+    );
+  }
+
+  it('every toggle component directory that exists became a built entry (the guard above is not silently skipped)', () => {
+    for (const [name] of presentToggles) expect(entries, name).toContain(name);
+  });
+
+  it('the toggle entry guard goes red on fixtures: a directive, an own-output import, the barrel, a stray core import, a missing core entry, a non-client core entry', () => {
+    const coreEntry = '@panux-ui/core/checkbox';
+    const LF = String.fromCharCode(10);
+    const clean = {
+      esm: [
+        'import { jsx } from "react/jsx-runtime";',
+        `import { CheckboxRoot } from "${coreEntry}";`,
+        'import { Slot } from "@panux-ui/core/slot";',
+        'export { CheckboxRoot, Slot, jsx };',
+        '',
+      ].join(LF),
+      cjs: [
+        'var a = require("react/jsx-runtime");',
+        `var b = require("${coreEntry}");`,
+        'var c = require("@panux-ui/core/slot");',
+        '',
+      ].join(LF),
+    } satisfies Record<Format, string>;
+    const client = ['"use client";', 'export const x = 1;', ''].join(LF);
+    for (const format of ['esm', 'cjs'] as const) {
+      const code = clean[format];
+      const withLine = (line: string) =>
+        format === 'esm'
+          ? `${code}import { q } from "${line}";${LF}`
+          : `${code}require("${line}");${LF}`;
+      const problems = (text: string, coreCode = client) =>
+        toggleEntryProblems('checkbox', text, format, coreEntry, coreCode);
+      expect(problems(code), `${format} clean`).toEqual([]);
+      expect(problems(`"use client";${LF}${code}`)).toEqual([
+        'checkbox has a "use client" directive',
+      ]);
+      expect(problems(withLine('./theme-provider.js'))).toEqual([
+        'checkbox imports its own outputs: ./theme-provider.js',
+      ]);
+      expect(problems(withLine('@panux-ui/core'))).toEqual([
+        'checkbox imports the bare @panux-ui/core barrel',
+        'checkbox imports @panux-ui/core',
+      ]);
+      expect(problems(withLine('@panux-ui/core/use-controllable-state'))).toEqual([
+        'checkbox imports @panux-ui/core/use-controllable-state',
+      ]);
+      expect(problems(code.replace(coreEntry, '@panux-ui/core/switch'))).toEqual([
+        `checkbox does not import ${coreEntry}`,
+        'checkbox imports @panux-ui/core/switch',
+      ]);
+      expect(problems(code, `export const x = 1;${LF}`)).toEqual([
+        `${coreEntry} is not a "use client" module`,
+      ]);
     }
   });
 

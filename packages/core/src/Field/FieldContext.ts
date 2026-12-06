@@ -29,8 +29,10 @@ export interface FieldValidatorContext {
    * to the validator; read it synchronously if you need that snapshot.
    */
   validity: ValidityState;
-  /** The control element. */
+  /** The control element. For a composite control (see `useFieldCompositeControl`) it is the control's validity target, the input that carries the native validity. */
   element: HTMLElement;
+  /** The values of a composite control that holds several (a checkbox group), in the group's own order. Absent for every other control. */
+  values?: readonly string[];
 }
 
 /**
@@ -51,8 +53,10 @@ export type FieldValidator = (
 export interface FieldHandle {
   /** The control's `name`, or `undefined` when it has none. */
   name: string | undefined;
-  /** The node used for DOM order and scrolling (the control's element), or `null` when it is gone. Use `focus()` to move focus, not this node. */
+  /** The node used for DOM order and scrolling (the control's element; a composite control's validity target, the input that carries its native validity), or `null` when it is gone. Use `focus()` to move focus, not this node. */
   element(): HTMLElement | null;
+  /** Whether the control is read-only through its own flag (a checkbox, radio or switch has no native `readOnly`); a Form applies it with the shared `canShowExternalMessage` rule. Absent means the control's element says it. */
+  readonly readOnly?: boolean;
   /** Whether the field shows as invalid right now: the displayed state (the `invalid` prop when controlled, the engine or an external message otherwise). */
   readonly invalid: boolean;
   /**
@@ -146,10 +150,40 @@ export interface FieldContextValue {
   externalMessage: string | undefined;
 }
 
+/** Whether the label names the control through `for` (a labelable element) or the control names itself with `aria-labelledby` (a group). */
+export type FieldLabelMode = 'for' | 'labelledby';
+
+/**
+ * @internal What a composite control (several inputs behind one Field) tells
+ * the Field so the validation engine and the Form can treat it as one control.
+ * Every member is read lazily, at event or effect time, never during render.
+ */
+export interface FieldControlAdapter {
+  /** The control's value as one string, what the validator receives. */
+  value(): string;
+  /** The group's values, passed to the validator context as `values`. */
+  values?(): readonly string[];
+  /** The input that carries the native validity (`validity`, `setCustomValidity`, `:disabled`, `form`), or `null` while it is not mounted. */
+  validityTarget(): HTMLElement | null;
+  /** Moves focus to the control's primary focus target. */
+  focus(): void;
+  /** The `name` a Form's `errors` map is looked up by. */
+  name(): string | undefined;
+  /** Whether the control is read-only: a read-only composite is barred from validation and takes no Form message, as a read-only text input is (a checkbox, radio or switch has no native `readOnly`, so the engine cannot read it off the input). */
+  readOnly(): boolean;
+  labelMode: FieldLabelMode;
+}
+
 /** @internal What the parts of the Field entry share on top of the public value. Not exported from the entry. */
 export interface FieldInternalContextValue extends FieldContextValue {
-  /** Called by the control. Returns the unregister function. */
-  registerControl(element: HTMLElement, id: string | undefined): () => void;
+  /** How `Field.Label` points at the control: `for` (default) or, once a group registers with `labelMode: 'labelledby'`, not at all (the group renders `aria-labelledby`). */
+  labelMode: FieldLabelMode;
+  /** Called by the control. Returns the unregister function. A composite control passes an adapter. */
+  registerControl(
+    element: HTMLElement,
+    id: string | undefined,
+    adapter?: FieldControlAdapter,
+  ): () => void;
   registerDescription(): () => void;
   registerError(): () => void;
   registerLabelledBy(): () => void;

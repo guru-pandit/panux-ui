@@ -36,8 +36,10 @@ import {
   STATE_KEYS,
   useCounter,
   useRequiredFieldContext,
+  type FieldControlAdapter,
   type FieldErrorInfo,
   type FieldInternalContextValue,
+  type FieldLabelMode,
   type FieldValidator,
   type ValidateOn,
 } from './FieldContext';
@@ -55,6 +57,11 @@ export {
   type FieldValidatorContext,
   type ValidateOn,
 } from './FieldContext';
+export {
+  useFieldCompositeControl,
+  type FieldCompositeControl,
+  type FieldCompositeControlOptions,
+} from './useFieldCompositeControl';
 export {
   FieldsetDescription,
   FieldsetError,
@@ -160,35 +167,46 @@ export const FieldRoot = forwardRef<HTMLDivElement, FieldRootProps>(function Fie
   const fieldset = useContext(FieldsetContext);
   const seam = useContext(FieldFormContext);
 
-  const controls = useRef<Array<{ element: HTMLElement; id: string | undefined }>>([]);
+  const controls = useRef<
+    Array<{ element: HTMLElement; id: string | undefined; adapter: FieldControlAdapter | undefined }>
+  >([]);
   const [controlEl, setControlEl] = useState<HTMLElement | null>(null);
+  const [adapter, setAdapter] = useState<FieldControlAdapter | null>(null);
   const [customControlId, setCustomControlId] = useState<string | undefined>(undefined);
   const [hasDescription, registerDescription] = useCounter();
   const [hasError, registerError] = useCounter();
   const [labelledBy, registerLabelledBy] = useCounter();
   const errorInfo = useRef<FieldErrorInfo>({ hasChildren: false, element: null, present: false });
 
-  const registerControl = useCallback((element: HTMLElement, id: string | undefined) => {
-    const list = controls.current;
-    if (!list.some((entry) => entry.element === element)) list.push({ element, id });
-    if (list.length > 1) {
-      warnOnce(
-        'Field:multiple-controls',
-        'A Field has more than one control. A Field wires one control: its label, description and error point at the first, and the rest share its id. Use a Fieldset to group several controls.',
-      );
-    }
-    const first = list[0];
-    if (first) {
-      setControlEl(first.element);
-      setCustomControlId(first.id);
-    }
-    return () => {
-      const index = list.findIndex((entry) => entry.element === element);
-      if (index >= 0) list.splice(index, 1);
-      setControlEl(list[0]?.element ?? null);
-      setCustomControlId(list[0]?.id);
-    };
-  }, []);
+  const registerControl = useCallback(
+    (element: HTMLElement, id: string | undefined, composite?: FieldControlAdapter) => {
+      const list = controls.current;
+      if (!list.some((entry) => entry.element === element)) {
+        list.push({ element, id, adapter: composite });
+      }
+      if (list.length > 1) {
+        warnOnce(
+          'Field:multiple-controls',
+          'A Field has more than one control. A Field wires one control: its label, description and error point at the first, and the rest share its id. Use a Fieldset to group several controls.',
+        );
+      }
+      const first = list[0];
+      if (first) {
+        setControlEl(first.element);
+        setAdapter(first.adapter ?? null);
+        setCustomControlId(first.id);
+      }
+      return () => {
+        const index = list.findIndex((entry) => entry.element === element);
+        if (index >= 0) list.splice(index, 1);
+        setControlEl(list[0]?.element ?? null);
+        setAdapter(list[0]?.adapter ?? null);
+        setCustomControlId(list[0]?.id);
+      };
+    },
+    [],
+  );
+  const labelMode: FieldLabelMode = adapter?.labelMode ?? 'for';
 
   const { invalid, validating, messages, external, controlEvents } = useFieldValidation({
     invalid: invalidProp,
@@ -196,6 +214,7 @@ export const FieldRoot = forwardRef<HTMLDivElement, FieldRootProps>(function Fie
     validate,
     validateOn,
     controlEl,
+    adapter,
     errorInfo,
     seam,
   });
@@ -220,6 +239,7 @@ export const FieldRoot = forwardRef<HTMLDivElement, FieldRootProps>(function Fie
       hasDescription,
       hasError,
       labelledBy,
+      labelMode,
       validatorMessage: messages.validator,
       nativeMessage: messages.native,
       externalMessage: external,
@@ -241,6 +261,7 @@ export const FieldRoot = forwardRef<HTMLDivElement, FieldRootProps>(function Fie
       hasDescription,
       hasError,
       labelledBy,
+      labelMode,
       messages,
       external,
       registerControl,
@@ -286,6 +307,14 @@ export interface FieldLabelProps extends ComponentPropsWithoutRef<'label'> {
  * `id` and `for` are the Field's: a consumer `id` or `htmlFor` (on the label or
  * on an `asChild` child) is replaced, and so are the state data attributes.
  *
+ * A group of several inputs (a composite control registered with
+ * `labelMode: 'labelledby'`, see `useFieldCompositeControl`) is named by
+ * `aria-labelledby` pointing at this label's id, which is the same in the server
+ * HTML. The first render, and so the server HTML, still carries `for` (the
+ * control that will register is not known yet); the group puts the Field's
+ * control id on its own element so that `for` never dangles, and once the group
+ * registers the label drops `for`, because a group is not labelable.
+ *
  * Server rendering gap: with `asChild` and a child that is not a `<label>`
  * (a `<span>`, say) the control is named through `aria-labelledby`, which is
  * added by a layout effect after hydration, so the server HTML has no accessible
@@ -312,7 +341,13 @@ export const FieldLabel = forwardRef<HTMLLabelElement, FieldLabelProps>(function
   const owned = asChild ? liftOwned(children, ['id', 'htmlFor', ...STATE_KEYS]) : { children };
   const Comp = asChild ? Slot : 'label';
   return (
-    <Comp ref={merged} {...rest} {...partState(field)} id={field.ids.label} htmlFor={field.ids.control}>
+    <Comp
+      ref={merged}
+      {...rest}
+      {...partState(field)}
+      id={field.ids.label}
+      htmlFor={field.labelMode === 'for' ? field.ids.control : undefined}
+    >
       {owned.children}
     </Comp>
   );

@@ -2,12 +2,37 @@ import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import {
+  CheckboxControl as CoreCheckboxControl,
+  CheckboxGroup as CoreCheckboxGroup,
+  CheckboxIndicator as CoreCheckboxIndicator,
+  CheckboxInput as CoreCheckboxInput,
+  CheckboxLabel as CoreCheckboxLabel,
+  CheckboxRoot as CoreCheckboxRoot,
+} from '@panux-ui/core/checkbox';
+import {
+  RadioControl as CoreRadioControl,
+  RadioGroup as CoreRadioGroup,
+  RadioIndicator as CoreRadioIndicator,
+  RadioInput as CoreRadioInput,
+  RadioItem as CoreRadioItem,
+  RadioLabel as CoreRadioLabel,
+} from '@panux-ui/core/radio-group';
 import { Slot } from '@panux-ui/core/slot';
+import {
+  SwitchControl as CoreSwitchControl,
+  SwitchInput as CoreSwitchInput,
+  SwitchLabel as CoreSwitchLabel,
+  SwitchRoot as CoreSwitchRoot,
+  SwitchThumb as CoreSwitchThumb,
+} from '@panux-ui/core/switch';
 import {
   createContext,
   createRef,
   forwardRef,
   useContext,
+  cloneElement,
+  isValidElement,
   type ComponentType,
   type CSSProperties,
   type ReactElement,
@@ -216,6 +241,167 @@ const table: Record<string, Row> = {
   Textarea: { C: Textarea as unknown as AnyComponent, props: {}, childless: true },
 };
 
+/**
+ * The toggle parts of core, run through the same matrix today (F2-3): the react Checkbox, Radio and Switch
+ * parts do not exist yet, so the rows are named `core ...` and live outside `table`, like `fixtureTable`.
+ * They prove the parts the react layer will render honour the contract, and F2-4..6 add the real rows to
+ * `table` (named `Checkbox (Root)`, ...), which `toggleRowProblems` and the completeness guard below demand.
+ * A part that only works inside its Root gets a `wrap` that supplies the Root and the native Input (a Root
+ * without an Input throws in development). The Root rows add the Input themselves: under `asChild` the child
+ * element is the Root, so the Input is appended inside it.
+ */
+function rootWithInput(Root: AnyComponent, Input: AnyComponent): AnyComponent {
+  const Row = forwardRef<HTMLElement, { asChild?: boolean; children?: ReactElement | string }>(
+    function RootRow({ asChild, children, ...rest }, ref) {
+      if (asChild && isValidElement(children)) {
+        return (
+          <Root asChild ref={ref} {...rest}>
+            {cloneElement(children as ReactElement<Record<string, unknown>>, undefined, <Input />)}
+          </Root>
+        );
+      }
+      return (
+        <Root ref={ref} {...rest}>
+          {children}
+          <Input />
+        </Root>
+      );
+    },
+  );
+  return Row as unknown as AnyComponent;
+}
+
+const asAny = (component: unknown): AnyComponent => component as AnyComponent;
+const checkboxShell = (node: ReactElement, input = true) => (
+  <CoreCheckboxRoot>
+    {input ? <CoreCheckboxInput /> : null}
+    {node}
+  </CoreCheckboxRoot>
+);
+const radioShell = (node: ReactElement, input = true) => (
+  <CoreRadioGroup name="g">
+    <CoreRadioItem value="a">
+      {input ? <CoreRadioInput /> : null}
+      {node}
+    </CoreRadioItem>
+  </CoreRadioGroup>
+);
+const switchShell = (node: ReactElement) => (
+  <CoreSwitchRoot>
+    <CoreSwitchInput />
+    {node}
+  </CoreSwitchRoot>
+);
+
+const coreToggleTable: Record<string, Row> = {
+  'core Checkbox (Root)': {
+    C: rootWithInput(asAny(CoreCheckboxRoot), asAny(CoreCheckboxInput)),
+    props: {},
+  },
+  'core Checkbox (Input)': {
+    C: asAny(CoreCheckboxInput),
+    props: {},
+    childless: true,
+    wrap: (node) => <CoreCheckboxRoot>{node}</CoreCheckboxRoot>,
+  },
+  'core Checkbox (Control)': {
+    C: asAny(CoreCheckboxControl),
+    props: {},
+    wrap: (node) => checkboxShell(node),
+  },
+  'core Checkbox (Indicator)': {
+    C: asAny(CoreCheckboxIndicator),
+    props: {},
+    wrap: (node) => checkboxShell(node),
+  },
+  'core Checkbox (Label)': {
+    C: asAny(CoreCheckboxLabel),
+    props: {},
+    wrap: (node) => checkboxShell(node),
+  },
+  'core Checkbox (Group)': { C: asAny(CoreCheckboxGroup), props: {} },
+  'core Radio (Group)': { C: asAny(CoreRadioGroup), props: {} },
+  'core Radio (Item)': {
+    C: rootWithInput(asAny(CoreRadioItem), asAny(CoreRadioInput)),
+    props: { value: 'a' },
+    wrap: (node) => <CoreRadioGroup name="g">{node}</CoreRadioGroup>,
+  },
+  'core Radio (Input)': {
+    C: asAny(CoreRadioInput),
+    props: {},
+    childless: true,
+    wrap: (node) => (
+      <CoreRadioGroup name="g">
+        <CoreRadioItem value="a">{node}</CoreRadioItem>
+      </CoreRadioGroup>
+    ),
+  },
+  'core Radio (Control)': {
+    C: asAny(CoreRadioControl),
+    props: {},
+    wrap: (node) => radioShell(node),
+  },
+  'core Radio (Indicator)': {
+    C: asAny(CoreRadioIndicator),
+    props: {},
+    wrap: (node) => radioShell(node),
+  },
+  'core Radio (Label)': { C: asAny(CoreRadioLabel), props: {}, wrap: (node) => radioShell(node) },
+  'core Switch (Root)': {
+    C: rootWithInput(asAny(CoreSwitchRoot), asAny(CoreSwitchInput)),
+    props: {},
+  },
+  'core Switch (Input)': {
+    C: asAny(CoreSwitchInput),
+    props: {},
+    childless: true,
+    wrap: (node) => <CoreSwitchRoot>{node}</CoreSwitchRoot>,
+  },
+  'core Switch (Control)': {
+    C: asAny(CoreSwitchControl),
+    props: {},
+    wrap: (node) => switchShell(node),
+  },
+  'core Switch (Thumb)': {
+    C: asAny(CoreSwitchThumb),
+    props: {},
+    wrap: (node) => switchShell(node),
+  },
+  'core Switch (Label)': {
+    C: asAny(CoreSwitchLabel),
+    props: {},
+    wrap: (node) => switchShell(node),
+  },
+};
+
+/**
+ * The parts each toggle component must have an asChild row for, by directory (D12 and the F2 plan): a react
+ * directory that exists owes every one of these rows in `table`, named `<Dir> (<Part>)`. Radio's Root is its
+ * `Group` and its repeated part is `Item`.
+ */
+const TOGGLE_PARTS: Record<string, string[]> = {
+  Checkbox: ['Root', 'Input', 'Control', 'Indicator', 'Label', 'Group'],
+  Radio: ['Group', 'Item', 'Input', 'Control', 'Indicator', 'Label'],
+  Switch: ['Root', 'Input', 'Control', 'Thumb', 'Label'],
+};
+
+/**
+ * What is wrong between the toggle directories that exist and the row keys: every expected part of an
+ * existing directory needs its `<Dir> (<Part>)` row, and the rows of a directory that is gone are stale.
+ * Until F2-4..6 land no such directory exists, so the check is silent; it turns on the moment one does.
+ */
+function toggleRowProblems(existingDirs: string[], rowKeys: string[]): string[] {
+  const problems: string[] = [];
+  for (const [dir, parts] of Object.entries(TOGGLE_PARTS)) {
+    const exists = existingDirs.includes(dir);
+    for (const part of parts) {
+      const has = rowKeys.includes(`${dir} (${part})`);
+      if (exists && !has) problems.push(`${dir} exists but has no asChild row for "${part}"`);
+      if (!exists && has) problems.push(`${dir} (${part}) has a row but src/${dir} does not exist`);
+    }
+  }
+  return problems;
+}
 const probeStyle = { '--probe': '1' } as CSSProperties;
 
 function dataAttributes(el: Element): Record<string, string> {
@@ -230,7 +416,7 @@ describe.each([
   ['undefined', undefined],
   ['null', null],
 ])('asChild contract matrix: child props set to %s', (_label, unset) => {
-  describe.each(Object.entries({ ...table, ...fixtureTable }))(
+  describe.each(Object.entries({ ...table, ...fixtureTable, ...coreToggleTable }))(
     '%s',
     (_name, { C, props, ariaLabel = 'probe', wrap, childless }) => {
       const childUnset = {
@@ -707,6 +893,44 @@ export const FieldCaption = (p) => <Label asChild={p.asChild} {...p} />;
   it('a directory that forwards asChild to a delegating directory is a forwarder (fixed point)', () => {
     const forwarder = `import { type FieldProps } from '../Field/Field';\nexport const Wrap = (p: FieldProps) => null;\n`;
     expect(required({ Field: [FIELD], Wrap: [forwarder] }).get('Wrap')).toBe(1);
+  });
+});
+
+describe('asChild contract matrix: the toggle rows', () => {
+  const rowKeys = Object.keys(table);
+  const dirs = () =>
+    readdirSync(resolve(__dirname), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+
+  it('every existing Checkbox, Radio or Switch directory has a row for each of its parts, and no row outlives its directory', () => {
+    expect(toggleRowProblems(dirs(), rowKeys)).toEqual([]);
+  });
+
+  it('names every part of the three toggles in the core table too (17 parts, each run through the matrix today)', () => {
+    const expected = Object.entries(TOGGLE_PARTS).flatMap(([dir, parts]) =>
+      parts.map((part) => `core ${dir} (${part})`),
+    );
+    expect(Object.keys(coreToggleTable).sort()).toEqual(expected.sort());
+    expect(expected).toHaveLength(17);
+  });
+
+  it('goes red on fixtures: a part without a row, a stale row, and green when complete', () => {
+    const complete = TOGGLE_PARTS.Switch!.map((part) => `Switch (${part})`);
+    expect(toggleRowProblems(['Switch'], complete)).toEqual([]);
+    expect(
+      toggleRowProblems(
+        ['Switch'],
+        complete.filter((key) => key !== 'Switch (Thumb)'),
+      ),
+    ).toEqual(['Switch exists but has no asChild row for "Thumb"']);
+    expect(toggleRowProblems([], ['Switch (Thumb)'])).toEqual([
+      'Switch (Thumb) has a row but src/Switch does not exist',
+    ]);
+    expect(toggleRowProblems(['Checkbox'], [])).toHaveLength(TOGGLE_PARTS.Checkbox!.length);
+    expect(toggleRowProblems(['Radio'], ['Radio (Group)', 'Radio (Item)'])).toHaveLength(
+      TOGGLE_PARTS.Radio!.length - 2,
+    );
   });
 });
 
