@@ -29,6 +29,11 @@ export const PATTERNS = [
   // demos, the server demos and the package's own stories, tests and parity harness.
   'apps/docs/app/components/{InputDemos,TextareaDemos,FieldDemos,FieldsetDemos,FormsServerDemos}.tsx',
   'packages/react/src/{Input,Textarea,Field,Fieldset}/*.{ts,tsx}',
+  // The toggles import each other by relative path, which the rules ignore; the
+  // stories are linted with rewritten imports in `rules/toggles.realfiles.test.ts`.
+  // The docs demos for the toggles import from the package subpaths, so the rules see them.
+  'apps/docs/app/components/{CheckboxDemos,RadioDemos,SwitchDemos}.tsx',
+  'packages/react/src/{Checkbox,Radio,Switch}/*.{ts,tsx}',
   'packages/react/src/forms.parity.test.tsx',
 ];
 

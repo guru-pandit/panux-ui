@@ -71,6 +71,10 @@ describe('docs/rules/field-parts.md examples', () => {
       'asChildTagMismatch',
       'legendOutsideFieldset',
       'labelHtmlFor',
+      'toggleWithoutInput',
+      'toggleLabelTwice',
+      'toggleLabelHtmlFor',
+      'duplicateItemValue',
     ]) {
       expect(
         all.some((e) => e.section === id && e.kind === 'Incorrect'),

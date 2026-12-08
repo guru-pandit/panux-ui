@@ -480,8 +480,22 @@ describe('blockquote-parts: file types and configuration as a consumer sees them
     // plugin has its own entry here instead of being held to the Blockquote ids.
     const messageIds: Record<string, string[]> = {
       'blockquote-parts': ['asChildTagMismatch', 'captionOutsideRoot'],
-      'control-name': ['emptyFieldLabel', 'fieldWithoutLabel'],
-      'field-parts': ['asChildTagMismatch', 'labelHtmlFor', 'legendOutsideFieldset', 'multipleControls'],
+      'control-name': [
+        'emptyFieldLabel',
+        'emptyToggleLabel',
+        'fieldWithoutLabel',
+        'toggleWithoutName',
+      ],
+      'field-parts': [
+        'asChildTagMismatch',
+        'duplicateItemValue',
+        'labelHtmlFor',
+        'legendOutsideFieldset',
+        'multipleControls',
+        'toggleLabelHtmlFor',
+        'toggleLabelTwice',
+        'toggleWithoutInput',
+      ],
       'icon-button-label': [
         'emptyLabel',
         'iconOnlyButtonNoName',

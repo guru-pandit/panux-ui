@@ -164,6 +164,7 @@ export interface ToggleInputProps extends Omit<
   'type' | 'checked' | 'defaultChecked' | 'name' | 'value' | 'disabled' | 'required' | 'readOnly'
 > {
   toggle: ToggleModel;
+  /** Render the single child element in place of the input, merging this component's props and ref onto it. The component sets type, checked, name, value and the state attributes on the child, so pass an input element. */
   asChild?: boolean;
 }
 

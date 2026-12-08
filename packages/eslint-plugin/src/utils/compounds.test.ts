@@ -8,7 +8,10 @@ import {
   flatExportName,
   formsElementOf,
   formsImportTable,
+  TOGGLE_IDS,
   isPartName,
+  isToggleGroupId,
+  isToggleRootId,
   partIdOf,
   partNameOf,
 } from './compounds';
@@ -76,5 +79,71 @@ describe('the Forms import table', () => {
   it('lists the parts of each compound in the documented order', () => {
     expect(FIELD_PART_NAMES).toEqual(['Root', 'Label', 'Description', 'Error']);
     expect(FIELDSET_PART_NAMES).toEqual(['Root', 'Legend', 'Description', 'Error']);
+  });
+});
+
+describe('the toggle part of the Forms import table', () => {
+  it('lists every part of the three compounds in table order', () => {
+    expect(TOGGLE_IDS).toEqual([
+      'Checkbox.Root',
+      'Checkbox.Input',
+      'Checkbox.Control',
+      'Checkbox.Indicator',
+      'Checkbox.Label',
+      'Checkbox.Group',
+      'Radio.Group',
+      'Radio.Item',
+      'Radio.Input',
+      'Radio.Control',
+      'Radio.Indicator',
+      'Radio.Label',
+      'Switch.Root',
+      'Switch.Input',
+      'Switch.Control',
+      'Switch.Thumb',
+      'Switch.Label',
+    ]);
+  });
+
+  it('resolves the compound members and the flat exports to the same id', () => {
+    for (const id of TOGGLE_IDS) {
+      const [compound, part] = id.split('.');
+      expect(formsImportTable.resolve([compound ?? '', part ?? ''])).toBe(id);
+      expect(formsImportTable.resolve([`${compound}${part}`])).toBe(id);
+    }
+  });
+
+  it('resolves nothing for a part of another compound, a deeper path or the bare compound', () => {
+    for (const segments of [
+      ['Checkbox'],
+      ['Radio'],
+      ['Switch'],
+      ['Checkbox', 'Thumb'],
+      ['Switch', 'Group'],
+      ['Radio', 'Root'],
+      ['Checkbox', 'Label', 'x'],
+      ['Checkbox', 'constructor'],
+      ['CheckboxItem'],
+      ['RadioRoot'],
+      ['SwitchGroup'],
+    ]) {
+      expect(formsImportTable.resolve(segments), segments.join('.')).toBeUndefined();
+    }
+  });
+
+  it('knows the root and the group of each compound', () => {
+    expect(TOGGLE_IDS.filter(isToggleRootId)).toEqual([
+      'Checkbox.Root',
+      'Radio.Item',
+      'Switch.Root',
+    ]);
+    expect(TOGGLE_IDS.filter(isToggleGroupId)).toEqual(['Checkbox.Group', 'Radio.Group']);
+  });
+
+  it('maps a toggle part to its element', () => {
+    expect(formsElementOf('Checkbox.Root')).toBe('span');
+    expect(formsElementOf('Checkbox.Label')).toBe('label');
+    expect(formsElementOf('Radio.Group')).toBe('div');
+    expect(formsElementOf('Switch.Input')).toBe('input');
   });
 });

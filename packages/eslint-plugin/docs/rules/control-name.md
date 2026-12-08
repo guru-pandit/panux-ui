@@ -1,8 +1,8 @@
 # panux/control-name
 
-Reports an `Input` or `Textarea` from `@panux-ui/react` inside a `Field.Root` that provably gives it no accessible name.
+Reports an `Input`, `Textarea`, `Checkbox.Group` or `Radio.Group` from `@panux-ui/react` inside a `Field.Root` that provably gives it no accessible name, and a `Checkbox`, `Radio` item or `Switch` that provably has none.
 
-A control with no accessible name is invisible to a screen reader user, and a placeholder is not a name. Inside a Field the name normally comes from the `Field.Label`; this rule catches the Field that has none, or only an empty one. It is enabled as an error by `panux.configs.recommended`.
+A control with no accessible name is invisible to a screen reader user, and a placeholder is not a name. Inside a Field the name normally comes from the `Field.Label`; this rule catches the Field that has none, or only an empty one. A toggle is named by its own `Label` part, by a `Field.Label` when it is the single control of a Field, or by an `aria-label` or `aria-labelledby` on its `Input`. It is enabled as an error by `panux.configs.recommended`.
 
 ## What it reports
 
@@ -10,7 +10,7 @@ The rule reports only what it can prove from the one file being linted. It stays
 
 ### `fieldWithoutLabel`
 
-The control's nearest enclosing `Field.Root` in the same file holds no `Field.Label` at all.
+The control's nearest enclosing `Field.Root` in the same file holds no `Field.Label` at all. The control is an `Input`, a `Textarea`, a `Checkbox.Group` or a `Radio.Group`: a Field names a group with `aria-labelledby` pointing at its label.
 
 Incorrect:
 
@@ -47,6 +47,39 @@ import { Field, Input } from '@panux-ui/react';
   <label>
     Email <Input type="email" />
   </label>
+</Field.Root>;
+```
+
+An unnamed group of toggles in a Field is reported the same way:
+
+Incorrect:
+
+```tsx
+import { Field, Radio } from '@panux-ui/react';
+
+<Field.Root>
+  <Radio.Group>
+    <Radio.Item value="a">
+      <Radio.Input />
+      <Radio.Label>Small</Radio.Label>
+    </Radio.Item>
+  </Radio.Group>
+</Field.Root>;
+```
+
+Correct:
+
+```tsx
+import { Field, Radio } from '@panux-ui/react';
+
+<Field.Root>
+  <Field.Label>Size</Field.Label>
+  <Radio.Group>
+    <Radio.Item value="a">
+      <Radio.Input />
+      <Radio.Label>Small</Radio.Label>
+    </Radio.Item>
+  </Radio.Group>
 </Field.Root>;
 ```
 
@@ -89,6 +122,89 @@ import { Field, Textarea } from '@panux-ui/react';
 </Field.Root>;
 ```
 
+### `toggleWithoutName`
+
+A `Checkbox.Root`, `Radio.Item` or `Switch.Root` whose content is fully visible in the file and that has no label of its own, no name on its `Input` and no Field label that names it. A `Field.Label` names only a single Checkbox or Switch that is the Field's control. It never names an item of a `Checkbox.Group` or `Radio.Group`: the Field names the group, so every item needs its own `Label` (or an `aria-label` on its `Input`). A name on the Root itself does not count, because the Root is a `span` and the input is what a screen reader announces.
+
+Incorrect:
+
+```tsx
+import { Field, Radio, Switch } from '@panux-ui/react';
+
+<Radio.Group aria-label="Size">
+  <Radio.Item value="s">
+    <Radio.Input />
+    <Radio.Control />
+  </Radio.Item>
+</Radio.Group>;
+
+<Field.Root>
+  <Switch.Root>
+    <Switch.Input />
+    <Switch.Control />
+  </Switch.Root>
+</Field.Root>;
+```
+
+Correct:
+
+```tsx
+import { Field, Radio, Switch } from '@panux-ui/react';
+
+<Radio.Group aria-label="Size">
+  <Radio.Item value="s">
+    <Radio.Input />
+    <Radio.Control />
+    <Radio.Label>Small</Radio.Label>
+  </Radio.Item>
+</Radio.Group>;
+
+// The Field.Label names a single Switch that is the Field's control.
+<Field.Root>
+  <Field.Label>Wi-Fi</Field.Label>
+  <Switch.Root>
+    <Switch.Input />
+    <Switch.Control />
+  </Switch.Root>
+</Field.Root>;
+
+// A label-less toggle is named on its Input.
+<Switch.Root>
+  <Switch.Input aria-label="Wi-Fi" />
+  <Switch.Control />
+</Switch.Root>;
+```
+
+### `emptyToggleLabel`
+
+The same, but every label that could name the toggle is provably empty: no children, only whitespace or blank expressions, or only `aria-hidden` elements such as the required indicator.
+
+Incorrect:
+
+```tsx
+import { Checkbox } from '@panux-ui/react';
+
+<Checkbox.Group aria-label="Toppings">
+  <Checkbox.Root value="ham">
+    <Checkbox.Input />
+    <Checkbox.Label />
+  </Checkbox.Root>
+</Checkbox.Group>;
+```
+
+Correct:
+
+```tsx
+import { Checkbox } from '@panux-ui/react';
+
+<Checkbox.Group aria-label="Toppings">
+  <Checkbox.Root value="ham">
+    <Checkbox.Input />
+    <Checkbox.Label>Ham</Checkbox.Label>
+  </Checkbox.Root>
+</Checkbox.Group>;
+```
+
 ## What it does not report
 
 The policy is to report only provable misuse and to produce no false positives where the code cannot be judged. The rule is silent when:
@@ -99,6 +215,8 @@ The policy is to report only provable misuse and to produce no false positives w
 - the control is not provably inside the Root in this file (it is a prop value, or held in a variable or returned from a helper below the Root),
 - the `Field.Label` is in a nested `Field.Root` (it belongs to that Root, so it is neither counted for the outer control nor missing for the inner one),
 - the control is not inside a `Field.Root` in this file. A standalone `Input` is never provably unnamed: a caller's `Field.Root` may reach it through context. That case is covered at run time by the development warning `FieldControl:no-name`, which includes a control that has only a placeholder.
+- a toggle is a single Checkbox or Switch outside any `Field.Root` and group (as for a standalone `Input`, a caller's `Field.Root` may name it, so it is not provably unnamed), sits inside a component the rule does not know, is wrapped by an intrinsic `<label>`, has an `asChild` Root (the child may be the label), holds a spread, a `children` attribute, a child expression or a component the rule does not know, or has an `Input` with a spread, an `asChild`, an `id` or an `aria-label`, `aria-labelledby` or `title` that is not provably empty,
+- a toggle Root holds no `Input` at all (`panux/field-parts` reports that),
 - the component is not imported from `@panux-ui/react` or one of its subpaths (a local `Input` is ignored; a type-only import is ignored).
 
 ## Import forms recognised

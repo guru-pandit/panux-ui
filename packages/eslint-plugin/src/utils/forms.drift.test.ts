@@ -9,8 +9,14 @@ import {
   FIELD_COMPOUND,
   FIELD_PARTS,
   FIELD_PART_NAMES,
+  TOGGLE_COMPOUNDS,
+  TOGGLE_IDS,
+  TOGGLE_PARTS,
   fieldFlatExportName,
   fieldsetFlatExportName,
+  toggleCompoundOf,
+  toggleFlatExportName,
+  togglePartOf,
 } from './compounds';
 
 /**
@@ -113,5 +119,67 @@ describe('FORM_CONTROLS against the real package', () => {
     expect(source).toContain(`export const ${name} = forwardRef`);
     expect(barrel.split(/\W+/)).toContain(name);
     expect(Object.keys(reactPkg.exports)).toContain(`./${FORM_CONTROLS[name].subpath}`);
+  });
+});
+
+describe('TOGGLE_PARTS against the headless sources and @panux-ui/react', () => {
+  const coreRoot = fileURLToPath(new URL('../../../core/src/', import.meta.url));
+  /** The core source that declares each toggle compound's flat parts. */
+  const CORE_SOURCE = {
+    Checkbox: 'Checkbox/Checkbox.tsx',
+    Radio: 'RadioGroup/RadioGroup.tsx',
+    Switch: 'Switch/Switch.tsx',
+  } as const;
+  const REACT_SOURCE = {
+    Checkbox: 'Checkbox/Checkbox.tsx',
+    Radio: 'Radio/Radio.tsx',
+    Switch: 'Switch/Switch.tsx',
+  } as const;
+  const SUBPATH = { Checkbox: './checkbox', Radio: './radio', Switch: './switch' } as const;
+  const toggleInput = readFileSync(`${coreRoot}Checkbox/toggleInput.tsx`, 'utf8');
+
+  it('lists exactly Checkbox, Radio and Switch', () => {
+    expect(TOGGLE_COMPOUNDS).toEqual(['Checkbox', 'Radio', 'Switch']);
+  });
+
+  it.each(TOGGLE_IDS.filter((id) => togglePartOf(id) !== 'Input'))(
+    'renders %s as the element in the table when asChild is off',
+    (id) => {
+      const compound = toggleCompoundOf(id);
+      const source = readFileSync(`${coreRoot}${CORE_SOURCE[compound]}`, 'utf8');
+      const part = togglePartOf(id) as keyof (typeof TOGGLE_PARTS)[typeof compound];
+      expect(renderedTag(source, toggleFlatExportName(id))).toBe(TOGGLE_PARTS[compound][part]);
+    },
+  );
+
+  it('renders every Input part as the native input, through the one shared ToggleInput', () => {
+    expect(/const Comp = asChild \? Slot : '([a-z]+)';/.exec(toggleInput)?.[1]).toBe('input');
+    for (const compound of TOGGLE_COMPOUNDS) {
+      const parts: Record<string, string> = TOGGLE_PARTS[compound];
+      expect(parts.Input).toBe('input');
+      const source = readFileSync(`${coreRoot}${CORE_SOURCE[compound]}`, 'utf8');
+      expect(source).toContain(`export const ${compound}Input = forwardRef`);
+    }
+  });
+
+  it.each(TOGGLE_COMPOUNDS)('has exactly the parts of the %s namespace object', (compound) => {
+    const source = readFileSync(`${reactRoot}src/${REACT_SOURCE[compound]}`, 'utf8');
+    expect(namespaceObject(source, compound)).toEqual(
+      Object.keys(TOGGLE_PARTS[compound]).map((part) => ({
+        key: part,
+        value: toggleFlatExportName(`${compound}.${part}` as (typeof TOGGLE_IDS)[number]),
+      })),
+    );
+  });
+
+  it.each(TOGGLE_IDS)('exports %s as a flat part from the barrel and from its source', (id) => {
+    const source = readFileSync(`${reactRoot}src/${REACT_SOURCE[toggleCompoundOf(id)]}`, 'utf8');
+    expect(barrel.split(/\W+/)).toContain(toggleFlatExportName(id));
+    expect(source).toContain(`export const ${toggleFlatExportName(id)} = forwardRef`);
+  });
+
+  it.each(TOGGLE_COMPOUNDS)('exports the namespace object %s and its subpath', (compound) => {
+    expect(barrel.split(/\W+/)).toContain(compound);
+    expect(Object.keys(reactPkg.exports)).toContain(SUBPATH[compound]);
   });
 });

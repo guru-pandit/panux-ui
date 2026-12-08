@@ -66,7 +66,12 @@ const all = examples();
 
 describe('docs/rules/control-name.md examples', () => {
   it('has incorrect and correct examples for each of its message ids (the extractor is not vacuous)', () => {
-    for (const id of ['fieldWithoutLabel', 'emptyFieldLabel']) {
+    for (const id of [
+      'fieldWithoutLabel',
+      'emptyFieldLabel',
+      'toggleWithoutName',
+      'emptyToggleLabel',
+    ]) {
       expect(
         all.some((e) => e.section === id && e.kind === 'Incorrect'),
         `${id} incorrect`,

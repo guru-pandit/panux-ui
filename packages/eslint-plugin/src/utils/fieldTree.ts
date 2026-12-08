@@ -7,15 +7,30 @@ import {
   staticStringValue,
 } from './attributes';
 import { CONTROL_NAME_ATTRIBUTES, isFormControlName, type FormControlName } from './components';
-import type { FormsId } from './compounds';
+import type { FormsId, ToggleGroupId } from './compounds';
 import { intrinsicTag } from './jsx';
 
 /** Resolves a JSX element to the Forms id its name imports, or undefined for anything else. */
 export type FormsResolver = (element: TSESTree.JSXElement) => FormsId | undefined;
 
+/** The control ids a `Field.Root` can own: a text control, a single toggle, or a group of toggles. */
+export type FieldControlId = FormControlName | 'Checkbox.Root' | 'Switch.Root' | ToggleGroupId;
+
+const FIELD_TOGGLE_CONTROLS: readonly string[] = [
+  'Checkbox.Root',
+  'Switch.Root',
+  'Checkbox.Group',
+  'Radio.Group',
+];
+
+/** True for a part that is a Field's control: a text control, a single Checkbox or Switch, or a toggle group. */
+export function isFieldControlId(id: FormsId): id is FieldControlId {
+  return isFormControlName(id) || FIELD_TOGGLE_CONTROLS.includes(id);
+}
+
 export interface FieldControlInfo {
   element: TSESTree.JSXElement;
-  name: FormControlName;
+  name: FieldControlId;
   /**
    * True when the control is certainly rendered whenever the Root is: it is
    * reached only through JSX children of intrinsic elements and Fieldset.Root,
@@ -27,6 +42,8 @@ export interface FieldControlInfo {
 /** What a `Field.Root` provably holds. Parts of a nested `Field.Root` are not counted. */
 export interface FieldRootContent {
   labels: TSESTree.JSXElement[];
+  /** The labels that are certainly rendered whenever the Root is (the same rule as `FieldControlInfo.certain`). */
+  certainLabels: TSESTree.JSXElement[];
   controls: FieldControlInfo[];
   /**
    * True when something in the Root may render a label or a control the rule
@@ -36,6 +53,14 @@ export interface FieldRootContent {
    */
   opaque: boolean;
 }
+
+/**
+ * What a walk does with one element: `stop` (it is recorded and its children
+ * are not read), `descend` (read the children, with the same certainty),
+ * `uncertain` (read the children, none of them certain), or `opaque` (it may
+ * render anything).
+ */
+export type WalkStep = 'stop' | 'descend' | 'uncertain' | 'opaque';
 
 function unwrap(node: TSESTree.Node): TSESTree.Node {
   let current = node;
@@ -51,16 +76,17 @@ function unwrap(node: TSESTree.Node): TSESTree.Node {
 }
 
 /**
- * Collects the labels and the controls a `Field.Root` holds, walking its JSX
- * children and the child expressions whose rendering is evident: conditional and
- * logical expressions (the test is not rendered), arrays and `.map` or `.flatMap`
- * callbacks with an expression body. Anything else sets `opaque`.
+ * Walks what an element renders: its JSX children and the child expressions
+ * whose rendering is evident (conditional and logical expressions, whose test is
+ * not rendered, arrays and `.map` or `.flatMap` callbacks with an expression
+ * body). `classify` decides what to do with each element; anything the walk
+ * cannot follow returns `opaque`. Returns true when something was opaque.
  */
-export function collectFieldRootContent(
+export function walkRendered(
   root: TSESTree.JSXElement,
-  resolve: FormsResolver,
-): FieldRootContent {
-  const content: FieldRootContent = { labels: [], controls: [], opaque: false };
+  classify: (element: TSESTree.JSXElement, certain: boolean) => WalkStep,
+): boolean {
+  let opaque = false;
 
   function visitChild(child: TSESTree.JSXChild, certain: boolean): void {
     switch (child.type) {
@@ -79,37 +105,18 @@ export function collectFieldRootContent(
         return;
       default:
         // A spread child (`{...children}`) renders something unknown.
-        content.opaque = true;
+        opaque = true;
     }
   }
 
   function visitElement(element: TSESTree.JSXElement, certain: boolean): void {
-    const id = resolve(element);
-    if (id === 'Field.Root') return; // a nested Root owns what is inside it
-    if (id === 'Field.Label') {
-      content.labels.push(element);
+    const step = classify(element, certain);
+    if (step === 'stop') return;
+    if (step === 'opaque') {
+      opaque = true;
       return;
     }
-    if (id !== undefined && isFormControlName(id)) {
-      content.controls.push({ element, name: id, certain });
-      return;
-    }
-    if (id === 'Fieldset.Root') {
-      for (const child of element.children) visitChild(child, certain);
-      return;
-    }
-    if (id !== undefined) {
-      // Field.Description, Field.Error and the other Fieldset parts: their
-      // children are visible, but not certainly rendered (an error may be hidden).
-      for (const child of element.children) visitChild(child, false);
-      return;
-    }
-    if (intrinsicTag(element) !== undefined) {
-      for (const child of element.children) visitChild(child, certain);
-      return;
-    }
-    // A component the rules do not know may render a label, a control or neither.
-    content.opaque = true;
+    for (const child of element.children) visitChild(child, step === 'descend' && certain);
   }
 
   function visitExpression(expression: TSESTree.Node): void {
@@ -125,7 +132,7 @@ export function collectFieldRootContent(
       case AST_NODE_TYPES.TemplateLiteral:
         return;
       case AST_NODE_TYPES.Identifier:
-        if (node.name !== 'undefined') content.opaque = true;
+        if (node.name !== 'undefined') opaque = true;
         return;
       case AST_NODE_TYPES.ConditionalExpression:
         visitExpression(node.consequent);
@@ -139,7 +146,7 @@ export function collectFieldRootContent(
       case AST_NODE_TYPES.ArrayExpression:
         for (const item of node.elements) {
           if (item === null) continue;
-          if (item.type === AST_NODE_TYPES.SpreadElement) content.opaque = true;
+          if (item.type === AST_NODE_TYPES.SpreadElement) opaque = true;
           else visitExpression(item);
         }
         return;
@@ -159,15 +166,49 @@ export function collectFieldRootContent(
           visitExpression(callback.body);
           return;
         }
-        content.opaque = true;
+        opaque = true;
         return;
       }
       default:
-        content.opaque = true;
+        opaque = true;
     }
   }
 
   for (const child of root.children) visitChild(child, true);
+  return opaque;
+}
+
+/**
+ * Collects the labels and the controls a `Field.Root` holds. Anything the walk
+ * cannot see sets `opaque`.
+ */
+export function collectFieldRootContent(
+  root: TSESTree.JSXElement,
+  resolve: FormsResolver,
+): FieldRootContent {
+  const content: FieldRootContent = { labels: [], certainLabels: [], controls: [], opaque: false };
+
+  content.opaque = walkRendered(root, (element, certain) => {
+    const id = resolve(element);
+    if (id === 'Field.Root') return 'stop'; // a nested Root owns what is inside it
+    if (id === 'Field.Label') {
+      content.labels.push(element);
+      if (certain) content.certainLabels.push(element);
+      return 'stop';
+    }
+    if (id !== undefined && isFieldControlId(id)) {
+      content.controls.push({ element, name: id, certain });
+      return 'stop';
+    }
+    if (id === 'Fieldset.Root') return 'descend';
+    // Field.Description, Field.Error and the other Fieldset parts: their children are
+    // visible, but not certainly rendered (an error may be hidden). A toggle part outside a
+    // control is read the same way.
+    if (id !== undefined) return 'uncertain';
+    if (intrinsicTag(element) !== undefined) return 'descend';
+    // A component the rules do not know may render a label, a control or neither.
+    return 'opaque';
+  });
   return content;
 }
 

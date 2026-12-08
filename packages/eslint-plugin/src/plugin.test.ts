@@ -82,8 +82,20 @@ describe('plugin entry', () => {
         expect(slug, `${name}: component slug`).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
     }
     expect(rules['blockquote-parts'].meta.docs?.components).toEqual(['blockquote']);
-    expect(rules['control-name'].meta.docs?.components).toEqual(['input', 'textarea']);
-    expect(rules['field-parts'].meta.docs?.components).toEqual(['field', 'fieldset']);
+    expect(rules['control-name'].meta.docs?.components).toEqual([
+      'input',
+      'textarea',
+      'checkbox',
+      'radio',
+      'switch',
+    ]);
+    expect(rules['field-parts'].meta.docs?.components).toEqual([
+      'field',
+      'fieldset',
+      'checkbox',
+      'radio',
+      'switch',
+    ]);
     expect(rules['icon-button-label'].meta.docs?.components).toEqual([
       'icon-button',
       'close-button',

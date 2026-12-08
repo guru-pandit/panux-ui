@@ -1,6 +1,6 @@
 # panux/field-parts
 
-Reports provable misuse of the `Field` and `Fieldset` parts from `@panux-ui/react`.
+Reports provable misuse of the `Field`, `Fieldset`, `Checkbox`, `Radio` and `Switch` parts from `@panux-ui/react`.
 
 It is enabled as an error by `panux.configs.recommended`.
 
@@ -10,7 +10,7 @@ The rule reports only what it can prove from the one file being linted. It stays
 
 ### `multipleControls`
 
-A `Field.Root` names and describes one control: its label, description and error are tied to a single control. Two or more controls (`Input`, `Textarea`) that are certainly all rendered make the second one unreachable by the Field. The rule reports every control after the first.
+A `Field.Root` names and describes one control: its label, description and error are tied to a single control. Two or more controls (`Input`, `Textarea`, a single `Checkbox.Root` or `Switch.Root`, a `Checkbox.Group`, a `Radio.Group`) that are certainly all rendered make the second one unreachable by the Field. The rule reports every control after the first. A group is one control however many items it holds.
 
 Incorrect:
 
@@ -50,7 +50,7 @@ import { Field, Fieldset, Input, Textarea } from '@panux-ui/react';
 
 ### `asChildTagMismatch`
 
-With `asChild` a part renders onto its single child and keeps the child's element. `Field.Label`, `Fieldset.Root` and `Fieldset.Legend` hold content (the label's text, the group's fields), so the child must be an element that can hold it. The rule reports a child that is an HTML void element (`input`, `img`, `br`, `hr` and the other elements that cannot have children), which would drop that content.
+With `asChild` a part renders onto its single child and keeps the child's element. `Field.Label`, `Fieldset.Root`, `Fieldset.Legend` and the toggle Roots, groups and labels (`Checkbox.Root`, `Checkbox.Group`, `Checkbox.Label`, `Radio.Group`, `Radio.Item`, `Radio.Label`, `Switch.Root`, `Switch.Label`) hold content (the label's text, the group's fields, the native input), so the child must be an element that can hold it. The rule reports a child that is an HTML void element (`input`, `img`, `br`, `hr` and the other elements that cannot have children), which would drop that content.
 
 Any other element is supported by design and is not reported: a `Field.Label` rendered onto a `span` is tied to the control with `aria-labelledby` instead of `for`, a `Fieldset.Root` onto a `div` with `role="group"`, and a `Fieldset.Legend` onto a heading. Prefer the native element (`label`, `fieldset`, `legend`) when you can: it keeps click-to-focus on the label and the browser's own group semantics.
 
@@ -160,6 +160,149 @@ import { Field, Input } from '@panux-ui/react';
 </Field.Root>;
 ```
 
+### `toggleWithoutInput`
+
+The native input is an explicit part: a `Checkbox.Root`, `Radio.Item` or `Switch.Root` throws at run time when it holds no `Checkbox.Input`, `Radio.Input` or `Switch.Input`. The rule reports a Root whose content is fully visible in the file and holds none.
+
+Incorrect:
+
+```tsx
+import { Switch } from '@panux-ui/react';
+
+<Switch.Root>
+  <Switch.Control />
+  <Switch.Label>Wi-Fi</Switch.Label>
+</Switch.Root>;
+```
+
+Correct:
+
+```tsx
+import { Switch } from '@panux-ui/react';
+
+<Switch.Root>
+  <Switch.Input />
+  <Switch.Control />
+  <Switch.Label>Wi-Fi</Switch.Label>
+</Switch.Root>;
+```
+
+### `toggleLabelTwice`
+
+A toggle's own `Label` part and a `Field.Label` both name the same input when the toggle is the single control of its Field, and two own `Label` parts name it twice as well. Assistive technology reads the name twice (development warns `Toggle:two-labels`). The rule reports the redundant label when both are certainly rendered and native (`asChild` off). The items of a `Checkbox.Group` or `Radio.Group` are not affected: the Field label names the group, not the items.
+
+Incorrect:
+
+```tsx
+import { Checkbox, Field } from '@panux-ui/react';
+
+<Field.Root>
+  <Field.Label>Accept the terms</Field.Label>
+  <Checkbox.Root>
+    <Checkbox.Input />
+    <Checkbox.Label>Accept the terms</Checkbox.Label>
+  </Checkbox.Root>
+</Field.Root>;
+```
+
+Correct:
+
+```tsx
+import { Checkbox, Field, Radio } from '@panux-ui/react';
+
+// One label: the Field's.
+<Field.Root>
+  <Field.Label>Accept the terms</Field.Label>
+  <Checkbox.Root>
+    <Checkbox.Input />
+    <Checkbox.Control />
+  </Checkbox.Root>
+</Field.Root>;
+
+// Or the toggle's own.
+<Field.Root>
+  <Checkbox.Root>
+    <Checkbox.Input />
+    <Checkbox.Label>Accept the terms</Checkbox.Label>
+  </Checkbox.Root>
+</Field.Root>;
+
+// A group's Field label and the items' labels are different names.
+<Field.Root>
+  <Field.Label>Size</Field.Label>
+  <Radio.Group>
+    <Radio.Item value="s">
+      <Radio.Input />
+      <Radio.Label>Small</Radio.Label>
+    </Radio.Item>
+  </Radio.Group>
+</Field.Root>;
+```
+
+### `toggleLabelHtmlFor`
+
+A toggle sets the `for` of its `Label` to its own input and replaces any `htmlFor` (also on an `asChild` child), so an `htmlFor` there has no effect. To point another label at the input, give the `Input` an `id`.
+
+Incorrect:
+
+```tsx
+import { Checkbox } from '@panux-ui/react';
+
+<Checkbox.Root>
+  <Checkbox.Input />
+  <Checkbox.Label htmlFor="other">Accept</Checkbox.Label>
+</Checkbox.Root>;
+```
+
+Correct:
+
+```tsx
+import { Checkbox } from '@panux-ui/react';
+
+<Checkbox.Root>
+  <Checkbox.Input />
+  <Checkbox.Label>Accept</Checkbox.Label>
+</Checkbox.Root>;
+```
+
+### `duplicateItemValue`
+
+Two items of one group with the same value are both shown as selected when either is. The rule reports an item whose provable `value` (a string literal; a `Checkbox.Root` with no `value` is `on`) repeats an earlier item of the same group, when both are certainly rendered.
+
+Incorrect:
+
+```tsx
+import { Radio } from '@panux-ui/react';
+
+<Radio.Group aria-label="Size">
+  <Radio.Item value="m">
+    <Radio.Input />
+    <Radio.Label>Medium</Radio.Label>
+  </Radio.Item>
+  <Radio.Item value="m">
+    <Radio.Input />
+    <Radio.Label>Large</Radio.Label>
+  </Radio.Item>
+</Radio.Group>;
+```
+
+Correct:
+
+```tsx
+import { Radio } from '@panux-ui/react';
+
+<Radio.Group aria-label="Size">
+  <Radio.Item value="m">
+    <Radio.Input />
+    <Radio.Label>Medium</Radio.Label>
+  </Radio.Item>
+  <Radio.Item value="l">
+    <Radio.Input />
+    <Radio.Label>Large</Radio.Label>
+  </Radio.Item>
+</Radio.Group>;
+```
+
 ## What it does not report
 
 The policy is to report only provable misuse and to produce no false positives where the code cannot be judged. The rule is silent when:
@@ -168,6 +311,10 @@ The policy is to report only provable misuse and to produce no false positives w
 - `asChild` is `false`, an expression, or may be overridden by a later spread; the child is a component, a custom element, a namespaced name or any element that is not a void element; or there are several children,
 - the nearest enclosing element of a Legend is a component the rule does not know (it may render the Fieldset), the Legend has no enclosing element in the file (a helper component, a variable, a prop value), or the Legend's own `asChild` is not provably off (it renders its child, a heading say, not a `<legend>`),
 - a `Field.Label`, `Field.Description` or `Field.Error` is used outside a `Field.Root`. It throws at run time, but one file can never prove it: a helper that renders the part may be rendered inside a Root by its caller. This is deliberately not linted,
+- a toggle Root holds a spread, a `children` attribute, a child expression or a component the rule does not know (it may render the Input or the label), or a label is conditional, mapped or has `asChild` (it need not be a native label),
+- a toggle label is used with a `Field.Label` while the toggle sits inside a component the rule does not know (it may be a group) or in a group,
+- two items of a group are not both certainly rendered, are in a `.map` or a nested group, or have a value the rule cannot read (a variable, a spread),
+- a toggle part (`Checkbox.Label`, `Radio.Input`, `Switch.Thumb`, a `Radio.Item` outside a `Radio.Group` and so on) is used outside its Root. It throws at run time, but one file can never prove it: a helper that renders the part may be rendered inside the Root by its caller. This is deliberately not linted, as for `Field.Label`,
 - the part is not imported from `@panux-ui/react` or one of its subpaths (a local `Field` is ignored; a type-only import is ignored).
 
 ## Import forms recognised

@@ -5,18 +5,44 @@ import {
   formsImportTable,
   isFieldPartId,
   isFieldsetPartId,
+  isToggleGroupId,
+  isToggleLabelId,
+  isToggleRootId,
+  toggleCompoundOf,
   type FormsId,
+  type ToggleGroupId,
+  type ToggleRootId,
 } from '../utils/compounds';
 import { createRule } from '../utils/createRule';
 import { collectFieldRootContent } from '../utils/fieldTree';
 import { intrinsicTag, meaningfulChildren, walkJsxAncestors } from '../utils/jsx';
 import { createPanuxImports } from '../utils/panuxImports';
+import { collectGroupItems, collectToggleContent, staticItemValue } from '../utils/toggleTree';
 
 type MessageIds =
-  'multipleControls' | 'asChildTagMismatch' | 'legendOutsideFieldset' | 'labelHtmlFor';
+  | 'multipleControls'
+  | 'asChildTagMismatch'
+  | 'legendOutsideFieldset'
+  | 'labelHtmlFor'
+  | 'toggleWithoutInput'
+  | 'toggleLabelTwice'
+  | 'toggleLabelHtmlFor'
+  | 'duplicateItemValue';
 
 /** The parts that hold content a screen reader reads, so an `asChild` child must be able to hold it. */
-const CONTENT_PARTS = new Set<FormsId>(['Field.Label', 'Fieldset.Root', 'Fieldset.Legend']);
+const CONTENT_PARTS = new Set<FormsId>([
+  'Field.Label',
+  'Fieldset.Root',
+  'Fieldset.Legend',
+  'Checkbox.Root',
+  'Checkbox.Group',
+  'Checkbox.Label',
+  'Radio.Group',
+  'Radio.Item',
+  'Radio.Label',
+  'Switch.Root',
+  'Switch.Label',
+]);
 
 /**
  * HTML void elements: they cannot have children, so an `asChild` part rendered
@@ -67,6 +93,23 @@ const VOID_TAGS = new Set([
  *   `<fieldset>`: a `<div role="group">` there is an ordinary parent.
  * - labelHtmlFor: `htmlFor` on a `Field.Label`, or on the single child of an
  *   `asChild` one. The Field owns the label's `for` and replaces it.
+ * - toggleLabelHtmlFor: the same for `Checkbox.Label`, `Radio.Label` and
+ *   `Switch.Label`: the toggle sets the label's `for` to its own input.
+ * - toggleWithoutInput: a `Checkbox.Root`, `Radio.Item` or `Switch.Root` whose
+ *   content is fully visible in this file and holds no `Input` part. The Root
+ *   throws at run time without the native input.
+ * - toggleLabelTwice: one toggle with two labels that are certainly both rendered:
+ *   its own `Label` part twice, or its own `Label` and the `Field.Label` of a
+ *   Field it is the single control of (a Checkbox or Switch). Both name the same
+ *   input, so assistive technology reads the name twice (development warns
+ *   `Toggle:two-labels`). The second own label is reported, or, next to a `Field.Label`, the toggle's own one. `asChild` labels are not
+ *   counted: they need not be native labels.
+ * - duplicateItemValue: two items of one `Checkbox.Group` or `Radio.Group` that are
+ *   certainly both rendered and have the same provable `value` (a Checkbox with
+ *   no `value` is `on`). Selecting one shows both as selected.
+ *
+ * Toggle parts used outside their Root are not linted: a helper component that
+ * renders one may be rendered inside the Root by its caller, as for `Field.Label`.
  *
  * A `Field.Label`, `Field.Description` or `Field.Error` outside a `Field.Root`
  * throws at run time, but a single file can never prove it: a helper component
@@ -77,9 +120,9 @@ export const fieldParts = createRule<[], MessageIds>({
   meta: {
     type: 'problem',
     docs: {
-      components: ['field', 'fieldset'],
+      components: ['field', 'fieldset', 'checkbox', 'radio', 'switch'],
       description:
-        "Disallow provable misuse of the Field and Fieldset parts: several controls in one Field.Root, an asChild child that cannot hold the part's content, a Fieldset.Legend outside a fieldset, and htmlFor on a Field.Label.",
+        "Disallow provable misuse of the Field, Fieldset, Checkbox, Radio and Switch parts: several controls in one Field.Root, an asChild child that cannot hold the part's content, a Fieldset.Legend outside a fieldset, htmlFor on a label, a toggle with no Input or two labels, and duplicate item values in a group.",
     },
     messages: {
       multipleControls:
@@ -90,6 +133,14 @@ export const fieldParts = createRule<[], MessageIds>({
         '{{name}} renders a <legend>, which is only valid as a child of a <fieldset>. Make it a direct child of Fieldset.Root; its parent here is {{parent}}.',
       labelHtmlFor:
         'The Field sets the for attribute of Field.Label to the control it owns and replaces htmlFor, so this htmlFor has no effect. Remove it, or set id on the control to point another label at it.',
+      toggleWithoutInput:
+        '{{name}} holds no {{input}}, so it throws at run time: the native input is an explicit part. Add {{input}} inside it.',
+      toggleLabelTwice:
+        '{{name}} is a second label for the same input (the other is {{other}}), so assistive technology reads the name twice. Keep one label.',
+      toggleLabelHtmlFor:
+        'The toggle sets the for attribute of {{name}} to its own input and replaces htmlFor, so this htmlFor has no effect. Remove it, or set id on the Input to point another label at it.',
+      duplicateItemValue:
+        'This {{name}} has the same value ("{{value}}") as an earlier item of its group, so selecting one shows both as selected. Give every item a distinct value.',
     },
     schema: [],
   },
@@ -122,12 +173,87 @@ export const fieldParts = createRule<[], MessageIds>({
       });
     }
 
-    function checkHtmlFor(label: TSESTree.JSXElement): void {
+    function checkHtmlFor(label: TSESTree.JSXElement, messageId: MessageIds): void {
       const own = findAttribute(label, 'htmlFor');
       const child = onlyChild(label);
       const onChild = child ? findAttribute(child, 'htmlFor') : undefined;
       const attribute = own ?? onChild;
-      if (attribute) context.report({ node: attribute, messageId: 'labelHtmlFor' });
+      if (attribute) context.report({ node: attribute, messageId, data: { name: nameOf(label) } });
+    }
+
+    /** The nearest `Field.Root` a single Checkbox or Switch is the control of; undefined for an item or when the file does not say. */
+    function fieldOfSingleToggle(
+      toggle: TSESTree.JSXElement,
+      id: ToggleRootId,
+    ): TSESTree.JSXElement | undefined {
+      if (id === 'Radio.Item') return undefined;
+      for (const ancestor of walkJsxAncestors(toggle).ancestors) {
+        const ancestorId = resolve(ancestor);
+        if (ancestorId === 'Field.Root') return ancestor;
+        if (ancestorId !== undefined && isToggleGroupId(ancestorId)) return undefined;
+        // A component the rules do not know may be a group or a Field of its own.
+        if (ancestorId === undefined && intrinsicTag(ancestor) === undefined) return undefined;
+      }
+      return undefined;
+    }
+
+    function checkToggle(toggle: TSESTree.JSXElement, id: ToggleRootId): void {
+      const content = collectToggleContent(toggle, resolve);
+      if (content.opaque) return;
+      const compound = toggleCompoundOf(id);
+      if (content.inputs.length === 0) {
+        context.report({
+          node: toggle.openingElement.name,
+          messageId: 'toggleWithoutInput',
+          data: { name: nameOf(toggle), input: `${compound}.Input` },
+        });
+      }
+
+      // A native label has `asChild` provably off.
+      const labels = content.labels.filter(
+        (label) => label.certain && asChildValue(label.element) === false,
+      );
+      const second = labels[1];
+      if (second) {
+        context.report({
+          node: second.element.openingElement.name,
+          messageId: 'toggleLabelTwice',
+          data: { name: nameOf(second.element), other: `${compound}.Label` },
+        });
+        return;
+      }
+      const first = labels[0];
+      const field = first ? fieldOfSingleToggle(toggle, id) : undefined;
+      if (!first || !field) return;
+      const fieldContent = collectFieldRootContent(field, resolve);
+      const fieldLabel = fieldContent.certainLabels.find((label) => asChildValue(label) === false);
+      if (!fieldLabel) return;
+      context.report({
+        node: first.element.openingElement.name,
+        messageId: 'toggleLabelTwice',
+        data: { name: nameOf(first.element), other: 'Field.Label' },
+      });
+    }
+
+    function checkItemValues(group: TSESTree.JSXElement, groupId: ToggleGroupId): void {
+      const seen = new Set<string>();
+      const compound = toggleCompoundOf(groupId);
+      for (const item of collectGroupItems(group, resolve)) {
+        if (!item.certain) continue;
+        // An item of the other compound (a Radio.Item in a Checkbox.Group) submits under another
+        // name: its value cannot repeat one of this group.
+        if (toggleCompoundOf(item.id) !== compound) continue;
+        const value = staticItemValue(item);
+        if (value === undefined) continue;
+        if (seen.has(value)) {
+          context.report({
+            node: item.element.openingElement.name,
+            messageId: 'duplicateItemValue',
+            data: { name: nameOf(item.element), value },
+          });
+        }
+        seen.add(value);
+      }
     }
 
     function checkLegend(legend: TSESTree.JSXElement): void {
@@ -179,7 +305,10 @@ export const fieldParts = createRule<[], MessageIds>({
         const id = resolve(element);
         if (id === undefined) return;
         if (CONTENT_PARTS.has(id)) checkAsChildTag(element, id);
-        if (id === 'Field.Label') checkHtmlFor(element);
+        if (id === 'Field.Label') checkHtmlFor(element, 'labelHtmlFor');
+        if (isToggleLabelId(id)) checkHtmlFor(element, 'toggleLabelHtmlFor');
+        if (isToggleRootId(id)) checkToggle(element, id);
+        if (isToggleGroupId(id)) checkItemValues(element, id);
         if (id === 'Fieldset.Legend') checkLegend(element);
         if (id === 'Field.Root') checkControls(element);
       },
