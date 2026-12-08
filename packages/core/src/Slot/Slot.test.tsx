@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import userEvent from '@testing-library/user-event';
-import { createRef, type ReactElement, type Ref, type RefCallback } from 'react';
+import { Suspense, createRef, type ReactElement, type ReactNode, type Ref, type RefCallback } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { composeRefs } from './composeRefs';
 import { mergeProps } from './mergeProps';
@@ -79,6 +79,73 @@ describe('Slot', () => {
     expect(container).toBeEmptyDOMElement();
     expect(warnSpy).toHaveBeenCalled();
     warnSpy.mockRestore();
+  });
+});
+
+/**
+ * What React's Flight client gives a client component for an element that a
+ * Server Component streamed and that has not arrived yet (a client navigation):
+ * a lazy node whose `_payload` is a thenable for the element.
+ */
+function streamed(): { node: ReactNode; arrive: (element: ReactElement) => Promise<void> } {
+  let settle!: (element: ReactElement) => void;
+  const payload = new Promise<ReactElement>((resolve) => {
+    settle = resolve;
+  });
+  const node = { $$typeof: Symbol.for('react.lazy'), _payload: payload, _init: () => undefined };
+  return {
+    node: node as unknown as ReactNode,
+    arrive: (element) =>
+      act(async () => {
+        settle(element);
+        await payload;
+      }),
+  };
+}
+
+describe('Slot with a child that is still streaming in from a Server Component', () => {
+  it('waits for the element, then merges its props and ref onto it (it does not render nothing)', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const ref = createRef<HTMLInputElement>();
+    const { node, arrive } = streamed();
+    await act(async () => {
+      render(
+        <Suspense fallback={<span>loading</span>}>
+          <Slot ref={ref as never} data-testid="slot" id="merged">
+            {node}
+          </Slot>
+        </Suspense>,
+      );
+    });
+    expect(screen.getByText('loading')).toBeInTheDocument();
+    await arrive(<input type="checkbox" aria-label="streamed" />);
+    const input = await screen.findByLabelText('streamed');
+    expect(input).toHaveAttribute('data-testid', 'slot');
+    expect(input).toHaveAttribute('id', 'merged');
+    expect(ref.current).toBe(input);
+    expect(warnSpy).not.toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
+
+  it('an element that already arrived renders at once, without suspending', () => {
+    const payload = Object.assign(Promise.resolve(<a href="/x">link</a>), {
+      status: 'fulfilled',
+      value: <a href="/x">link</a>,
+    });
+    const node = { $$typeof: Symbol.for('react.lazy'), _payload: payload, _init: () => undefined };
+    render(
+      <Suspense fallback={<span>loading</span>}>
+        <Slot data-testid="slot">{node as unknown as ReactNode}</Slot>
+      </Suspense>,
+    );
+    expect(screen.queryByText('loading')).toBeNull();
+    expect(screen.getByText('link')).toHaveAttribute('data-testid', 'slot');
+  });
+
+  it('an object that only looks lazy (no thenable payload) still renders nothing, without suspending', () => {
+    const lookalike = { $$typeof: Symbol.for('react.lazy'), _payload: {}, _init: () => undefined };
+    const { container } = render(<Slot>{lookalike as unknown as ReactNode}</Slot>);
+    expect(container).toBeEmptyDOMElement();
   });
 });
 
