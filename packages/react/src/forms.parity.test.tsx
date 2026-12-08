@@ -798,7 +798,7 @@ describe('Forms parity: the row assertions catch a broken control', () => {
       <FieldControl
         {...props}
         ref={(element) => {
-          if (element) queueMicrotask(() => mutate(element));
+          if (element) queueMicrotask(() => mutate(element as ControlElement));
         }}
       />
     );
@@ -2160,5 +2160,75 @@ describe('Forms parity (checkable): the row assertions catch a broken toggle', (
         }
       }
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F3 completeness (F3-5): Native Select, Number Input, Slider (PENDING until F3-6..8)
+// ---------------------------------------------------------------------------
+//
+// The react components do not exist yet, so no row here imports them. Two routes, one guard:
+// - `NativeSelect` renders core's `FieldControl as="select"`, so the control guard above ALREADY demands a
+//   `subjects` entry the moment its directory exists; this guard names it too (a clear message).
+// - `NumberInput` and `Slider` register through `useFieldCompositeControl`, not `FieldControl`, so no source
+//   scan finds them; they are listed in `F3_PARITY_DIRS`. When one exists it owes an entry in
+//   `f3CompositeSubjects` (the F3 matrix: the Forms five `data-*` set, aria-invalid, aria-describedby tokens,
+//   the native disabled/required/readonly state, validity.customError mirroring, inside Field, Fieldset and
+//   a disabled Fieldset, controlled and uncontrolled, inside a FieldFormContext). The entry is added with
+//   the component; today the table is empty and the guard is silent.
+const F3_PARITY_DIRS: Record<string, 'FieldControl' | 'composite'> = {
+  NativeSelect: 'FieldControl',
+  NumberInput: 'composite',
+  Slider: 'composite',
+};
+const f3CompositeSubjects: Record<string, Subject | undefined> = {};
+
+/** What is wrong between the F3 directories that exist (with sources), the control table and the composite table. */
+function f3ParityProblems(
+  existingDirs: string[],
+  controlKeys: string[],
+  compositeKeys: string[],
+): string[] {
+  const problems: string[] = [];
+  for (const [dir, route] of Object.entries(F3_PARITY_DIRS)) {
+    const exists = existingDirs.includes(dir);
+    const registered = (route === 'FieldControl' ? controlKeys : compositeKeys).includes(dir);
+    const table = route === 'FieldControl' ? 'subjects' : 'f3CompositeSubjects';
+    if (exists && !registered) problems.push(`${dir} exists but has no entry in the ${table} table`);
+    if (!exists && registered) problems.push(`${dir} is registered in ${table} but src/${dir} has no source (stale entry)`);
+  }
+  return problems;
+}
+
+describe('Forms parity (F3): completeness guard', () => {
+  it('has an entry for every existing NativeSelect, NumberInput and Slider directory, and no stale entry', () => {
+    const sources = readReactSources();
+    const existing = Object.keys(F3_PARITY_DIRS).filter((dir) => (sources.get(dir) ?? []).length > 0);
+    expect(
+      f3ParityProblems(existing, Object.keys(subjects), Object.keys(f3CompositeSubjects)),
+    ).toEqual([]);
+  });
+
+  it('names the three F3 subjects and the route each takes', () => {
+    expect(F3_PARITY_DIRS).toEqual({
+      NativeSelect: 'FieldControl',
+      NumberInput: 'composite',
+      Slider: 'composite',
+    });
+  });
+
+  it('goes red on fixtures: a directory without an entry, a stale entry, and green when registered', () => {
+    expect(f3ParityProblems([], ['Input'], [])).toEqual([]);
+    expect(f3ParityProblems(['NativeSelect', 'Slider'], [], [])).toEqual([
+      'NativeSelect exists but has no entry in the subjects table',
+      'Slider exists but has no entry in the f3CompositeSubjects table',
+    ]);
+    expect(f3ParityProblems(['NativeSelect', 'NumberInput'], ['NativeSelect'], ['NumberInput'])).toEqual(
+      [],
+    );
+    expect(f3ParityProblems([], ['NativeSelect'], ['Slider'])).toEqual([
+      'NativeSelect is registered in subjects but src/NativeSelect has no source (stale entry)',
+      'Slider is registered in f3CompositeSubjects but src/Slider has no source (stale entry)',
+    ]);
   });
 });

@@ -752,3 +752,594 @@ describe('toggle CSS: the real recipes (skipped until present)', () => {
     );
   }
 });
+
+// ---------------------------------------------------------------------------
+// F3 guards (F3-5): Native Select, Number Input, Slider
+// ---------------------------------------------------------------------------
+//
+// Built BEFORE the three recipes exist (testing-strategy.md, "F3 guards"), so F3-6..8 are held to
+// them when written. Same two sources as the toggle rules above:
+//
+// 1. REFERENCE fixtures: small inline stylesheets (hand-written in the shape the compiler emits)
+//    that pass every rule, plus mutations of them that must each go red, proving every rule bites.
+// 2. The REAL recipes (`src/NativeSelect/NativeSelect.css.ts`, `src/NumberInput/NumberInput.css.ts`,
+//    `src/Slider/Slider.css.ts`): a row runs, through the package's real tsup build, as soon as the
+//    `.css.ts` exists (pending marker until then), and a completeness test turns RED when a
+//    component file exists without its recipe, a recipe exists without its component, or a recipe
+//    exists but the rules were not run against its built CSS.
+//
+// Where a rule restates a design decision, the source is named: design-system.md "F3 looks" and
+// api-conventions.md "F3 Family Decisions".
+
+type F3Name = 'native-select' | 'number-input' | 'slider';
+
+interface F3Entry {
+  /** The react directory, `src/<dir>/`; the built CSS file is `<name>.css`. */
+  dir: string;
+  name: F3Name;
+}
+
+const F3_RECIPES: F3Entry[] = [
+  { dir: 'NativeSelect', name: 'native-select' },
+  { dir: 'NumberInput', name: 'number-input' },
+  { dir: 'Slider', name: 'slider' },
+];
+
+/** Which axes of the interactive hit area must floor at `--panux-target-min` (the select is full width, so block only). */
+const F3_HIT_AREA: Record<F3Name, Array<'block' | 'inline'>> = {
+  'native-select': ['block'],
+  'number-input': ['block', 'inline'],
+  slider: ['block', 'inline'],
+};
+
+/** System colours the forced-colors block must draw (real borders and marks, never a background alone). */
+const F3_FORCED_COLORS: Record<F3Name, string[]> = {
+  'native-select': ['FieldText', 'GrayText'],
+  'number-input': ['FieldText', 'GrayText'],
+  slider: ['Highlight', 'FieldText', 'GrayText'],
+};
+
+const F3_DATA_ATTRIBUTES: Record<F3Name, string[]> = {
+  'native-select': ['data-disabled', 'data-invalid'],
+  'number-input': ['data-disabled', 'data-invalid'],
+  slider: ['data-disabled', 'data-invalid', 'data-orientation'],
+};
+
+/** Position properties a Slider must never transition: the Thumb and Range follow the pointer at once. */
+const SLIDER_POSITION_PROPERTY =
+  /^(?:all|inset(?:-[a-z]+){0,2}|left|right|top|bottom|(?:min-|max-)?(?:width|height|inline-size|block-size)|transform|translate|margin(?:-[a-z]+)*)$/;
+
+/** The css with every `@media ...` block removed (brace matching), so a rule can be required unconditionally. */
+function withoutMedia(css: string): string {
+  let out = css;
+  for (;;) {
+    const at = out.indexOf('@media');
+    if (at < 0) return out;
+    const open = out.indexOf('{', at);
+    let depth = 1;
+    let i = open + 1;
+    for (; i < out.length && depth > 0; i += 1) {
+      if (out[i] === '{') depth += 1;
+      else if (out[i] === '}') depth -= 1;
+    }
+    out = out.slice(0, at) + out.slice(i);
+  }
+}
+
+/** The flat `selectors { body }` rules of a stylesheet with its `@media` blocks removed. */
+function flatRules(css: string): Array<{ selectors: string[]; body: string }> {
+  return Array.from(withoutMedia(css).matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
+    selectors: (m[1] ?? '').split(',').map((part) => part.trim()),
+    body: m[2] ?? '',
+  }));
+}
+
+/**
+ * One problem line per broken rule; empty when the stylesheet passes. The id at the start of a line
+ * (`pseudo`, `hit-area`, ...) is what the mutation tests look for.
+ */
+function f3CssProblems(rawCss: string, name: F3Name): string[] {
+  const css = stripComments(rawCss);
+  const problems: string[] = [];
+  const rules = flatRules(css);
+
+  // 1. State only through data attributes: never a native or browser state pseudo-class. The one
+  // allowed `:checked` is the placeholder option inside `:has(option[value='']:checked)` (the select
+  // placeholder is muted that way, api-conventions F3 NativeSelect: a select has no data hook for it).
+  const withoutPlaceholderHook = css.replace(/:has\(\s*option\[value=(["']?)\1\]:checked\s*\)/g, '');
+  const pseudo =
+    /:(?:invalid|user-invalid|-moz-ui-invalid|checked|indeterminate|required|read-only|out-of-range|in-range)\b/.exec(
+      withoutPlaceholderHook,
+    );
+  if (pseudo) problems.push(`pseudo: styles the browser state ${pseudo[0]}`);
+  for (const attribute of F3_DATA_ATTRIBUTES[name]) {
+    if (!new RegExp(String.raw`\[${attribute}\b`).test(css))
+      problems.push(`data-attrs: no [${attribute}] rule`);
+  }
+
+  // 2. Logical properties only, so RTL needs nothing but the one chevron mirror.
+  const physical = physicalProperties(css);
+  if (physical.length > 0) problems.push(`physical: ${[...new Set(physical)].join(', ')}`);
+  if (/:\s*(left|right)\s*;/.test(css)) problems.push('physical: a left or right value');
+
+  // 3. Forced colors: a block that draws real system colours.
+  const forced = mediaBodies(css, '(forced-colors: active)').join('\n');
+  if (forced.trim() === '') problems.push('forced-colors: no @media (forced-colors: active) block');
+  else {
+    for (const keyword of F3_FORCED_COLORS[name]) {
+      if (!forced.includes(keyword)) problems.push(`forced-colors: no ${keyword}`);
+    }
+  }
+
+  // 4. The hit area floors at the target token, unconditionally (the token itself grows under a coarse pointer).
+  const unconditional = rules.map((rule) => rule.body).join('\n');
+  for (const axis of F3_HIT_AREA[name]) {
+    if (
+      !new RegExp(String.raw`(?<![-a-z])min-${axis}-size:\s*var\(--panux-target-min\)\s*;`).test(
+        unconditional,
+      )
+    ) {
+      problems.push(
+        `hit-area: no unconditional min-${axis}-size: var(--panux-target-min) on the interactive hit area`,
+      );
+    }
+  }
+
+  // 5. No hex colour.
+  if (/#[0-9a-fA-F]{3,8}\b/.test(css.replace(/url\([^)]*\)/g, '')))
+    problems.push('hex: a literal hex colour');
+
+  // 6. Transitions read a duration variable and never a literal; the Slider never transitions a
+  // position property (the Thumb and Range track the pointer; design-system.md F3 looks).
+  for (const match of css.matchAll(/(?<![-a-z])(transition(?:-property|-duration)?)\s*:\s*([^;}]+)/g)) {
+    const [, property = '', value = ''] = match;
+    if (property === 'transition-duration' && !value.includes('var('))
+      problems.push(`transition: a literal transition-duration (${value.trim()})`);
+    if (property === 'transition' && value.trim() !== 'none' && !value.includes('var('))
+      problems.push(`transition: the shorthand has no duration variable (${value.trim()})`);
+    if (name === 'slider' && property !== 'transition-duration') {
+      const listed = value
+        .replace(/\([^)]*\)/g, '')
+        .split(/[\s,]+/)
+        .filter(Boolean);
+      const hit = listed.find((token) => SLIDER_POSITION_PROPERTY.test(token));
+      if (hit) problems.push(`transition: the Slider transitions the position property ${hit}`);
+    }
+  }
+
+  if (name === 'native-select') {
+    // 7. The native look is dropped, the chevron is the recipe's own and reads the documented variable.
+    if (!/(?<![-a-z])appearance:\s*none/.test(unconditional))
+      problems.push('appearance: the select has no appearance: none');
+    const chevron = rules.find((rule) => /(?<![-a-z])background-image:/.test(rule.body));
+    const indicator = '--panux-native-select-indicator-color';
+    if (!chevron || (chevron.body.match(/linear-gradient\(/g) ?? []).length < 2)
+      problems.push('chevron: no two-gradient background-image chevron on the select');
+    else if (!chevron.body.includes(`var(${indicator}`))
+      problems.push(`chevron: the chevron does not read var(${indicator})`);
+    if (!new RegExp(String.raw`(?:^|[\s{;])${indicator}\s*:`, 'm').test(css))
+      problems.push(`chevron: ${indicator} is never declared`);
+    // 8. A local colour scheme for the native picker, only under the dark theme (never site-wide).
+    const schemed = rules.filter((rule) => /(?<![-a-z])color-scheme:/.test(rule.body));
+    const dark = schemed.filter(
+      (rule) =>
+        /\[data-theme=["']?dark["']?\]/.test(rule.selectors.join(',')) &&
+        /color-scheme:\s*dark/.test(rule.body),
+    );
+    if (dark.length === 0) problems.push('color-scheme: no color-scheme: dark under [data-theme=dark]');
+    if (schemed.length > dark.length)
+      problems.push('color-scheme: a color-scheme rule outside the dark data-theme');
+    // 9. The chevron mirrors for RTL (a gradient position cannot be logical).
+    const mirrored = rules.some(
+      (rule) =>
+        rule.selectors.some((selector) => /:dir\(rtl\)|\[dir=["']?rtl["']?\]/.test(selector)) &&
+        /(?<![-a-z])background-position:/.test(rule.body),
+    );
+    if (!mirrored) problems.push('rtl: the chevron is not mirrored under :dir(rtl)');
+  }
+
+  if (name === 'number-input') {
+    // 10. The steppers get their space under a coarse pointer (44px hit areas reserve more padding).
+    const coarse = mediaBodies(css, '(pointer: coarse)').join('\n');
+    if (!/(?<![-a-z])padding-inline(?:-end)?:/.test(coarse))
+      problems.push('coarse: no stepper padding reservation under @media (pointer: coarse)');
+  }
+
+  return problems;
+}
+
+const F3_SELECT_REFERENCE = `
+.panux-native-select-root-a1 {
+  --panux-native-select-indicator-color: var(--panux-color-fg-muted);
+  box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 100%;
+  min-block-size: var(--panux-target-min);
+  padding-inline: var(--panux-space-3);
+  padding-inline-end: calc(var(--panux-space-3) * 2 + 1em);
+  border: 1px solid var(--panux-color-border-control);
+  background-color: var(--panux-color-bg-canvas);
+  background-image: linear-gradient(45deg, transparent 50%, var(--panux-native-select-indicator-color) 50%), linear-gradient(135deg, var(--panux-native-select-indicator-color) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-repeat: no-repeat;
+  transition-property: border-color, background-color;
+  transition-duration: var(--panux-duration-fast);
+}
+.panux-native-select-root-a1[data-invalid] { border-color: var(--panux-color-danger-solid); }
+.panux-native-select-root-a1[data-disabled] { color: var(--panux-color-fg-muted); }
+.panux-native-select-root-a1[data-readonly] { cursor: default; }
+.panux-native-select-root-a1:has(option[value='']:checked) { color: var(--panux-color-fg-muted); }
+.panux-native-select-root-a1:dir(rtl) { background-position: 18px 50%, 13px 50%; }
+:where([data-theme='dark']) .panux-native-select-root-a1 { color-scheme: dark; }
+@media (prefers-reduced-motion: reduce) { .panux-native-select-root-a1 { transition: none; } }
+@media (forced-colors: active) {
+  .panux-native-select-root-a1 { border-color: FieldText; --panux-native-select-indicator-color: FieldText; }
+  .panux-native-select-root-a1[data-disabled] { border-color: GrayText; color: GrayText; }
+}
+`;
+
+const F3_NUMBER_INPUT_REFERENCE = `
+.panux-number-input-root-a1 {
+  --panux-number-input-stepper-size: var(--panux-control-height-md);
+  --panux-number-input-stepper-color: var(--panux-color-fg-muted);
+  position: relative;
+  display: inline-flex;
+  border: 1px solid var(--panux-color-border-control);
+  transition-property: border-color;
+  transition-duration: var(--panux-duration-fast);
+}
+.panux-number-input-root-a1[data-invalid] { border-color: var(--panux-color-danger-solid); }
+.panux-number-input-root-a1[data-disabled] { color: var(--panux-color-fg-muted); }
+.panux-number-input-input-a1 {
+  padding-inline-end: calc(var(--panux-number-input-stepper-size) * 2);
+}
+.panux-number-input-stepper-a1 {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: var(--panux-number-input-stepper-size);
+  min-block-size: var(--panux-target-min);
+  min-inline-size: var(--panux-target-min);
+  color: var(--panux-number-input-stepper-color);
+}
+.panux-number-input-stepper-a1[data-disabled] { color: var(--panux-color-fg-muted); cursor: not-allowed; }
+@media (pointer: coarse) {
+  .panux-number-input-input-a1 { padding-inline-end: calc(var(--panux-target-min) * 2); }
+}
+@media (prefers-reduced-motion: reduce) { .panux-number-input-root-a1 { transition: none; } }
+@media (forced-colors: active) {
+  .panux-number-input-root-a1 { border-color: FieldText; }
+  .panux-number-input-stepper-a1 { color: FieldText; }
+  .panux-number-input-root-a1[data-disabled] { border-color: GrayText; color: GrayText; }
+}
+`;
+
+const F3_SLIDER_REFERENCE = `
+.panux-slider-root-a1 {
+  --panux-slider-range-bg: var(--panux-color-accent-solid);
+  position: relative;
+  display: flex;
+  align-items: center;
+  touch-action: pan-y;
+}
+.panux-slider-root-a1[data-orientation='vertical'] { touch-action: pan-x; }
+.panux-slider-root-a1[data-disabled] { cursor: not-allowed; }
+.panux-slider-root-a1[data-invalid] { --panux-slider-range-bg: var(--panux-color-danger-solid); }
+.panux-slider-track-a1 {
+  position: relative;
+  block-size: var(--panux-slider-track-size);
+  background-color: var(--panux-slider-track-bg);
+  border: 1px solid var(--panux-slider-track-border-color);
+}
+.panux-slider-range-a1 {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--panux-slider-position-start) * 100%);
+  inset-inline-end: calc((1 - var(--panux-slider-position-end)) * 100%);
+  background-color: var(--panux-slider-range-bg);
+}
+.panux-slider-thumb-a1 {
+  position: absolute;
+  inset-inline-start: calc(var(--panux-slider-position) * (100% - var(--panux-slider-thumb-size)));
+  inline-size: var(--panux-slider-thumb-size);
+  block-size: var(--panux-slider-thumb-size);
+  min-block-size: var(--panux-target-min);
+  min-inline-size: var(--panux-target-min);
+  background-color: var(--panux-slider-thumb-bg);
+  border: 1px solid var(--panux-slider-thumb-border-color);
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: var(--panux-duration-fast);
+}
+@media (prefers-reduced-motion: reduce) { .panux-slider-thumb-a1 { transition: none; } }
+@media (forced-colors: active) {
+  .panux-slider-range-a1 { background-color: Highlight; }
+  .panux-slider-thumb-a1 { border-color: FieldText; background-color: Canvas; }
+  .panux-slider-root-a1[data-disabled] .panux-slider-thumb-a1 { border-color: GrayText; }
+}
+`;
+
+const F3_REFERENCES: Record<F3Name, string> = {
+  'native-select': F3_SELECT_REFERENCE,
+  'number-input': F3_NUMBER_INPUT_REFERENCE,
+  slider: F3_SLIDER_REFERENCE,
+};
+
+/** What is wrong between the F3 component files, the recipes and the runs. `ran` lists the recipes whose built CSS the rules ran against. */
+function f3RecipeProblems(
+  entries: F3Entry[],
+  exists: (path: string) => boolean,
+  ran: string[],
+): string[] {
+  const problems: string[] = [];
+  for (const entry of entries) {
+    const hasComponent = exists(join(srcDir, entry.dir, `${entry.dir}.tsx`));
+    const hasRecipe = exists(join(srcDir, entry.dir, `${entry.dir}.css.ts`));
+    if (hasComponent && !hasRecipe)
+      problems.push(`${entry.dir} has a component file but no ${entry.dir}.css.ts recipe`);
+    if (hasRecipe && !hasComponent)
+      problems.push(`${entry.dir}.css.ts exists without ${entry.dir}.tsx`);
+    if (hasRecipe && !ran.includes(entry.dir))
+      problems.push(`${entry.dir}.css.ts exists but the F3 CSS rules were not run against its built CSS`);
+  }
+  return problems;
+}
+
+describe('F3 CSS: the reference fixtures pass every rule', () => {
+  it.each(F3_RECIPES)('$name: the reference stylesheet has no problem', ({ name }) => {
+    expect(f3CssProblems(F3_REFERENCES[name], name)).toEqual([]);
+  });
+});
+
+describe('F3 CSS: every rule goes red on a mutated stylesheet (each rule bites)', () => {
+  type F3Mutation = [label: string, id: string, mutate: (css: string) => string];
+  const common: F3Mutation[] = [
+    ['styles :invalid', 'pseudo', (css) => `${css}\n.x:invalid { color: red; }`],
+    ['styles :user-invalid', 'pseudo', (css) => `${css}\n.x:user-invalid { color: red; }`],
+    ['styles :checked outside the placeholder hook', 'pseudo', (css) => `${css}\n.x:checked { color: red; }`],
+    ['styles :out-of-range', 'pseudo', (css) => `${css}\n.x:out-of-range { color: red; }`],
+    [
+      'loses the invalid state rule',
+      'data-attrs',
+      (css) => css.replaceAll('[data-invalid]', '[data-bad]'),
+    ],
+    [
+      'loses the disabled state rule',
+      'data-attrs',
+      (css) => css.replaceAll('[data-disabled]', '[data-off]'),
+    ],
+    ['uses a physical margin', 'physical', (css) => `${css}\n.x { margin-left: 0; }`],
+    ['uses a physical offset', 'physical', (css) => `${css}\n.x { top: 0; }`],
+    ['uses a physical size', 'physical', (css) => `${css}\n.x { width: 1px; }`],
+    ['uses a left value', 'physical', (css) => `${css}\n.x { float: left; }`],
+    [
+      'drops the forced-colors block',
+      'forced-colors',
+      (css) => css.replace(/@media \(forced-colors: active\)/g, '@media (prefers-contrast: more)'),
+    ],
+    [
+      'loses GrayText in forced colors',
+      'forced-colors',
+      (css) => css.replaceAll('GrayText', 'ButtonText'),
+    ],
+    [
+      'loses FieldText in forced colors',
+      'forced-colors',
+      (css) => css.replaceAll('FieldText', 'ButtonText'),
+    ],
+    ['adds a hex colour', 'hex', (css) => `${css}\n.x { color: #0f766e; }`],
+    [
+      'uses a literal transition duration',
+      'transition',
+      (css) => `${css}\n.x { transition-duration: 120ms; }`,
+    ],
+    [
+      'uses a shorthand transition with no duration variable',
+      'transition',
+      (css) => `${css}\n.x { transition: color 120ms ease; }`,
+    ],
+  ];
+  const hitArea = (axes: Array<'block' | 'inline'>): F3Mutation[] =>
+    axes.map((axis): F3Mutation => [
+      `drops the ${axis} hit area floor`,
+      'hit-area',
+      (css) => css.replaceAll(new RegExp(String.raw`min-${axis}-size:\s*var\(--panux-target-min\);`, 'g'), ''),
+    ]);
+  const onlyUnderMedia: F3Mutation = [
+    'moves the hit area floor under a media query',
+    'hit-area',
+    (css) =>
+      css.replaceAll(
+        /(min-block-size:\s*var\(--panux-target-min\);)/g,
+        '',
+      ) + '\n@media (min-width: 1px) { .x { min-block-size: var(--panux-target-min); } }',
+  ];
+
+  const perComponent: Record<F3Name, F3Mutation[]> = {
+    'native-select': [
+      ...common,
+      ...hitArea(['block']),
+      onlyUnderMedia,
+      [
+        'drops appearance: none',
+        'appearance',
+        (css) => css.replaceAll(/(?<![-a-z])appearance: none;/g, ''),
+      ],
+      [
+        'paints the chevron with a fixed colour',
+        'chevron',
+        (css) => css.replaceAll('var(--panux-native-select-indicator-color)', 'currentColor'),
+      ],
+      [
+        'has one gradient only',
+        'chevron',
+        (css) => css.replace(/, linear-gradient\(135deg[^;]*;/, ';'),
+      ],
+      [
+        'loses the dark color-scheme',
+        'color-scheme',
+        (css) => css.replace("[data-theme='dark']", "[data-theme='light']"),
+      ],
+      [
+        'sets a site-wide color-scheme',
+        'color-scheme',
+        (css) => `${css}\n.x { color-scheme: dark; }`,
+      ],
+      [
+        'drops the RTL mirror',
+        'rtl',
+        (css) => css.replace(':dir(rtl)', ':hover'),
+      ],
+    ],
+    'number-input': [
+      ...common,
+      ...hitArea(['block', 'inline']),
+      onlyUnderMedia,
+      [
+        'drops the coarse-pointer padding reservation',
+        'coarse',
+        (css) => css.replace('@media (pointer: coarse)', '@media (hover: none)'),
+      ],
+    ],
+    slider: [
+      ...common,
+      ...hitArea(['block', 'inline']),
+      onlyUnderMedia,
+      [
+        'transitions inset-inline-start',
+        'transition',
+        (css) => css.replace('transition-property: background-color,', 'transition-property: inset-inline-start, background-color,'),
+      ],
+      [
+        'transitions the transform',
+        'transition',
+        (css) => `${css}\n.x { transition-property: transform; transition-duration: var(--panux-duration-fast); }`,
+      ],
+      [
+        'transitions all',
+        'transition',
+        (css) => `${css}\n.x { transition: all var(--panux-duration-fast); }`,
+      ],
+      [
+        'transitions the range width',
+        'transition',
+        (css) => `${css}\n.x { transition-property: width; transition-duration: var(--panux-duration-fast); }`,
+      ],
+    ],
+  };
+
+  for (const { name } of F3_RECIPES) {
+    it.each(perComponent[name])(`${name}: goes red when a recipe %s`, (_label, id, mutate) => {
+      const mutated = mutate(F3_REFERENCES[name]);
+      expect(mutated, 'the mutation changed the stylesheet').not.toBe(F3_REFERENCES[name]);
+      const problems = f3CssProblems(mutated, name);
+      expect(
+        problems.some((line) => line.startsWith(`${id}:`)),
+        `expected a "${id}" problem, got ${JSON.stringify(problems)}`,
+      ).toBe(true);
+    });
+  }
+
+  it('the placeholder :has(option[value=""]:checked) hook is the only allowed :checked', () => {
+    expect(f3CssProblems(F3_SELECT_REFERENCE, 'native-select')).toEqual([]);
+    expect(
+      f3CssProblems(
+        F3_SELECT_REFERENCE.replace(":has(option[value='']:checked)", ":has(option:checked)"),
+        'native-select',
+      ).some((line) => line.startsWith('pseudo:')),
+    ).toBe(true);
+  });
+
+  it('a transition that names a non-position property under the Slider is fine, and the select may transition anything it likes', () => {
+    expect(
+      f3CssProblems(
+        `${F3_SLIDER_REFERENCE}\n.x { transition-property: box-shadow, outline-color; transition-duration: var(--panux-duration-fast); }`,
+        'slider',
+      ),
+    ).toEqual([]);
+    expect(
+      f3CssProblems(
+        `${F3_SELECT_REFERENCE}\n.x { transition-property: width; transition-duration: var(--panux-duration-fast); }`,
+        'native-select',
+      ),
+    ).toEqual([]);
+  });
+
+  it('a rule for the wrong component does not satisfy another (the select reference fails the slider rules)', () => {
+    expect(f3CssProblems(F3_SELECT_REFERENCE, 'slider').length).toBeGreaterThan(0);
+    expect(f3CssProblems(F3_SLIDER_REFERENCE, 'native-select').length).toBeGreaterThan(0);
+  });
+});
+
+describe('F3 CSS: the real recipes (pending until present, completeness red when they should exist)', () => {
+  const recipePath = (entry: F3Entry) => join(srcDir, entry.dir, `${entry.dir}.css.ts`);
+  const present = F3_RECIPES.filter((entry) => existsSync(recipePath(entry)));
+  const ran: string[] = [];
+  let realDir = '';
+  let realError: unknown;
+
+  beforeAll(async () => {
+    if (present.length === 0) return;
+    realDir = mkdtempSync(join(tmpdir(), 'panux-ui-react-f3-real-'));
+    try {
+      process.chdir(packageRoot);
+      await build({
+        config: join(packageRoot, 'tsup.config.ts'),
+        format: ['esm'],
+        dts: false,
+        sourcemap: false,
+        clean: true,
+        outDir: realDir,
+        silent: true,
+      });
+    } catch (error) {
+      realError = error;
+    }
+  }, 180_000);
+
+  afterAll(() => {
+    process.chdir(originalCwd);
+    if (realDir) rmSync(realDir, { recursive: true, force: true });
+  });
+
+  // PENDING until the recipe file exists (NativeSelect F3-6, NumberInput F3-7, Slider F3-8): the row
+  // is skipped, never deleted, and the completeness test below goes red as soon as it should run.
+  for (const entry of F3_RECIPES) {
+    it.skipIf(!existsSync(recipePath(entry)))(
+      `${entry.dir}: the built ${entry.name}.css passes every F3 rule (PENDING until ${entry.dir}.css.ts exists)`,
+      () => {
+        expect(realError, `build threw: ${String(realError)}`).toBeUndefined();
+        const own = stripComments(readFileSync(join(realDir, `${entry.name}.css`), 'utf8'));
+        ran.push(entry.dir);
+        expect(f3CssProblems(own, entry.name), `${entry.name}.css`).toEqual([]);
+      },
+    );
+  }
+
+  it('every NativeSelect, NumberInput or Slider component has a recipe whose built CSS the F3 rules ran against, and no recipe is orphaned', () => {
+    expect(f3RecipeProblems(F3_RECIPES, existsSync, ran)).toEqual([]);
+  });
+
+  it('the completeness check goes red on fixtures: a component without a recipe, an orphaned recipe, a recipe the rules never ran against', () => {
+    const entry: F3Entry = { dir: 'Slider', name: 'slider' };
+    const tsx = join(srcDir, 'Slider', 'Slider.tsx');
+    const css = join(srcDir, 'Slider', 'Slider.css.ts');
+    const run = (files: string[], ranFor: string[]) =>
+      f3RecipeProblems([entry], (path) => files.includes(path), ranFor);
+    expect(run([], [])).toEqual([]);
+    expect(run([tsx, css], ['Slider'])).toEqual([]);
+    expect(run([tsx], [])).toEqual(['Slider has a component file but no Slider.css.ts recipe']);
+    expect(run([css], ['Slider'])).toEqual(['Slider.css.ts exists without Slider.tsx']);
+    expect(run([tsx, css], [])).toEqual([
+      'Slider.css.ts exists but the F3 CSS rules were not run against its built CSS',
+    ]);
+  });
+
+  it('the registry names exactly the three F3 components, with the subpaths the tsup config derives', () => {
+    expect(F3_RECIPES.map((entry) => `${entry.dir}:${entry.name}`)).toEqual([
+      'NativeSelect:native-select',
+      'NumberInput:number-input',
+      'Slider:slider',
+    ]);
+  });
+});

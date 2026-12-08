@@ -44,10 +44,25 @@
       "import": "./dist/form.js",
       "require": "./dist/form.cjs"
     },
+    "./number": {
+      "types": "./dist/number.d.ts",
+      "import": "./dist/number.js",
+      "require": "./dist/number.cjs"
+    },
+    "./number-input": {
+      "types": "./dist/number-input.d.ts",
+      "import": "./dist/number-input.js",
+      "require": "./dist/number-input.cjs"
+    },
     "./radio-group": {
       "types": "./dist/radio-group.d.ts",
       "import": "./dist/radio-group.js",
       "require": "./dist/radio-group.cjs"
+    },
+    "./slider": {
+      "types": "./dist/slider.d.ts",
+      "import": "./dist/slider.js",
+      "require": "./dist/slider.cjs"
     },
     "./switch": {
       "types": "./dist/switch.d.ts",

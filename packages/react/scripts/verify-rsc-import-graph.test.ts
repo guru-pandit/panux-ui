@@ -188,6 +188,63 @@ const presentToggles = Object.entries(TOGGLE_ENTRIES).filter(([, { dir }]) =>
   existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
 );
 
+/**
+ * The F3 policy (F3-5, built F3-6..8; D1 and D2 of the F3 plan): core gains `number` (server-safe: no
+ * directive, no react import), `number-input` and `slider` (client modules). The react parts carry no
+ * directive of their own and are server entries over their core client entry, exactly as the toggles are, so
+ * the client list stays `announce`, `form`, `theme-provider`. The react entries are skipped until their
+ * directory exists (pending marker); `f3CoreEntryProblems` and `f3EntryProblems` are pure over built text so
+ * the guards are proven on fixtures below.
+ */
+const F3_ENTRIES: Record<string, { dir: string; core: string }> = {
+  'native-select': { dir: 'NativeSelect', core: '@panux-ui/core/field' },
+  'number-input': { dir: 'NumberInput', core: '@panux-ui/core/number-input' },
+  slider: { dir: 'Slider', core: '@panux-ui/core/slider' },
+};
+/** The core entries an F3 react entry may import besides its own client entry (slot and warn, as the toggles, plus the server-safe number entry). */
+const F3_CORE_EXTRAS = [...TOGGLE_CORE_EXTRAS, '@panux-ui/core/number'];
+
+const F3_CORE_POLICY: Record<string, 'server' | 'client'> = {
+  '@panux-ui/core/number': 'server',
+  '@panux-ui/core/number-input': 'client',
+  '@panux-ui/core/slider': 'client',
+};
+
+/** What is wrong with a built core F3 entry against its policy: a server-safe entry has no directive and no react import; a client entry opens with the directive. */
+function f3CoreEntryProblems(
+  specifier: string,
+  code: string,
+  format: Format,
+  policy: 'server' | 'client',
+): string[] {
+  const problems: string[] = [];
+  if (policy === 'server') {
+    if (hasDirective(code)) problems.push(`${specifier} has a "use client" directive`);
+    const react = specifiers(code, format).filter((item) => /^react(\/|$)/.test(item));
+    if (react.length > 0) problems.push(`${specifier} imports react: ${react.join(', ')}`);
+  } else if (!hasDirective(code)) {
+    problems.push(`${specifier} is not a "use client" module`);
+  }
+  return problems;
+}
+
+/** `toggleEntryProblems` with the F3 extras allowed: the same server-entry contract over one core client entry. */
+function f3EntryProblems(
+  name: string,
+  code: string,
+  format: Format,
+  coreEntry: string,
+  coreEntryCode: string,
+): string[] {
+  return toggleEntryProblems(name, code, format, coreEntry, coreEntryCode).filter(
+    (problem) => !F3_CORE_EXTRAS.some((extra) => problem === `${name} imports ${extra}`),
+  );
+}
+
+const presentF3 = Object.entries(F3_ENTRIES).filter(([, { dir }]) =>
+  existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
+);
+
 interface Reached {
   file: string;
   code: string;
@@ -566,6 +623,110 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
 
   it('every toggle component directory that exists became a built entry (the guard above is not silently skipped)', () => {
     for (const [name] of presentToggles) expect(entries, name).toContain(name);
+  });
+
+  // F3-5: the core entries follow the policy, the react entries are server entries over them (skipped until present).
+  describe.each(['esm', 'cjs'] as const)('F3 core entries, %s', (format) => {
+    it.each(Object.entries(F3_CORE_POLICY))('%s is %s (G2/G3 policy)', (specifier, policy) => {
+      const code = readFileSync(resolveCoreSpecifier(specifier, format), 'utf8');
+      expect(f3CoreEntryProblems(specifier, code, format, policy)).toEqual([]);
+    });
+  });
+
+  it('the F3 components add no client entry: the client list stays announce, form and theme-provider (the client entries are asserted exactly above; this pins the F3 names)', () => {
+    for (const format of ['esm', 'cjs'] as const) {
+      for (const name of Object.keys(F3_ENTRIES)) {
+        if (!entries.includes(name)) continue;
+        expect(
+          hasDirective(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8')),
+          `${name}.${EXT[format]}`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  for (const [name, { core }] of Object.entries(F3_ENTRIES)) {
+    const present = presentF3.some(([key]) => key === name);
+    it.skipIf(!present)(
+      `${name} is server-importable (PENDING until src/${F3_ENTRIES[name]?.dir} exists): no "use client", its core imports are ${core} (a client reference) plus at most slot, warn and number, never the barrel`,
+      () => {
+        expect(entries).toContain(name);
+        for (const format of ['esm', 'cjs'] as const) {
+          const code = readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8');
+          expect(
+            f3EntryProblems(
+              name,
+              code,
+              format,
+              core,
+              readFileSync(resolveCoreSpecifier(core, format), 'utf8'),
+            ),
+            `${format} problems`,
+          ).toEqual([]);
+        }
+      },
+    );
+  }
+
+  it('every F3 component directory that exists became a built entry (the guard above is not silently skipped)', () => {
+    for (const [name] of presentF3) expect(entries, name).toContain(name);
+  });
+
+  it('the F3 core entry guard goes red on fixtures: a server-safe entry with a directive or a react import, a client entry without the directive', () => {
+    const LF = String.fromCharCode(10);
+    const esm = (...lines: string[]) => lines.join(LF);
+    expect(f3CoreEntryProblems('x/number', esm('export const a = 1;'), 'esm', 'server')).toEqual([]);
+    expect(
+      f3CoreEntryProblems('x/number', esm('"use client";', 'export const a = 1;'), 'esm', 'server'),
+    ).toEqual(['x/number has a "use client" directive']);
+    expect(
+      f3CoreEntryProblems('x/number', esm('import { useState } from "react";'), 'esm', 'server'),
+    ).toEqual(['x/number imports react: react']);
+    expect(
+      f3CoreEntryProblems('x/number', 'var r = require("react/jsx-runtime");', 'cjs', 'server'),
+    ).toEqual(['x/number imports react: react/jsx-runtime']);
+    expect(
+      f3CoreEntryProblems('x/slider', esm('"use client";', 'export const a = 1;'), 'esm', 'client'),
+    ).toEqual([]);
+    expect(f3CoreEntryProblems('x/slider', esm('export const a = 1;'), 'esm', 'client')).toEqual([
+      'x/slider is not a "use client" module',
+    ]);
+  });
+
+  it('the F3 react entry guard goes red on fixtures: a directive, the barrel, a stray core import, a non-client core entry; and allows slot, warn and number', () => {
+    const LF = String.fromCharCode(10);
+    const core = '@panux-ui/core/slider';
+    const clean = [
+      'import { jsx } from "react/jsx-runtime";',
+      `import { SliderRoot } from "${core}";`,
+      'import { Slot } from "@panux-ui/core/slot";',
+      'import { clamp } from "@panux-ui/core/number";',
+      'export { SliderRoot, Slot, clamp, jsx };',
+      '',
+    ].join(LF);
+    const client = ['"use client";', 'export const x = 1;', ''].join(LF);
+    expect(f3EntryProblems('slider', clean, 'esm', core, client)).toEqual([]);
+    expect(f3EntryProblems('slider', `"use client";${LF}${clean}`, 'esm', core, client)).toEqual([
+      'slider has a "use client" directive',
+    ]);
+    expect(
+      f3EntryProblems('slider', `${clean}import { q } from "@panux-ui/core";${LF}`, 'esm', core, client),
+    ).toEqual([
+      'slider imports the bare @panux-ui/core barrel',
+      'slider imports @panux-ui/core',
+    ]);
+    expect(
+      f3EntryProblems(
+        'slider',
+        `${clean}import { q } from "@panux-ui/core/use-controllable-state";${LF}`,
+        'esm',
+        core,
+        client,
+      ),
+    ).toEqual(['slider imports @panux-ui/core/use-controllable-state']);
+    expect(f3EntryProblems('slider', clean, 'esm', core, `export const x = 1;${LF}`)).toEqual([
+      `${core} is not a "use client" module`,
+    ]);
   });
 
   it('the toggle entry guard goes red on fixtures: a directive, an own-output import, the barrel, a stray core import, a missing core entry, a non-client core entry', () => {

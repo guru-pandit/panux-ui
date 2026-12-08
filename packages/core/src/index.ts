@@ -132,6 +132,51 @@ export type {
   ResolvedFieldMessage,
 } from './fieldState/fieldState';
 
+export {
+  clamp,
+  createNumberFormatter,
+  getNumberSymbols,
+  gridPrecision,
+  MAX_NUMBER_TEXT_LENGTH,
+  parseNumber,
+  precisionOf,
+  roundToPrecision,
+  snapToStep,
+} from './number/number';
+export type { NumberSuffix, NumberSymbols } from './number/number';
+
+export {
+  NumberInput,
+  NumberInputDecrement,
+  NumberInputIncrement,
+  NumberInputInput,
+  NumberInputRoot,
+  useNumberInputContext,
+} from './NumberInput/NumberInput';
+export type {
+  NumberInputContextValue,
+  NumberInputInputProps,
+  NumberInputRootProps,
+  NumberInputStepperProps,
+} from './NumberInput/NumberInput';
+
+export {
+  Slider,
+  SliderRange,
+  SliderRoot,
+  SliderThumb,
+  SliderTrack,
+  useSliderContext,
+} from './Slider/Slider';
+export type {
+  SliderContextValue,
+  SliderOrientation,
+  SliderRangeProps,
+  SliderRootProps,
+  SliderThumbProps,
+  SliderTrackProps,
+} from './Slider/Slider';
+
 export { getButtonStateProps, shouldBlockClick } from './buttonState/buttonState';
 export type { ButtonState, ButtonStateOptions, ButtonStateProps } from './buttonState/buttonState';
 

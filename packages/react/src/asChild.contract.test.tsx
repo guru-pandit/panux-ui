@@ -548,6 +548,38 @@ function toggleRowProblems(existingDirs: string[], rowKeys: string[]): string[] 
   }
   return problems;
 }
+/**
+ * The F3 components (Native Select, Number Input, Slider; F3-5 completeness guard, built F3-6..8). The
+ * react parts do not exist yet, so no row imports them; the moment a directory exists it owes one row
+ * per entry here, in `table`, keyed `<Dir> (<Part>)` (NativeSelect is one component and is keyed by its
+ * directory name). PENDING until then: `f3RowProblems` is silent for a directory that does not exist, and
+ * red for a stale row. The scan above (`rowProblems`) already demands rows from the `asChild ? Slot` and
+ * core-delegation counts; this list names the parts so a missing one is reported by name. A placement or
+ * placeholder row is not added here: placement-invariance rows are added with the components.
+ */
+const F3_PARTS: Record<string, string[]> = {
+  NativeSelect: [],
+  NumberInput: ['Root', 'Input', 'Increment', 'Decrement'],
+  Slider: ['Root', 'Track', 'Range', 'Thumb'],
+};
+
+/** The row keys one F3 directory owes: `Dir` for a single component, `Dir (Part)` per part otherwise. */
+const f3RowKeys = (dir: string, parts: string[]): string[] =>
+  parts.length === 0 ? [dir] : parts.map((part) => `${dir} (${part})`);
+
+/** What is wrong between the F3 directories that exist and the row keys; silent while no F3 directory exists. */
+function f3RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
+  const problems: string[] = [];
+  for (const [dir, parts] of Object.entries(F3_PARTS)) {
+    const exists = existingDirs.includes(dir);
+    for (const key of f3RowKeys(dir, parts)) {
+      const has = rowKeys.includes(key);
+      if (exists && !has) problems.push(`${dir} exists but has no asChild row "${key}"`);
+      if (!exists && has) problems.push(`${key} has a row but src/${dir} does not exist`);
+    }
+  }
+  return problems;
+}
 const probeStyle = { '--probe': '1' } as CSSProperties;
 
 function dataAttributes(el: Element): Record<string, string> {
@@ -1077,6 +1109,43 @@ describe('asChild contract matrix: the toggle rows', () => {
     expect(toggleRowProblems(['Radio'], ['Radio (Group)', 'Radio (Item)'])).toHaveLength(
       TOGGLE_PARTS.Radio!.length - 2,
     );
+  });
+});
+
+describe('asChild contract matrix: the F3 rows (PENDING until F3-6..8 add the components)', () => {
+  const rowKeys = Object.keys(table);
+  const dirs = () =>
+    readdirSync(resolve(__dirname), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+
+  it('every existing NativeSelect, NumberInput or Slider directory has a row for itself or each of its parts, and no row outlives its directory', () => {
+    expect(f3RowProblems(dirs(), rowKeys)).toEqual([]);
+  });
+
+  it('names the F3 parts: NativeSelect is one component, Number Input has four parts and Slider has four', () => {
+    expect(Object.entries(F3_PARTS).map(([dir, parts]) => f3RowKeys(dir, parts).length)).toEqual([
+      1, 4, 4,
+    ]);
+  });
+
+  it('goes red on fixtures: a part without a row, a missing single-component row, a stale row, and green when complete', () => {
+    const slider = f3RowKeys('Slider', F3_PARTS.Slider!);
+    expect(f3RowProblems(['Slider'], slider)).toEqual([]);
+    expect(
+      f3RowProblems(
+        ['Slider'],
+        slider.filter((key) => key !== 'Slider (Thumb)'),
+      ),
+    ).toEqual(['Slider exists but has no asChild row "Slider (Thumb)"']);
+    expect(f3RowProblems(['NativeSelect'], [])).toEqual([
+      'NativeSelect exists but has no asChild row "NativeSelect"',
+    ]);
+    expect(f3RowProblems(['NativeSelect'], ['NativeSelect'])).toEqual([]);
+    expect(f3RowProblems([], ['NumberInput (Increment)'])).toEqual([
+      'NumberInput (Increment) has a row but src/NumberInput does not exist',
+    ]);
+    expect(f3RowProblems(['NumberInput'], [])).toHaveLength(4);
   });
 });
 

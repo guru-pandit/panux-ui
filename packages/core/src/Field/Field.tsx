@@ -10,11 +10,15 @@ import {
   useMemo,
   useRef,
   useState,
+  isValidElement,
   type ChangeEvent,
   type CompositionEvent,
   type ComponentPropsWithoutRef,
   type FocusEvent,
   type InputHTMLAttributes,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
   type Ref,
   type TextareaHTMLAttributes,
 } from 'react';
@@ -447,27 +451,56 @@ export const FieldError = forwardRef<HTMLDivElement, FieldErrorProps>(function F
   );
 });
 
-type ControlElement = HTMLInputElement | HTMLTextAreaElement;
+type ControlElement = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 export interface FieldControlProps
   extends
     Omit<InputHTMLAttributes<ControlElement>, 'onChange'>,
     Pick<TextareaHTMLAttributes<ControlElement>, 'rows' | 'cols' | 'wrap'> {
-  /** Which native element to render: `'input'` (default) or `'textarea'`. Ignored with `asChild`. */
-  as?: 'input' | 'textarea';
+  /**
+   * Which native element to render: `'input'` (default), `'textarea'` or `'select'`. With `asChild` the
+   * element comes from the child, so `as` is ignored except that `'select'` tells the control the child is a
+   * `<select>`, which has no native `readonly` and needs the read-only emulation described on `FieldControl`.
+   * A child that is a plain `<select>` element is detected without `as`; pass `as="select"` when the child is
+   * a component that renders a select.
+   */
+  as?: 'input' | 'textarea' | 'select';
   /** Marks the control invalid on its own, OR-ed with the surrounding Field's state. */
   invalid?: boolean;
-  /** The native change handler. `onValueChange` is usually what you want. */
-  onChange?: (event: ChangeEvent<ControlElement>) => void;
+  /**
+   * The native change handler. `onValueChange` is usually what you want. Declared as a method so a handler
+   * typed for the input or textarea event alone (the element this control rendered before `as="select"`
+   * existed) stays assignable.
+   */
+  onChange?(event: ChangeEvent<ControlElement>): void;
   /**
    * Called with the new text and the change event on every change, including
    * each step of an IME composition. `value` and `defaultValue` are the native
    * attributes: the value is not mirrored into React state, so `form.reset()`
    * and browser autofill keep working.
    */
-  onValueChange?: (value: string, event: ChangeEvent<ControlElement>) => void;
+  onValueChange?(value: string, event: ChangeEvent<ControlElement>): void;
   /** Render the single child element (an input-like element) in place of the native one, merging props and ref onto it through the shared `Slot`. */
   asChild?: boolean;
+}
+
+/** Keys that open or change a native select without a change event the page can see first: F4 (the Windows open shortcut), arrows, Home, End, paging, Space, Enter and typeahead. */
+const SELECT_NAVIGATION_KEYS: readonly string[] = [
+  'F4',
+  ' ',
+  'Enter',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+];
+
+function blocksSelectKey(event: KeyboardEvent<ControlElement>): boolean {
+  if (SELECT_NAVIGATION_KEYS.includes(event.key)) return true;
+  // Typeahead: one printable character, not a shortcut such as Ctrl+C.
+  return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
 
 /** What an `asChild` control owns: read off the child, folded into the control's own inputs, and cleared on the child. */
@@ -508,6 +541,27 @@ const CONTROL_OWNED = [
  *
  * In development a control without an accessible name (no label, `aria-label`,
  * `aria-labelledby` or `title`; a placeholder does not count) logs one warning.
+ *
+ * With `as="select"` (also with `asChild` onto a `<select>`) the control is a
+ * native select: it registers, carries the same five state attributes, mirrors
+ * validation through `setCustomValidity` and reports `required` as `valueMissing`
+ * (an empty selected option) as an input does. A select has no native `readonly`,
+ * so read-only is emulated: no `readonly` attribute is written, `aria-readonly` and
+ * `data-readonly` are, opening it (pointer, Space, Enter, F4, Alt+ArrowDown) and the
+ * keys that change it (ArrowUp, ArrowDown, Home, End, PageUp, PageDown and
+ * typeahead) are blocked, any change event that still arrives is reverted to the
+ * last value without calling `onChange` or `onValueChange`, and the value still
+ * submits. A read-only select is not validated and takes no Form message, as a
+ * read-only input does, and it carries no native `required` (an empty one would
+ * block a native submit the person cannot fix): `data-required` and
+ * `aria-required` say it is required instead. The revert happens after the
+ * browser has already written the new value, so a consumer `onInput` or a form
+ * listener on a read-only select can see the temporary value for the length of
+ * one event; the control does not intercept `input` events (a capture-phase
+ * block would hide them from the consumer's own listeners too). A select child of
+ * `asChild` is detected when it is a plain `<select>` element; a component that
+ * renders a select needs `as="select"`. `multiple` is not supported by the
+ * read-only emulation and warns in development.
  */
 export const FieldControl = forwardRef<ControlElement, FieldControlProps>(function FieldControl(
   {
@@ -542,11 +596,27 @@ export const FieldControl = forwardRef<ControlElement, FieldControlProps>(functi
   // An empty id is no id, for the control and for the label that points at it.
   const controlId = idProp || liftedString('id') || undefined;
 
+  const isSelect = as === 'select' || (asChild === true && isValidElement(children) && children.type === 'select');
+  const readOnlyRef = useRef(false);
+  // A select has no native `readOnly`, so the validation engine cannot read it off the element: a select registers with this adapter, which tells the engine itself.
+  const selectAdapter = useMemo<FieldControlAdapter>(
+    () => ({
+      value: () => own.current?.value ?? '',
+      validityTarget: () => own.current,
+      focus: () => own.current?.focus(),
+      name: () => own.current?.name || undefined,
+      readOnly: () => readOnlyRef.current,
+      labelMode: 'for',
+    }),
+    [],
+  );
+  const adapter = isSelect ? selectAdapter : undefined;
+
   const registerControl = field?.registerControl;
   useLayoutEffect(() => {
     if (!registerControl || !own.current) return;
-    return registerControl(own.current, controlId);
-  }, [registerControl, controlId]);
+    return registerControl(own.current, controlId, adapter);
+  }, [registerControl, controlId, adapter]);
 
   const ownDisabled = Boolean(disabledProp || lifted.disabled);
   const ownRequired = Boolean(requiredProp || lifted.required);
@@ -555,8 +625,23 @@ export const FieldControl = forwardRef<ControlElement, FieldControlProps>(functi
   const disabled = Boolean(ownDisabled || field?.disabled || fieldset?.disabled);
   const required = Boolean(ownRequired || field?.required);
   const readOnly = Boolean(ownReadOnly || field?.readOnly);
+  // After the render commits, with the other refs the validation engine reads (a render that is thrown away must not change what it sees).
+  useLayoutEffect(() => {
+    readOnlyRef.current = readOnly;
+  });
+  // The value a read-only select goes back to; refreshed whenever focus, a pointer or a key could precede a change.
+  const settledValue = useRef('');
+  useLayoutEffect(() => {
+    if (isSelect && own.current) settledValue.current = own.current.value;
+  });
 
   if (process.env.NODE_ENV !== 'production') {
+    if (isSelect && (rest as { multiple?: boolean }).multiple) {
+      warnOnce(
+        'FieldControl:select-multiple',
+        'A Field control with `as="select"` does not support `multiple`: the read-only emulation and the single value the Field validates assume a single select. Use a listbox or a group of checkboxes for several values.',
+      );
+    }
     if (rest.value !== undefined && !onChange && !onValueChange && !readOnly) {
       warnOnce(
         'FieldControl:value-without-handler',
@@ -602,6 +687,12 @@ export const FieldControl = forwardRef<ControlElement, FieldControlProps>(functi
   }, []);
 
   const handleChange = (event: ChangeEvent<ControlElement>) => {
+    if (isSelect && readOnly) {
+      // Safety net: the open and change paths are blocked, but a picker the page cannot reach (a touch picker) may still change it.
+      event.currentTarget.value = settledValue.current;
+      return;
+    }
+    if (isSelect) settledValue.current = event.currentTarget.value;
     onChange?.(event);
     onValueChange?.(event.currentTarget.value, event);
     field?.controlEvents.onChange(
@@ -621,8 +712,14 @@ export const FieldControl = forwardRef<ControlElement, FieldControlProps>(functi
       ),
     }),
     disabled,
-    required,
-    readOnly,
+    // A read-only select is never natively required: an empty one would block a native submit nobody can fix. `data-required` and `aria-required` carry the fact.
+    required: isSelect && readOnly ? false : required,
+    // A select has no native `readonly`: it says so through `aria-readonly` (`data-readonly` is in the state props above).
+    ...(isSelect
+      ? readOnly
+        ? { 'aria-readonly': true as const, ...(required ? { 'aria-required': true as const } : {}) }
+        : {}
+      : { readOnly }),
   };
 
   const common = {
@@ -651,6 +748,47 @@ export const FieldControl = forwardRef<ControlElement, FieldControlProps>(functi
       field?.controlEvents.onCompositionEnd();
     },
   };
+
+  if (isSelect) {
+    const remember = (element: ControlElement) => {
+      settledValue.current = element.value;
+    };
+    const selectProps = {
+      ...common,
+      ...(readOnly
+        ? {
+            onFocus: (event: FocusEvent<ControlElement>) => {
+              remember(event.currentTarget);
+              rest.onFocus?.(event);
+            },
+            onPointerDown: (event: PointerEvent<ControlElement>) => {
+              remember(event.currentTarget);
+              rest.onPointerDown?.(event);
+              event.preventDefault();
+              event.currentTarget.focus();
+            },
+            onMouseDown: (event: MouseEvent<ControlElement>) => {
+              remember(event.currentTarget);
+              rest.onMouseDown?.(event);
+              event.preventDefault();
+              event.currentTarget.focus();
+            },
+            onKeyDown: (event: KeyboardEvent<ControlElement>) => {
+              remember(event.currentTarget);
+              rest.onKeyDown?.(event);
+              if (blocksSelectKey(event)) event.preventDefault();
+            },
+          }
+        : {}),
+    };
+    const SelectComp = asChild ? Slot : 'select';
+    return (
+      <SelectComp
+        ref={merged as Ref<HTMLSelectElement>}
+        {...(selectProps as ComponentPropsWithoutRef<'select'>)}
+      />
+    );
+  }
 
   if (!asChild && as === 'textarea') {
     return (

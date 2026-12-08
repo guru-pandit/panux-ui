@@ -5,6 +5,25 @@ import pkg from '../package.json';
 import {
   ActionButton,
   announce,
+  clamp,
+  createNumberFormatter,
+  getNumberSymbols,
+  gridPrecision,
+  roundToPrecision,
+  NumberInput,
+  NumberInputDecrement,
+  NumberInputIncrement,
+  NumberInputInput,
+  NumberInputRoot,
+  parseNumber,
+  precisionOf,
+  snapToStep,
+  Slider,
+  SliderRange,
+  SliderRoot,
+  SliderThumb,
+  SliderTrack,
+  useSliderContext,
   CheckboxControl,
   CheckboxGroup,
   CheckboxIndicator,
@@ -61,6 +80,7 @@ import {
   useFormContext,
   useId,
   useMergedRefs,
+  useNumberInputContext,
   useRadioGroupContext,
   useRadioItemContext,
   useScrollLock,
@@ -97,12 +117,22 @@ describe('@panux-ui/core barrel', () => {
       SwitchControl,
       SwitchThumb,
       SwitchLabel,
+      NumberInputRoot,
+      NumberInputInput,
+      NumberInputIncrement,
+      NumberInputDecrement,
+      SliderRoot,
+      SliderTrack,
+      SliderRange,
+      SliderThumb,
     ]) {
       expect(typeof part).toBe('object'); // forwardRef components
     }
-    for (const hook of [useCheckboxContext, useCheckboxGroupContext, useRadioGroupContext, useRadioItemContext, useSwitchContext]) {
+    for (const hook of [useCheckboxContext, useCheckboxGroupContext, useRadioGroupContext, useRadioItemContext, useSwitchContext, useNumberInputContext, useSliderContext]) {
       expect(typeof hook).toBe('function');
     }
+    expect(Object.keys(NumberInput)).toEqual(['Root', 'Input', 'Increment', 'Decrement']);
+    expect(Object.keys(Slider)).toEqual(['Root', 'Track', 'Range', 'Thumb']);
     expect(typeof FormRoot).toBe('object'); // forwardRef component
     expect(typeof useFormContext).toBe('function');
     expect(typeof FieldFormContext).toBe('object');
@@ -114,6 +144,9 @@ describe('@panux-ui/core barrel', () => {
     expect(typeof resolveFieldMessage).toBe('function');
     expect(typeof shouldBlockClick).toBe('function');
     expect(typeof announce).toBe('function');
+    for (const helper of [clamp, createNumberFormatter, getNumberSymbols, gridPrecision, parseNumber, precisionOf, roundToPrecision, snapToStep]) {
+      expect(typeof helper).toBe('function');
+    }
     expect(typeof schemaValidator).toBe('function');
     expect(typeof composeValidators).toBe('function');
     expect(typeof schemaFormValidator).toBe('function');

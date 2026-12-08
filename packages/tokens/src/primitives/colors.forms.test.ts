@@ -334,6 +334,60 @@ describe('Toggles contrast: the recorded failures of the raw pairing and their r
   });
 });
 
+// F3 (Native Select, Number Input, Slider; decision D10: no new token). The colours are the ones
+// the Input look and the toggles already use, so these rows pin that the F3 pairings clear 3:1
+// before the recipes exist, in light, dark and contrast, and a token edit moves one row.
+//
+// Slider (design-system.md "F3 looks"): the track is `bg.subtle` with a `border.control` edge; the
+// range fill and the thumb edge take the scheme colour from the same map the toggles paint
+// (`toggleSchemes` in packages/react/src/styles/toggle.ts, restated as TOGGLE_PAINT above: warning
+// takes `warning.text`, neutral takes `fg.muted`); the thumb face is `bg.canvas`.
+// Native Select: the chevron is `--panux-native-select-indicator-color`, restated here as `fg.muted`
+// (its default) and `fg.default` (a consumer may take it), against every background a select paints
+// (canvas for outline, subtle for subtle, the scheme tint for a coloured subtle select, `neutral.bg`
+// disabled). Number Input: the stepper glyph is `--panux-number-input-stepper-color` (same two
+// colours) on the same backgrounds.
+describe('Slider contrast (3 modes x 5 schemes, as the toggles paint them)', () => {
+  it.each(schemeByMode)('%s %s range fill >= 3:1 on the track (bg.subtle) and on the canvas (WCAG 1.4.11)', (mode, scheme) => {
+    const fill = TOGGLE_PAINT[scheme].fill;
+    expect(ratio(mode, fill, 'bg.subtle'), `${fill} on the track bg.subtle`).toBeGreaterThanOrEqual(NON_TEXT);
+    expect(ratio(mode, fill, 'bg.canvas'), `${fill} on bg.canvas`).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(schemeByMode)('%s %s thumb edge >= 3:1 on canvas, the track and the tint, and the bg.canvas thumb face >= 3:1 on the range fill', (mode, scheme) => {
+    const fill = TOGGLE_PAINT[scheme].fill;
+    for (const surface of ['bg.canvas', 'bg.subtle', SCHEMES[scheme].tint]) {
+      expect(ratio(mode, fill, surface), `thumb edge ${fill} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+    expect(ratio(mode, 'bg.canvas', fill), `thumb face bg.canvas on ${fill}`).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(modeBySurface)('%s track edge: border.control on %s >= 3:1 (the thumb neutral edge and the empty track boundary)', (mode, surface) => {
+    expect(ratio(mode, 'border.control', surface)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+});
+
+const F3_GLYPH_BACKGROUNDS = (scheme: SchemeName) =>
+  ['bg.canvas', 'bg.subtle', SCHEMES[scheme].tint, 'neutral.bg'] as const;
+
+describe('Native Select chevron and Number Input stepper glyph contrast (3 modes x 5 schemes)', () => {
+  it.each(schemeByMode)('%s %s native select chevron (fg.muted and fg.default) >= 3:1 on canvas, subtle, the tint and the disabled fill (WCAG 1.4.11)', (mode, scheme) => {
+    for (const glyph of ['fg.muted', 'fg.default']) {
+      for (const surface of F3_GLYPH_BACKGROUNDS(scheme)) {
+        expect(ratio(mode, glyph, surface), `chevron ${glyph} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+      }
+    }
+  });
+
+  it.each(schemeByMode)('%s %s number input stepper glyph (fg.muted and fg.default) >= 3:1 on canvas, subtle, the tint and the disabled fill (WCAG 1.4.11)', (mode, scheme) => {
+    for (const glyph of ['fg.muted', 'fg.default']) {
+      for (const surface of F3_GLYPH_BACKGROUNDS(scheme)) {
+        expect(ratio(mode, glyph, surface), `stepper ${glyph} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+      }
+    }
+  });
+});
+
 // The contrast theme maps fg.muted to a near-black step, so faded text is no
 // disabled cue; the control draws a dashed fg.default edge instead (as Button
 // does). That edge is a UI boundary: 3:1 against every surface a control sits on.

@@ -175,7 +175,7 @@ export interface ToggleInputProps extends Omit<
  * the native `indeterminate` property, the form-reset listener and the
  * development warning for an input with two labels.
  */
-export const ToggleInput = forwardRef<HTMLInputElement, ToggleInputProps>(function ToggleInput(
+export const ToggleInput = /* @__PURE__ */ forwardRef<HTMLInputElement, ToggleInputProps>(function ToggleInput(
   {
     toggle,
     asChild,

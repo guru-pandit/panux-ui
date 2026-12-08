@@ -49,8 +49,8 @@ const subpaths = primitiveDirs.map(kebabCase);
 const entries = ['index', ...subpaths];
 
 /** Entries whose single source file declares "use client" (they use state, effects or refs-to-DOM). */
-const CLIENT_ENTRIES = ['action-button', 'checkbox', 'field', 'form', 'portal', 'radio-group', 'switch', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
-const SERVER_SAFE_ENTRIES = ['announce', 'button-state', 'field-state', 'layer-stack', 'slot', 'visually-hidden', 'use-merged-refs', 'validation', 'warn', 'index'];
+const CLIENT_ENTRIES = ['action-button', 'checkbox', 'field', 'form', 'number-input', 'portal', 'radio-group', 'slider', 'switch', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
+const SERVER_SAFE_ENTRIES = ['announce', 'button-state', 'field-state', 'layer-stack', 'number', 'slot', 'visually-hidden', 'use-merged-refs', 'validation', 'warn', 'index'];
 
 function read(name: string, format: 'esm' | 'cjs'): string {
   return readFileSync(join(outDir, `${name}.${format === 'esm' ? 'js' : 'cjs'}`), 'utf8');
@@ -245,6 +245,32 @@ describe('@panux-ui/core real build output (G2)', () => {
       }
     });
 
+    it('number-input imports number, field and the shared entries instead of inlining them (one Field seam context, one warned-set, one controllable-state, one number parser)', () => {
+      const code = read('number-input', format);
+      expect(siblingImports(code, format)).toEqual(
+        ['field', 'field-state', 'number', 'slot', 'use-controllable-state', 'use-merged-refs', 'warn'].sort(),
+      );
+      // Its own context only: the Field seam lives in ./field.js and is imported, never recreated.
+      expect(code.match(/createContext\)?\(/g) ?? []).toHaveLength(1);
+      // The shared toggle input is tree-shaken away: no Field registration, no Slot, no warned-set and no announcer copy.
+      expect(code).not.toMatch(/registerControl|composeRefs|mergeProps|new Set\(|ToggleInput|data-panux-announcer|aria-live/);
+      // The parser and formatter live in ./number.js: no Intl work and no locale table here beyond the formatter call.
+      expect(code).not.toMatch(/formatToParts|normalize\("NFKC"\)/);
+    });
+
+    it('slider imports number, field and the shared entries instead of inlining them (one Field seam context, one warned-set, one controllable-state, one number helper set)', () => {
+      const code = read('slider', format);
+      expect(siblingImports(code, format)).toEqual(
+        ['field', 'field-state', 'number', 'slot', 'use-controllable-state', 'use-merged-refs', 'warn'].sort(),
+      );
+      // Its own context only: the Field seam lives in ./field.js and is imported, never recreated.
+      expect(code.match(/createContext\)?\(/g) ?? []).toHaveLength(1);
+      // The shared toggle input is tree-shaken away: no Field registration, no Slot, no warned-set and no announcer copy.
+      expect(code).not.toMatch(/registerControl|composeRefs|mergeProps|ToggleInput|data-panux-announcer|aria-live|console\.warn/);
+      // The number helpers live in ./number.js: no Intl symbol work or parser copied here.
+      expect(code).not.toMatch(/formatToParts|normalize\("NFKC"\)/);
+    });
+
     it('only switch imports the action lifecycle and the announcer; checkbox and radio-group bundle neither', () => {
       expect(siblingImports(read('switch', format), format)).toEqual(
         expect.arrayContaining(['announce', 'use-action']),
@@ -420,6 +446,18 @@ describe('@panux-ui/core real build output (G2)', () => {
       expect(hasDirective(code)).toBe(false);
       expect(code).not.toMatch(/["']react(\/[\w-]+)?["']/);
       expect(code).not.toMatch(/\buse[A-Z]\w*\(/);
+    },
+  );
+
+  it.each(['esm', 'cjs'] as const)(
+    'number.%s is server-safe and self-contained: no directive, no react import, no hook, no sibling, no browser global',
+    (format) => {
+      const code = read('number', format);
+      expect(hasDirective(code)).toBe(false);
+      expect(code).not.toMatch(/["']react(\/[\w-]+)?["']/);
+      expect(code).not.toMatch(/\buse[A-Z]\w*\(/);
+      expect(siblingImports(code, format)).toEqual([]);
+      expect(code).not.toMatch(/\b(window|document|navigator|localStorage|sessionStorage)\b/);
     },
   );
 
