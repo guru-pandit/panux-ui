@@ -73,7 +73,7 @@ function ThemeToggle() {
 
 `ThemeProvider` renders a `<div className="panux-ui-theme" data-theme={mode}>` — every semantic color token is defined per `data-theme` value in `@panux-ui/tokens`' `colorVars.css.ts`, so switching `data-theme` re-themes every component beneath it instantly, no re-render or JS recomputation required.
 
-`ThemeProvider` also renders a small, static inline script (`ThemeScript`) as its first child. It runs synchronously before paint and sets `data-theme` on that provider's root from the stored value, `defaultTheme` and `prefers-color-scheme`, which is what prevents a flash of the server-guessed default theme on reload. Its source never changes: the storage key and default are passed as escaped attributes (`data-storage-key`, `data-default-theme`), validated against the same four values as the runtime, and never interpolated into the script. A controlled provider renders it only when you pass a non-empty `storageKey` or `theme="system"`. `ThemeScript` is a plain function component with no hooks, but it ships inside the same `"use client"` bundle as `ThemeProvider`, so importing it into a Server Component yields a client reference; its output is still a static inline script.
+`ThemeProvider` also renders a small, static inline script (`ThemeScript`) as its first child. It runs synchronously before paint and sets `data-theme` on that provider's root from the stored value, `defaultTheme` and `prefers-color-scheme`, which is what prevents a flash of the server-guessed default theme on reload. Its source never changes: the storage key and default are passed as escaped attributes (`data-storage-key`, `data-default-theme`), validated against the same four values as the runtime, and never interpolated into the script. A controlled provider renders it only when you pass a non-empty `storageKey` or `theme="system"`. Either kind renders it only when the provider mounted from server HTML (the server render and its hydration). A provider mounted on the client, for example by client-side navigation, renders no script, because its first client render already reads the stored value; this also keeps React 19 from logging its development warning about script tags rendered on the client. `ThemeScript` is a plain function component with no hooks, but it ships inside the same `"use client"` bundle as `ThemeProvider`, so importing it into a Server Component yields a client reference; its output is still a static inline script.
 
 <PropsTable component="ThemeScript" />
 
@@ -93,7 +93,7 @@ script-src 'sha256-ONHgQYzsDPUvjzGnLRZZggisz/2XCrG680E83uIv3kU='
 
 The hash changes only when the library's script source changes, and a test in this repository fails if this page's hash drifts from the source (including a check against the built output).
 
-In the App Router prefer the hash: a nonce passed from a Server Component is serialized into the page's RSC payload. With `require-trusted-types-for` enforced in a client-only app, React sets `innerHTML` on the script element, so pass a default Trusted Types policy or render `ThemeProvider` from SSR.
+In the App Router prefer the hash: a nonce passed from a Server Component is serialized into the page's RSC payload. With `require-trusted-types-for` enforced, the server-rendered script is parsed by the browser, not created by React, and a client-only mount renders no script, so there is nothing for a Trusted Types policy to cover.
 
 ## The token contract
 

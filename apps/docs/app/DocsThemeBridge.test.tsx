@@ -1,6 +1,7 @@
 import { useTheme as usePanuxTheme } from '@panux-ui/react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DocsThemeBridge } from './DocsThemeBridge';
 import { THEME_STORAGE_KEY } from './docsTheme';
@@ -156,12 +157,14 @@ describe('DocsThemeBridge', () => {
 
   it('passes the shared storage key to ThemeProvider so the pre-paint script reads the same key next-themes writes', () => {
     setNextThemes({ theme: 'dark', resolvedTheme: 'dark' });
-    render(
+    // The script is only rendered in server HTML (a client-only mount renders none).
+    const host = document.createElement('div');
+    host.innerHTML = renderToString(
       <DocsThemeBridge>
         <Probe />
       </DocsThemeBridge>,
     );
-    const script = document.querySelector('.panux-ui-theme > script');
+    const script = host.querySelector('.panux-ui-theme > script');
     expect(script).not.toBeNull();
     expect(script).toHaveAttribute('data-storage-key', THEME_STORAGE_KEY);
   });

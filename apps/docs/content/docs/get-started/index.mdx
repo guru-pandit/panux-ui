@@ -50,7 +50,7 @@ Four steps take an empty React 19 app to a working `Button`. The packages are no
     }
     ```
 
-    `ThemeProvider` also renders a small inline `ThemeScript`, so the stored choice (or, with nothing stored, the operating system's colour scheme) is applied before first paint, with no flash of the wrong theme on reload. The choice is saved only when the user changes it. See [Theming](/docs/theming) for `data-theme`, controlled theme state and runtime token overrides.
+    In server-rendered apps `ThemeProvider` also renders a small inline `ThemeScript` (a client-only app renders none and reads the stored choice on its first render), so the stored choice (or, with nothing stored, the operating system's colour scheme) is applied before first paint, with no flash of the wrong theme on reload. The choice is saved only when the user changes it. See [Theming](/docs/theming) for `data-theme`, controlled theme state and runtime token overrides.
   </Step>
   <Step>
     ## Render a Button with onAction

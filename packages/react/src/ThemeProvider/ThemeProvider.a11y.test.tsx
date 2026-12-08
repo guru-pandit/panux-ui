@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { axe } from 'jest-axe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ThemeProvider } from './ThemeProvider';
@@ -33,5 +34,21 @@ describe('ThemeProvider a11y', () => {
     );
     expect(container.querySelector('.panux-ui-theme')).toHaveAttribute('data-theme', stored);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('has zero axe violations in the server markup that carries the inline script', async () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    host.innerHTML = renderToString(
+      <ThemeProvider>
+        <main>
+          <h1>Title</h1>
+          <button type="button">Action</button>
+        </main>
+      </ThemeProvider>,
+    );
+    expect(host.querySelector('script')).not.toBeNull();
+    expect(await axe(host)).toHaveNoViolations();
+    host.remove();
   });
 });

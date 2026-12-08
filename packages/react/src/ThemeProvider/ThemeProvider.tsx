@@ -10,6 +10,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
   type ComponentPropsWithRef,
 } from 'react';
@@ -104,9 +105,11 @@ const getServerOsDark = () => false;
  * Uncontrolled, the preference is the validated stored value, else
  * `defaultTheme`; it is written only from `setTheme`, shared between providers
  * with the same `storageKey` (in this tab and across tabs), and `'system'`
- * follows the OS live. Renders `ThemeScript` internally so nesting
- * `ThemeProvider` anywhere in the tree still gets no-FOUC correction scoped to
- * that instance — see docs/adr/0001-styling-engine-and-rsc-strategy.md.
+ * follows the OS live. Renders `ThemeScript` internally, in server HTML and
+ * its hydration only, so nesting `ThemeProvider` anywhere in a server-rendered
+ * tree still gets no-FOUC correction scoped to that instance; a provider mounted
+ * on the client renders no script and reads the stored value on its first render
+ * — see docs/adr/0001-styling-engine-and-rsc-strategy.md.
  *
  * @dataAttribute data-theme light|dark|contrast The mode actually applied to the root element; a `'system'` preference is resolved to `light` or `dark`.
  * @dataAttribute data-density compact|comfortable|spacious The density in effect; absent when no valid `density` is set.
@@ -182,6 +185,12 @@ export function ThemeProvider({
   // attributes during hydration. Gated on `hydrated` so it never compares
   // against the server snapshot.
   const hydrated = useSyncExternalStore(subscribeNever, getHydrated, getNotHydrated);
+  // Sticky "this provider mounted from server HTML": `hydrated` is false for a
+  // server render and for the hydration render, true for a client-only mount.
+  // Read once, so the script stays in the tree through hydration and later
+  // renders, and a client-only mount never creates one (React 19 warns when a
+  // script element is created on the client, and never runs it anyway).
+  const [mountedFromServer] = useState(() => !hydrated);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const mergedRef = useMergedRefs<HTMLDivElement>(rootRef, ref);
   useLayoutEffect(() => {
@@ -207,8 +216,11 @@ export function ThemeProvider({
   // Controlled without a key and with an explicit mode: the script has nothing
   // to add and would only fight the controlled value, so it is not rendered.
   // Controlled `'system'` still renders it for the pre-paint OS match, with an
-  // empty key so it cannot read the default key.
-  const renderScript = !isControlled || Boolean(storageKey) || theme === 'system';
+  // empty key so it cannot read the default key. Either way it is rendered only
+  // when the provider mounted from server HTML (see `mountedFromServer`): on a
+  // client-only mount the first client snapshot already reads the stored value.
+  const renderScript =
+    mountedFromServer && (!isControlled || Boolean(storageKey) || theme === 'system');
 
   return (
     <ThemeContext.Provider value={contextValue}>

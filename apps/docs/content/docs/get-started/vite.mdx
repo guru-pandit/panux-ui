@@ -31,7 +31,7 @@ createRoot(document.getElementById('root')!).render(
 
 The tokens stylesheet defines the `--panux-*` variables for the three themes, and the react stylesheet holds the component styles. Without the second one a component renders with its class names and none of its styles.
 
-In a client-rendered app, `ThemeProvider` reads the stored preference on its first render. The inline script it also renders only runs in server-rendered HTML (see [Next.js](/docs/get-started/nextjs)), so a Content Security Policy does not need to allow it here.
+In a client-rendered app, `ThemeProvider` reads the stored preference on its first render. In a client-only app `ThemeProvider` renders no inline script at all (it only renders one when it mounted from server HTML, see [Next.js](/docs/get-started/nextjs)), so a Content Security Policy has nothing to allow here and React logs no script warning.
 
 ## `'use client'` lines in the built files
 
