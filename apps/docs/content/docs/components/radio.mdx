@@ -1,0 +1,362 @@
+---
+title: Radio
+description: A group of radios that share one value, with solid and outline variants, size and colorScheme axes, native arrow-key selection, Field wiring and native form behavior.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Radio/Radio.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Radio/Radio.css.ts
+---
+
+```tsx
+import { Radio } from '@panux-ui/react';
+// or, from its own entry point:
+import { Radio } from '@panux-ui/react/radio';
+```
+
+```tsx
+<Radio.Group name="plan" defaultValue="free" aria-label="Plan">
+  <Radio.Item value="free">
+    <Radio.Input />
+    <Radio.Control>
+      <Radio.Indicator />
+    </Radio.Control>
+    <Radio.Label>Free</Radio.Label>
+  </Radio.Item>
+</Radio.Group>
+```
+
+## Usage
+
+`Radio` is a compound component for a choice of exactly one option. `Radio.Group` holds the selected value and renders a `div` with `role="radiogroup"`. Each choice is a `Radio.Item`, which carries the style axes (`variant`, `size`, `colorScheme`) and holds `Radio.Input` (the native `<input type="radio">`, a part you write), `Radio.Control` (the ring), `Radio.Indicator` (the dot) and `Radio.Label`. A radio has no `radius` axis: it is always round. There is no Radio Card. `Radio` can be rendered by a Server Component.
+
+<RadioUsageExample />
+
+The native input is laid over the whole item at zero opacity, so a click on the ring, the label or the gap between them is a click on the real input, and the hit area is never under the minimum target size. The state is the native one: the radios of a group share one `name`, which is what makes the browser move the selection with the arrow keys and submit one value.
+
+Give the group a `name`. The radios share the consumer `name`, else a generated one that still groups them, but inside a `<form>` development warns that the value is submitted under a name nobody chose. Name the group with `aria-label`, `aria-labelledby` or, inside a [`Field`](/docs/components/field), the `Field.Label`; each radio is named by its `Radio.Label`. Each `Radio.Item` needs a distinct `value`: with two the same, selecting one shows both as checked, and development warns.
+
+The state is `value`, `defaultValue` and `onValueChange` on the group, over one string. An empty string means no radio is selected, and an uncontrolled group with no `defaultValue` starts with none selected.
+
+## Examples
+
+### Variants
+
+Use the `variant` prop on `Radio.Item` to change how the unselected ring is filled. `outline` (default) leaves it transparent. `solid` fills it with the subtle surface color. A selected radio is the same ring in both: the edge and the dot take the `colorScheme` color, so the fill never changes with selection.
+
+<RadioVariantsExample />
+
+### Sizes
+
+Use the `size` prop to change the ring edge, the gap to the label and the label type size. `md` is the default. The ring follows the density but never falls under 12px, and the hit area keeps the minimum target size (see [Density](#density)).
+
+<RadioSizesExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the color of the selected edge and dot, of the hover edge and of the focus ring: `accent` (default), `neutral`, `danger`, `success` and `warning`. Every scheme crosses both variants, unselected and selected, in the grid below (each cell is a small group with one selected radio). An invalid radio is always the danger color whatever the scheme. The `neutral` and `warning` schemes paint the text-step colors (`fg.muted` and `warning.text`) because their solid steps are under 3:1 against the subtle surface. The grid scrolls sideways on a narrow screen, and Tab into the cells to compare the focus rings.
+
+<RadioColorsExample />
+
+### States
+
+State comes from props, and each one sets a `data-*` attribute that the recipe styles (see [Data Attributes](#data-attributes)). `invalid` draws a danger edge that is also thicker, so it is not carried by color alone. `disabled` on the group disables every radio and `disabled` on an item only that one. A read-only group keeps focus and `aria-readonly` but blocks a click, Space and the arrow keys. `required` is the native attribute on every radio, so a native submit is blocked until one is selected.
+
+The `validating` state shows `data-validating` on the group while an asynchronous validator of the surrounding `Field` runs. A radio cannot show it on its own, so the last cell is a real `Field` whose validator takes a fixed 3 seconds: choose an option, and the group is in the validating state until the timer ends. A group validates on change, because a radio has no meaningful blur moment.
+
+<RadioStatesExample />
+
+### Orientation
+
+Use the `orientation` prop on the group to lay the items in a column (`vertical`, default) or in a wrapping row (`horizontal`). It sets the layout and `data-orientation` only: the arrow keys follow the browser's native radio navigation in both.
+
+<RadioOrientationExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, `defaultValue` is the initial selection and the group owns it afterwards. Controlled, pass `value` together with `onValueChange` and keep the selection in your own state, as the left group does (the button selects `free` from outside). `onValueChange(value)` is called after a user change, never for a form reset or a prop change.
+
+<RadioControlledUncontrolledExample />
+
+### Inside a Field
+
+Inside a [`Field`](/docs/components/field), the group, not its items, is the Field's control: it is named by `Field.Label` through `aria-labelledby`, it is described by `Field.Description` and `Field.Error`, and the Field's validator receives the selected value (an empty string when none is selected). A change validates at once. The first Field rejects one value with a validator, so choose `enterprise` to see the error and a different plan to clear it. The second Field is invalid from the start, through the Field's `invalid` prop and an error written as `Field.Error` children.
+
+<RadioInsideFieldExample />
+
+### Form reset
+
+Because the component keeps the native inputs in step with its state, a native form reset restores the group's `defaultValue`. Pick another plan below and press Reset. A controlled group follows its `value` prop instead, so a form reset does not change what a parent keeps in state.
+
+<RadioFormResetExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `Radio`. `density` scales the ring (`compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x), with a floor of 12px. The item keeps `min-block-size` and `min-inline-size` of `--panux-target-min`, which density does not scale: 24 CSS pixels, and `max(44px, 2.75rem)` under a coarse pointer. The readout is each ring's measured size.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`.
+
+<RadioDensityExample />
+
+### Right to left
+
+The ring sits on the inline start side of the label, so it mirrors in a right-to-left layout with no prop ('mirrors in a right-to-left layout: the group, its Items and the logical styles carry no physical direction'). Each pane pins its own `dir`, so the preview direction toggle cannot flip the comparison.
+
+<RadioRightToLeftExample />
+
+### As Child
+
+Use `asChild` on a part to render its recipe, state attributes and ref onto a single child element. The first group renders as a `div` of your own, which keeps `role="radiogroup"`. On `Radio.Indicator`, `asChild` hands the dot to the child: the second radio draws a square of its own. The child of `Radio.Input` must be an input element: the component sets `type`, `checked`, `name`, `value` and the state attributes on it.
+
+<RadioAsChildExample />
+
+### Server Rendering
+
+`Radio` has no `'use client'` directive of its own: it renders the headless parts of `@panux-ui/core`, which are client components, and adds a class. A Server Component can render it, with `asChild` too, and the selected markup is in the server HTML. This page's `FormsServerDemos.tsx` has no `'use client'` directive, imports `Radio` from its subpath and renders a group and an `asChild` group, and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it.
+
+<RadioServerRenderedExample />
+
+### Ref
+
+Each part forwards its ref to its DOM node: `Radio.Group` to an `HTMLDivElement`, `Radio.Item`, `Radio.Control` and `Radio.Indicator` to an `HTMLSpanElement`, `Radio.Input` to the `HTMLInputElement` and `Radio.Label` to an `HTMLLabelElement`. With `asChild`, the ref is the child element.
+
+```tsx
+const group = useRef<HTMLDivElement>(null);
+<Radio.Group ref={group} name="plan" aria-label="Plan">
+  {/* ...items */}
+</Radio.Group>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add radio` command today.
+
+```bash
+npx panux add radio
+```
+
+`Radio.css.ts` holds the recipe: three variant axes (`variant`, `size`, `colorScheme`, no `radius`) built from the shared toggle fragment in `styles/toggle.ts`, and `defaultVariants` read from the exported `RADIO_DEFAULTS`. The recipe is applied to `Radio.Item`, and it emits the eight `--panux-radio-*` variables. The public unions in `Radio.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`Radio.css.test.ts` pins the unions to the recipe keys: 'the hand-declared prop unions equal the recipe keys'). Axis order matters: each step reassigns variables at the same specificity as the base, so the recipe's `variant`, `size`, `colorScheme` order is the cascade order.
+
+### Adding a new variant
+
+A `soft` variant fills the unselected ring with the accent tint. A step sets the `bg` variable, and reassigns it for a disabled ring:
+
+```ts
+// Radio.css.ts
+variants: {
+  variant: {
+    solid: toggleVariant(radioVars, 'solid'),
+    outline: toggleVariant(radioVars, 'outline'),
+    soft: {
+      vars: { [radioVars.bg]: colorVars.accent.bg },
+      selectors: { '&[data-disabled]': { vars: { [radioVars.bg]: colorVars.neutral.bg } } },
+    },
+  },
+  // ...existing size and colorScheme axes
+},
+```
+
+```tsx
+// Radio.tsx
+variant?: 'solid' | 'outline' | 'soft';
+```
+
+```tsx
+{/* Illustrative: `soft` is not a shipped Radio variant today. */}
+<Radio.Item value="free" variant="soft">{/* ...parts */}</Radio.Item>
+```
+
+### Adding a new size
+
+A size is three variables: the ring edge, the gap and the label font size. An `xl` step that scales the density-aware ring:
+
+```ts
+// Radio.css.ts
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [radioVars.size]: `max(12px, 0.75rem, calc(${staticVars.space['8']} * var(--panux-density, 1)))`,
+      [radioVars.gap]: staticVars.space['3'],
+      [radioVars.fontSize]: staticVars.font.size.xl,
+    },
+  },
+},
+```
+
+```tsx
+// Radio.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Radio size today. */}
+<Radio.Item value="free" size="xl">{/* ...parts */}</Radio.Item>
+```
+
+### Changing the default size
+
+Set the default in the recipe, never as a prop default in `Radio.tsx`, or the recipe and the component drift out of sync. `Radio.tsx` does not destructure a default for `size`, so changing `RADIO_DEFAULTS.size` (which `defaultVariants` reads) changes every bare `Radio.Item`:
+
+```ts
+// Radio.css.ts
+export const RADIO_DEFAULTS = {
+  variant: 'outline',
+  size: 'lg', // was 'md'
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<Radio.Item value="free">{/* ...parts */}</Radio.Item> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+The same applies to `variant`. The default is `outline`, unlike Checkbox; this makes every bare radio a solid one:
+
+```ts
+// Radio.css.ts
+export const RADIO_DEFAULTS = {
+  variant: 'solid', // was 'outline'
+  size: 'md',
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<Radio.Item value="free">{/* ...parts */}</Radio.Item> {/* now renders as a solid radio */}
+```
+
+## Props
+
+Each part has its own table, generated from its named export. `Radio.Group` also accepts every `<div>` prop, `Radio.Input` every `<input>` prop, `Radio.Label` every `<label>` prop and the other parts every `<span>` prop.
+
+### Radio.Group
+
+<PropsTable component="RadioGroup" />
+
+### Radio.Item
+
+<PropsTable component="RadioItem" />
+
+### Radio.Input
+
+<PropsTable component="RadioInput" />
+
+### Radio.Control
+
+<PropsTable component="RadioControl" />
+
+### Radio.Indicator
+
+<PropsTable component="RadioIndicator" />
+
+### Radio.Label
+
+<PropsTable component="RadioLabel" />
+
+`variant`, `size` and `colorScheme` show a real default above because `Radio.tsx` documents each with a `@default` JSDoc tag. The actual default of each lives in `Radio.css.ts` (`RADIO_DEFAULTS`), never as a prop default in the component. `Radio` has no `radius` prop, on purpose. The `Radio` object (`Radio.Group` and the other parts) is a plain namespace, not a component, so it has no table of its own. `Radio.Input` takes every native input prop except the ones the component owns: `type`, `checked`, `defaultChecked`, `name`, `value`, `disabled`, `required` and `readOnly` are set on the group and the item, and a value you pass for the state attributes and ids is replaced.
+
+## Data Attributes
+
+On `Radio.Group`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-orientation` | `vertical`, `horizontal` | Always present. |
+| `data-invalid` | `""` | The group is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The group is required. |
+| `data-disabled` | `""` | The group is disabled. |
+| `data-readonly` | `""` | The group is read-only. |
+
+On every part of a `Radio.Item`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-checked` | `""` | The radio is selected. |
+| `data-invalid` | `""` | The radio is invalid, from its own prop or the group. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The group is required. |
+| `data-disabled` | `""` | The radio is disabled, from its own prop, the group, the `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The group is read-only. |
+
+`data-checked` is a presence attribute: present with an empty value, never `"true"` or `"false"`, so style it with `[data-checked]`. There is no `data-state`: it is reserved for the [`Switch`](/docs/components/switch) lifecycle. The attributes are set by the component, not by you: a value you pass by hand is replaced. The native `checked`, `disabled` and `required` attributes are always set as well, and an invalid input also gets `aria-invalid="true"`.
+
+## CSS Variables
+
+`Radio` ships eight component-tier tokens, set by the recipe on `Radio.Item` and overridable per instance (see [Styling](#styling)). There is no radius variable: a radio is always round. Every default reads a semantic token, never a primitive, so a theme change moves the radio with no edit.
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/radio.css`. The `variant`, `size` and `colorScheme` classes then reassign some of them (for example `size="lg"` sets `--panux-radio-size` from `var(--panux-space-6)` and `colorScheme="danger"` sets `--panux-radio-accent` to `var(--panux-danger-solid)`), and a disabled `solid` radio reassigns the fill to `var(--panux-neutral-bg)`. An inline `style` on the item still wins over all of them.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-radio-bg` | `transparent` | The unselected fill (the `variant` axis sets it). |
+| `--panux-radio-border-color` | `var(--panux-border-control)` | The unselected edge. |
+| `--panux-radio-accent` | `var(--panux-focusring)` | The selected edge and dot, the hover edge and the focus ring together (the `colorScheme` sets it per scheme). An invalid radio keeps the danger color, and forced colors keep the system `Highlight`. |
+| `--panux-radio-mark` | `var(--panux-fg-onaccent)` | The ring's text color, seeded from the scheme. A selected radio draws its dot in `--panux-radio-accent` instead, and forced colors use system colors, so changing this variable has no visible effect on a radio today. It is kept so the radio shares the toggle contract with the checkbox, where it colors the check. |
+| `--panux-radio-size` | `max(12px, 0.75rem, calc(var(--panux-space-5) * var(--panux-density, 1)))` | The ring edge. |
+| `--panux-radio-gap` | `var(--panux-space-2)` | The space between the ring and the label. |
+| `--panux-radio-font-size` | `var(--panux-font-size-md)` | The label type size. |
+| `--panux-radio-mark-size` | `calc(var(--panux-radio-size) * 0.75)` | The edge of the dot glyph box. |
+
+## Keyboard Interactions
+
+`Radio.Input` is a native `<input type="radio">` (or the `asChild` element), and the radios of a group share one `name`, so keyboard behavior is the browser's.
+
+| Key | Behavior |
+|---|---|
+| `Tab` | Moves focus into the group, to the selected radio or the first one. The group is one tab stop. |
+| `Shift+Tab` | Moves focus out of the group to the previous focusable element (native browser behavior). |
+| `ArrowDown` | Selects and focuses the next radio, wrapping from the last to the first (native browser behavior). |
+| `ArrowUp` | Selects and focuses the previous radio (native browser behavior). |
+| `ArrowRight` | Selects and focuses the next radio (native browser behavior). |
+| `ArrowLeft` | Selects and focuses the previous radio (native browser behavior). |
+| `Space` | Selects the focused radio. |
+
+This table matches `Radio.test.tsx`: 'is uncontrolled: a label click and Space select, and onValueChange gets the value', 'the group is one tab stop and the arrow keys move and select (roving)' and 'a horizontal group moves with ArrowRight and ArrowLeft'. In a read-only group none of these change the selection ('a read-only group keeps focus and aria-readonly but blocks a click and Space'). A disabled radio is skipped by the arrow keys and leaves the tab order.
+
+The arrow keys are the browser's own, so engines differ at the edges. Chromium and Firefox wrap from the last radio to the first and back, and swap `ArrowLeft` and `ArrowRight` in a right-to-left group. The WebKit build that Playwright ships does neither: `ArrowDown` on the last radio stays on it, and in a right-to-left group `ArrowRight` still advances and `ArrowLeft` does not. Real Safari has not been tested, so this page does not promise its behavior.
+
+## Accessibility
+
+- **Role and name.** `Radio.Group` has `role="radiogroup"` and each `Radio.Input` is a native `<input type="radio">`, so it has the `radio` role. `Radio.Label` names each radio through `for`, which is computed during render and is in the server HTML. `Radio.Control` and `Radio.Indicator` are `aria-hidden`: they are drawing, not content. The group needs a name: `aria-label`, `aria-labelledby` or, inside a `Field`, the `Field.Label`, wired through `aria-labelledby` ('puts the Field label in the server HTML as the group name through aria-labelledby').
+- **Selection is not color alone.** A selected radio carries a dot inside the ring and a colored edge. An invalid radio is a thicker, danger-colored edge. A disabled radio fades, and gets a dashed edge in the contrast theme.
+- **Invalid and descriptions.** `invalid` sets `aria-invalid="true"` and `data-invalid`. Inside a `Field` the description and error ids describe the group. An error message must still say what is wrong in text.
+- **Read-only.** A read-only group sets `aria-readonly="true"` on the group, keeps focus and blocks a change by click, Space and the arrow keys. A disabled radio leaves the tab order and is not submitted.
+- **Link or button in the label.** A link or button inside `Radio.Label` is lifted above the input overlay, so it takes its own click and does not select the radio.
+- **Target size and zoom (WCAG 2.5.8).** The item keeps `min-block-size` and `min-inline-size` of `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer. The input fills the whole item.
+- **Forced colors.** Under `@media (forced-colors: active)` the unselected edge is `FieldText`, a selected radio is `Highlight` with a `HighlightText` dot, and a disabled one is `GrayText`. These rules are in the compiled `radio.css`.
+- **Engine differences in arrow-key navigation.** Wrapping at the ends and mirroring in a right-to-left group are native behavior, so they are not identical in every browser engine (see the note under the keyboard table). The group is always one tab stop and `Space` always selects, in every engine.
+- **Motion.** Transitions are dropped when the user asks for less motion (`prefers-reduced-motion: reduce`).
+- **Right to left.** The layout uses logical properties only, so the ring sits on the inline start side in both directions.
+- **Screen-reader behavior is unverified.** The tests check the attributes, the keyboard behavior and axe-core in jsdom. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader.
+
+## Composition
+
+A plan picker with a required `Radio.Group` inside a [`Field`](/docs/components/field), a second horizontal group for the billing cycle, a submit [`Button`](/docs/components/button) and a native submit handler. The form reads the values with `FormData`: each group submits its selected value under its `name`. The submit handler is the native one; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it.
+
+<RadioCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here `text-transform` and `letter-spacing` on the labels):
+
+<RadioClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`ToggleDemos.module.css`) via `className={styles.upper}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.upper {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add radio` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the eight tokens (see [CSS Variables](#css-variables)) with an inline `style` on `Radio.Item`, no recipe ejection needed. The first radio changes the accent (the selected edge and dot, the hover edge and the focus ring follow it), the second its size, and the third the gap to its label:
+
+<RadioStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Radio)
