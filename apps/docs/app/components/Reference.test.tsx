@@ -276,7 +276,9 @@ describe('SizeBudgetsReference', () => {
     const rows = screen.getAllByRole('row').filter((r) => r.querySelector('td'));
     expect(rows).toHaveLength(referenceData.sizeBudgets.length);
     const index = rows.find((r) => within(r).queryByText('index'))!;
-    expect(index.textContent).toContain('20,890 B');
+    // Read from the generated data, not a typed number: every re-baselined budget would otherwise break this row.
+    const indexBudget = referenceData.sizeBudgets.find((b) => b.name === 'index')!;
+    expect(index.textContent).toContain(`${indexBudget.js!.toLocaleString('en-US')} B`);
     const announce = rows.find((r) => within(r).queryByText('announce'))!;
     expect(announce.textContent).toContain('none');
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Entry', 'JS budget (ESM)', 'JS budget (CJS)', 'CSS budget']);

@@ -240,12 +240,12 @@ describe('styles/toggle (the variables per component)', () => {
     expect(css).toContain('--t-bg: transparent');
   });
 
-  it('seeds the radius per kind: small for the box, full for the track', () => {
+  it('seeds the radius per kind: small for the box, medium (a rounded rectangle, not a pill) for the track', () => {
     expect(compile(toggleRoot(checkbox, 'checkbox'), 'root')).toContain(
       `--t-radius: ${staticVars.radius.sm}`,
     );
     expect(compile(toggleRoot(switchVars, 'switch'), 'root')).toContain(
-      `--t-radius: ${staticVars.radius.full}`,
+      `--t-radius: ${staticVars.radius.md}`,
     );
   });
 });

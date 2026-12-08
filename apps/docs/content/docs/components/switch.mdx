@@ -1,0 +1,359 @@
+---
+title: Switch
+description: An on and off switch with size, radius and colorScheme axes, an optional onAction lifecycle that flips at once and then shows pending, success or error, Field wiring and native form behavior.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Switch/Switch.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Switch/Switch.css.ts
+---
+
+```tsx
+import { Switch } from '@panux-ui/react';
+// or, from its own entry point:
+import { Switch } from '@panux-ui/react/switch';
+```
+
+```tsx
+<Switch.Root>
+  <Switch.Input />
+  <Switch.Control>
+    <Switch.Thumb />
+  </Switch.Control>
+  <Switch.Label>Email alerts</Switch.Label>
+</Switch.Root>
+```
+
+## Usage
+
+`Switch` is a compound component for a setting that takes effect when it is flipped. `Switch.Root` holds the state and carries the three style axes (`size`, `radius`, `colorScheme`; there is no `variant`). `Switch.Input` is the native `<input type="checkbox">` with `role="switch"`: a part you write, never implied by the Root. `Switch.Control` draws the track, `Switch.Thumb` the knob that slides along it and `Switch.Label` is the visible name. The track is a rounded rectangle with a square-ish thumb, not a pill: set `radius="full"` for the pill. `Switch` can be rendered by a Server Component.
+
+<SwitchUsageExample />
+
+The native input is laid over the whole Root at zero opacity, so a click on the track, on the label or on the gap between them is a click on the real input, and the hit area is never under the minimum target size. The state is the native one: the switch is a real checkbox input, so `form.reset()` and form submission keep working, and a switch submits its `name` and `value` (default `on`) only while it is on.
+
+A switch needs an accessible name. `Switch.Label` names it through `for`. Without a visible label, give `Switch.Input` an `aria-label`. Inside a [`Field`](/docs/components/field) the `Field.Label` names it; use `Switch.Label` or `Field.Label`, not both (development warns when both name the input).
+
+The state prop is `checked`, not `value`: on a native input `value` is the string that is submitted with the form, so it cannot also carry the on and off state.
+
+`onAction` is what makes a switch more than a checkbox with a different look. When the change is a setting that is saved as it is flipped, pass `onAction` and the switch gets the lifecycle of an action button: `idle`, `pending`, `success` and `error`, an optimistic flip and a revert when the action fails (see [Lifecycle](#lifecycle)). Without `onAction` the switch has no lifecycle and stays `idle`. A checkbox and a radio have no `onAction`: their values are committed by the form.
+
+## Examples
+
+### Sizes
+
+Use the `size` prop to change the track height, the gap to the label and the label type size. `md` is the default. The track follows the density but never falls under 12px, and the hit area keeps the minimum target size (see [Density](#density)).
+
+<SwitchSizesExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the color of the on track, of the hover edge and of the focus ring: `accent` (default), `neutral`, `danger`, `success` and `warning`. Every scheme crosses off and on in the grid below. An invalid switch is always the danger color whatever the scheme. The `neutral` and `warning` schemes paint the text-step colors (`fg.muted` and `warning.text`) because their solid steps are under 3:1 against the subtle surface. The grid scrolls sideways on a narrow screen, and Tab into the cells to compare the focus rings.
+
+<SwitchColorsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius of the track, read from the radius tokens: `none`, `sm`, `md` (default), `lg` and `full`. The thumb takes half of the track radius, so it stays square-ish until `full` makes both round.
+
+<SwitchRadiusExample />
+
+### States
+
+State comes from props, and each one sets a `data-*` attribute that the recipe styles (see [Data Attributes](#data-attributes)). `invalid` draws a danger edge that is also thicker, so it is not carried by color alone. A disabled switch fades and takes the default border color, and in the **contrast** theme it gets a dashed edge, because that theme maps muted text to the default text color. A read-only switch stays focusable and submits its value but blocks a change. `required` is the native attribute, so an off required switch blocks a native submit.
+
+The `validating` state shows `data-validating` while an asynchronous validator of the surrounding `Field` runs. A switch cannot show it on its own, so the last cell is a real `Field` whose validator takes a fixed 3 seconds: flip it, and it is in the validating state until the timer ends. A toggle validates on change, even when the Field's `validateOn` is `'blur'`, because a switch has no meaningful blur moment.
+
+<SwitchStatesExample />
+
+### Lifecycle
+
+`data-state` is on every part of a switch and is always present: `idle`, `pending`, `success` or `error`. Use the `state` prop to set it from the outside, which makes it controlled (there is no `defaultState`); then `data-state` follows the prop, and the transitions an `onAction` causes are reported through `onStateChange`. The four columns below set each state, with the switch on and off. The thumb of a `pending` switch is dimmed and, unless the user asks for less motion, pulses; a `success` switch shows a check on the thumb; an `error` switch draws the thicker danger edge, also under forced colors. The readout under each switch is read from the real element: it prints `data-state` and `data-checked` as the DOM holds them.
+
+<SwitchLifecycleExample />
+
+### Async action
+
+`onAction(checked, event)` saves the new setting. It is called after `onCheckedChange`, with the new state. The flip is **optimistic**: the switch shows the new value at once, so a slow save never makes the control feel stuck. While the returned promise is pending the state is `pending`, `aria-busy="true"` is set on the input and further clicks are ignored (focus stays where it is). When the promise resolves the state is `success`; when it rejects, or the handler throws, the state is `error` and **the switch reverts to the previous value**, reported through `onCheckedChange` with that value. A handler that returns synchronously leaves the state at `idle`.
+
+The switch says nothing by itself. `pendingLabel`, `successLabel` and `errorLabel` are announced politely when the state becomes that state, and there is no built-in text: with no label for a state, nothing is announced. The line under the demo is the polite announcer region, so a sighted reader can see what a screen reader would be told. The three switches below resolve after 1.2 seconds, reject after 1.2 seconds (and move back), and return synchronously.
+
+<SwitchAsyncActionExample />
+
+### Reset after
+
+Use the `resetAfter` prop to change how long `success` and `error` stay before the switch returns to `idle`, in milliseconds (default `2000`). Only a finite number above 0, up to 2147483647, schedules a reset: `0`, a negative number, `NaN` and `Infinity` keep the state until the next flip ('keeps the state until the next flip when resetAfter is 0'). Flip each switch and watch its readout.
+
+<SwitchResetAfterExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, `defaultChecked` is the initial state and the component owns it afterwards. Controlled, pass `checked` together with `onCheckedChange` and keep the state in your own, as the left switch does (the button turns it off from outside). `onCheckedChange` is called after a user change, never for a form reset or a prop change; with `onAction` it is also called with the previous value when a rejected action reverts the flip.
+
+<SwitchControlledUncontrolledExample />
+
+### Inside a Field
+
+Inside a [`Field`](/docs/components/field), a switch takes its name, description, error and disabled state from the Field: `Field.Label` names it through `for`, and `Field.Description` and `Field.Error` join its `aria-describedby`. The second Field is invalid from the start, through the Field's `invalid` prop and an error written as `Field.Error` children. The third is disabled by the Field, so the switch is disabled with it.
+
+<SwitchInsideFieldExample />
+
+### Form reset
+
+Because the component keeps the native input in step with its state, a native form reset restores `defaultChecked`. Flip the switches below and press Reset. A controlled switch follows its `checked` prop instead, so a form reset does not change what a parent keeps in state.
+
+<SwitchFormResetExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `Switch`. `density` scales the track (`compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x), with a floor of 12px for its height. The Root keeps `min-block-size` and `min-inline-size` of `--panux-target-min`, which density does not scale: 24 CSS pixels, and `max(44px, 2.75rem)` under a coarse pointer. The readout is each track's measured size.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`.
+
+<SwitchDensityExample />
+
+### Right to left
+
+The track sits on the inline start side of the label, and the thumb travels along the inline axis (it is positioned with `inset-inline-start`, not a transform), so it mirrors in a right-to-left layout with no prop. Each pane pins its own `dir`, so the preview direction toggle cannot flip the comparison.
+
+<SwitchRightToLeftExample />
+
+### As Child
+
+Use `asChild` on a part to render its recipe, state attributes and ref onto a single child element. The first switch renders its Root as a `div`. On `Switch.Thumb`, `asChild` hands the glyph to the child: the second switch draws a disc inside its thumb of its own. The child of `Switch.Input` must be an input element: the component sets `type`, `role`, `checked`, `name`, `value` and the state attributes on it.
+
+<SwitchAsChildExample />
+
+### Server Rendering
+
+`Switch` has no `'use client'` directive of its own: it renders the headless parts of `@panux-ui/core`, which are client components, and adds a class. A Server Component can render it, with `asChild` too, and the off and on markup, with `data-state="idle"`, is in the server HTML. A handler such as `onAction` cannot cross from a Server Component, so the lifecycle needs a Client Component. This page's `FormsServerDemos.tsx` has no `'use client'` directive, imports `Switch` from its subpath and renders three switches, one of them as a disabled `asChild` root, and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it.
+
+<SwitchServerRenderedExample />
+
+### Ref
+
+Each part forwards its ref to its DOM node: `Switch.Root`, `Switch.Control` and `Switch.Thumb` to an `HTMLSpanElement`, `Switch.Input` to the `HTMLInputElement` and `Switch.Label` to an `HTMLLabelElement`. With `asChild`, the ref is the child element.
+
+```tsx
+const input = useRef<HTMLInputElement>(null);
+<Switch.Root>
+  <Switch.Input ref={input} />
+  <Switch.Control>
+    <Switch.Thumb />
+  </Switch.Control>
+  <Switch.Label>Email alerts</Switch.Label>
+</Switch.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add switch` command today.
+
+```bash
+npx panux add switch
+```
+
+`Switch.css.ts` holds the recipe: three variant axes (`size`, `radius`, `colorScheme`, no `variant`) built from the shared toggle fragment in `styles/toggle.ts`, and `defaultVariants` read from the exported `SWITCH_DEFAULTS`. The recipe emits the nine `--panux-switch-*` variables, and the base rule seeds each one from a semantic token. The public unions in `Switch.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`Switch.css.test.ts` pins the unions to the recipe keys: 'the hand-declared prop unions equal the recipe keys'). Axis order matters: each step reassigns variables at the same specificity as the base, so the recipe's `size`, `radius`, `colorScheme` order is the cascade order.
+
+### Adding a new variant
+
+A switch has no `variant` axis: it has one look, and the three axes (`size`, `radius`, `colorScheme`) vary it. Adding a `variant` prop would change the public API of a shipped component, which needs a plan and a changeset, so the supported way to add a look is a class that sets the documented `--panux-switch-*` variables, scoped to the switch it names. A squared, tall-label look, with the corner radius and the label size set in one class:
+
+```css
+/* app.css */
+.switch-squared {
+  --panux-switch-radius: var(--panux-radius-sm);
+  --panux-switch-gap: var(--panux-space-3);
+  --panux-switch-font-size: var(--panux-font-size-lg);
+}
+
+/* The on track, selected by the documented data attribute. */
+.switch-squared[data-checked] {
+  --panux-switch-accent: var(--panux-success-solid);
+}
+```
+
+```tsx
+<Switch.Root className="switch-squared" radius="sm">
+  {/* ...parts */}
+</Switch.Root>
+```
+
+Set `radius` as well when you want the token and the class to agree: the `radius` axis writes `--panux-switch-radius` on the same element, and a class later in the cascade at the same specificity wins. The variables are listed under [CSS Variables](#css-variables) and the attributes under [Data Attributes](#data-attributes).
+
+### Adding a new size
+
+A size is three variables: the track height, the gap and the label font size (the width is derived from the height). An `xl` step that scales the density-aware track:
+
+```ts
+// Switch.css.ts
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [switchVars.size]: `max(12px, 0.75rem, calc(${staticVars.space['8']} * var(--panux-density, 1)))`,
+      [switchVars.gap]: staticVars.space['3'],
+      [switchVars.fontSize]: staticVars.font.size.xl,
+    },
+  },
+},
+```
+
+```tsx
+// Switch.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Switch size today. */}
+<Switch.Root size="xl">{/* ...parts */}</Switch.Root>
+```
+
+### Changing the default size
+
+Set the default in the recipe, never as a prop default in `Switch.tsx`, or the recipe and the component drift out of sync. `Switch.tsx` does not destructure a default for `size`, so changing `SWITCH_DEFAULTS.size` (which `defaultVariants` reads) changes every bare `Switch.Root`:
+
+```ts
+// Switch.css.ts
+export const SWITCH_DEFAULTS = {
+  size: 'lg', // was 'md'
+  radius: 'md',
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<Switch.Root>{/* ...parts */}</Switch.Root> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+A switch has no variant, so the nearest default to change is the shape. This makes every bare switch a pill, through `SWITCH_DEFAULTS.radius`:
+
+```ts
+// Switch.css.ts
+export const SWITCH_DEFAULTS = {
+  size: 'md',
+  radius: 'full', // was 'md'
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<Switch.Root>{/* ...parts */}</Switch.Root> {/* now renders as a pill */}
+```
+
+## Props
+
+Each part has its own table, generated from its named export. `Switch.Root` also accepts every `<span>` prop, `Switch.Input` every `<input>` prop, `Switch.Label` every `<label>` prop and the other parts every `<span>` prop.
+
+### Switch.Root
+
+<PropsTable component="SwitchRoot" />
+
+### Switch.Input
+
+<PropsTable component="SwitchInput" />
+
+### Switch.Control
+
+<PropsTable component="SwitchControl" />
+
+### Switch.Thumb
+
+<PropsTable component="SwitchThumb" />
+
+### Switch.Label
+
+<PropsTable component="SwitchLabel" />
+
+`size`, `radius`, `colorScheme` and `resetAfter` show a real default above because `Switch.tsx` documents each with a `@default` JSDoc tag. The actual default of `size`, `radius` and `colorScheme` lives in `Switch.css.ts` (`SWITCH_DEFAULTS`), never as a prop default in the component. `Switch` has no `variant` prop, on purpose. The `Switch` object (`Switch.Root` and the other parts) is a plain namespace, not a component, so it has no table of its own. `Switch.Input` takes every native input prop except the ones the component owns: `type`, `checked`, `defaultChecked`, `name`, `value`, `disabled`, `required` and `readOnly` are set on the Root, and a value you pass for the state attributes and ids is replaced.
+
+## Data Attributes
+
+All of them are on every part of a `Switch.Root`.
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-state` | `idle`, `pending`, `success`, `error` | Always present: the action lifecycle. |
+| `data-checked` | `""` | The switch is on. |
+| `data-invalid` | `""` | The switch is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The switch is required. |
+| `data-disabled` | `""` | The switch is disabled, from its own `disabled` prop, the `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The switch is read-only. |
+
+`data-checked` is a presence attribute: present with an empty value, never `"true"` or `"false"`, so style it with `[data-checked]`. `data-state` is the lifecycle, and only `Switch` has it among the three toggles. The attributes are set by the component, not by you: a value you pass by hand is replaced. The native `checked`, `disabled` and `required` attributes are always set as well, an invalid input also gets `aria-invalid="true"`, and a pending one gets `aria-busy="true"`.
+
+## CSS Variables
+
+`Switch` ships nine component-tier tokens, set by the recipe on `Switch.Root` and overridable per instance (see [Styling](#styling)). Every default reads a semantic token, never a primitive, so a theme change moves the switch with no edit.
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/switch.css`. The `size`, `radius` and `colorScheme` classes then reassign some of them (for example `size="lg"` sets `--panux-switch-size` from `var(--panux-space-7)` and `colorScheme="danger"` sets `--panux-switch-accent` to `var(--panux-danger-solid)`). An inline `style` on the Root still wins over all of them.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-switch-bg` | `transparent` | The off track fill. |
+| `--panux-switch-border-color` | `var(--panux-border-control)` | The off edge, and the color of the off thumb. |
+| `--panux-switch-accent` | `var(--panux-focusring)` | The on track fill, the hover edge and the focus ring together (the `colorScheme` sets it per scheme). An invalid switch keeps the danger color, and forced colors keep the system `Highlight`. |
+| `--panux-switch-thumb` | `var(--panux-fg-onaccent)` | The color of the on thumb. |
+| `--panux-switch-size` | `max(12px, 0.75rem, calc(var(--panux-space-6) * var(--panux-density, 1)))` | The track height. |
+| `--panux-switch-gap` | `var(--panux-space-2)` | The space between the track and the label. |
+| `--panux-switch-font-size` | `var(--panux-font-size-md)` | The label type size. |
+| `--panux-switch-radius` | `var(--panux-radius-md)` | The corner radius of the track. The thumb takes half of it. |
+| `--panux-switch-width` | `calc(var(--panux-switch-size) * 1.75)` | The track length. |
+
+## Keyboard Interactions
+
+`Switch.Input` is a native `<input type="checkbox" role="switch">` (or the `asChild` element), so keyboard behavior is the browser's.
+
+| Key | Behavior |
+|---|---|
+| `Tab` | Moves focus to the switch (native browser behavior). |
+| `Shift+Tab` | Moves focus to the previous focusable element (native browser behavior). |
+| `Space` | Flips the switch. While an `onAction` is pending it changes nothing, and in a read-only switch it changes nothing. |
+
+This table matches `Switch.test.tsx`: 'is uncontrolled by default: Space and a label click flip it and call onCheckedChange' (it tabs to the input, then presses Space). A flip while an action is pending is ignored ('flips optimistically, goes pending then success, ignores clicks while pending and returns to idle after resetAfter'). A disabled switch is not in the tab order.
+
+## Accessibility
+
+- **Role and name.** `Switch.Input` is a native checkbox input with `role="switch"`, so assistive technology reads an on and off setting. `Switch.Label` names it through `for`, which is computed during render and is in the server HTML. `Switch.Control` and `Switch.Thumb` are `aria-hidden`: they are drawing, not content. A switch with no visible label needs an `aria-label` on `Switch.Input`.
+- **State is not color alone.** The thumb sits at the inline end when the switch is on and at the start when it is off. An invalid switch is a thicker, danger-colored edge, and so is an `error` state. A `success` state shows a check glyph on the thumb. A disabled switch fades, and gets a dashed edge in the contrast theme.
+- **Announcements are yours.** `pendingLabel`, `successLabel` and `errorLabel` are announced politely when the state becomes that state, and nothing is announced on mount or when a label is omitted ('announces the pending, success and error labels politely, and nothing on mount or without labels'). There is no built-in text, so the wording and its language are the consumer's. An error message must still say what is wrong in text where a user can read it.
+- **Busy.** A pending switch sets `aria-busy="true"` on the input and ignores clicks, while focus stays on it.
+- **Invalid and descriptions.** `invalid` sets `aria-invalid="true"` and `data-invalid`. Inside a `Field` the description and error ids join `aria-describedby`.
+- **Read-only.** A read-only switch is focusable, sets `aria-readonly`, blocks a change by click and Space and submits its value. A disabled one leaves the tab order and is not submitted.
+- **Link or button in the label.** A link or button inside `Switch.Label` is lifted above the input overlay, so it takes its own click and does not flip the switch.
+- **Target size and zoom (WCAG 2.5.8).** The Root keeps `min-block-size` and `min-inline-size` of `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer. The input fills the whole Root.
+- **Forced colors.** Under `@media (forced-colors: active)` the off edge is `FieldText`, an on track is `Highlight` with a `HighlightText` thumb, an error track keeps the thicker edge, and a disabled switch is `GrayText`. These rules are in the compiled `switch.css`.
+- **Motion.** The thumb transition and the pending pulse are dropped when the user asks for less motion (`prefers-reduced-motion: reduce`); a pending thumb stays dimmed.
+- **Right to left.** The layout uses logical properties only, and the thumb travels along the inline axis, so it mirrors in both directions.
+- **Screen-reader behavior is unverified.** The tests check the attributes, the keyboard behavior, the announcer text and axe-core in jsdom. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader.
+
+## Composition
+
+A notification settings form with two [`Field`](/docs/components/field)s. The first switch saves as it is flipped, through `onAction`, with an announced `successLabel`; the second has no action and takes effect on submit. A submit [`Button`](/docs/components/button) and a native handler read both with `FormData`: a switch is submitted as its `value` (`enabled`) only while it is on. The submit handler is the native one; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it.
+
+<SwitchCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here `text-transform` and `letter-spacing` on the label):
+
+<SwitchClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`ToggleDemos.module.css`) via `className={styles.upper}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.upper {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new size, a different default), you'll eject the recipe with `npx panux add switch` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the nine tokens (see [CSS Variables](#css-variables)) with an inline `style` on `Switch.Root`, no recipe ejection needed. The first switch changes the accent and the thumb color together (the on track, the hover edge and the focus ring follow the accent), the second its track height (the width follows it) and the third its radius:
+
+<SwitchStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Switch)

@@ -110,9 +110,9 @@ describe('landing page', () => {
     const sentence = screen.getByText(/Validity is data-invalid on /);
     for (const name of names) expect(sentence).toHaveTextContent(name);
     expect(sentence).toHaveTextContent(', and a Field owns it for its control.');
-    // Nothing from a later Forms family is named before it is built (landing rule).
+    // Nothing from a later Forms family is named before it is built (landing rule): Checkbox, Radio and Switch are built, so they are named from the spec above.
     const text = document.body.textContent ?? '';
-    for (const later of ['Checkbox', 'Radio', 'Switch', 'Select', 'Number Input', 'Slider', 'Segmented']) {
+    for (const later of ['Select', 'Number Input', 'Slider', 'Segmented']) {
       expect(text, later).not.toContain(later);
     }
   });

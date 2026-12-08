@@ -37,6 +37,9 @@
     "textarea",
     "fieldset",
     "form",
+    "checkbox",
+    "radio",
+    "switch",
     "---Utilities---",
     "announce"
   ]

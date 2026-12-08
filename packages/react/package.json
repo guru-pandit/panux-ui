@@ -50,6 +50,11 @@
       "import": "./dist/center.js",
       "require": "./dist/center.cjs"
     },
+    "./checkbox": {
+      "types": "./dist/checkbox.d.ts",
+      "import": "./dist/checkbox.js",
+      "require": "./dist/checkbox.cjs"
+    },
     "./close-button": {
       "types": "./dist/close-button.d.ts",
       "import": "./dist/close-button.js",
@@ -140,6 +145,11 @@
       "import": "./dist/prose.js",
       "require": "./dist/prose.cjs"
     },
+    "./radio": {
+      "types": "./dist/radio.d.ts",
+      "import": "./dist/radio.js",
+      "require": "./dist/radio.cjs"
+    },
     "./simple-grid": {
       "types": "./dist/simple-grid.d.ts",
       "import": "./dist/simple-grid.js",
@@ -149,6 +159,11 @@
       "types": "./dist/stack.d.ts",
       "import": "./dist/stack.js",
       "require": "./dist/stack.cjs"
+    },
+    "./switch": {
+      "types": "./dist/switch.d.ts",
+      "import": "./dist/switch.js",
+      "require": "./dist/switch.cjs"
     },
     "./text": {
       "types": "./dist/text.d.ts",

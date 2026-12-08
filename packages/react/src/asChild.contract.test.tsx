@@ -44,7 +44,30 @@ import { Bleed } from './Bleed/Bleed';
 import { BlockquoteCaption, BlockquoteContent, BlockquoteRoot } from './Blockquote/Blockquote';
 import { Box } from './Box/Box';
 import { Button } from './Button/Button';
+import {
+  CheckboxControl,
+  CheckboxGroup,
+  CheckboxIndicator,
+  CheckboxInput,
+  CheckboxLabel,
+  CheckboxRoot,
+} from './Checkbox/Checkbox';
 import { Center } from './Center/Center';
+import {
+  RadioControl,
+  RadioGroup,
+  RadioIndicator,
+  RadioInput,
+  RadioItem,
+  RadioLabel,
+} from './Radio/Radio';
+import {
+  SwitchControl,
+  SwitchInput,
+  SwitchLabel,
+  SwitchRoot,
+  SwitchThumb,
+} from './Switch/Switch';
 import { CloseButton } from './CloseButton/CloseButton';
 import { Code } from './Code/Code';
 import { Container } from './Container/Container';
@@ -135,6 +158,22 @@ const fixtureTable: Record<string, Row> = {
   },
 };
 
+const reactSwitchShell = (node: ReactElement) => (
+  <SwitchRoot>
+    <SwitchInput />
+    {node}
+  </SwitchRoot>
+);
+
+const reactRadioShell = (node: ReactElement) => (
+  <RadioGroup name="g">
+    <RadioItem value="a">
+      <RadioInput />
+      {node}
+    </RadioItem>
+  </RadioGroup>
+);
+
 const table: Record<string, Row> = {
   Box: { C: Box as unknown as AnyComponent, props: {} },
   Center: { C: Center as unknown as AnyComponent, props: {} },
@@ -185,6 +224,113 @@ const table: Record<string, Row> = {
   },
   'Blockquote (Caption)': { C: BlockquoteCaption as unknown as AnyComponent, props: {} },
   Prose: { C: Prose as unknown as AnyComponent, props: { size: 'lg', measure: 'narrow' } },
+  // Checkbox is a compound over the core checkbox parts, one row per part (F2-4). Every part but the Root
+  // and the Group only works inside the Root, and a Root without its native Input throws in development,
+  // so `wrap` supplies the Root with the Input (the Root and Item rows add the Input themselves).
+  'Checkbox (Root)': {
+    C: rootWithInput(
+      CheckboxRoot as unknown as AnyComponent,
+      CheckboxInput as unknown as AnyComponent,
+    ),
+    props: {},
+  },
+  'Checkbox (Input)': {
+    C: CheckboxInput as unknown as AnyComponent,
+    props: {},
+    childless: true,
+    wrap: (node) => <CheckboxRoot>{node}</CheckboxRoot>,
+  },
+  'Checkbox (Control)': {
+    C: CheckboxControl as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => (
+      <CheckboxRoot>
+        <CheckboxInput />
+        {node}
+      </CheckboxRoot>
+    ),
+  },
+  'Checkbox (Indicator)': {
+    C: CheckboxIndicator as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => (
+      <CheckboxRoot>
+        <CheckboxInput />
+        {node}
+      </CheckboxRoot>
+    ),
+  },
+  'Checkbox (Label)': {
+    C: CheckboxLabel as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => (
+      <CheckboxRoot>
+        <CheckboxInput />
+        {node}
+      </CheckboxRoot>
+    ),
+  },
+  'Checkbox (Group)': { C: CheckboxGroup as unknown as AnyComponent, props: {} },
+  // Radio is a compound over the core radio-group parts (F2-5): the Item is the Root of one radio and
+  // lives inside a Radio.Group; every part below the Item needs an Item with its native Input.
+  'Radio (Group)': { C: RadioGroup as unknown as AnyComponent, props: {} },
+  'Radio (Item)': {
+    C: rootWithInput(RadioItem as unknown as AnyComponent, RadioInput as unknown as AnyComponent),
+    props: { value: 'a' },
+    wrap: (node) => <RadioGroup name="g">{node}</RadioGroup>,
+  },
+  'Radio (Input)': {
+    C: RadioInput as unknown as AnyComponent,
+    props: {},
+    childless: true,
+    wrap: (node) => (
+      <RadioGroup name="g">
+        <RadioItem value="a">{node}</RadioItem>
+      </RadioGroup>
+    ),
+  },
+  'Radio (Control)': {
+    C: RadioControl as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => reactRadioShell(node),
+  },
+  'Radio (Indicator)': {
+    C: RadioIndicator as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => reactRadioShell(node),
+  },
+  'Radio (Label)': {
+    C: RadioLabel as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => reactRadioShell(node),
+  },
+  // Switch is a compound over the core switch parts (F2-6): every part but the Root needs a Root with its native Input.
+  'Switch (Root)': {
+    C: rootWithInput(SwitchRoot as unknown as AnyComponent, SwitchInput as unknown as AnyComponent),
+    props: {},
+  },
+  'Switch (Input)': {
+    C: SwitchInput as unknown as AnyComponent,
+    props: {},
+    childless: true,
+    wrap: (node) => <SwitchRoot>{node}</SwitchRoot>,
+  },
+  'Switch (Control)': {
+    C: SwitchControl as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => reactSwitchShell(node),
+  },
+  'Switch (Thumb)': {
+    C: SwitchThumb as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => reactSwitchShell(node),
+  },
+  'Switch (Label)': {
+    C: SwitchLabel as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => reactSwitchShell(node),
+  },
+
   // Field is a compound over the core field parts, each with its own asChild delegation, so one
   // row per part. A part only works inside its Root (Label, Description) or while the Field is
   // invalid (Error), so `wrap` supplies the Root and, for the Error, the invalid state.

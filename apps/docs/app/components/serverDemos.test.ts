@@ -162,3 +162,34 @@ describe('FormsServerDemos.tsx also keeps the Textarea and Fieldset proofs (G5)'
     expect(formsSource).toMatch(/<Fieldset\.Description>/);
   });
 });
+
+/**
+ * G5 pin for the toggles: `CheckboxServerRenderedExample`, `RadioServerRenderedExample` and
+ * `SwitchServerRenderedExample` in `FormsServerDemos.tsx` are the end-to-end proof that `Checkbox`
+ * (with a group and `asChild`), `Radio` (a group, with `asChild`) and `Switch` (with `asChild`) render
+ * in a Server Component with native constraints only (a handler such as `onAction` cannot cross, so
+ * the lifecycle demos live in the client module). The no-directive, no-hook and no-handler checks
+ * above run over the whole file.
+ */
+describe('FormsServerDemos.tsx also keeps the Checkbox, Radio and Switch proofs (G5)', () => {
+  it('imports the checkbox subpath and renders a single checkbox, a group and an asChild root', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/checkbox'/);
+    expect(formsSource).toMatch(/export function CheckboxServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<Checkbox\.Group\b/);
+    expect(formsSource).toMatch(/<Checkbox\.Root asChild\b/);
+  });
+
+  it('imports the radio subpath and renders a group and an asChild group', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/radio'/);
+    expect(formsSource).toMatch(/export function RadioServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<Radio\.Group\b/);
+    expect(formsSource).toMatch(/<Radio\.Group asChild\b/);
+  });
+
+  it('imports the switch subpath and renders the root, with asChild', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/switch'/);
+    expect(formsSource).toMatch(/export function SwitchServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<Switch\.Root\b/);
+    expect(formsSource).toMatch(/<Switch\.Root asChild\b/);
+  });
+});

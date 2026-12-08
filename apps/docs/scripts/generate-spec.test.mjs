@@ -801,7 +801,7 @@ describe('llms.txt', () => {
   });
 
   it('names no component outside the spec (nothing unbuilt is described)', () => {
-    assert.doesNotMatch(text, /Dialog|IconButton|CloseButton|Checkbox/);
+    assert.doesNotMatch(text, /Dialog|IconButton|CloseButton|Tooltip/);
   });
 });
 
@@ -1112,7 +1112,14 @@ describe('the real repository', () => {
     // composes another (IconButton, CloseButton) carries only the composed entries.
     // Form is the one composing component with keyboard tags of its own (F1b-6): see the assertion below.
     for (const c of spec.components.filter(
-      (c) => c.slug !== 'button' && c.slug !== 'input' && c.slug !== 'textarea' && c.slug !== 'form',
+      (c) =>
+        c.slug !== 'button' &&
+        c.slug !== 'input' &&
+        c.slug !== 'textarea' &&
+        c.slug !== 'form' &&
+        c.slug !== 'checkbox' &&
+        c.slug !== 'radio' &&
+        c.slug !== 'switch',
     )) {
       if (c.composes) {
         assert.deepEqual(
@@ -1147,6 +1154,38 @@ describe('the real repository', () => {
       'Textarea documents Enter (a line break, never a submit) and the two Tab keys with @keyboard tags',
     );
     assert.deepEqual(by('fieldset').keyboard, [], 'Fieldset adds no keys of its own');
+    // The three toggles document the keys of a native checkbox, a native radio group and a native switch.
+    assert.deepEqual(
+      by('checkbox').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Tab', 'Root'],
+        ['Space', 'Root'],
+        ['Shift+Tab', 'Root'],
+      ],
+      'Checkbox documents Tab, Space and Shift+Tab with @keyboard tags',
+    );
+    assert.deepEqual(
+      by('radio').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Tab', 'Group'],
+        ['ArrowDown', 'Group'],
+        ['ArrowUp', 'Group'],
+        ['ArrowRight', 'Group'],
+        ['ArrowLeft', 'Group'],
+        ['Space', 'Group'],
+        ['Shift+Tab', 'Group'],
+      ],
+      'Radio documents the native radio keys on the Group with @keyboard tags',
+    );
+    assert.deepEqual(
+      by('switch').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Tab', 'Root'],
+        ['Space', 'Root'],
+        ['Shift+Tab', 'Root'],
+      ],
+      'Switch documents Tab, Space and Shift+Tab with @keyboard tags',
+    );
     // Form tags Enter on its Root (implicit submission) and Enter and Space on Submit. The inherited Button
     // keys are attributed by resolveComposes to the part whose export carries @composes (Submit), where they
     // are the entries Submit already tags, so nothing is repeated and Root keeps only Enter.
@@ -1345,9 +1384,17 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'styles/toggle.ts data-disabled',
       'styles/toggle.ts data-indeterminate',
       'styles/toggle.ts data-invalid',
+      'styles/toggle.ts data-orientation',
       'styles/toggle.ts data-readonly',
       'styles/toggle.ts data-state',
       'styles/toggle.ts data-theme',
+      // the toggle recipes (Checkbox, Radio, Switch): rules that READ the state attributes the core toggle parts
+      // set on their own parts, and the group's layout hook (data-orientation, which core sets on the group)
+      'Radio/Radio.css.ts data-checked',
+      'Radio/Radio.css.ts data-invalid',
+      'Switch/Switch.css.ts data-checked',
+      'Switch/Switch.css.ts data-disabled',
+      'Switch/Switch.css.ts data-state',
       // selector for a hook the CONSUMER puts on their own markup
       'Prose/Prose.css.ts data-prose-ignore',
       // getAttribute read, and the text of a dev warning
@@ -2044,6 +2091,7 @@ describe('what the spec really contains today (claims in README, identity.md and
     assert.deepEqual(withVars.sort(), [
       'blockquote',
       'button',
+      'checkbox',
       'code',
       'field',
       'fieldset',
@@ -2052,6 +2100,8 @@ describe('what the spec really contains today (claims in README, identity.md and
       'link',
       'mark',
       'prose',
+      'radio',
+      'switch',
       'text',
       'textarea',
     ]);

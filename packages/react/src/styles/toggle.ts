@@ -128,6 +128,13 @@ const contrastInvalidWidth = `calc(${staticVars.borderWidth.thin} + ${staticVars
 const FOCUS_WITHIN = ':has(> input:focus-visible)';
 
 /**
+ * The selector of the shared checked fill in `toggleControl`. `Radio.css.ts` replaces the rule
+ * under this exact key (a ring with a dot, not a filled disc), so both read this one constant
+ * and a rename cannot silently leave the filled look in place.
+ */
+export const TOGGLE_CHECKED_FILL_SELECTOR = '&[data-checked], &[data-indeterminate]';
+
+/**
  * The Root: the hit area, the layout and the seeds of every variable. Axis steps
  * reassign the variables on this same element at the same specificity, so a recipe
  * must emit them AFTER this base rule (variant, size, radius, scheme; the
@@ -147,7 +154,8 @@ export function toggleRoot(v: ToggleVars, kind: ToggleKind): StyleRule {
     [v.gap]: staticVars.space[TOGGLE_SIZES.md.gap],
     [v.fontSize]: staticVars.font.size.md,
   };
-  if (v.radius) vars[v.radius] = kind === 'switch' ? staticVars.radius.full : staticVars.radius.sm;
+  // The Switch track is a rounded rectangle (toggle look, 2026-12-06), not a pill: `md`, where the box is `sm`.
+  if (v.radius) vars[v.radius] = kind === 'switch' ? staticVars.radius.md : staticVars.radius.sm;
   if (v.markSize) vars[v.markSize] = `calc(${v.size} * 0.75)`;
   if (v.width) vars[v.width] = `calc(${v.size} * 1.75)`;
 
@@ -240,7 +248,7 @@ export function toggleControl(v: ToggleVars, root: string, kind: ToggleKind): St
     transitionTimingFunction: staticVars.easing.standard,
     selectors: {
       // Checked and indeterminate paint the scheme fill; the mark takes the `color`.
-      '&[data-checked], &[data-indeterminate]': {
+      [TOGGLE_CHECKED_FILL_SELECTOR]: {
         backgroundColor: v.accent,
         borderColor: v.accent,
       },
@@ -413,6 +421,37 @@ export const TOGGLE_LABEL_INTERACTIVE = [
  */
 export function toggleLabelInteractive(): StyleRule {
   return { position: 'relative', zIndex: 2 };
+}
+
+/**
+ * The `[selector, rule]` pairs that lift every interactive descendant of a Label above the Input
+ * overlay, for `globalStyle`: one pair per entry of `TOGGLE_LABEL_INTERACTIVE`, scoped under the
+ * Label's own class (`label`). A recipe file loops over the pairs and calls `globalStyle`, since
+ * only a `.css.ts` file can.
+ */
+export function toggleLabelInteractiveRules(
+  label: string,
+): Array<[selector: string, rule: StyleRule]> {
+  return TOGGLE_LABEL_INTERACTIVE.map((tag) => [`${label} ${tag}`, toggleLabelInteractive()]);
+}
+
+/**
+ * The group wrapper of `Checkbox.Group` and `Radio.Group`: a flex column, or a row (wrapping) for a
+ * horizontal group. Layout only; the state is read from `data-orientation`.
+ */
+export function toggleGroup(): StyleRule {
+  return {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: staticVars.space['2'],
+    selectors: {
+      "&[data-orientation='horizontal']": {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        columnGap: staticVars.space['4'],
+      },
+    },
+  };
 }
 
 /**

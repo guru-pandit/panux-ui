@@ -103,22 +103,25 @@ describe('Form.Submit follows a controlled Root state', () => {
     ['pending', true],
     ['success', false],
     ['error', false],
-  ] as const)('state=%s: the button carries it, and aria-busy only while pending', (state, busy) => {
-    render(
-      <Form.Root data-testid="form" state={state} onAction={() => {}}>
-        <Form.Submit>Send</Form.Submit>
-      </Form.Root>,
-    );
-    expect(form()).toHaveAttribute('data-state', state);
-    expect(send()).toHaveAttribute('data-state', state);
-    if (busy) {
-      expect(send()).toHaveAttribute('aria-busy', 'true');
-      expect(form()).toHaveAttribute('aria-busy', 'true');
-    } else {
-      expect(send()).not.toHaveAttribute('aria-busy');
-      expect(form()).not.toHaveAttribute('aria-busy');
-    }
-  });
+  ] as const)(
+    'state=%s: the button carries it, and aria-busy only while pending',
+    (state, busy) => {
+      render(
+        <Form.Root data-testid="form" state={state} onAction={() => {}}>
+          <Form.Submit>Send</Form.Submit>
+        </Form.Root>,
+      );
+      expect(form()).toHaveAttribute('data-state', state);
+      expect(send()).toHaveAttribute('data-state', state);
+      if (busy) {
+        expect(send()).toHaveAttribute('aria-busy', 'true');
+        expect(form()).toHaveAttribute('aria-busy', 'true');
+      } else {
+        expect(send()).not.toHaveAttribute('aria-busy');
+        expect(form()).not.toHaveAttribute('aria-busy');
+      }
+    },
+  );
 
   it('a rerender with another state moves the Root and the Submit together, and onStateChange is not called for it', () => {
     const onStateChange = vi.fn();

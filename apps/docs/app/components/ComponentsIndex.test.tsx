@@ -212,6 +212,29 @@ describe('ComponentsIndex', () => {
     expect(form?.querySelectorAll('a, button, input, textarea, label, [href], [tabindex]')).toHaveLength(0);
   });
 
+  it.each([
+    ['checkbox', '[data-checked]', 'input[type="checkbox"], [type="checkbox"]'],
+    ['radio', '[role="radiogroup"] [data-checked]', '[type="radio"]'],
+    ['switch', '[data-state="idle"]', '[type="checkbox"]'],
+  ])(
+    'renders the %s thumbnail from the real component, with no native input, label or tab stop inside the link',
+    (slug, drawn) => {
+      render(<ComponentsIndex />);
+      const card = screen
+        .getAllByRole('link')
+        .find((el) => el.getAttribute('href') === `/docs/components/${slug}`);
+      expect(card).toBeTruthy();
+      const preview = card?.querySelector('[aria-hidden="true"]');
+      expect(preview).not.toBeNull();
+      // The real recipe is on the page: a part carries the state attribute the recipe draws from.
+      expect(preview?.querySelector(drawn), `${slug}: a part carries ${drawn}`).not.toBeNull();
+      expect(preview?.querySelector('[class*="panux-"]')).not.toBeNull();
+      expect(
+        preview?.querySelectorAll('a, button, input, textarea, select, label, [href], [tabindex]'),
+      ).toHaveLength(0);
+    },
+  );
+
   it('renders the prose thumbnail from the real component, inside a not-prose wrapper, with no anchors', () => {
     render(<ComponentsIndex />);
     const card = screen

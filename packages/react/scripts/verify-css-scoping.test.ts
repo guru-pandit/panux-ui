@@ -2134,7 +2134,7 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
           '',
         );
         expect(css.length, `${dir} emits CSS`).toBeGreaterThan(500);
-        for (const match of css.matchAll(/\.([a-zA-Z0-9-]+)[\s{,:[]/g)) {
+        for (const match of css.matchAll(/\.([a-zA-Z_-][a-zA-Z0-9_-]*)[\s{,:[]/g)) {
           if (match[1])
             classOwners.set(match[1], (classOwners.get(match[1]) ?? new Set()).add(dir));
         }

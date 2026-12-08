@@ -54,6 +54,11 @@
       "/docs/accessibility",
       "/docs/accessibility/keyboard",
       "/docs/accessibility/contrast"
+    ],
+    "F2-8": [
+      "/docs/components/checkbox",
+      "/docs/components/radio",
+      "/docs/components/switch"
     ]
   },
   "anchors": {
@@ -81,6 +86,11 @@
     ],
     "/docs/components/center": [
       "customization"
+    ],
+    "/docs/components/checkbox": [
+      "density",
+      "customization",
+      "css-variables"
     ],
     "/docs/components/close-button": [
       "density",
@@ -153,11 +163,22 @@
       "customization",
       "css-variables"
     ],
+    "/docs/components/radio": [
+      "density",
+      "customization",
+      "css-variables"
+    ],
     "/docs/components/simple-grid": [
       "customization"
     ],
     "/docs/components/stack": [
       "customization"
+    ],
+    "/docs/components/switch": [
+      "lifecycle",
+      "density",
+      "customization",
+      "css-variables"
     ],
     "/docs/components/text": [
       "customization",

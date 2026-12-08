@@ -1,0 +1,188 @@
+/*
+ * Layout for the Checkbox, Radio and Switch demos (CheckboxDemos.tsx, RadioDemos.tsx,
+ * SwitchDemos.tsx). Docs scaffolding only: rows, grids, the colour matrices, readouts, the
+ * density panes and the backing classes of the className styling and asChild examples. Nothing
+ * here styles a toggle recipe except `.upper` (the className example) and `.tinted` (a surface
+ * for the asChild roots).
+ */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--panux-space-5) var(--panux-space-6);
+  inline-size: 100%;
+}
+
+.column {
+  display: grid;
+  gap: var(--panux-space-3);
+  align-content: start;
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--panux-space-6);
+  inline-size: 100%;
+  align-items: start;
+}
+
+.stack {
+  display: grid;
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+  max-inline-size: 28rem;
+  justify-items: start;
+}
+
+.wide {
+  display: grid;
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+  max-inline-size: 36rem;
+}
+
+.cell {
+  display: grid;
+  gap: var(--panux-space-2);
+  align-content: start;
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.caption {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
+  color: var(--panux-fg-default);
+}
+
+.readout {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-muted);
+}
+
+.readout code {
+  font-family: var(--panux-font-family-mono);
+  color: var(--panux-fg-default);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-muted);
+}
+
+.indent {
+  display: grid;
+  gap: var(--panux-space-2);
+  padding-inline-start: var(--panux-space-6);
+}
+
+.form {
+  display: grid;
+  gap: var(--panux-space-5);
+  inline-size: 100%;
+  max-inline-size: 26rem;
+}
+
+/*
+ * The colour matrix: one column per variant and state, one row per colorScheme. Every column
+ * keeps its natural width (no shrinkable track), and the matrix scrolls sideways inside a
+ * labelled, keyboard-focusable group instead of squeezing the controls on a narrow screen.
+ */
+.matrixScroll {
+  inline-size: 100%;
+  overflow-x: auto;
+}
+
+.matrix {
+  display: grid;
+  grid-template-columns: max-content repeat(5, max-content);
+  gap: var(--panux-space-3) var(--panux-space-6);
+  align-items: center;
+  inline-size: max-content;
+}
+
+.matrixHead {
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
+  color: var(--panux-fg-muted);
+}
+
+.matrixRow {
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
+  color: var(--panux-fg-default);
+}
+
+.rtlPane {
+  display: grid;
+  gap: var(--panux-space-3);
+  padding: var(--panux-space-4);
+  border: 1px dashed var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+  min-inline-size: 0;
+}
+
+/* Density panes: a real nested ThemeProvider per density. */
+.densityRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+}
+
+.surface {
+  display: grid;
+  gap: var(--panux-space-3);
+  align-content: start;
+  justify-items: start;
+  padding: var(--panux-space-4);
+  border: 1px solid var(--panux-border-default);
+  border-radius: var(--panux-radius-md);
+  background: var(--panux-bg-canvas);
+  color: var(--panux-fg-default);
+}
+
+.densityTitle {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
+}
+
+/*
+ * Backing classes of the className styling examples: real consumer classes passed through
+ * `className`, shown in the page as static code. Each sets a property the recipe leaves alone.
+ */
+.upper {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.tinted {
+  padding: var(--panux-space-2) var(--panux-space-3);
+  border-radius: var(--panux-radius-md);
+  background: var(--panux-bg-subtle);
+}
+
+/* The Radio colour matrix: a name column, then the solid pair and the outline pair of one group each. */
+.matrixPairs {
+  display: grid;
+  grid-template-columns: max-content max-content max-content;
+  gap: var(--panux-space-3) var(--panux-space-8);
+  align-items: center;
+  inline-size: max-content;
+}
+
+/* The Switch colour matrix: a name column, then off and on. */
+.matrixTwo {
+  display: grid;
+  grid-template-columns: max-content max-content max-content;
+  gap: var(--panux-space-3) var(--panux-space-6);
+  align-items: center;
+  inline-size: max-content;
+}

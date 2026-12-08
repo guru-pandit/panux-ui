@@ -55,9 +55,7 @@ describe('ThemeProvider subscriptions and lifecycle', () => {
     const { unmount } = render(
       <>
         {[0, 1, 2, 3, 4].map((i) => (
-          <ThemeProvider key={i}>
-            {i === 0 ? <Probe /> : null}
-          </ThemeProvider>
+          <ThemeProvider key={i}>{i === 0 ? <Probe /> : null}</ThemeProvider>
         ))}
       </>,
     );
@@ -242,16 +240,19 @@ describe('ThemeProvider runtime validation (JS callers)', () => {
     expect(onThemeChange).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])('an invalid defaultTheme at runtime behaves as "system" (OS dark %s)', (osDark) => {
-    installMatchMedia(osDark);
-    render(
-      <ThemeProvider defaultTheme={'banana' as never}>
-        <Probe />
-      </ThemeProvider>,
-    );
-    expect(themes()).toEqual([osDark ? 'dark' : 'light']);
-    expect(screen.getByTestId('pref')).toHaveTextContent('system');
-  });
+  it.each([true, false])(
+    'an invalid defaultTheme at runtime behaves as "system" (OS dark %s)',
+    (osDark) => {
+      installMatchMedia(osDark);
+      render(
+        <ThemeProvider defaultTheme={'banana' as never}>
+          <Probe />
+        </ThemeProvider>,
+      );
+      expect(themes()).toEqual([osDark ? 'dark' : 'light']);
+      expect(screen.getByTestId('pref')).toHaveTextContent('system');
+    },
+  );
 
   it('an invalid controlled theme never reaches data-theme or useTheme: it falls back to defaultTheme ("system" follows the OS)', () => {
     installMatchMedia(true);
@@ -369,7 +370,9 @@ describe('ThemeProvider root element props', () => {
   it('lets a consumer `style` win over themeOverride for the same custom property', () => {
     const override = themeOverrideToStyle({ accent: { solid: '#111111' } });
     const name = Object.keys(override)[0]!;
-    render(<ThemeProvider themeOverride={{ accent: { solid: '#111111' } }} style={{ [name]: 'red' }} />);
+    render(
+      <ThemeProvider themeOverride={{ accent: { solid: '#111111' } }} style={{ [name]: 'red' }} />,
+    );
     expect(roots()[0]!.style.getPropertyValue(name)).toBe('red');
   });
 
@@ -415,9 +418,15 @@ describe('ThemeProvider hydration matrix', () => {
     const observer = new MutationObserver((list) => {
       for (const r of list) records.push(r.oldValue);
     });
-    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'], attributeOldValue: true });
+    observer.observe(root, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+      attributeOldValue: true,
+    });
     await act(async () => {
-      hydrated.push(hydrateRoot(container, element, { onRecoverableError: (e) => void recoverable.push(e) }));
+      hydrated.push(
+        hydrateRoot(container, element, { onRecoverableError: (e) => void recoverable.push(e) }),
+      );
     });
     records.push(...observer.takeRecords().map((r) => r.oldValue));
     observer.disconnect();
@@ -427,24 +436,27 @@ describe('ThemeProvider hydration matrix', () => {
   const stored = [null, 'light', 'dark', 'contrast', 'system'] as const;
   const cases = stored.flatMap((s) => [true, false].map((os) => [s, os] as const));
 
-  it.each(cases)('stored %j x OS dark %s: hydrates to the resolved mode with no mismatch and no write', async (value, osDark) => {
-    installMatchMedia(osDark);
-    const expected = value === null || value === 'system' ? (osDark ? 'dark' : 'light') : value;
-    const result = await hydrate(
-      <ThemeProvider>
-        <Probe />
-      </ThemeProvider>,
-      () => {
-        if (value !== null) window.localStorage.setItem(KEY, value);
-      },
-    );
-    expect(result.root).toHaveAttribute('data-theme', expected);
-    expect(screen.getByTestId('resolved')).toHaveTextContent(expected);
-    expect(screen.getByTestId('pref')).toHaveTextContent(value ?? 'system');
-    expect(result.recoverable).toEqual([]);
-    expect(result.consoleError).not.toHaveBeenCalled();
-    expect(result.setItem).not.toHaveBeenCalled();
-  });
+  it.each(cases)(
+    'stored %j x OS dark %s: hydrates to the resolved mode with no mismatch and no write',
+    async (value, osDark) => {
+      installMatchMedia(osDark);
+      const expected = value === null || value === 'system' ? (osDark ? 'dark' : 'light') : value;
+      const result = await hydrate(
+        <ThemeProvider>
+          <Probe />
+        </ThemeProvider>,
+        () => {
+          if (value !== null) window.localStorage.setItem(KEY, value);
+        },
+      );
+      expect(result.root).toHaveAttribute('data-theme', expected);
+      expect(screen.getByTestId('resolved')).toHaveTextContent(expected);
+      expect(screen.getByTestId('pref')).toHaveTextContent(value ?? 'system');
+      expect(result.recoverable).toEqual([]);
+      expect(result.consoleError).not.toHaveBeenCalled();
+      expect(result.setItem).not.toHaveBeenCalled();
+    },
+  );
 
   it('hydration never flips data-theme back to the server snapshot (the reconcile is gated on hydration)', async () => {
     installMatchMedia(false);
@@ -477,13 +489,19 @@ describe('ThemeProvider hydration matrix', () => {
 describe('ThemeProvider server HTML escaping', () => {
   it('the script element carries only its documented attributes (no prop leaks onto it)', () => {
     const host = document.createElement('div');
-    host.innerHTML = renderToString(<ThemeProvider storageKey="k" defaultTheme="dark" nonce="n" themeOverride={{ accent: { solid: '#111111' } }} />);
+    host.innerHTML = renderToString(
+      <ThemeProvider
+        storageKey="k"
+        defaultTheme="dark"
+        nonce="n"
+        themeOverride={{ accent: { solid: '#111111' } }}
+      />,
+    );
     const names = Array.from(host.querySelector('script')!.attributes)
       .map((attribute) => attribute.name)
       .sort();
     expect(names).toEqual(['data-default-theme', 'data-storage-key', 'nonce']);
   });
-
 
   it('a hostile storageKey and a hostile nonce only ever land inside escaped attribute values', () => {
     const hostile = '"><img src=x onerror=alert(1)><script>alert(2)</script>';

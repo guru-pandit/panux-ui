@@ -8,6 +8,7 @@ import {
   Box,
   Button,
   Center,
+  Checkbox,
   CloseButton,
   Code,
   Container,
@@ -26,8 +27,10 @@ import {
   Link,
   Mark,
   Prose,
+  Radio,
   SimpleGrid,
   Stack,
+  Switch,
   Text,
   Textarea,
   Wrap,
@@ -492,6 +495,103 @@ function FieldsetThumbnail() {
   );
 }
 
+function CheckboxThumbnail() {
+  // Three real Checkbox parts: checked, indeterminate and unchecked. The card is one anchor, so
+  // the native input and the label are spans (`asChild`) with the real recipes: no <input> or
+  // <label> nests inside the link. The whole preview is aria-hidden: the card's one anchor names it.
+  const rows = [
+    { label: 'Email me', checked: true as const },
+    { label: 'Some updates', checked: 'indeterminate' as const },
+    { label: 'Nothing else', checked: false as const },
+  ];
+  return (
+    <div
+      aria-hidden="true"
+      style={{ ...wrapperStyle, flexDirection: 'column', gap: 4, padding: 16 }}
+    >
+      <div style={{ display: 'grid', gap: 2, justifyItems: 'start' }}>
+        {rows.map((row) => (
+          <Checkbox.Root key={row.label} size="sm" defaultChecked={row.checked}>
+            <Checkbox.Input asChild>
+              <span />
+            </Checkbox.Input>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            <Checkbox.Label asChild>
+              <span>{row.label}</span>
+            </Checkbox.Label>
+          </Checkbox.Root>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RadioThumbnail() {
+  // A real Radio.Group of three items, the second selected. As in the Checkbox thumbnail, the
+  // native input and the label are spans (`asChild`) so nothing interactive nests inside the link.
+  return (
+    <div
+      aria-hidden="true"
+      style={{ ...wrapperStyle, flexDirection: 'column', gap: 4, padding: 16 }}
+    >
+      <Radio.Group aria-label="Plan" name="thumbnail-plan" defaultValue="team" style={{ gap: 2 }}>
+        {['Free', 'Team', 'Enterprise'].map((plan) => (
+          <Radio.Item key={plan} value={plan.toLowerCase()} size="sm">
+            <Radio.Input asChild>
+              <span />
+            </Radio.Input>
+            <Radio.Control>
+              <Radio.Indicator />
+            </Radio.Control>
+            <Radio.Label asChild>
+              <span>{plan}</span>
+            </Radio.Label>
+          </Radio.Item>
+        ))}
+      </Radio.Group>
+    </div>
+  );
+}
+
+function SwitchThumbnail() {
+  // Three real Switch parts: on, off and on in the success scheme. The native input and the label
+  // are spans (`asChild`) so nothing interactive nests inside the link.
+  const rows = [
+    { label: 'Alerts', checked: true, colorScheme: 'accent' as const },
+    { label: 'Digest', checked: false, colorScheme: 'accent' as const },
+    { label: 'Backups', checked: true, colorScheme: 'success' as const },
+  ];
+  return (
+    <div
+      aria-hidden="true"
+      style={{ ...wrapperStyle, flexDirection: 'column', gap: 4, padding: 16 }}
+    >
+      <div style={{ display: 'grid', gap: 2, justifyItems: 'start' }}>
+        {rows.map((row) => (
+          <Switch.Root
+            key={row.label}
+            size="sm"
+            colorScheme={row.colorScheme}
+            defaultChecked={row.checked}
+          >
+            <Switch.Input asChild>
+              <span />
+            </Switch.Input>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+            <Switch.Label asChild>
+              <span>{row.label}</span>
+            </Switch.Label>
+          </Switch.Root>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function FormThumbnail() {
   // A real Form.Root holding one Field and a Form.Submit. An `asChild` button draws no status
   // glyph, so the thumbnail leaves the state at `idle`. The card is one anchor, so the label, the
@@ -651,6 +751,9 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   textarea: TextareaThumbnail,
   fieldset: FieldsetThumbnail,
   form: FormThumbnail,
+  checkbox: CheckboxThumbnail,
+  radio: RadioThumbnail,
+  switch: SwitchThumbnail,
   announce: AnnounceThumbnail,
 };
 

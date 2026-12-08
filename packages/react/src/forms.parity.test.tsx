@@ -37,10 +37,30 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
+import {
+  CheckboxControl as ReactCheckboxControl,
+  CheckboxGroup as ReactCheckboxGroup,
+  CheckboxIndicator as ReactCheckboxIndicator,
+  CheckboxInput as ReactCheckboxInput,
+  CheckboxRoot as ReactCheckboxRoot,
+} from './Checkbox/Checkbox';
 import { FieldRoot as ReactFieldRoot } from './Field/Field';
 import { FieldsetLegend, FieldsetRoot } from './Fieldset/Fieldset';
 import { FormRoot as ReactFormRoot } from './Form/Form';
 import { Input } from './Input/Input';
+import {
+  RadioControl as ReactRadioControl,
+  RadioGroup as ReactRadioGroup,
+  RadioIndicator as ReactRadioIndicator,
+  RadioInput as ReactRadioInput,
+  RadioItem as ReactRadioItem,
+} from './Radio/Radio';
+import {
+  SwitchControl as ReactSwitchControl,
+  SwitchInput as ReactSwitchInput,
+  SwitchRoot as ReactSwitchRoot,
+  SwitchThumb as ReactSwitchThumb,
+} from './Switch/Switch';
 import { Textarea } from './Textarea/Textarea';
 import { coreElementsRendered } from './test-utils';
 
@@ -612,24 +632,25 @@ function placed(subject: Subject, flags: Flags, labelPlacement: (typeof PLACEMEN
  * CSS engine, so it cannot judge `:placeholder-shown` or `:has`, and "filled" is therefore
  * proven in a real browser (PROGRESS, "F1 Step 7 evidence"), not here.
  */
-describe.each(Object.entries(subjects))('Forms parity: placement invariance: %s', (_name, subject) => {
-  describe.each([['no flags', {} as Flags], ...FLAG_SETS])('%s', (_label, flags) => {
-    it('has identical control attributes and Root state attributes in all four placements', () => {
-      const [first, ...others] = PLACEMENTS.map((placement) => placed(subject, flags, placement));
-      for (const other of others) {
-        expect(other.control).toEqual(first!.control);
-        expect(other.rootData).toEqual(first!.rootData);
-      }
-      // The Root's data attributes are the core state ones plus the placement, no more.
-      expect(first!.rootData).toContain('data-label-placement');
-      expect(first!.rootData.filter((name) => name !== 'data-label-placement')).toEqual(
-        dataNames(
-          render(<FieldRoot {...flags} data-testid="plain" />).getByTestId('plain'),
-        ),
-      );
+describe.each(Object.entries(subjects))(
+  'Forms parity: placement invariance: %s',
+  (_name, subject) => {
+    describe.each([['no flags', {} as Flags], ...FLAG_SETS])('%s', (_label, flags) => {
+      it('has identical control attributes and Root state attributes in all four placements', () => {
+        const [first, ...others] = PLACEMENTS.map((placement) => placed(subject, flags, placement));
+        for (const other of others) {
+          expect(other.control).toEqual(first!.control);
+          expect(other.rootData).toEqual(first!.rootData);
+        }
+        // The Root's data attributes are the core state ones plus the placement, no more.
+        expect(first!.rootData).toContain('data-label-placement');
+        expect(first!.rootData.filter((name) => name !== 'data-label-placement')).toEqual(
+          dataNames(render(<FieldRoot {...flags} data-testid="plain" />).getByTestId('plain')),
+        );
+      });
     });
-  });
-});
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Completeness guard
@@ -887,6 +908,54 @@ function coreCheckbox(props: CheckableProps): ReactElement {
   );
 }
 
+function reactCheckbox(props: CheckableProps): ReactElement {
+  const { 'aria-label': label, 'data-testid': testId, ...root } = props;
+  return (
+    <ReactCheckboxRoot {...root}>
+      <ReactCheckboxInput aria-label={label} data-testid={testId} />
+      <ReactCheckboxControl>
+        <ReactCheckboxIndicator />
+      </ReactCheckboxControl>
+    </ReactCheckboxRoot>
+  );
+}
+
+function reactRadio(props: CheckableProps): ReactElement {
+  const {
+    'aria-label': label,
+    'data-testid': testId,
+    checked,
+    defaultChecked,
+    onCheckedChange,
+    disabled,
+    required,
+    readOnly,
+    invalid,
+    name,
+    value = RADIO_VALUE,
+  } = props;
+  return (
+    <ReactRadioGroup
+      data-testid="group"
+      name={name ?? 'radio'}
+      disabled={disabled}
+      required={required}
+      readOnly={readOnly}
+      invalid={invalid}
+      value={checked === undefined ? undefined : checked === true ? value : ''}
+      defaultValue={defaultChecked === undefined ? undefined : defaultChecked === true ? value : ''}
+      onValueChange={onCheckedChange ? () => onCheckedChange(true) : undefined}
+    >
+      <ReactRadioItem value={value}>
+        <ReactRadioInput aria-label={label} data-testid={testId} />
+        <ReactRadioControl>
+          <ReactRadioIndicator />
+        </ReactRadioControl>
+      </ReactRadioItem>
+    </ReactRadioGroup>
+  );
+}
+
 function coreSwitch(props: CheckableProps): ReactElement {
   const { 'aria-label': label, 'data-testid': testId, checked, defaultChecked, ...root } = props;
   return (
@@ -900,6 +969,22 @@ function coreSwitch(props: CheckableProps): ReactElement {
         <CoreSwitchThumb />
       </CoreSwitchControl>
     </CoreSwitchRoot>
+  );
+}
+
+function reactSwitch(props: CheckableProps): ReactElement {
+  const { 'aria-label': label, 'data-testid': testId, checked, defaultChecked, ...root } = props;
+  return (
+    <ReactSwitchRoot
+      {...root}
+      checked={checked === undefined ? undefined : checked === true}
+      defaultChecked={defaultChecked === undefined ? undefined : defaultChecked === true}
+    >
+      <ReactSwitchInput aria-label={label} data-testid={testId} />
+      <ReactSwitchControl>
+        <ReactSwitchThumb />
+      </ReactSwitchControl>
+    </ReactSwitchRoot>
   );
 }
 
@@ -949,6 +1034,9 @@ const REFERENCE_CHECKABLE: Record<string, CheckableSubject> = {
  */
 const checkableSubjects: Record<string, CheckableSubject> = {
   ...REFERENCE_CHECKABLE,
+  Checkbox: { kind: 'checkbox', render: reactCheckbox },
+  Radio: { kind: 'radio', render: reactRadio },
+  Switch: { kind: 'switch', render: reactSwitch },
 };
 
 interface CheckableExpectation {
@@ -1001,14 +1089,26 @@ const CHECKABLE_SCENARIOS: Record<string, CheckableRowDef> = {
   checked: {
     make: ({ render: ctl }) => ({
       ui: ctl(checkableProps({ defaultChecked: true })),
-      expectation: { state: {}, checked: true, indeterminate: false, native: CHECKABLE_NONE, describedBy: [] },
+      expectation: {
+        state: {},
+        checked: true,
+        indeterminate: false,
+        native: CHECKABLE_NONE,
+        describedBy: [],
+      },
     }),
   },
   indeterminate: {
     kinds: ['checkbox'],
     make: ({ render: ctl }) => ({
       ui: ctl(checkableProps({ checked: 'indeterminate', onCheckedChange: noop })),
-      expectation: { state: {}, checked: false, indeterminate: true, native: CHECKABLE_NONE, describedBy: [] },
+      expectation: {
+        state: {},
+        checked: false,
+        indeterminate: true,
+        native: CHECKABLE_NONE,
+        describedBy: [],
+      },
     }),
   },
   disabled: {
@@ -1048,7 +1148,12 @@ const CHECKABLE_SCENARIOS: Record<string, CheckableRowDef> = {
   invalid: {
     make: ({ render: ctl }) => ({
       ui: ctl(checkableProps({ invalid: true })),
-      expectation: { state: { invalid: true }, ...UNCHECKED, native: CHECKABLE_NONE, describedBy: [] },
+      expectation: {
+        state: { invalid: true },
+        ...UNCHECKED,
+        native: CHECKABLE_NONE,
+        describedBy: [],
+      },
     }),
   },
   'inside Field': {
@@ -1060,7 +1165,12 @@ const CHECKABLE_SCENARIOS: Record<string, CheckableRowDef> = {
           {ctl(checkableProps({}))}
         </FieldRoot>
       ),
-      expectation: { state: {}, ...UNCHECKED, native: CHECKABLE_NONE, describedBy: ['description'] },
+      expectation: {
+        state: {},
+        ...UNCHECKED,
+        native: CHECKABLE_NONE,
+        describedBy: ['description'],
+      },
     }),
   },
   // A read-only control never keeps a native `required`, so the Field's required flag shows as data-required only.
@@ -1142,7 +1252,9 @@ const CHECKABLE_SCENARIOS: Record<string, CheckableRowDef> = {
     make: ({ render: ctl }) => {
       const seen: boolean[] = [];
       return {
-        ui: ctl(checkableProps({ checked: false, onCheckedChange: (checked) => seen.push(checked) })),
+        ui: ctl(
+          checkableProps({ checked: false, onCheckedChange: (checked) => seen.push(checked) }),
+        ),
         drive: (element) => click(element),
         expectation: { state: {}, ...UNCHECKED, native: CHECKABLE_NONE, describedBy: [] },
         finish: () => {
@@ -1156,7 +1268,13 @@ const CHECKABLE_SCENARIOS: Record<string, CheckableRowDef> = {
     make: ({ render: ctl }) => ({
       ui: ctl(checkableProps({})),
       drive: (element) => click(element),
-      expectation: { state: {}, checked: true, indeterminate: false, native: CHECKABLE_NONE, describedBy: [] },
+      expectation: {
+        state: {},
+        checked: true,
+        indeterminate: false,
+        native: CHECKABLE_NONE,
+        describedBy: [],
+      },
     }),
   },
   'inside a FieldFormContext provider': {
@@ -1248,7 +1366,13 @@ const CHECKABLE_SCENARIOS: Record<string, CheckableRowDef> = {
           click(element);
           await settle();
         },
-        expectation: { state: {}, checked: true, indeterminate: false, native: CHECKABLE_NONE, describedBy: [] },
+        expectation: {
+          state: {},
+          checked: true,
+          indeterminate: false,
+          native: CHECKABLE_NONE,
+          describedBy: [],
+        },
         finish: () => {
           expect(seen, 'the change validated although no blur happened').toEqual(['yes']);
         },
@@ -1340,7 +1464,9 @@ async function checkCheckableRow(subject: CheckableSubject, def: CheckableRowDef
       return partElement.id;
     });
     const aria = getFieldControlAria({ invalid: state.invalid, describedBy: joinIds(...ids) });
-    expect(owner.getAttribute('aria-invalid'), 'aria-invalid').toBe(aria['aria-invalid'] ? 'true' : null);
+    expect(owner.getAttribute('aria-invalid'), 'aria-invalid').toBe(
+      aria['aria-invalid'] ? 'true' : null,
+    );
     expect(tokens(owner), 'aria-describedby').toEqual(ids);
     expect(owner.getAttribute('aria-describedby'), 'aria-describedby').toBe(
       aria['aria-describedby'] ?? null,
@@ -1366,16 +1492,21 @@ async function checkCheckableRow(subject: CheckableSubject, def: CheckableRowDef
 /** The checkable rows that actually ran, recorded at collection time: `<subject> :: <state>`. */
 const executedCheckable: string[] = [];
 
-describe.each(Object.entries(checkableSubjects))('Forms parity (checkable): %s', (subjectName, subject) => {
-  describe.each(
-    Object.entries(CHECKABLE_SCENARIOS).filter(([, def]) => !def.kinds || def.kinds.includes(subject.kind)),
-  )('%s', (stateName, def) => {
-    executedCheckable.push(`${subjectName} :: ${stateName}`);
-    it('puts exactly the attributes core computes for this state on the input', async () => {
-      await checkCheckableRow(subject, def);
+describe.each(Object.entries(checkableSubjects))(
+  'Forms parity (checkable): %s',
+  (subjectName, subject) => {
+    describe.each(
+      Object.entries(CHECKABLE_SCENARIOS).filter(
+        ([, def]) => !def.kinds || def.kinds.includes(subject.kind),
+      ),
+    )('%s', (stateName, def) => {
+      executedCheckable.push(`${subjectName} :: ${stateName}`);
+      it('puts exactly the attributes core computes for this state on the input', async () => {
+        await checkCheckableRow(subject, def);
+      });
     });
-  });
-});
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Composite group subject: Checkbox.Group and Radio.Group
@@ -1409,6 +1540,21 @@ function coreCheckboxGroup(props: GroupProps): ReactElement {
   );
 }
 
+function reactCheckboxGroup(props: GroupProps): ReactElement {
+  return (
+    <ReactCheckboxGroup data-testid="group" name="g" {...props}>
+      {['a', 'b'].map((value) => (
+        <ReactCheckboxRoot key={value} value={value}>
+          <ReactCheckboxInput aria-label={value} data-testid={`input-${value}`} />
+          <ReactCheckboxControl>
+            <ReactCheckboxIndicator />
+          </ReactCheckboxControl>
+        </ReactCheckboxRoot>
+      ))}
+    </ReactCheckboxGroup>
+  );
+}
+
 function coreRadioGroup(props: GroupProps): ReactElement {
   const { value, defaultValue, ...rest } = props;
   return (
@@ -1429,7 +1575,31 @@ function coreRadioGroup(props: GroupProps): ReactElement {
   );
 }
 
+function reactRadioGroup(props: GroupProps): ReactElement {
+  const { value, defaultValue, ...rest } = props;
+  return (
+    <ReactRadioGroup
+      data-testid="group"
+      name="g"
+      value={value === undefined ? undefined : (value[0] ?? '')}
+      defaultValue={defaultValue === undefined ? undefined : (defaultValue[0] ?? '')}
+      {...rest}
+    >
+      {['a', 'b'].map((item) => (
+        <ReactRadioItem key={item} value={item}>
+          <ReactRadioInput aria-label={item} data-testid={`input-${item}`} />
+          <ReactRadioControl>
+            <ReactRadioIndicator />
+          </ReactRadioControl>
+        </ReactRadioItem>
+      ))}
+    </ReactRadioGroup>
+  );
+}
+
 const groupSubjects: Record<string, GroupSubject> = {
+  Checkbox: { kind: 'checkbox', render: reactCheckboxGroup },
+  Radio: { kind: 'radio', render: reactRadioGroup },
   'core Checkbox.Group': { kind: 'checkbox', reference: true, render: coreCheckboxGroup },
   'core Radio.Group': { kind: 'radio', reference: true, render: coreRadioGroup },
 };
@@ -1522,7 +1692,12 @@ const GROUP_SCENARIOS: Record<string, (subject: GroupSubject) => GroupScenario> 
         // A Checkbox.Group offers every checked value in `context.values` (its `value` is the first); a
         // Radio.Group has one selected value and offers no list.
         expect(seen).toEqual(
-          kind === 'checkbox' ? [['a', ['a']], ['a', ['a', 'b']]] : [['a', undefined]],
+          kind === 'checkbox'
+            ? [
+                ['a', ['a']],
+                ['a', ['a', 'b']],
+              ]
+            : [['a', undefined]],
         );
       },
     };
@@ -1654,7 +1829,9 @@ function toggleGuardProblems(
     .map(([key]) => key);
   for (const dir of groupDirectories) {
     if (!registeredGroups.includes(dir))
-      problems.push(`${dir} renders a core group part but has no entry in the group subjects table`);
+      problems.push(
+        `${dir} renders a core group part but has no entry in the group subjects table`,
+      );
   }
   for (const key of registeredGroups) {
     if (!groupDirectories.includes(key))
@@ -1791,7 +1968,9 @@ describe('Forms parity (checkable): completeness guard', () => {
           everyCheckable({ 'core Checkbox': 'checkbox', Checkbox: 'checkbox' }),
           everyGroup(['core Checkbox.Group']),
         ),
-      ).toEqual(['Checkbox renders a core group part but has no entry in the group subjects table']);
+      ).toEqual([
+        'Checkbox renders a core group part but has no entry in the group subjects table',
+      ]);
     });
 
     it('goes red for a stale entry (registered, no source renders a toggle part)', () => {
@@ -1805,7 +1984,9 @@ describe('Forms parity (checkable): completeness guard', () => {
           everyCheckable({ 'core Checkbox': 'checkbox', Gone: 'switch' }),
           everyGroup(['core Checkbox.Group']),
         ),
-      ).toEqual(['Gone is registered but no src/Gone source renders a core toggle part (stale entry)']);
+      ).toEqual([
+        'Gone is registered but no src/Gone source renders a core toggle part (stale entry)',
+      ]);
       const groups = { ...refGroups(), Gone: {} };
       expect(
         toggleGuardProblems(
@@ -1948,7 +2129,9 @@ describe('Forms parity (checkable): the row assertions catch a broken toggle', (
           <CoreSwitchRoot
             {...root}
             checked={root.checked === undefined ? undefined : root.checked === true}
-            defaultChecked={root.defaultChecked === undefined ? undefined : root.defaultChecked === true}
+            defaultChecked={
+              root.defaultChecked === undefined ? undefined : root.defaultChecked === true
+            }
           >
             <CoreSwitchInput
               aria-label={label}

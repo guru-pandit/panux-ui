@@ -681,6 +681,47 @@ describe('toggle CSS: the real recipes (skipped until present)', () => {
     if (realDir) rmSync(realDir, { recursive: true, force: true });
   });
 
+  it.skipIf(!existsSync(recipeFile({ dir: 'Radio', name: 'radio' })))(
+    'Radio: a checked ring paints no scheme fill outside forced colors (the ring-and-dot look)',
+    () => {
+      expect(realError, `build threw: ${String(realError)}`).toBeUndefined();
+      let css = stripComments(readFileSync(join(realDir, 'radio.css'), 'utf8'));
+      // Drop every @media block: the forced-colors Highlight fill is the one allowed checked fill.
+      for (;;) {
+        const at = css.indexOf('@media');
+        if (at < 0) break;
+        let depth = 0;
+        let i = css.indexOf('{', at);
+        for (; i < css.length; i += 1) {
+          if (css[i] === '{') depth += 1;
+          else if (css[i] === '}' && --depth === 0) break;
+        }
+        css = css.slice(0, at) + css.slice(i + 1);
+      }
+      const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
+        selectors: (m[1] ?? '').split(',').map((x) => x.trim()),
+        body: m[2] ?? '',
+      }));
+      // The control is the one rule that is a round inline-grid box.
+      const control = rules.find(
+        (r) => /display:\s*inline-grid/.test(r.body) && /border-radius:/.test(r.body),
+      );
+      const cls = control?.selectors[0] ?? '';
+      expect(cls, 'the Radio control rule is found').toMatch(/^\./);
+      const checked = rules.filter((r) => r.selectors.includes(`${cls}[data-checked]`));
+      expect(checked.length, 'a checked rule for the control exists').toBeGreaterThan(0);
+      for (const rule of checked) {
+        expect(rule.body, `${rule.selectors.join(', ')} must not fill the ring`).not.toMatch(
+          /background-color/,
+        );
+      }
+      // The ring takes the accent edge and dot colour.
+      expect(checked.map((r) => r.body).join(';')).toMatch(
+        /border-color:\s*var\(--panux-radio-accent\)/,
+      );
+    },
+  );
+
   for (const entry of RECIPES) {
     const exists = existsSync(recipeFile(entry));
     const subpath = entry.name;
