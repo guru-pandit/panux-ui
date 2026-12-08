@@ -1,0 +1,12 @@
+---
+'@panux-ui/core': minor
+'@panux-ui/react': minor
+---
+
+Add `Checkbox` (also at `@panux-ui/react/checkbox`, built on the new headless `@panux-ui/core/checkbox` client entry): a compound checkbox with the parts `Checkbox.Root`, `Checkbox.Input`, `Checkbox.Control`, `Checkbox.Indicator`, `Checkbox.Label` and `Checkbox.Group`. The react parts have no `"use client"` directive and render a native `<input type="checkbox">` laid over the whole root, so the label and the box are one hit area that is never under the minimum target size.
+
+- State is `checked` / `defaultChecked` / `onCheckedChange` (a recorded exception to the `value` trio, because `value` is the string a native checkbox submits); `checked` may be `'indeterminate'`, a click then checks it, and `onCheckedChange` only ever receives a boolean. An uncontrolled checkbox returns to its default on a form reset. `Checkbox.Group` takes `value` / `defaultValue` / `onValueChange` (an array of the checked item values), one shared `name`, `disabled`, `readOnly`, `invalid` and `orientation`.
+- Axes: `variant` (`solid | outline`, default `solid`: `solid` fills the unchecked box with the subtle surface, `outline` leaves it transparent), `size` (`sm | md | lg`), `colorScheme` (`accent | neutral | danger | success | warning`) and `radius` (`none | sm | md | lg | full`, default `sm`); the defaults live in the recipe. Nine component-tier variables: `--panux-checkbox-bg`, `-border-color`, `-accent`, `-mark`, `-size`, `-gap`, `-font-size`, `-radius` and `-mark-size`.
+- State is exposed as the presence attributes `data-checked` and `data-indeterminate` plus the Field vocabulary (`data-invalid`, `data-validating`, `data-required`, `data-disabled`, `data-readonly`) on every part. The mark is a private 45 degree check and a dash drawn by the Indicator; CSS picks one from `data-indeterminate`. Forced colors, the contrast theme, density and reduced motion are handled in the recipe, and no new token is added.
+- Core: the foundation Field seam for composite controls: `useFieldCompositeControl` registers a group of inputs as the Field's one control, `FieldValidatorContext.values` hands a validator every checked value, `FieldHandle.readOnly` reports the control's read-only state, and the native-element adapters gain a `readOnly()` reader.
+- Inside a `Field.Root` a single checkbox registers with the Field and validates on change; `Checkbox.Group` registers as the Field's one control, is named by the Field's label through `aria-labelledby`, and hands the checked values to the validator.

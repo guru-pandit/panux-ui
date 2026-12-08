@@ -1,0 +1,381 @@
+---
+title: Checkbox
+description: A checkbox with checked, unchecked and indeterminate states, solid and outline variants, size, radius and colorScheme axes, a Checkbox.Group for sets, Field wiring and native form behavior.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Checkbox/Checkbox.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Checkbox/Checkbox.css.ts
+---
+
+```tsx
+import { Checkbox } from '@panux-ui/react';
+// or, from its own entry point:
+import { Checkbox } from '@panux-ui/react/checkbox';
+```
+
+```tsx
+<Checkbox.Root>
+  <Checkbox.Input />
+  <Checkbox.Control>
+    <Checkbox.Indicator />
+  </Checkbox.Control>
+  <Checkbox.Label>Accept the terms</Checkbox.Label>
+</Checkbox.Root>
+```
+
+## Usage
+
+`Checkbox` is a compound component. `Checkbox.Root` holds the state and carries the four style axes (`variant`, `size`, `radius`, `colorScheme`). `Checkbox.Input` is the native `<input type="checkbox">`: it is a part you write, never implied by the Root. `Checkbox.Control` draws the box, `Checkbox.Indicator` draws the check (or the dash while the box is indeterminate) and `Checkbox.Label` is the visible name. `Checkbox.Group` holds a set of checkboxes that share one array of checked values. There is no Checkbox Card. `Checkbox` can be rendered by a Server Component.
+
+<CheckboxUsageExample />
+
+The native input is laid over the whole Root at zero opacity, so a click on the box, on the label or on the gap between them is a click on the real input, and the hit area is never under the minimum target size. The state is the native one: the box is a real checkbox, so `form.reset()`, form submission and browser behavior keep working.
+
+A checkbox needs an accessible name. `Checkbox.Label` names it through `for`, and the input's `id` follows if you set one. Without a visible label, give `Checkbox.Input` an `aria-label`. Inside a [`Field`](/docs/components/field) the `Field.Label` names a single checkbox; use `Checkbox.Label` or `Field.Label`, not both (development warns when both name the input).
+
+The state prop is `checked`, not `value`: on a native checkbox `value` is the string that is submitted with the form (default `on`), so it cannot also carry the on and off state. `Checkbox.Group` keeps the usual trio, `value`, `defaultValue` and `onValueChange`, over an array of strings.
+
+## Examples
+
+### Variants
+
+Use the `variant` prop to change how the unchecked box is filled. `solid` (default) fills it with the subtle surface color. `outline` leaves it transparent. A checked or indeterminate box is the `colorScheme` fill in both.
+
+<CheckboxVariantsExample />
+
+### Sizes
+
+Use the `size` prop to change the box edge, the gap to the label and the label type size. `md` is the default. The box follows the density but never falls under 12px, and the hit area keeps the minimum target size (see [Density](#density)).
+
+<CheckboxSizesExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the color of the checked fill, of the hover edge and of the focus ring: `accent` (default), `neutral`, `danger`, `success` and `warning`. Every scheme crosses both variants and the checked, unchecked and indeterminate states in the grid below. An invalid checkbox is always the danger color whatever the scheme. The `neutral` and `warning` schemes paint the text-step colors (`fg.muted` and `warning.text`) because their solid steps are under 3:1 against the subtle surface; their mark is the canvas color. The grid scrolls sideways on a narrow screen, and Tab into the cells to compare the focus rings.
+
+<CheckboxColorsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius of the box, read from the radius tokens: `none`, `sm` (default), `md`, `lg` and `full`.
+
+<CheckboxRadiusExample />
+
+### States
+
+State comes from props, and each one sets a `data-*` attribute that the recipe styles (see [Data Attributes](#data-attributes)). `invalid` draws a danger edge that is also thicker, so it is not carried by color alone. A disabled checkbox fades and takes the default border color, and in the **contrast** theme it gets a dashed edge, because that theme maps muted text to the default text color. A read-only checkbox stays focusable and submits its value but blocks a change. `required` is the native attribute, so an unchecked required box blocks a native submit.
+
+The `validating` state shows `data-validating` while an asynchronous validator of the surrounding `Field` runs. A checkbox cannot show it on its own, so the last cell is a real `Field` whose validator takes a fixed 3 seconds: toggle it, and it is in the validating state until the timer ends. A toggle validates on change, even when the Field's `validateOn` is `'blur'`, because a checkbox has no meaningful blur moment.
+
+<CheckboxStatesExample />
+
+### Indeterminate
+
+`checked` accepts `true`, `false` or `'indeterminate'`, the mixed state of a parent whose children differ. `onCheckedChange` receives a boolean only, never `'indeterminate'`: a click on an indeterminate checkbox checks it. The native `indeterminate` property is set from the state, so assistive technology reads the mixed state from the input. An indeterminate checkbox submits as unchecked, like the browser's own. The parent below derives its state from the three children, and a click on it sets every child.
+
+<CheckboxIndeterminateExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, `defaultChecked` is the initial state and the component owns it afterwards. Controlled, pass `checked` together with `onCheckedChange` and keep the state in your own, as the left checkbox does (the button clears it from outside). `onCheckedChange` is called after a user change, never for a form reset or a prop change. Inside a `Checkbox.Group` the group owns the state and a `checked` prop on an item is ignored.
+
+<CheckboxControlledUncontrolledExample />
+
+### Checkbox.Group
+
+`Checkbox.Group` renders a `div` with `role="group"` and shares one `name` across its items. Each item needs a distinct `value`, and the group holds the array of checked values. Use the `orientation` prop to lay the items in a column (`vertical`, default) or in a wrapping row (`horizontal`). Every item is its own tab stop, as native checkboxes are: there is no roving focus.
+
+<CheckboxGroupOrientationExample />
+
+### Group value
+
+The group is controlled with `value` and `onValueChange`, or uncontrolled with `defaultValue`. `onValueChange(value)` receives the new array after the user checks or unchecks an item, never for a form reset or a prop change. The left group is driven from outside as well (the buttons set the array).
+
+<CheckboxGroupControlledExample />
+
+### Inside a Field
+
+Inside a [`Field`](/docs/components/field), a single checkbox takes its name, description, error and disabled state from the Field: `Field.Label` names it through `for`, and `Field.Description` and `Field.Error` join its `aria-describedby`. A `Checkbox.Group`, not its items, is the Field's control: it is named by `Field.Label` through `aria-labelledby`, and the Field's validator receives the first checked value as `value` and every checked value as `values`. The second Field requires at least one topping with a validator that reads `values` (a set of checkboxes has no native at-least-one rule). A group with no enabled item is not validated. The third Field is invalid from the start, through the Field's `invalid` prop and an error written as `Field.Error` children.
+
+<CheckboxInsideFieldExample />
+
+### Form reset
+
+Because the component keeps the native input in step with its state, a native form reset restores `defaultChecked` and the group's `defaultValue`. Change the boxes below and press Reset. A controlled checkbox follows its `checked` prop instead, so a form reset does not change what a parent keeps in state.
+
+<CheckboxFormResetExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `Checkbox`. `density` scales the box (`compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x), with a floor of 12px. The Root keeps `min-block-size` and `min-inline-size` of `--panux-target-min`, which density does not scale: 24 CSS pixels, and `max(44px, 2.75rem)` under a coarse pointer. The readout is each box's measured size, so what the page says is what the browser lays out.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`.
+
+<CheckboxDensityExample />
+
+### Right to left
+
+The box sits on the inline start side of the label, so it mirrors in a right-to-left layout with no prop. Each pane pins its own `dir`, so the preview direction toggle cannot flip the comparison.
+
+<CheckboxRightToLeftExample />
+
+### As Child
+
+Use `asChild` on a part to render its recipe, state attributes and ref onto a single child element. The first checkbox renders its Root as a `div`. On `Checkbox.Indicator`, `asChild` hands the glyph to the child: the second checkbox draws a plus of its own instead of the check. The child of `Checkbox.Input` must be an input element: the component sets `type`, `checked`, `name`, `value` and the state attributes on it.
+
+<CheckboxAsChildExample />
+
+### Server Rendering
+
+`Checkbox` has no `'use client'` directive of its own: it renders the headless parts of `@panux-ui/core`, which are client components, and adds a class. A Server Component can render it, with `asChild` too, and the unchecked and checked markup is in the server HTML. This page's `FormsServerDemos.tsx` has no `'use client'` directive, imports `Checkbox` from its subpath and renders a single checkbox, a group and an `asChild` root with the indeterminate state, and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it.
+
+<CheckboxServerRenderedExample />
+
+### Ref
+
+Each part forwards its ref to its DOM node: `Checkbox.Root`, `Checkbox.Control` and `Checkbox.Indicator` to an `HTMLSpanElement`, `Checkbox.Input` to the `HTMLInputElement`, `Checkbox.Label` to an `HTMLLabelElement` and `Checkbox.Group` to an `HTMLDivElement`. With `asChild`, the ref is the child element.
+
+```tsx
+const input = useRef<HTMLInputElement>(null);
+<Checkbox.Root>
+  <Checkbox.Input ref={input} />
+  <Checkbox.Control>
+    <Checkbox.Indicator />
+  </Checkbox.Control>
+  <Checkbox.Label>Accept the terms</Checkbox.Label>
+</Checkbox.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add checkbox` command today.
+
+```bash
+npx panux add checkbox
+```
+
+`Checkbox.css.ts` holds the recipe: four variant axes (`variant`, `size`, `radius`, `colorScheme`) built from the shared toggle fragment in `styles/toggle.ts`, and `defaultVariants` read from the exported `CHECKBOX_DEFAULTS`. The recipe emits the nine `--panux-checkbox-*` variables, and the base rule seeds each one from a semantic token. The public unions in `Checkbox.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`Checkbox.css.test.ts` pins the unions to the recipe keys: 'the hand-declared prop unions equal the recipe keys'). Axis order matters: each step reassigns variables at the same specificity as the base, so the recipe's `variant`, `size`, `radius`, `colorScheme` order is the cascade order.
+
+### Adding a new variant
+
+A `soft` variant fills the unchecked box with the accent tint. A step sets the `bg` variable, and reassigns it for a disabled box:
+
+```ts
+// Checkbox.css.ts
+variants: {
+  variant: {
+    solid: toggleVariant(checkboxVars, 'solid'),
+    outline: toggleVariant(checkboxVars, 'outline'),
+    soft: {
+      vars: { [checkboxVars.bg]: colorVars.accent.bg },
+      selectors: { '&[data-disabled]': { vars: { [checkboxVars.bg]: colorVars.neutral.bg } } },
+    },
+  },
+  // ...existing size, radius and colorScheme axes
+},
+```
+
+```tsx
+// Checkbox.tsx
+variant?: 'solid' | 'outline' | 'soft';
+```
+
+```tsx
+{/* Illustrative: `soft` is not a shipped Checkbox variant today. */}
+<Checkbox.Root variant="soft">{/* ...parts */}</Checkbox.Root>
+```
+
+### Adding a new size
+
+A size is three variables: the box edge, the gap and the label font size. An `xl` step that scales the density-aware box:
+
+```ts
+// Checkbox.css.ts
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [checkboxVars.size]: `max(12px, 0.75rem, calc(${staticVars.space['8']} * var(--panux-density, 1)))`,
+      [checkboxVars.gap]: staticVars.space['3'],
+      [checkboxVars.fontSize]: staticVars.font.size.xl,
+    },
+  },
+},
+```
+
+```tsx
+// Checkbox.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Checkbox size today. */}
+<Checkbox.Root size="xl">{/* ...parts */}</Checkbox.Root>
+```
+
+### Changing the default size
+
+Set the default in the recipe, never as a prop default in `Checkbox.tsx`, or the recipe and the component drift out of sync. `Checkbox.tsx` does not destructure a default for `size`, so changing `CHECKBOX_DEFAULTS.size` (which `defaultVariants` reads) changes every bare `Checkbox.Root`:
+
+```ts
+// Checkbox.css.ts
+export const CHECKBOX_DEFAULTS = {
+  variant: 'solid',
+  size: 'lg', // was 'md'
+  radius: 'sm',
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<Checkbox.Root>{/* ...parts */}</Checkbox.Root> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+The same applies to `variant`. This makes every bare checkbox an outline checkbox:
+
+```ts
+// Checkbox.css.ts
+export const CHECKBOX_DEFAULTS = {
+  variant: 'outline', // was 'solid'
+  size: 'md',
+  radius: 'sm',
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<Checkbox.Root>{/* ...parts */}</Checkbox.Root> {/* now renders as an outline checkbox */}
+```
+
+## Props
+
+Each part has its own table, generated from its named export. `Checkbox.Root` also accepts every `<span>` prop, `Checkbox.Input` every `<input>` prop, `Checkbox.Label` every `<label>` prop, `Checkbox.Group` every `<div>` prop and the other parts every `<span>` prop.
+
+### Checkbox.Root
+
+<PropsTable component="CheckboxRoot" />
+
+### Checkbox.Input
+
+<PropsTable component="CheckboxInput" />
+
+### Checkbox.Control
+
+<PropsTable component="CheckboxControl" />
+
+### Checkbox.Indicator
+
+<PropsTable component="CheckboxIndicator" />
+
+### Checkbox.Label
+
+<PropsTable component="CheckboxLabel" />
+
+### Checkbox.Group
+
+<PropsTable component="CheckboxGroup" />
+
+`variant`, `size`, `radius` and `colorScheme` show a real default above because `Checkbox.tsx` documents each with a `@default` JSDoc tag. The actual default of each lives in `Checkbox.css.ts` (`CHECKBOX_DEFAULTS`), never as a prop default in the component. The `Checkbox` object (`Checkbox.Root` and the other parts) is a plain namespace, not a component, so it has no table of its own. `Checkbox.Input` takes every native input prop except the ones the component owns: `type`, `checked`, `defaultChecked`, `name`, `value`, `disabled`, `required` and `readOnly` are set on the Root, and a value you pass for the state attributes and ids is replaced.
+
+## Data Attributes
+
+On every part of a `Checkbox.Root` (the Root, the Input, the Control, the Indicator and the Label):
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-checked` | `""` | The checkbox is checked. |
+| `data-indeterminate` | `""` | The checkbox is indeterminate. |
+| `data-invalid` | `""` | The checkbox is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The checkbox is required. |
+| `data-disabled` | `""` | The checkbox is disabled, from its own `disabled` prop, the group, the `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The checkbox is read-only. |
+
+On `Checkbox.Group`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-orientation` | `vertical`, `horizontal` | Always present. |
+| `data-invalid` | `""` | The group is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The group is required. |
+| `data-disabled` | `""` | The group is disabled. |
+| `data-readonly` | `""` | The group is read-only. |
+
+`data-checked` and `data-indeterminate` are presence attributes: present with an empty value, never `"true"` or `"false"`, so style them with `[data-checked]`. There is no `data-state`: it is reserved for the [`Switch`](/docs/components/switch) lifecycle. The attributes are set by the component, not by you: a value you pass by hand is replaced. The native `checked`, `disabled` and `required` attributes are always set as well, and an invalid input also gets `aria-invalid="true"` (see [Accessibility](#accessibility)).
+
+## CSS Variables
+
+`Checkbox` ships nine component-tier tokens, set by the recipe on `Checkbox.Root` and overridable per instance (see [Styling](#styling)). Every default reads a semantic token, never a primitive, so a theme change moves the checkbox with no edit.
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/checkbox.css`. The `variant`, `size`, `radius` and `colorScheme` classes then reassign some of them (for example `size="lg"` sets `--panux-checkbox-size` from `var(--panux-space-6)` and `colorScheme="danger"` sets `--panux-checkbox-accent` to `var(--panux-danger-solid)`), and a disabled `solid` checkbox reassigns the fill to `var(--panux-neutral-bg)`. An inline `style` on the Root still wins over all of them.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-checkbox-bg` | `transparent` | The unchecked fill (the `variant` axis sets it). |
+| `--panux-checkbox-border-color` | `var(--panux-border-control)` | The unchecked edge. |
+| `--panux-checkbox-accent` | `var(--panux-focusring)` | The checked fill, the hover edge and the focus ring together (the `colorScheme` sets it per scheme). An invalid checkbox keeps the danger color, and forced colors keep the system `Highlight`. |
+| `--panux-checkbox-mark` | `var(--panux-fg-onaccent)` | The color of the check or dash drawn on the checked fill. |
+| `--panux-checkbox-size` | `max(12px, 0.75rem, calc(var(--panux-space-5) * var(--panux-density, 1)))` | The box edge. |
+| `--panux-checkbox-gap` | `var(--panux-space-2)` | The space between the box and the label. |
+| `--panux-checkbox-font-size` | `var(--panux-font-size-md)` | The label type size. |
+| `--panux-checkbox-radius` | `var(--panux-radius-sm)` | The corner radius of the box. |
+| `--panux-checkbox-mark-size` | `calc(var(--panux-checkbox-size) * 0.75)` | The edge of the glyph. |
+
+## Keyboard Interactions
+
+`Checkbox.Input` is a native `<input type="checkbox">` (or the `asChild` element), so keyboard behavior is the browser's.
+
+| Key | Behavior |
+|---|---|
+| `Tab` | Moves focus to the checkbox (native browser behavior). Every checkbox of a `Checkbox.Group` is its own tab stop. |
+| `Shift+Tab` | Moves focus to the previous focusable element (native browser behavior). |
+| `Space` | Toggles the checkbox. An indeterminate checkbox becomes checked. In a read-only checkbox it changes nothing. |
+
+This table matches `Checkbox.test.tsx`: 'is uncontrolled by default: Space and a label click toggle it and call onCheckedChange with a boolean' (it tabs to the input, then presses Space), 'a click on an indeterminate checkbox checks it and reports true' and, for the group, 'uncontrolled: collects the checked values in onValueChange and every item keeps its own tab stop'. A read-only box is covered by 'disabled and read-only reach the input and the data attributes'. A disabled checkbox is not in the tab order.
+
+## Accessibility
+
+- **Role and name.** `Checkbox.Input` is a native `<input type="checkbox">`, so it has the `checkbox` role. `Checkbox.Label` names it through `for`, which is computed during render and is in the server HTML. `Checkbox.Control` and `Checkbox.Indicator` are `aria-hidden`: they are drawing, not content. A checkbox with no visible label needs an `aria-label` on `Checkbox.Input`.
+- **Indeterminate is a real state.** The native `indeterminate` property is written from the state, so the mixed state is exposed by the input itself, not by an ARIA attribute you must keep in step. The check and the dash are both in the markup and CSS chooses one from `data-indeterminate`, so the first paint of a server render is already right.
+- **State is not color alone.** A checked or indeterminate box carries a glyph (the check or the dash). An invalid box is a thicker, danger-colored edge. A disabled box fades, and gets a dashed edge in the contrast theme.
+- **Invalid and descriptions.** `invalid` sets `aria-invalid="true"` and `data-invalid`. Inside a `Field` the description and error ids join `aria-describedby`. An error message must still say what is wrong in text. The Field label's `for` is in the server HTML ('puts the Field label for in the server HTML, matching the input id').
+- **Group.** `Checkbox.Group` is a `div` with `role="group"`. Name it with `aria-label`, `aria-labelledby` or, inside a Field, the `Field.Label` (wired through `aria-labelledby`). Each item keeps its own name from its label.
+- **Read-only.** A read-only checkbox is focusable, sets `aria-readonly="true"`, blocks a change by click and Space and submits its value. A disabled one leaves the tab order and is not submitted.
+- **Link or button in the label.** A link or button inside `Checkbox.Label` is lifted above the input overlay, so it takes its own click and does not toggle the box.
+- **Target size and zoom (WCAG 2.5.8).** The Root keeps `min-block-size` and `min-inline-size` of `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer. The input fills the whole Root.
+- **Forced colors.** Under `@media (forced-colors: active)` the unchecked edge is `FieldText`, a checked box is `Highlight` with a `HighlightText` mark, and a disabled box is `GrayText`: a real border and a real mark, never a background color alone. These rules are in the compiled `checkbox.css`.
+- **Motion.** Transitions are dropped when the user asks for less motion (`prefers-reduced-motion: reduce`).
+- **Right to left.** The layout uses logical properties only, so the box sits on the inline start side in both directions.
+- **Screen-reader behavior is unverified.** The tests check the attributes, the keyboard behavior and axe-core in jsdom. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader.
+
+## Composition
+
+A sign-up form with a `Checkbox.Group` of interests inside a [`Field`](/docs/components/field), a required terms checkbox in a second Field, a submit [`Button`](/docs/components/button) and a native submit handler. The form reads the values with `FormData`: each checked interest is submitted under the group name, and the terms box is submitted as `accepted` only while it is checked. The second Field is `required`, so the native constraint blocks the submit until the box is checked. The submit handler is the native one; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it.
+
+<CheckboxCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here `text-transform` and `letter-spacing` on the label):
+
+<CheckboxClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`ToggleDemos.module.css`) via `className={styles.upper}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.upper {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add checkbox` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the nine tokens (see [CSS Variables](#css-variables)) with an inline `style` on `Checkbox.Root`, no recipe ejection needed. The first checkbox changes the accent and the mark color together (the checked fill, the hover edge and the focus ring follow the accent), the second its size, and the third its radius:
+
+<CheckboxStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Checkbox)
