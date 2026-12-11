@@ -5,7 +5,7 @@
 // default test environment, set in ../vitest.config.ts) because jsdom's
 // patched globals (e.g. TextEncoder) don't satisfy esbuild's assumptions —
 // this file needs the real Node environment instead.
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -2004,6 +2004,15 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     ...['Checkbox', 'Radio', 'Switch']
       .filter((dir) => componentDirs.includes(dir))
       .map((dir) => kebabCase(dir)),
+    // F4: the Select trigger is a text-control box, so it draws the contrast-theme dashed disabled edge as
+    // the other bordered controls do (required as soon as src/Select exists). The Segmented Control joins
+    // only when its recipe source draws a dashed edge itself: its disabled cue is the look decided at CP-S,
+    // so a dashed edge is not demanded, but when there is one it must be the single contrast-scoped rule.
+    ...(componentDirs.includes('Select') ? ['select'] : []),
+    ...(existsSync(join(srcDir, 'SegmentedControl', 'SegmentedControl.css.ts')) &&
+    /dashed/.test(readFileSync(join(srcDir, 'SegmentedControl', 'SegmentedControl.css.ts'), 'utf-8'))
+      ? ['segmented-control']
+      : []),
   ];
 
   it("Button's built CSS gives a disabled button a dashed visible edge in fg.default in the contrast theme only, present in button.css, icon-button.css, close-button.css and index.css (B-G15)", () => {
@@ -2153,6 +2162,117 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
         .filter(([, owners]) => owners.size > 1)
         .map(([name, owners]) => `${name}: ${[...owners].join(', ')}`);
       expect(shared).toEqual([]);
+    },
+  );
+
+  /**
+   * F4-4 (Segmented Control, built F4-5; Select, built F4-6). The two recipes each own a class prefix and a
+   * variable namespace, add no selector that is not anchored on their own class (a global leak), compose
+   * nothing, share no class or custom property with each other, and reach the barrel `index.css` whole. The
+   * rows run once the directory exists (PENDING marker until then); `f4ScopingProblems` is a pure function
+   * over built text, proven on synthetic good and bad stylesheets right below, so the guard is red-capable
+   * today. The per-rule CSS checks (logical properties, forced colors, hit area, motion, z-index) are in
+   * verify-css-forms.test.ts.
+   */
+  const F4_SCOPED = ['SegmentedControl', 'Select'];
+  const F4_DIRS = F4_SCOPED.filter((dir) => componentDirs.includes(dir));
+  /** Classes a F4 stylesheet may name without owning them: the theme root the contrast and dark scoping hangs on. */
+  const F4_FOREIGN_CLASSES = new Set(['panux-ui-theme']);
+
+  function f4ScopingProblems(rawCss: string, kebab: string): string[] {
+    const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    const problems: string[] = [];
+    if (css.length <= 500) problems.push(`${kebab}: emits almost no CSS (${css.length} characters)`);
+    const prefix = `panux-${kebab}-`;
+    const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
+      selectors: (m[1] ?? '').split(',').map((part) => part.trim()),
+      body: m[2] ?? '',
+    })).filter((rule) => !rule.selectors[0]?.startsWith('@'));
+    const foreign = new Set<string>();
+    const leaks = new Set<string>();
+    for (const rule of rules) {
+      for (const selector of rule.selectors) {
+        if (/^(?:from|to|\d+(?:\.\d+)?%)$/.test(selector)) continue;
+        const classes = Array.from(selector.matchAll(/(?<![\w-])\.([A-Za-z_][\w-]*)/g), (m) => m[1] ?? '');
+        for (const name of classes) {
+          if (!name.startsWith(prefix) && !F4_FOREIGN_CLASSES.has(name)) foreign.add(`.${name}`);
+        }
+        if (!classes.some((name) => name.startsWith(prefix))) leaks.add(selector);
+      }
+    }
+    if (foreign.size > 0) problems.push(`${kebab}: classes outside ${prefix}: ${[...foreign].join(', ')}`);
+    if (leaks.size > 0)
+      problems.push(`${kebab}: selectors not anchored on a ${prefix} class (a global leak): ${[...leaks].join(' | ')}`);
+    const declared = new Set(
+      Array.from(css.matchAll(/(?:^|[\s{;])(--[a-zA-Z0-9-]+)\s*:/gm), (m) => m[1] ?? ''),
+    );
+    const outside = [...declared].filter((name) => !name.startsWith(`--panux-${kebab}-`));
+    if (outside.length > 0) problems.push(`${kebab}: custom properties outside --panux-${kebab}-: ${outside.join(', ')}`);
+    if (/@(?:import|font-face|property|layer)\b/.test(css))
+      problems.push(`${kebab}: a global at-rule (@import, @font-face, @property or @layer)`);
+    return problems;
+  }
+
+  const F4_GOOD = `.panux-select-trigger-a1 { color: red; padding: 0; margin: 0; border: 0; display: flex; background: none; font-size: 1rem; line-height: 1; }
+.panux-select-trigger-a1[data-open] { --panux-select-bg: blue; }
+:where([data-theme=contrast]) .panux-select-trigger-a1.panux-select-trigger-a1[data-disabled] { border-style: dashed; }
+:where(.panux-ui-theme) .panux-select-item-a1 { color: red; }
+@media (forced-colors: active) { .panux-select-trigger-a1 { color: ButtonText; } }
+@keyframes panux-select-spin { from { opacity: 0; } to { opacity: 1; } }
+${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
+
+  it('the F4 scoping check is green on a well-scoped stylesheet and red on each kind of leak', () => {
+    expect(f4ScopingProblems(F4_GOOD, 'select')).toEqual([]);
+    const bad = (extra: string) => f4ScopingProblems(`${F4_GOOD}\n${extra}`, 'select');
+    expect(bad('.button { color: red; }').join(' ')).toContain('classes outside panux-select-');
+    expect(bad('.panux-segmented-control-root-a1 { color: red; }').join(' ')).toContain(
+      'classes outside panux-select-',
+    );
+    expect(bad('body { margin: 0; }').join(' ')).toContain('a global leak');
+    expect(bad(':root { color: red; }').join(' ')).toContain('a global leak');
+    expect(bad('* { box-sizing: border-box; }').join(' ')).toContain('a global leak');
+    expect(bad('[data-theme=dark] svg { color: red; }').join(' ')).toContain('a global leak');
+    expect(bad('.panux-select-x-a1 { --panux-button-bg: red; }').join(' ')).toContain(
+      'custom properties outside --panux-select-',
+    );
+    expect(bad('.panux-select-x-a1 { --my-var: red; }').join(' ')).toContain(
+      'custom properties outside --panux-select-',
+    );
+    expect(bad('@font-face { font-family: x; }').join(' ')).toContain('a global at-rule');
+    expect(bad('@layer base { .panux-select-x-a1 { color: red; } }').join(' ')).toContain('a global at-rule');
+    expect(f4ScopingProblems('.panux-select-a-a1 { color: red; }', 'select').join(' ')).toContain('emits almost no CSS');
+    expect(f4ScopingProblems(F4_GOOD, 'segmented-control').join(' ')).toContain('classes outside panux-segmented-control-');
+  });
+
+  for (const dir of F4_SCOPED) {
+    it.skipIf(!F4_DIRS.includes(dir))(
+      `${dir}: the built ${kebabCase(dir)}.css is scoped to its own prefix and namespace, composes nothing, and every class reaches index.css (F4, PENDING until src/${dir} exists)`,
+      () => {
+        expect(COMPOSES[dir], `${dir} must not compose another component's recipe`).toBeUndefined();
+        const kebab = kebabCase(dir);
+        const own = readFileSync(join(outDir, `${kebab}.css`), 'utf-8');
+        expect(f4ScopingProblems(own, kebab), `${kebab}.css`).toEqual([]);
+        const barrel = readFileSync(join(outDir, 'index.css'), 'utf-8');
+        const ownClasses = new Set(
+          Array.from(own.matchAll(/\.(panux-[a-zA-Z0-9-]+)/g), (m) => m[1] ?? ''),
+        );
+        expect(ownClasses.size, `${kebab}.css names classes`).toBeGreaterThan(3);
+        for (const name of ownClasses) expect(barrel, `index.css carries .${name}`).toContain(`.${name}`);
+      },
+    );
+  }
+
+  it.skipIf(F4_DIRS.length < 2)(
+    'SegmentedControl and Select share no class name and no custom property (F4, PENDING until both exist)',
+    () => {
+      const read = (dir: string) => readFileSync(join(outDir, `${kebabCase(dir)}.css`), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const names = (css: string, pattern: RegExp) => new Set(Array.from(css.matchAll(pattern), (m) => m[1] ?? ''));
+      const [a, b] = ['SegmentedControl', 'Select'].map(read) as [string, string];
+      for (const pattern of [/\.(panux-[a-zA-Z0-9-]+)/g, /(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm]) {
+        const left = names(a, pattern);
+        const shared = [...names(b, pattern)].filter((name) => left.has(name));
+        expect(shared).toEqual([]);
+      }
     },
   );
 

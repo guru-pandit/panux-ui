@@ -10,7 +10,7 @@ import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   NumberInputDecrement,
   NumberInputIncrement,
@@ -47,6 +47,10 @@ function Parts({ input = {}, root = {} }: { input?: object; root?: object }) {
     </NumberInputRoot>
   );
 }
+
+// The axe matrices (every variant, size and scheme; Field; Fieldset) run for several seconds under a loaded full gate;
+// the 5 s default timed out in a forced gate run and left axe running for the next test.
+vi.setConfig({ testTimeout: 30_000 });
 
 describe('NumberInput a11y', () => {
   it('has zero axe violations: default, named by aria-label', async () => {

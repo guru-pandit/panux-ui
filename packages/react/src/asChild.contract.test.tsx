@@ -678,6 +678,46 @@ function f3RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
   }
   return problems;
 }
+/**
+ * The F4 components (Segmented Control, Select; F4-4 completeness guard, built F4-5 and F4-6). Same
+ * mechanism as F3: the react parts do not exist yet, so no row imports them; the moment a directory exists
+ * it owes one row per entry here, in `table`, keyed `<Dir> (<Part>)`. `Select.Root` renders no element (the
+ * documented exception, OQ-F4-15), so it has no asChild and no row: it is absent from the list on purpose,
+ * and a row named for it is stale by construction. The Segmented indicator is internal and not a part.
+ */
+const F4_PARTS: Record<string, string[]> = {
+  SegmentedControl: ['Root', 'Item'],
+  Select: [
+    'Trigger',
+    'Value',
+    'Icon',
+    'Content',
+    'Viewport',
+    'Item',
+    'ItemText',
+    'ItemIndicator',
+    'Group',
+    'Label',
+    'Separator',
+  ],
+};
+
+/** What is wrong between the F4 directories that exist and the row keys; silent while no F4 directory exists. */
+function f4RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
+  const problems: string[] = [];
+  for (const [dir, parts] of Object.entries(F4_PARTS)) {
+    const exists = existingDirs.includes(dir);
+    for (const key of f3RowKeys(dir, parts)) {
+      const has = rowKeys.includes(key);
+      if (exists && !has) problems.push(`${dir} exists but has no asChild row "${key}"`);
+      if (!exists && has) problems.push(`${key} has a row but src/${dir} does not exist`);
+    }
+    // Select.Root has no element, so a row for it can never be valid.
+    if (dir === 'Select' && rowKeys.includes('Select (Root)'))
+      problems.push('Select (Root) has a row but Select.Root renders no element (it has no asChild)');
+  }
+  return problems;
+}
 const probeStyle = { '--probe': '1' } as CSSProperties;
 
 function dataAttributes(el: Element): Record<string, string> {
@@ -1244,6 +1284,42 @@ describe('asChild contract matrix: the F3 rows (PENDING until F3-6..8 add the co
       'NumberInput (Increment) has a row but src/NumberInput does not exist',
     ]);
     expect(f3RowProblems(['NumberInput'], [])).toHaveLength(4);
+  });
+});
+
+describe('asChild contract matrix: the F4 rows (PENDING until F4-5 and F4-6 add the components)', () => {
+  const rowKeys = Object.keys(table);
+  const dirs = () =>
+    readdirSync(resolve(__dirname), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+
+  it('every existing SegmentedControl or Select directory has a row for each of its parts, and no row outlives its directory', () => {
+    expect(f4RowProblems(dirs(), rowKeys)).toEqual([]);
+  });
+
+  it('names the F4 parts: the Segmented Control has two (Root, Item) and the Select eleven (Root renders no element and is not one)', () => {
+    expect(Object.entries(F4_PARTS).map(([dir, parts]) => f3RowKeys(dir, parts).length)).toEqual([2, 11]);
+    expect(F4_PARTS.Select).not.toContain('Root');
+  });
+
+  it('goes red on fixtures: a part without a row, a stale row, a row for the element-less Select.Root, and green when complete', () => {
+    const segmented = f3RowKeys('SegmentedControl', F4_PARTS.SegmentedControl!);
+    const select = f3RowKeys('Select', F4_PARTS.Select!);
+    expect(f4RowProblems(['SegmentedControl', 'Select'], [...segmented, ...select])).toEqual([]);
+    expect(
+      f4RowProblems(
+        ['SegmentedControl'],
+        segmented.filter((key) => key !== 'SegmentedControl (Item)'),
+      ),
+    ).toEqual(['SegmentedControl exists but has no asChild row "SegmentedControl (Item)"']);
+    expect(f4RowProblems(['Select'], [])).toHaveLength(11);
+    expect(f4RowProblems([], ['Select (Content)'])).toEqual([
+      'Select (Content) has a row but src/Select does not exist',
+    ]);
+    expect(f4RowProblems(['Select'], [...select, 'Select (Root)'])).toEqual([
+      'Select (Root) has a row but Select.Root renders no element (it has no asChild)',
+    ]);
   });
 });
 

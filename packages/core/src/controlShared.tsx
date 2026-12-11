@@ -3,7 +3,7 @@ import { useFieldContext, useFieldsetContext } from './Field/Field';
 import { invariant } from './warn/warn';
 
 /*
- * Internal, shared by the checkbox, radio-group, switch, number-input and
+ * Internal, shared by the checkbox, radio-group, switch, number-input, select and
  * slider entries and never exported: it is not an entry's source file (it sits
  * at the src root, outside the one-directory-one-entry rule), so the build
  * bundles a private copy into each of them. That is safe because it holds no
@@ -76,7 +76,7 @@ export function useInputRegistry(message: string): () => () => void {
 }
 
 /**
- * Calls `onReset` when the form that owns `input` resets (a reset button,
+ * Calls `onReset` when the form that owns `input` (a native input or select) resets (a reset button,
  * `form.reset()` and React 19's reset after a form action all dispatch the
  * `reset` event), then, one task later, writes `sync()` back to the DOM so the
  * native input never ends up disagreeing with the displayed state (the
@@ -84,7 +84,7 @@ export function useInputRegistry(message: string): () => () => void {
  * which a controlled consumer may have moved on from).
  */
 export function useFormReset(
-  getInput: () => HTMLInputElement | null,
+  getInput: () => { form: HTMLFormElement | null } | null,
   onReset: (() => void) | undefined,
   sync: () => void,
 ): void {

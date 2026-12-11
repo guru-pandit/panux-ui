@@ -59,6 +59,16 @@
       "import": "./dist/radio-group.js",
       "require": "./dist/radio-group.cjs"
     },
+    "./segmented-control": {
+      "types": "./dist/segmented-control.d.ts",
+      "import": "./dist/segmented-control.js",
+      "require": "./dist/segmented-control.cjs"
+    },
+    "./select": {
+      "types": "./dist/select.d.ts",
+      "import": "./dist/select.js",
+      "require": "./dist/select.cjs"
+    },
     "./slider": {
       "types": "./dist/slider.d.ts",
       "import": "./dist/slider.js",
@@ -164,5 +174,8 @@
     "vitest": "^4.1.10",
     "yup": "^1.7.1",
     "zod": "^4.6.7"
+  },
+  "dependencies": {
+    "@floating-ui/dom": "^1.8.0"
   }
 }

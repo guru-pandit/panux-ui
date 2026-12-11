@@ -10,7 +10,7 @@ import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { NativeSelect } from './NativeSelect';
 
 /**
@@ -40,6 +40,9 @@ function Themed({ theme, children }: { theme: (typeof THEMES)[number]; children:
     </div>
   );
 }
+
+// Heavy axe matrices: the 5 s default can time out in a loaded forced gate (see NumberInput.a11y.test.tsx).
+vi.setConfig({ testTimeout: 30_000 });
 
 describe('NativeSelect a11y', () => {
   it('has zero axe violations: default, named by aria-label', async () => {

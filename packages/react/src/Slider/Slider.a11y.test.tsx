@@ -10,7 +10,7 @@ import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Slider, type SliderRootProps } from './Slider';
 
 /**
@@ -55,6 +55,9 @@ function Pair(props: SliderRootProps) {
     </Slider.Root>
   );
 }
+
+// Heavy axe matrices: the 5 s default can time out in a loaded forced gate (see NumberInput.a11y.test.tsx).
+vi.setConfig({ testTimeout: 30_000 });
 
 describe('Slider a11y', () => {
   it('has zero axe violations: single thumb, named by its aria-label', async () => {

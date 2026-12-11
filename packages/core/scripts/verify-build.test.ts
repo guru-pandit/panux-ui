@@ -49,7 +49,7 @@ const subpaths = primitiveDirs.map(kebabCase);
 const entries = ['index', ...subpaths];
 
 /** Entries whose single source file declares "use client" (they use state, effects or refs-to-DOM). */
-const CLIENT_ENTRIES = ['action-button', 'checkbox', 'field', 'form', 'number-input', 'portal', 'radio-group', 'slider', 'switch', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
+const CLIENT_ENTRIES = ['action-button', 'checkbox', 'field', 'form', 'number-input', 'portal', 'radio-group', 'segmented-control', 'select', 'slider', 'switch', 'use-action', 'use-controllable-state', 'use-dismissable', 'use-focus-trap', 'use-scroll-lock'];
 const SERVER_SAFE_ENTRIES = ['announce', 'button-state', 'field-state', 'layer-stack', 'number', 'slot', 'visually-hidden', 'use-merged-refs', 'validation', 'warn', 'index'];
 
 function read(name: string, format: 'esm' | 'cjs'): string {
@@ -271,6 +271,36 @@ describe('@panux-ui/core real build output (G2)', () => {
       expect(code).not.toMatch(/registerControl|composeRefs|mergeProps|ToggleInput|data-panux-announcer|aria-live|console\.warn/);
       // The number helpers live in ./number.js: no Intl symbol work or parser copied here.
       expect(code).not.toMatch(/formatToParts|normalize\("NFKC"\)/);
+    });
+
+    it('segmented-control imports radio-group as a sibling instead of inlining it (one RadioGroup context instance, one warned-set, one merged-refs)', () => {
+      const code = read('segmented-control', format);
+      expect(siblingImports(code, format)).toEqual(['radio-group', 'use-merged-refs', 'warn'].sort());
+      // It owns no context: the group and item contexts live in ./radio-group.js, so a second createContext here would split the items from their group.
+      expect(code.match(/createContext\)?\(/g) ?? []).toHaveLength(0);
+      // The native input, the Field seam, the Slot and the warned-set are imported, never copied.
+      expect(code).not.toMatch(/registerControl|composeRefs|mergeProps|ToggleInput|new Set\(|data-panux-announcer|aria-live/);
+      // The measuring runs through the DOM: no state hook, and the two variables are written by name.
+      expect(code).not.toMatch(/useState|useReducer/);
+      expect(code).toContain('--panux-segmented-control-indicator-start');
+      expect(code).toContain('--panux-segmented-control-indicator-size');
+    });
+
+    it('select imports field, portal, use-dismissable and the shared entries instead of inlining them (one Field seam context, one portal, one layer stack through use-dismissable, one warned-set), keeps floating-ui external and owns exactly its three contexts', () => {
+      const code = read('select', format);
+      expect(siblingImports(code, format)).toEqual(
+        ['field', 'field-state', 'portal', 'slot', 'use-controllable-state', 'use-dismissable', 'use-merged-refs', 'warn'].sort(),
+      );
+      // Three contexts of its own (the select, a group, an item); the Field seam lives in ./field.js and is imported, never recreated.
+      expect(code.match(/createContext\)?\(/g) ?? []).toHaveLength(3);
+      // The Field registration, the Slot, the layer stack, the portal and the warned-set are imported, never copied.
+      expect(code).not.toMatch(/registerControl|composeRefs|mergeProps|ToggleInput|createPortal|pushLayer|STATE_KEY|data-panux-announcer|aria-live|console\.warn/);
+      // The private helpers are bundled in: the positioning wrapper and the list helpers.
+      expect(code).toContain('-trigger-width');
+      expect(code).toContain('referenceHidden');
+      // No warned-set copy: the only Sets are the two function-local ones (duplicate-value detection and the hidden-option dedupe), never a module-level one.
+      expect(code.match(/new Set\(/g) ?? []).toHaveLength(2);
+      expect(code).not.toMatch(/^(?:var|const|let)\s+\w+\s*=\s*new Set\(/m);
     });
 
     it('only switch imports the action lifecycle and the announcer; checkbox and radio-group bundle neither', () => {
@@ -544,5 +574,57 @@ describe('@panux-ui/core real build output (G2)', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+  // G2 pin for the floating-ui dependency (F4-1). `@floating-ui/dom` is a runtime
+  // dependency of core and must stay an EXTERNAL import in dist: inlining it would
+  // ship a private copy to every consumer that also uses floating-ui, and would
+  // bypass the consumer's dedupe.
+  describe.each(['esm', 'cjs'] as const)('%s: @floating-ui/dom stays external (G2)', (format) => {
+    const INLINED_FLOATING_UI = /\b(?:async\s+function\s+computePosition|function\s+autoUpdate|function\s+getOverflowAncestors|const\s+computePosition\s*=|var\s+computePosition\s*=)/;
+    const importsFloatingUi = (code: string) =>
+      format === 'esm'
+        ? /from\s*["']@floating-ui\/dom["']/.test(code)
+        : /require\(["']@floating-ui\/dom["']\)/.test(code);
+
+    it('no real entry inlines floating-ui code (fails the moment select is built with it bundled)', () => {
+      for (const name of entries) {
+        expect(read(name, format), `${name} inlines floating-ui`).not.toMatch(INLINED_FLOATING_UI);
+      }
+    });
+
+    it('the select entry imports @floating-ui/dom as an external specifier and inlines none of it', () => {
+      expect(entries).toContain('select');
+      const code = read('select', format);
+      expect(importsFloatingUi(code), 'select must import @floating-ui/dom').toBe(true);
+      expect(code).not.toMatch(INLINED_FLOATING_UI);
+      // A bundled floating-ui is tens of KB on top of the entry's own code.
+      expect(code.length, 'select.js must not carry a floating-ui copy').toBeLessThan(90_000);
+    });
+
+    it('building the real anchorPosition.ts with the REAL tsup config leaves @floating-ui/dom as an external import (active now)', async () => {
+      const scratch = mkdtempSync(join(tmpdir(), 'panux-ui-core-floating-'));
+      try {
+        process.chdir(packageRoot);
+        const realConfig = (await import('../tsup.config')).default as Record<string, unknown>;
+        await build({
+          ...realConfig,
+          config: false,
+          entry: { 'anchor-position': join(packageRoot, 'src', 'anchorPosition.ts') },
+          esbuildPlugins: [],
+          format: [format],
+          dts: false,
+          sourcemap: false,
+          clean: true,
+          outDir: scratch,
+          silent: true,
+        } as Parameters<typeof build>[0]);
+        const code = readFileSync(join(scratch, `anchor-position.${format === 'esm' ? 'js' : 'cjs'}`), 'utf8');
+        expect(importsFloatingUi(code), 'anchor-position must import @floating-ui/dom').toBe(true);
+        expect(code).not.toMatch(INLINED_FLOATING_UI);
+        expect(code.length, 'a bundled floating-ui would be tens of KB').toBeLessThan(6_000);
+      } finally {
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    }, 60_000);
   });
 });

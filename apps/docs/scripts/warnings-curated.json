@@ -18,6 +18,8 @@
     { "name": "Form", "links": [{ "label": "Form", "href": "/docs/components/form" }] },
     { "name": "Native Select", "links": [{ "label": "Native Select", "href": "/docs/components/native-select" }] },
     { "name": "Number Input", "links": [{ "label": "Number Input", "href": "/docs/components/number-input" }] },
+    { "name": "Segmented Control", "links": [], "note": "The Segmented Control page is not published yet." },
+    { "name": "Select", "links": [], "note": "The Select page is not published yet." },
     { "name": "Slider", "links": [{ "label": "Slider", "href": "/docs/components/slider" }] },
     { "name": "Validation helpers", "links": [{ "label": "Validation guide", "href": "/docs/get-started/validation" }] },
     { "name": "Theme Provider", "links": [{ "label": "Theming", "href": "/docs/theming" }] },
@@ -81,6 +83,48 @@
       "when": "A RadioGroup with no `name` sits inside a `<form>`.",
       "why": "The value is submitted under a generated name, so it does not reach the form (or a Form's `errors` map) under the key you expect.",
       "fix": "Pass `name` to the RadioGroup."
+    },
+    "SegmentedControl:item-no-name": {
+      "group": "Segmented Control",
+      "when": "After mount, a SegmentedControl.Item has no text, no `aria-label` and no `aria-labelledby`.",
+      "why": "The item's radio has no accessible name, so a screen reader announces an unnamed radio button.",
+      "fix": "Give the item text, or pass `aria-label` to an icon-only item."
+    },
+    "Select:item-empty-value": {
+      "group": "Select",
+      "when": "A Select.Item has the value `''`.",
+      "why": "An empty string means nothing is selected, so the item cannot be selected; it is left out of the choices and the hidden select.",
+      "fix": "Give the item a real value, and use `placeholder` on Select.Value for the empty state."
+    },
+    "Select:duplicate-value": {
+      "group": "Select",
+      "when": "After mount, two Select.Item parts of one Select have the same value.",
+      "why": "Values identify the choice: both items would show as selected and the hidden select lists the value once.",
+      "fix": "Give every item a unique value."
+    },
+    "Select:value-not-found": {
+      "group": "Select",
+      "when": "After mount, the Select value is not empty and matches none of the mounted Select.Item parts.",
+      "why": "Select.Value has no text to show for it, although the value still submits with the form.",
+      "fix": "Give an item that value, set the value to `''`, or wait to set it until the items have loaded."
+    },
+    "Select:item-no-text": {
+      "group": "Select",
+      "when": "After mount, a Select.Item has no text and no `textValue`.",
+      "why": "Typeahead cannot match it and Select.Value cannot show it.",
+      "fix": "Render a Select.ItemText with the label, or pass `textValue`."
+    },
+    "Select:trigger-asChild-not-button": {
+      "group": "Select",
+      "when": "After mount, a Select.Trigger with `asChild` rendered an element that is not a `<button>`.",
+      "why": "Another element is not focusable by default, is not activated by Enter and Space, and is not a labelable control, so a Field.Label cannot name it.",
+      "fix": "Pass a `<button>` as the child of Select.Trigger."
+    },
+    "Select:max-height-invalid": {
+      "group": "Select",
+      "when": "A Select.Content `maxHeight` is not a positive number or a usable CSS length.",
+      "why": "The value cannot size the list, so the default height (eight and a half items, capped by the room on screen) applies.",
+      "fix": "Pass a number of pixels, or a CSS length such as `'20rem'` or `'50vh'`."
     },
     "Field:multiple-controls": {
       "group": "Field",

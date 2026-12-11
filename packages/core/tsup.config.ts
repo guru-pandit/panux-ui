@@ -54,6 +54,7 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   splitting: false,
-  external: ['react', 'react-dom'],
+  // `@floating-ui/dom` is a runtime dependency that stays an external import in dist (G2 pin in scripts/verify-build.test.ts).
+  external: ['react', 'react-dom', '@floating-ui/dom'],
   esbuildPlugins: [entryExternalsPlugin(entry), preserveDirectivesPlugin()],
 });

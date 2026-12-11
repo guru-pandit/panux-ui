@@ -1363,3 +1363,1037 @@ describe('F3 CSS: the real recipes (pending until present, completeness red when
     ]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// F4 guards (F4-4): Segmented Control, Select
+// ---------------------------------------------------------------------------
+//
+// Built BEFORE the two recipes exist (testing-strategy.md, "F4 guards"), so F4-5 and F4-6 are held to
+// them when written. The same two sources as the F3 rules above:
+//
+// 1. REFERENCE fixtures (inline stylesheets in the shape the compiler emits) that pass every rule, and
+//    one mutation per rule that must go red, so each rule is proven to bite today.
+// 2. The REAL recipes (`src/SegmentedControl/SegmentedControl.css.ts`, `src/Select/Select.css.ts`): a
+//    table-driven row per recipe runs, through the package's real tsup build, as soon as the `.css.ts`
+//    exists (PENDING marker until then), together with a source row (`defaultVariants` in the recipe,
+//    never a prop default). A completeness test turns RED when a component exists without its recipe, a
+//    recipe exists without its component, or a recipe exists but a row did not run against it.
+//
+// The rules restate decisions, named at each rule: api-conventions.md "F4 Family Decisions" and
+// design-system.md "F4 looks". The look itself (colours, shapes) is settled at CP-S and is NOT pinned
+// here; only the structural contract is.
+
+type F4Name = 'segmented-control' | 'select';
+
+interface F4Entry {
+  /** The react directory, `src/<dir>/`; the built CSS file is `<name>.css`. */
+  dir: string;
+  name: F4Name;
+}
+
+const F4_RECIPES: F4Entry[] = [
+  { dir: 'SegmentedControl', name: 'segmented-control' },
+  { dir: 'Select', name: 'select' },
+];
+
+/**
+ * The documented, author-written variables per component (suffixes after `--panux-<name>-`): the
+ * design-system.md "F4 looks" list. The dynamic variables below are written by core at runtime and
+ * are not part of this set.
+ */
+const F4_VARS: Record<F4Name, string[]> = {
+  'segmented-control': [
+    'accent',
+    'bg',
+    'border-color',
+    'font-size',
+    'gap',
+    'height',
+    'indicator-bg',
+    'indicator-fg',
+    'item-fg',
+    'padding',
+    'radius',
+  ],
+  select: [
+    'accent',
+    'bg',
+    'border-color',
+    'content-bg',
+    'content-border-color',
+    'content-max-height',
+    'content-padding',
+    'content-radius',
+    'content-shadow',
+    'fg',
+    'font-size',
+    'height',
+    'indicator-color',
+    'item-height',
+    'item-highlight-bg',
+    'item-highlight-fg',
+    'item-indicator-color',
+    'item-padding-inline',
+    'padding-inline',
+    'placeholder',
+    'radius',
+  ],
+};
+
+/** The variables core writes at runtime (read-only for the recipe): never part of the documented author set. */
+const F4_DYNAMIC_VARS: Record<F4Name, string[]> = {
+  'segmented-control': ['indicator-size', 'indicator-start'],
+  select: ['available-height', 'available-width', 'trigger-width'],
+};
+
+/** Interactive hit areas that floor at `--panux-target-min`, unconditionally: how many rules per axis. */
+const F4_HIT_AREA: Record<F4Name, Array<{ axis: 'block' | 'inline'; rules: number }>> = {
+  // The item is the target: tall enough, and wide enough for an icon-only segment.
+  'segmented-control': [
+    { axis: 'block', rules: 1 },
+    { axis: 'inline', rules: 1 },
+  ],
+  // The trigger and the option row (the select is full width, so block only).
+  select: [{ axis: 'block', rules: 2 }],
+};
+
+/** System colours the forced-colors block must draw, as alternatives per slot (a slot is met by any one). */
+const F4_FORCED_COLORS: Record<F4Name, string[][]> = {
+  'segmented-control': [['Highlight'], ['HighlightText'], ['GrayText'], ['FieldText', 'ButtonText']],
+  select: [
+    ['FieldText', 'ButtonText'],
+    ['Canvas'],
+    ['CanvasText'],
+    ['Highlight'],
+    ['HighlightText'],
+    ['GrayText'],
+  ],
+};
+
+/** Data attributes the recipe must style (plan: the data attribute tables), so state never rides a class name. */
+const F4_DATA_ATTRIBUTES: Record<F4Name, string[]> = {
+  'segmented-control': ['data-checked', 'data-disabled', 'data-invalid', 'data-orientation'],
+  select: [
+    'data-state',
+    'data-placeholder',
+    'data-disabled',
+    'data-invalid',
+    'data-highlighted',
+    'data-selected',
+  ],
+};
+
+/** The `defaultVariants` the recipe declares (plan: Segmented solid, Select outline). */
+const F4_DEFAULT_VARIANTS: Record<F4Name, Record<string, string>> = {
+  'segmented-control': { variant: 'solid', size: 'md', radius: 'md', colorScheme: 'accent' },
+  select: { variant: 'outline', size: 'md', radius: 'md', colorScheme: 'accent' },
+};
+
+/** A class-name word that names a state: state belongs to a data attribute, never to a class. */
+const F4_STATE_CLASS_WORD =
+  /(?:^|-)(?:open|opened|closed|active|inactive|selected|checked|highlighted|disabled|invalid|readonly|expanded|focused|pressed|measured|placeholder)(?:-|$)/;
+
+/**
+ * What the Segmented indicator may transition besides colours: the properties that carry its two documented
+ * variables (the start offset and the size). Every other position, inset, size or transform property is
+ * banned everywhere; on the Select none is allowed at all (the list follows the trigger through the CSSOM).
+ */
+const F4_INDICATOR_MOTION =
+  /^(?:transform|translate|inset-inline-start|inset-block-start|inline-size|block-size)$/;
+
+/** Every `selectors { body }` rule, including the rules inside `@media` blocks (a rule has no nested braces). */
+function allRules(css: string): Array<{ selectors: string[]; body: string }> {
+  return Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
+    selectors: (m[1] ?? '').split(',').map((part) => part.trim()),
+    body: m[2] ?? '',
+  })).filter((rule) => !rule.selectors[0]?.startsWith('@'));
+}
+
+/** The properties a `transition` or `transition-property` declaration names. */
+function transitionedProperties(property: string, value: string): string[] {
+  const flat = value.replace(/\([^)]*\)/g, '');
+  const parts = flat
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return property === 'transition-property'
+    ? parts
+    : parts
+        .map((part) => part.split(/\s+/)[0] ?? '')
+        .filter((token) => token !== '' && token !== 'none');
+}
+
+/** True when a rule body floors `axis` at the target token (inside a max() or directly, never inside a min()). */
+function floorsAxis(body: string, axis: 'block' | 'inline'): boolean {
+  const match = new RegExp(String.raw`(?<![-a-z])(?:min-)?${axis}-size:\s*([^;]*);`).exec(body);
+  const value = (match?.[1] ?? '').trim();
+  return value !== '' && !/^min\(/.test(value) && /var\(--panux-target-min\)/.test(value);
+}
+
+/**
+ * One problem line per broken rule; empty when the stylesheet passes. The id at the start of a line
+ * (`pseudo`, `hit-area`, ...) is what the mutation tests look for.
+ */
+function f4CssProblems(rawCss: string, name: F4Name): string[] {
+  const css = stripComments(rawCss);
+  const problems: string[] = [];
+  const rules = allRules(css);
+  const unconditionalRules = flatRules(css);
+
+  // 1. State only through data attributes: never a browser state pseudo-class, never a state-named class.
+  const pseudo =
+    /:(?:invalid|user-invalid|-moz-ui-invalid|checked|indeterminate|required|read-only|out-of-range|in-range|disabled|enabled|open)\b/.exec(
+      css,
+    );
+  if (pseudo) problems.push(`pseudo: styles the browser state ${pseudo[0]}`);
+  for (const attribute of F4_DATA_ATTRIBUTES[name]) {
+    if (!new RegExp(String.raw`\[${attribute}\b`).test(css))
+      problems.push(`data-attrs: no [${attribute}] rule`);
+  }
+  const stateClasses = new Set<string>();
+  for (const rule of rules) {
+    for (const selector of rule.selectors) {
+      for (const match of selector.matchAll(/(?<![\w-])\.([A-Za-z_][\w-]*)/g)) {
+        if (F4_STATE_CLASS_WORD.test(match[1] ?? '')) stateClasses.add(`.${match[1]}`);
+      }
+    }
+  }
+  if (stateClasses.size > 0)
+    problems.push(`state-class: a class name carries state: ${[...stateClasses].join(', ')}`);
+
+  // 2. Logical properties only, and the RTL mirror (when one is needed) through the dir attribute.
+  const physical = physicalProperties(css);
+  if (physical.length > 0) problems.push(`physical: ${[...new Set(physical)].join(', ')}`);
+  if (/:\s*(left|right)\s*;/.test(css)) problems.push('physical: a left or right value');
+  if (rules.some((rule) => rule.selectors.some((selector) => /:dir\(/.test(selector))))
+    problems.push('rtl: a :dir() selector is used (the docs CSS build rewrites it to :lang())');
+
+  // 3. Forced colors: a block that draws real system colours.
+  const forced = mediaBodies(css, '(forced-colors: active)').join('\n');
+  if (forced.trim() === '') problems.push('forced-colors: no @media (forced-colors: active) block');
+  else {
+    for (const slot of F4_FORCED_COLORS[name]) {
+      const met = slot.some((keyword) =>
+        new RegExp(String.raw`(?<![A-Za-z])${keyword}(?![A-Za-z])`).test(forced),
+      );
+      if (!met) problems.push(`forced-colors: no ${slot.join(' or ')}`);
+    }
+  }
+
+  // 4. The hit area floors at the target token, unconditionally (the token itself grows under a coarse pointer).
+  for (const { axis, rules: needed } of F4_HIT_AREA[name]) {
+    const floored = unconditionalRules.filter((rule) => floorsAxis(rule.body, axis)).length;
+    if (floored < needed)
+      problems.push(
+        `hit-area: ${floored} of ${needed} unconditional rules floor ${axis}-size at var(--panux-target-min)`,
+      );
+  }
+
+  // 5. No hex colour.
+  if (/#[0-9a-fA-F]{3,8}\b/.test(css.replace(/url\([^)]*\)/g, '')))
+    problems.push('hex: a literal hex colour');
+
+  // 6. Motion. Durations come from the duration tokens only (reduced motion collapses them, so the sliding
+  // indicator becomes instant with no media block of its own). No transition on a position, inset, size or
+  // transform property, except the Segmented indicator's own documented variable-driven properties.
+  for (const rule of rules) {
+    const isIndicator =
+      name === 'segmented-control' && rule.selectors.some((selector) => /indicator/.test(selector));
+    for (const match of rule.body.matchAll(
+      /(?<![-a-z])(transition(?:-property|-duration)?)\s*:\s*([^;}]+)/g,
+    )) {
+      const [, property = '', value = ''] = match;
+      const trimmed = value.trim();
+      if (property === 'transition-duration' && !trimmed.includes('var(--panux-duration-'))
+        problems.push(`transition: a transition-duration that is not a duration token (${trimmed})`);
+      if (property === 'transition' && trimmed !== 'none') {
+        if (!trimmed.includes('var(--panux-duration-'))
+          problems.push(`transition: the shorthand has no duration token (${trimmed})`);
+        if (/(?<![\w.-])\d*\.?\d+m?s\b/.test(trimmed.replace(/var\([^)]*\)/g, '')))
+          problems.push(`transition: the shorthand carries a literal duration (${trimmed})`);
+      }
+      if (property !== 'transition-duration') {
+        for (const token of transitionedProperties(property, trimmed)) {
+          const banned =
+            SLIDER_POSITION_PROPERTY.test(token) && !(isIndicator && F4_INDICATOR_MOTION.test(token));
+          if (banned || token === 'all')
+            problems.push(`transition: ${name} transitions the position property ${token}`);
+        }
+      }
+    }
+  }
+
+  // 7. Stacking: only the popover token may lift a layer above the page, and only the Select does.
+  const zIndexes = Array.from(css.matchAll(/(?<![-a-z])z-index:\s*([^;}]+)/g), (m) =>
+    (m[1] ?? '').trim(),
+  );
+  for (const value of zIndexes) {
+    const internal = /^-?[0-2]$/.test(value);
+    const popover = value === 'var(--panux-zindex-popover)';
+    if (!(internal || (popover && name === 'select')))
+      problems.push(`z-index: ${value} (the layer comes from var(--panux-zindex-popover), the Select only)`);
+  }
+
+  // 8. The documented variables: declared exactly (the dynamic ones are core's to write), each read somewhere.
+  const declared = [
+    ...new Set(
+      Array.from(
+        css.matchAll(new RegExp(String.raw`(?:^|[\s{;])--panux-${name}-([a-z0-9-]+)\s*:`, 'gm')),
+        (m) => m[1] ?? '',
+      ),
+    ),
+  ]
+    .filter((suffix) => !F4_DYNAMIC_VARS[name].includes(suffix))
+    .sort();
+  const expected = [...F4_VARS[name]].sort();
+  const missing = expected.filter((suffix) => !declared.includes(suffix));
+  const extra = declared.filter((suffix) => !expected.includes(suffix));
+  if (missing.length > 0) problems.push(`vars: not declared: ${missing.join(', ')}`);
+  if (extra.length > 0) problems.push(`vars: declared but not documented: ${extra.join(', ')}`);
+  for (const suffix of F4_VARS[name]) {
+    if (declared.includes(suffix) && !css.includes(`var(--panux-${name}-${suffix}`))
+      problems.push(`vars: --panux-${name}-${suffix} is declared but never read`);
+  }
+
+  if (name === 'segmented-control') {
+    const read = (suffix: string) => css.includes(`var(--panux-segmented-control-${suffix}`);
+    // 9. The two dynamic variables core writes are consumed (OQ-F4-24).
+    for (const suffix of F4_DYNAMIC_VARS[name]) {
+      if (!read(suffix)) problems.push(`indicator: --panux-segmented-control-${suffix} is never read`);
+    }
+    // The vertical layout reads the size along the block axis.
+    const vertical = rules.some(
+      (rule) =>
+        rule.selectors.some((selector) => /\[data-orientation=["']?vertical["']?\]/.test(selector)) &&
+        /var\(--panux-segmented-control-indicator-size/.test(rule.body),
+    );
+    if (!vertical)
+      problems.push('indicator: no [data-orientation=vertical] rule reads the indicator size');
+    // 10. The static fallback: until `data-measured` is set the checked item paints its own fill, so the
+    // control is correct with no script and there is no layout shift.
+    const fallback = rules.some(
+      (rule) =>
+        rule.selectors.some(
+          (selector) =>
+            selector.includes(':has(') &&
+            selector.includes('[data-measured]') &&
+            selector.includes('[data-checked]'),
+        ) && /(?<![-a-z])background(?:-color)?:/.test(rule.body),
+    );
+    if (!fallback)
+      problems.push(
+        'fallback: no :has([data-measured]) rule paints the checked item before the indicator is measured',
+      );
+    // 11. A transform-driven indicator needs the mirror: translating by the start offset runs the wrong way in RTL.
+    const byTransform = rules.some((rule) =>
+      /(?<![-a-z])(?:transform|translate):[^;]*var\(--panux-segmented-control-indicator-start/.test(
+        rule.body,
+      ),
+    );
+    if (byTransform) {
+      const mirrored = rules.some(
+        (rule) =>
+          rule.selectors.some((selector) => /\[dir=["']?rtl["']?\]/.test(selector)) &&
+          /(?<![-a-z])(?:transform|translate):/.test(rule.body),
+      );
+      if (!mirrored)
+        problems.push('rtl: the indicator translates by the start offset but no [dir=rtl] rule mirrors it');
+    }
+  }
+
+  if (name === 'select') {
+    // 12. The list height is the documented minimum of the consumer cap and the available height.
+    const heightRule =
+      /(?<![-a-z])max-block-size:\s*min\(\s*var\(--panux-select-content-max-height[^)]*\)\s*,\s*var\(--panux-select-available-height[^)]*\)\s*\)/;
+    if (!heightRule.test(css))
+      problems.push(
+        'max-height: no max-block-size: min(var(--panux-select-content-max-height), var(--panux-select-available-height))',
+      );
+    // The list is at least as wide as the trigger.
+    if (!/(?<![-a-z])min-inline-size:\s*var\(--panux-select-trigger-width/.test(css))
+      problems.push('trigger-width: no min-inline-size: var(--panux-select-trigger-width) on the list');
+    // The list sits on the popover layer: the token must be on a content rule (not merely allowed somewhere).
+    const listLayered = rules.some(
+      (rule) =>
+        rule.selectors.some((selector) => /panux-select-content/.test(selector)) &&
+        /(?<![-a-z])z-index:\s*var\(--panux-zindex-popover\)/.test(rule.body),
+    );
+    if (!listLayered)
+      problems.push('z-index: no Select list rule sets z-index: var(--panux-zindex-popover)');
+    // Scrolling lives on the Viewport and never on the Content (axe scrollable-region-focusable, CR-F4 viewport note).
+    const scrolls = (rule: { body: string }) => /(?<![-a-z])overflow(?:-y|-block)?:\s*(?:auto|scroll)\b/.test(rule.body);
+    const viewportScrolls = rules.some(
+      (rule) => rule.selectors.some((selector) => /panux-select-viewport/.test(selector)) && scrolls(rule),
+    );
+    if (!viewportScrolls) problems.push('scroll: no overflow-y on the Select Viewport');
+    const contentScrolls = rules.some(
+      (rule) =>
+        rule.selectors.some(
+          (selector) => /panux-select-content/.test(selector) && !/panux-select-viewport/.test(selector),
+        ) && scrolls(rule),
+    );
+    if (contentScrolls) problems.push('scroll: overflow scrolls on the Select Content, it belongs on the Viewport');
+    // 13. Coarse pointers keep the trigger text at 16px or more (no iOS zoom on focus).
+    const coarse = mediaBodies(css, '(pointer: coarse)').join('\n');
+    if (
+      !/(?<![-a-z])font-size:\s*max\(\s*(?:1rem|16px)\s*,\s*var\(--panux-select-font-size/.test(coarse)
+    )
+      problems.push(
+        'coarse: no font-size: max(1rem, var(--panux-select-font-size)) under @media (pointer: coarse)',
+      );
+    // 14. The list is always mounted and `hidden` while closed: a `display` on it must not defeat the attribute.
+    const displaysContent = rules.some(
+      (rule) =>
+        rule.selectors.some(
+          (selector) => /panux-select-content/.test(selector) && !/\[hidden\]/.test(selector),
+        ) && /(?<![-a-z])display:\s*(?!none\b)/.test(rule.body),
+    );
+    const hidesContent = rules.some(
+      (rule) =>
+        rule.selectors.some((selector) => /\[hidden\]/.test(selector)) &&
+        /(?<![-a-z])display:\s*none\b/.test(rule.body),
+    );
+    if (displaysContent && !hidesContent)
+      problems.push('hidden: the list sets display but no [hidden] rule restores display: none');
+  }
+
+  return problems;
+}
+
+/** What is wrong in a recipe's source: `defaultVariants` belong to the recipe, never to a prop default of the component. */
+function f4SourceProblems(cssSource: string, tsxSource: string, name: F4Name): string[] {
+  const problems: string[] = [];
+  const block = /defaultVariants:\s*\{([^}]*)\}/.exec(stripComments(cssSource))?.[1];
+  if (block === undefined) problems.push('default-variants: the recipe has no defaultVariants');
+  else {
+    for (const [axis, value] of Object.entries(F4_DEFAULT_VARIANTS[name])) {
+      if (!new RegExp(String.raw`\b${axis}:\s*['"]${value}['"]`).test(block))
+        problems.push(`default-variants: defaultVariants does not set ${axis}: '${value}'`);
+    }
+  }
+  const code = stripComments(tsxSource).replace(/(^|[^:\w])\/\/.*$/gm, '$1');
+  const propDefault = /\b(variant|size|radius|colorScheme)\s*=\s*['"][a-z]+['"]/.exec(code);
+  if (propDefault)
+    problems.push(
+      `default-variants: the component defaults ${propDefault[1]} itself (${propDefault[0]})`,
+    );
+  return problems;
+}
+
+const f4VarLines = (name: F4Name, values: Record<string, string>): string =>
+  F4_VARS[name]
+    .map((suffix) => `  --panux-${name}-${suffix}: ${values[suffix] ?? 'var(--panux-fg-default)'};`)
+    .join('\n');
+
+const F4_SEGMENTED_REFERENCE = `
+.panux-segmented-control-root-a1 {
+${f4VarLines('segmented-control', {
+  'indicator-bg': 'var(--panux-segmented-control-accent)',
+  'indicator-fg': 'var(--panux-fg-on-accent)',
+})}
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  padding: var(--panux-segmented-control-padding);
+  gap: var(--panux-segmented-control-gap);
+  border: 1px solid var(--panux-segmented-control-border-color);
+  border-radius: var(--panux-segmented-control-radius);
+  background-color: var(--panux-segmented-control-bg);
+  block-size: var(--panux-segmented-control-height);
+  font-size: var(--panux-segmented-control-font-size);
+}
+.panux-segmented-control-root-a1[data-orientation='vertical'] { flex-direction: column; block-size: auto; }
+.panux-segmented-control-root-a1[data-invalid] { border-color: var(--panux-danger-solid); }
+.panux-segmented-control-root-a1[data-disabled] { cursor: not-allowed; }
+.panux-segmented-control-item-a1 {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--panux-target-min);
+  min-inline-size: var(--panux-target-min);
+  color: var(--panux-segmented-control-item-fg);
+  z-index: 1;
+  transition-property: color;
+  transition-duration: var(--panux-duration-fast);
+}
+.panux-segmented-control-item-a1[data-checked] { color: var(--panux-segmented-control-indicator-fg); }
+.panux-segmented-control-item-a1[data-disabled] { color: var(--panux-fg-muted); cursor: not-allowed; }
+.panux-segmented-control-indicator-a1 {
+  position: absolute;
+  inset-block: var(--panux-segmented-control-padding);
+  inset-inline-start: var(--panux-segmented-control-indicator-start, 0);
+  inline-size: var(--panux-segmented-control-indicator-size, 0);
+  border-radius: calc(var(--panux-segmented-control-radius) - 2px);
+  background-color: var(--panux-segmented-control-indicator-bg);
+  transition-property: inset-inline-start, inline-size, inset-block-start, block-size, background-color;
+  transition-duration: var(--panux-duration-normal);
+}
+.panux-segmented-control-indicator-a1:not([data-measured]) { display: none; }
+.panux-segmented-control-root-a1[data-orientation='vertical'] .panux-segmented-control-indicator-a1 {
+  inset-block-start: var(--panux-segmented-control-indicator-start, 0);
+  inset-inline: var(--panux-segmented-control-padding);
+  block-size: var(--panux-segmented-control-indicator-size, 0);
+  inline-size: auto;
+}
+.panux-segmented-control-root-a1:not(:has([data-measured])) .panux-segmented-control-item-a1[data-checked] {
+  background-color: var(--panux-segmented-control-indicator-bg);
+}
+:where([data-theme='contrast']) .panux-segmented-control-item-a1.panux-segmented-control-item-a1[data-disabled] {
+  border-style: dashed;
+}
+@media (prefers-reduced-motion: reduce) { .panux-segmented-control-item-a1 { transition: none; } }
+@media (forced-colors: active) {
+  .panux-segmented-control-root-a1 { border-color: FieldText; }
+  .panux-segmented-control-indicator-a1 { background-color: Highlight; forced-color-adjust: none; }
+  .panux-segmented-control-item-a1[data-checked] { color: HighlightText; }
+  .panux-segmented-control-item-a1[data-disabled] { color: GrayText; }
+}
+`;
+
+const F4_SELECT_REFERENCE = `
+.panux-select-trigger-a1 {
+${f4VarLines('select', {})}
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: var(--panux-target-min);
+  block-size: var(--panux-select-height);
+  padding-inline: var(--panux-select-padding-inline);
+  border: 1px solid var(--panux-select-border-color);
+  border-radius: var(--panux-select-radius);
+  background-color: var(--panux-select-bg);
+  color: var(--panux-select-fg);
+  font-size: var(--panux-select-font-size);
+  transition-property: border-color, background-color;
+  transition-duration: var(--panux-duration-fast);
+}
+.panux-select-trigger-a1[data-placeholder] { color: var(--panux-select-placeholder); }
+.panux-select-trigger-a1[data-state='open'] { border-color: var(--panux-select-accent); }
+.panux-select-trigger-a1[data-invalid] { border-color: var(--panux-danger-solid); }
+.panux-select-trigger-a1[data-disabled] { color: var(--panux-fg-muted); cursor: not-allowed; }
+.panux-select-icon-a1 { color: var(--panux-select-indicator-color); }
+.panux-select-content-a1 {
+  z-index: var(--panux-zindex-popover);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-inline-size: var(--panux-select-trigger-width);
+  max-inline-size: var(--panux-select-available-width);
+  max-block-size: min(var(--panux-select-content-max-height), var(--panux-select-available-height));
+  padding: var(--panux-select-content-padding);
+  border: 1px solid var(--panux-select-content-border-color);
+  border-radius: var(--panux-select-content-radius);
+  background-color: var(--panux-select-content-bg);
+  box-shadow: var(--panux-select-content-shadow);
+}
+.panux-select-content-a1[hidden] { display: none; }
+.panux-select-viewport-a1 { overflow-y: auto; overscroll-behavior: contain; }
+.panux-select-item-a1 {
+  display: flex;
+  align-items: center;
+  min-block-size: max(var(--panux-select-item-height), var(--panux-target-min));
+  padding-inline: var(--panux-select-item-padding-inline);
+}
+.panux-select-item-a1[data-highlighted] {
+  background-color: var(--panux-select-item-highlight-bg);
+  color: var(--panux-select-item-highlight-fg);
+}
+.panux-select-item-a1[data-selected] { font-weight: 600; }
+.panux-select-item-a1[data-disabled] { color: var(--panux-fg-muted); cursor: not-allowed; }
+.panux-select-item-indicator-a1 { color: var(--panux-select-item-indicator-color); }
+:where([data-theme='contrast']) .panux-select-trigger-a1.panux-select-trigger-a1[data-disabled] { border-style: dashed; }
+@media (pointer: coarse) {
+  .panux-select-trigger-a1 { font-size: max(1rem, var(--panux-select-font-size)); }
+}
+@media (prefers-reduced-motion: reduce) { .panux-select-trigger-a1 { transition: none; } }
+@media (forced-colors: active) {
+  .panux-select-trigger-a1 { border-color: FieldText; }
+  .panux-select-trigger-a1[data-disabled] { color: GrayText; border-color: GrayText; }
+  .panux-select-content-a1 { background-color: Canvas; color: CanvasText; border-color: CanvasText; }
+  .panux-select-item-a1[data-highlighted] { background-color: Highlight; color: HighlightText; }
+}
+`;
+
+const F4_REFERENCES: Record<F4Name, string> = {
+  'segmented-control': F4_SEGMENTED_REFERENCE,
+  select: F4_SELECT_REFERENCE,
+};
+
+/** A recipe source in the shape of the real ones, with the plan default for `variant` filled in per component. */
+const f4RecipeSource = (name: F4Name): string => `
+export const root = recipe({
+  base: {},
+  variants: { variant: { a: {}, b: {} }, size: { sm: {}, md: {}, lg: {} } },
+  defaultVariants: { variant: '${F4_DEFAULT_VARIANTS[name].variant}', size: 'md', radius: 'md', colorScheme: 'accent' },
+});
+`;
+
+/** What is wrong between the F4 component files, the recipes and the runs. `ran` lists `<Dir>` (CSS rules) and `<Dir>:source` (source rules) rows that ran. */
+function f4RecipeProblems(
+  entries: F4Entry[],
+  exists: (path: string) => boolean,
+  ran: string[],
+): string[] {
+  const problems: string[] = [];
+  for (const entry of entries) {
+    const hasComponent = exists(join(srcDir, entry.dir, `${entry.dir}.tsx`));
+    const hasRecipe = exists(join(srcDir, entry.dir, `${entry.dir}.css.ts`));
+    if (hasComponent && !hasRecipe)
+      problems.push(`${entry.dir} has a component file but no ${entry.dir}.css.ts recipe`);
+    if (hasRecipe && !hasComponent)
+      problems.push(`${entry.dir}.css.ts exists without ${entry.dir}.tsx`);
+    if (hasRecipe && !ran.includes(entry.dir))
+      problems.push(
+        `${entry.dir}.css.ts exists but the F4 CSS rules were not run against its built CSS`,
+      );
+    if (hasRecipe && !ran.includes(`${entry.dir}:source`))
+      problems.push(`${entry.dir}.css.ts exists but the F4 source rules were not run against it`);
+  }
+  return problems;
+}
+
+describe('F4 CSS: the reference fixtures pass every rule', () => {
+  it.each(F4_RECIPES)('$name: the reference stylesheet has no problem', ({ name }) => {
+    expect(f4CssProblems(F4_REFERENCES[name], name)).toEqual([]);
+  });
+});
+
+describe('F4 CSS: every rule goes red on a mutated stylesheet (each rule bites)', () => {
+  type F4Mutation = [label: string, id: string, mutate: (css: string) => string];
+  const commonFor = (name: F4Name): F4Mutation[] => [
+    ['styles :invalid', 'pseudo', (css) => `${css}\n.x:invalid { color: red; }`],
+    ['styles :checked', 'pseudo', (css) => `${css}\n.x:checked { color: red; }`],
+    ['styles :disabled', 'pseudo', (css) => `${css}\n.x:disabled { color: red; }`],
+    ['styles :read-only', 'pseudo', (css) => `${css}\n.x:read-only { color: red; }`],
+    ['loses the invalid state rule', 'data-attrs', (css) => css.replaceAll('[data-invalid]', '[data-bad]')],
+    ['loses the disabled state rule', 'data-attrs', (css) => css.replaceAll('[data-disabled]', '[data-off]')],
+    ['carries state in a class name (open)', 'state-class', (css) => `${css}\n.panux-x-open-a1 { color: red; }`],
+    ['carries state in a class name (is-selected)', 'state-class', (css) => `${css}\n.is-selected { color: red; }`],
+    ['uses a physical margin', 'physical', (css) => `${css}\n.x { margin-left: 0; }`],
+    ['uses a physical offset', 'physical', (css) => `${css}\n.x { top: 0; }`],
+    ['uses a physical size', 'physical', (css) => `${css}\n.x { width: 1px; }`],
+    ['uses a left value', 'physical', (css) => `${css}\n.x { float: left; }`],
+    ['uses :dir(rtl), which the docs CSS build rewrites to :lang()', 'rtl', (css) => `${css}\n.x:dir(rtl) { color: red; }`],
+    [
+      'drops the forced-colors block',
+      'forced-colors',
+      (css) => css.replace(/@media \(forced-colors: active\)/g, '@media (prefers-contrast: more)'),
+    ],
+    ['loses GrayText in forced colors', 'forced-colors', (css) => css.replaceAll('GrayText', 'ButtonText')],
+    ['loses HighlightText in forced colors', 'forced-colors', (css) => css.replaceAll('HighlightText', 'ButtonText')],
+    ['adds a hex colour', 'hex', (css) => `${css}\n.x { color: #0f766e; }`],
+    ['uses a literal transition duration', 'transition', (css) => `${css}\n.x { transition-duration: 120ms; }`],
+    ['uses a custom property as the transition duration', 'transition', (css) => `${css}\n.x { transition-duration: var(--my-speed); }`],
+    ['uses a shorthand transition with no duration token', 'transition', (css) => `${css}\n.x { transition: color 120ms ease; }`],
+    [
+      'uses a shorthand transition with a literal duration beside a token',
+      'transition',
+      (css) => `${css}\n.x { transition: color var(--panux-duration-fast) 120ms; }`,
+    ],
+    ['transitions all', 'transition', (css) => `${css}\n.x { transition: all var(--panux-duration-fast); }`],
+    [
+      'caps the hit area floor with a min() (the floor must be a max or a bare token)',
+      'hit-area',
+      (css) =>
+        css.replaceAll(
+          'min-block-size: var(--panux-target-min)',
+          'min-block-size: min(var(--panux-target-min), 1px)',
+        ),
+    ],
+    [
+      'transitions the transform of a non-indicator',
+      'transition',
+      (css) => `${css}\n.x { transition-property: transform; transition-duration: var(--panux-duration-fast); }`,
+    ],
+    [
+      'transitions an inset',
+      'transition',
+      (css) => `${css}\n.x { transition-property: inset-inline-start; transition-duration: var(--panux-duration-fast); }`,
+    ],
+    [
+      'transitions a size',
+      'transition',
+      (css) => `${css}\n.x { transition-property: inline-size; transition-duration: var(--panux-duration-fast); }`,
+    ],
+    ['uses a literal z-index', 'z-index', (css) => `${css}\n.x { z-index: 9999; }`],
+    ['uses another layer token', 'z-index', (css) => `${css}\n.x { z-index: var(--panux-zindex-modal); }`],
+    [
+      'declares an undocumented variable',
+      'vars',
+      (css) => css.replace('{', (open) => `${open} --panux-${name}-extra: 1;`),
+    ],
+    [
+      'drops a documented variable',
+      'vars',
+      (css) => css.replace(`--panux-${name}-bg:`, `--panux-${name}-gone:`),
+    ],
+  ];
+  const hitArea = (name: F4Name): F4Mutation[] =>
+    F4_HIT_AREA[name].map(
+      ({ axis }): F4Mutation => [
+        `drops the ${axis} hit area floor`,
+        'hit-area',
+        (css) =>
+          css.replaceAll(
+            new RegExp(String.raw`min-${axis}-size:[^;]*var\(--panux-target-min\)[^;]*;`, 'g'),
+            '',
+          ),
+      ],
+    );
+  const hitAreaUnderMedia: F4Mutation = [
+    'moves every block hit area floor under a media query',
+    'hit-area',
+    (css) =>
+      css.replaceAll(/min-block-size:[^;]*var\(--panux-target-min\)[^;]*;/g, '') +
+      '\n@media (min-width: 1px) { .x { min-block-size: var(--panux-target-min); } }',
+  ];
+
+  const perComponent: Record<F4Name, F4Mutation[]> = {
+    'segmented-control': [
+      ...commonFor('segmented-control'),
+      ...hitArea('segmented-control'),
+      hitAreaUnderMedia,
+      [
+        'transitions a margin on the indicator (the allowance is the two variable-driven properties only)',
+        'transition',
+        (css) =>
+          `${css}\n.panux-segmented-control-indicator-a1 { transition-property: margin-inline-start; transition-duration: var(--panux-duration-fast); }`,
+      ],
+      [
+        'never reads the indicator start',
+        'indicator',
+        (css) =>
+          css.replaceAll(
+            'var(--panux-segmented-control-indicator-start',
+            'var(--panux-segmented-control-gap',
+          ),
+      ],
+      [
+        'never reads the indicator size',
+        'indicator',
+        (css) =>
+          css.replaceAll(
+            'var(--panux-segmented-control-indicator-size',
+            'var(--panux-segmented-control-gap',
+          ),
+      ],
+      [
+        'has no vertical rule for the indicator',
+        'indicator',
+        (css) => css.replaceAll("[data-orientation='vertical']", "[data-orientation='sideways']"),
+      ],
+      [
+        'drops the static :has fallback rule',
+        'fallback',
+        (css) => css.replace(':not(:has([data-measured]))', ':not([data-measured])'),
+      ],
+      [
+        'the fallback rule paints nothing',
+        'fallback',
+        (css) =>
+          css.replace(
+            /(:not\(:has\(\[data-measured\]\)\)[^{]*\{)[^}]*\}/,
+            '$1 color: red; }',
+          ),
+      ],
+      [
+        'translates the indicator by the start offset with no RTL mirror',
+        'rtl',
+        (css) =>
+          `${css}\n.x { transform: translateX(var(--panux-segmented-control-indicator-start)); }`,
+      ],
+    ],
+    select: [
+      ...commonFor('select'),
+      ...hitArea('select'),
+      hitAreaUnderMedia,
+      [
+        'transitions the transform on a Select part named indicator (the indicator allowance is Segmented only)',
+        'transition',
+        (css) =>
+          `${css}\n.panux-select-item-indicator-a1 { transition-property: transform; transition-duration: var(--panux-duration-fast); }`,
+      ],
+      [
+        'drops the min() list height',
+        'max-height',
+        (css) =>
+          css.replace(
+            /max-block-size: min\([^;]*;/,
+            'max-block-size: var(--panux-select-content-max-height);',
+          ),
+      ],
+      [
+        'uses max() where the list height needs min()',
+        'max-height',
+        (css) => css.replace('max-block-size: min(', 'max-block-size: max('),
+      ],
+      [
+        'caps the list height by the available height alone',
+        'max-height',
+        (css) =>
+          css.replace(
+            /max-block-size: min\([^;]*;/,
+            'max-block-size: var(--panux-select-available-height);',
+          ),
+      ],
+      [
+        'uses a physical max-height',
+        'physical',
+        (css) => css.replace('max-block-size: min(', 'max-height: min('),
+      ],
+      [
+        'loses the trigger-width minimum',
+        'trigger-width',
+        (css) =>
+          css.replace(
+            'min-inline-size: var(--panux-select-trigger-width)',
+            'min-inline-size: 10rem',
+          ),
+      ],
+      [
+        'drops the coarse-pointer 16px text',
+        'coarse',
+        (css) => css.replace('@media (pointer: coarse)', '@media (hover: none)'),
+      ],
+      [
+        'sets a smaller coarse-pointer text',
+        'coarse',
+        (css) =>
+          css.replace(
+            'font-size: max(1rem, var(--panux-select-font-size))',
+            'font-size: 0.875rem',
+          ),
+      ],
+      [
+        'drops the popover layer token',
+        'z-index',
+        (css) => css.replace('z-index: var(--panux-zindex-popover)', 'z-index: 2000'),
+      ],
+      [
+        'moves the popover layer token off the list',
+        'z-index',
+        (css) =>
+          css
+            .replace('  z-index: var(--panux-zindex-popover);\n  display: flex;', '  display: flex;')
+            .replace('.panux-select-viewport-a1 {', '.panux-select-viewport-a1 { z-index: 1;'),
+      ],
+      [
+        'scrolls on the Content instead of the Viewport',
+        'scroll',
+        (css) =>
+          css
+            .replace('.panux-select-viewport-a1 { overflow-y: auto;', '.panux-select-viewport-a1 {')
+            .replace('  display: flex;\n  flex-direction: column;\n  box-sizing: border-box;\n  min-inline-size', '  overflow-y: auto;\n  display: flex;\n  flex-direction: column;\n  box-sizing: border-box;\n  min-inline-size'),
+      ],
+      [
+        'has no scrolling on the Viewport',
+        'scroll',
+        (css) => css.replace('.panux-select-viewport-a1 { overflow-y: auto;', '.panux-select-viewport-a1 {'),
+      ],
+      [
+        'also scrolls on the Content',
+        'scroll',
+        (css) => css.replace('.panux-select-content-a1[hidden]', '.panux-select-content-a1 { overflow: auto; }\n.panux-select-content-a1[hidden]'),
+      ],
+      [
+        'loses the [hidden] rule while the list sets display',
+        'hidden',
+        (css) => css.replace('.panux-select-content-a1[hidden] { display: none; }', ''),
+      ],
+    ],
+  };
+
+  for (const { name } of F4_RECIPES) {
+    it.each(perComponent[name])(`${name}: goes red when a recipe %s`, (_label, id, mutate) => {
+      const mutated = mutate(F4_REFERENCES[name]);
+      expect(mutated, 'the mutation changed the stylesheet').not.toBe(F4_REFERENCES[name]);
+      const problems = f4CssProblems(mutated, name);
+      expect(
+        problems.some((line) => line.startsWith(`${id}:`)),
+        `expected a "${id}" problem, got ${JSON.stringify(problems)}`,
+      ).toBe(true);
+    });
+  }
+
+  it('the Segmented indicator may transition its own variable-driven properties, and the same transition elsewhere goes red', () => {
+    expect(F4_SEGMENTED_REFERENCE).toContain('transition-property: inset-inline-start, inline-size,');
+    expect(f4CssProblems(F4_SEGMENTED_REFERENCE, 'segmented-control')).toEqual([]);
+    const moved = `${F4_SEGMENTED_REFERENCE}\n.panux-segmented-control-item-a1 { transition-property: inset-inline-start, inline-size; transition-duration: var(--panux-duration-fast); }`;
+    expect(
+      f4CssProblems(moved, 'segmented-control').some((line) => line.startsWith('transition:')),
+    ).toBe(true);
+    const transformed = `${F4_SEGMENTED_REFERENCE}\n.panux-segmented-control-indicator-a1 { transform: translateX(var(--panux-segmented-control-indicator-start)); transition-property: transform; transition-duration: var(--panux-duration-normal); }\n:where([dir=rtl]) .panux-segmented-control-indicator-a1 { transform: translateX(calc(var(--panux-segmented-control-indicator-start) * -1)); }`;
+    expect(f4CssProblems(transformed, 'segmented-control')).toEqual([]);
+  });
+
+  it('a transition that names a non-position property is fine on both components', () => {
+    for (const { name } of F4_RECIPES) {
+      expect(
+        f4CssProblems(
+          `${F4_REFERENCES[name]}\n.x { transition-property: box-shadow, outline-color, opacity, visibility; transition-duration: var(--panux-duration-fast); }`,
+          name,
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it('a state word is judged as a whole word in a class name: a variant or part name that merely contains letters is fine', () => {
+    expect(
+      f4CssProblems(
+        `${F4_SELECT_REFERENCE}\n.panux-select-colorscheme-accent-a1 { color: red; }\n.panux-select-item-text-a1 { color: red; }\n.panux-select-openers-a1 { color: red; }`,
+        'select',
+      ),
+    ).toEqual([]);
+  });
+
+  it('a stylesheet for the wrong component does not satisfy another (each reference fails the other rules)', () => {
+    expect(f4CssProblems(F4_SELECT_REFERENCE, 'segmented-control').length).toBeGreaterThan(0);
+    expect(f4CssProblems(F4_SEGMENTED_REFERENCE, 'select').length).toBeGreaterThan(0);
+  });
+
+  it('a documented variable that is declared but never read goes red', () => {
+    const unread = F4_SELECT_REFERENCE.replaceAll(
+      'var(--panux-select-placeholder)',
+      'var(--panux-fg-muted)',
+    );
+    expect(
+      f4CssProblems(unread, 'select').some(
+        (line) => line.startsWith('vars:') && line.includes('placeholder'),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('F4 source: defaultVariants live in the recipe, never as a prop default (each rule bites)', () => {
+  const tsx = 'export const X = ({ variant, size, radius, colorScheme }: P) => null;';
+
+  it.each(F4_RECIPES)('$name: a recipe with the plan defaults and a component with no prop defaults is clean', ({ name }) => {
+    expect(f4SourceProblems(f4RecipeSource(name), tsx, name)).toEqual([]);
+  });
+
+  it.each(F4_RECIPES)('$name: a recipe with no defaultVariants goes red', ({ name }) => {
+    expect(f4SourceProblems('export const root = recipe({ base: {} });', tsx, name)).toEqual([
+      'default-variants: the recipe has no defaultVariants',
+    ]);
+  });
+
+  it.each(F4_RECIPES)('$name: a recipe whose default differs from the plan goes red', ({ name }) => {
+    const planned = F4_DEFAULT_VARIANTS[name].variant;
+    const other = name === 'select' ? 'subtle' : 'outline';
+    const problems = f4SourceProblems(
+      f4RecipeSource(name).replace(`variant: '${planned}'`, `variant: '${other}'`),
+      tsx,
+      name,
+    );
+    expect(problems).toEqual([`default-variants: defaultVariants does not set variant: '${planned}'`]);
+  });
+
+  it.each(F4_RECIPES)('$name: a component that defaults a look prop itself goes red', ({ name }) => {
+    for (const axis of ['variant', 'size', 'radius', 'colorScheme']) {
+      const problems = f4SourceProblems(
+        f4RecipeSource(name),
+        `const X = ({ ${axis} = 'md' }: P) => null;`,
+        name,
+      );
+      expect(problems, axis).toHaveLength(1);
+      expect(problems[0], axis).toContain('the component defaults');
+    }
+  });
+
+  it('a prop default named in a comment is not a prop default', () => {
+    expect(
+      f4SourceProblems(f4RecipeSource('select'), "// size = 'md' is the recipe's default\nconst X = 1;", 'select'),
+    ).toEqual([]);
+  });
+});
+
+describe('F4 CSS: the real recipes (pending until present, completeness red when they should exist)', () => {
+  const recipePath = (entry: F4Entry) => join(srcDir, entry.dir, `${entry.dir}.css.ts`);
+  const componentPath = (entry: F4Entry) => join(srcDir, entry.dir, `${entry.dir}.tsx`);
+  const present = F4_RECIPES.filter((entry) => existsSync(recipePath(entry)));
+  const ran: string[] = [];
+  let realDir = '';
+  let realError: unknown;
+
+  beforeAll(async () => {
+    if (present.length === 0) return;
+    realDir = mkdtempSync(join(tmpdir(), 'panux-ui-react-f4-real-'));
+    try {
+      process.chdir(packageRoot);
+      await build({
+        config: join(packageRoot, 'tsup.config.ts'),
+        format: ['esm'],
+        dts: false,
+        sourcemap: false,
+        clean: true,
+        outDir: realDir,
+        silent: true,
+      });
+    } catch (error) {
+      realError = error;
+    }
+  }, 180_000);
+
+  afterAll(() => {
+    process.chdir(originalCwd);
+    if (realDir) rmSync(realDir, { recursive: true, force: true });
+  });
+
+  // PENDING until the recipe file exists (SegmentedControl F4-5, Select F4-6): the row is skipped, never
+  // deleted, and the completeness test below goes red as soon as it should run.
+  for (const entry of F4_RECIPES) {
+    it.skipIf(!existsSync(recipePath(entry)))(
+      `${entry.dir}: the built ${entry.name}.css passes every F4 rule (PENDING until ${entry.dir}.css.ts exists)`,
+      () => {
+        // Recorded first: a row that fails below has still run, and is red on its own line.
+        ran.push(entry.dir);
+        expect(realError, `build threw: ${String(realError)}`).toBeUndefined();
+        const own = stripComments(readFileSync(join(realDir, `${entry.name}.css`), 'utf8'));
+        expect(f4CssProblems(own, entry.name), `${entry.name}.css`).toEqual([]);
+      },
+    );
+
+    it.skipIf(!existsSync(recipePath(entry)))(
+      `${entry.dir}: the recipe source declares its defaultVariants and the component sets no look default (PENDING until ${entry.dir}.css.ts exists)`,
+      () => {
+        ran.push(`${entry.dir}:source`);
+        const tsx = existsSync(componentPath(entry)) ? readFileSync(componentPath(entry), 'utf8') : '';
+        expect(f4SourceProblems(readFileSync(recipePath(entry), 'utf8'), tsx, entry.name)).toEqual([]);
+      },
+    );
+  }
+
+  it('every SegmentedControl or Select component has a recipe the F4 rules ran against, and no recipe is orphaned', () => {
+    expect(f4RecipeProblems(F4_RECIPES, existsSync, ran)).toEqual([]);
+  });
+
+  it('the completeness check goes red on fixtures: a component without a recipe, an orphaned recipe, a recipe a rule set never ran against', () => {
+    const entry: F4Entry = { dir: 'Select', name: 'select' };
+    const tsx = join(srcDir, 'Select', 'Select.tsx');
+    const css = join(srcDir, 'Select', 'Select.css.ts');
+    const run = (files: string[], ranFor: string[]) =>
+      f4RecipeProblems([entry], (path) => files.includes(path), ranFor);
+    expect(run([], [])).toEqual([]);
+    expect(run([tsx, css], ['Select', 'Select:source'])).toEqual([]);
+    expect(run([tsx], [])).toEqual(['Select has a component file but no Select.css.ts recipe']);
+    expect(run([css], ['Select', 'Select:source'])).toEqual([
+      'Select.css.ts exists without Select.tsx',
+    ]);
+    expect(run([tsx, css], ['Select:source'])).toEqual([
+      'Select.css.ts exists but the F4 CSS rules were not run against its built CSS',
+    ]);
+    expect(run([tsx, css], ['Select'])).toEqual([
+      'Select.css.ts exists but the F4 source rules were not run against it',
+    ]);
+  });
+
+  it('the registry names exactly the two F4 components, with the subpaths the tsup config derives', () => {
+    expect(F4_RECIPES.map((entry) => `${entry.dir}:${entry.name}`)).toEqual([
+      'SegmentedControl:segmented-control',
+      'Select:select',
+    ]);
+  });
+});

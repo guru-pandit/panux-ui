@@ -2342,3 +2342,138 @@ describe('Forms parity (F3): completeness guard', () => {
     ]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// F4 completeness (F4-4): Segmented Control, Select (PENDING until F4-5 and F4-6)
+// ---------------------------------------------------------------------------
+//
+// The react components do not exist yet, so no row here imports them. Neither renders `FieldControl` or a
+// core toggle part directly (the Segmented Control renders core `SegmentedControlRoot` and `Item`, the
+// Select core `SelectTrigger` and friends), so no source scan above finds them; they are named here, each
+// with the route it takes, and the moment a directory exists it owes an entry:
+// - `SegmentedControl` is a radiogroup, so it takes the GROUP matrix (`GROUP_SCENARIOS`: group-level
+//   data-invalid and aria-describedby, named by the Field label through aria-labelledby, group values reach
+//   the validator, group state reaches every item), in `f4GroupSubjects`, keyed by the directory name. The
+//   subject renders two items `a` and `b` with `data-testid="group"` on the Root and `input-a`, `input-b`
+//   on the native radios, exactly as `reactRadioGroup` does for the Radio.
+// - `Select` registers through `useFieldCompositeControl`, so it takes the composite matrix (the Forms five
+//   `data-*` set, aria-invalid, aria-describedby tokens, the native disabled/required/readonly state,
+//   standalone equals inside a Field, placement invariance), in `f4CompositeSubjects`. Its control is the
+//   Trigger button (`labelMode: 'for'`); the subject stamps the test id on it.
+const F4_PARITY_DIRS: Record<string, 'group' | 'composite'> = {
+  SegmentedControl: 'group',
+  Select: 'composite',
+};
+
+/** The Segmented Control subject (F4-5 adds the entry). */
+const f4GroupSubjects: Record<string, GroupSubject> = {};
+
+/** The Select subject (F4-6 adds the entry). */
+const f4CompositeSubjects: Record<string, Subject> = {};
+
+const executedF4Groups: string[] = [];
+const executedF4Composites: string[] = [];
+
+/** What is wrong between the F4 directories that exist (with sources), the two tables and the group rows that ran. */
+function f4ParityProblems(
+  existingDirs: string[],
+  groupKeys: string[],
+  compositeKeys: string[],
+  ranGroups: string[],
+  ranComposites: string[] = [],
+): string[] {
+  const problems: string[] = [];
+  for (const [dir, route] of Object.entries(F4_PARITY_DIRS)) {
+    const exists = existingDirs.includes(dir);
+    const keys = route === 'group' ? groupKeys : compositeKeys;
+    const table = route === 'group' ? 'f4GroupSubjects' : 'f4CompositeSubjects';
+    if (exists && !keys.includes(dir)) problems.push(`${dir} exists but has no entry in the ${table} table`);
+    if (!exists && keys.includes(dir))
+      problems.push(`${dir} is registered in ${table} but src/${dir} has no source (stale entry)`);
+  }
+  for (const key of groupKeys) {
+    for (const state of REQUIRED_GROUP_STATES) {
+      if (!ranGroups.includes(`${key} :: ${state}`)) problems.push(`${key} has no group row for "${state}"`);
+    }
+  }
+  for (const key of compositeKeys) {
+    if (!ranComposites.some((row) => row.startsWith(`${key} :: `))) problems.push(`${key} ran 0 composite rows`);
+  }
+  return problems;
+}
+
+describe.each(Object.entries(f4GroupSubjects))('Forms parity (F4 group): %s', (subjectName, subject) => {
+  describe.each(Object.entries(GROUP_SCENARIOS))('%s', (stateName, make) => {
+    executedF4Groups.push(`${subjectName} :: ${stateName}`);
+    it('puts the group-level attributes where core puts them', async () => {
+      await checkGroupRow(subject, make);
+    });
+  });
+});
+
+describe.each(Object.entries(f4CompositeSubjects))('Forms parity (F4 composite): %s', (subjectName, subject) => {
+  describe.each(FLAG_SETS)('standalone with props equals inside a Field: %s', (label, flags) => {
+    it('has the same data-*, aria-invalid and native attributes on both paths', async () => {
+      executedF4Composites.push(`${subjectName} :: pair :: ${label}`);
+      await checkPair(subject, flags);
+    });
+  });
+
+  describe.each([['no flags', {} as Flags], ...FLAG_SETS])('placement invariance: %s', (label, flags) => {
+    it('has identical control attributes and Root state attributes in all four placements', () => {
+      executedF4Composites.push(`${subjectName} :: placement :: ${label}`);
+      const [first, ...others] = PLACEMENTS.map((placement) => placed(subject, flags, placement));
+      for (const other of others) {
+        expect(other.control).toEqual(first!.control);
+        expect(other.rootData).toEqual(first!.rootData);
+      }
+    });
+  });
+});
+
+describe('Forms parity (F4): completeness guard', () => {
+  it('has an entry for every existing SegmentedControl and Select directory, a group row per state for the Segmented Control, and no stale entry', () => {
+    const sources = readReactSources();
+    const existing = Object.keys(F4_PARITY_DIRS).filter((dir) => (sources.get(dir) ?? []).length > 0);
+    expect(
+      f4ParityProblems(
+        existing,
+        Object.keys(f4GroupSubjects),
+        Object.keys(f4CompositeSubjects),
+        executedF4Groups,
+        executedF4Composites,
+      ),
+    ).toEqual([]);
+  });
+
+  it('names the two F4 subjects and the route each takes, and the group route runs the same four states the Radio group does', () => {
+    expect(F4_PARITY_DIRS).toEqual({ SegmentedControl: 'group', Select: 'composite' });
+    expect(REQUIRED_GROUP_STATES).toHaveLength(4);
+  });
+
+  it('goes red on fixtures: a directory without an entry, a stale entry, a group without its rows, and green when registered', () => {
+    const rows = (key: string) => REQUIRED_GROUP_STATES.map((state) => `${key} :: ${state}`);
+    expect(f4ParityProblems([], [], [], [])).toEqual([]);
+    expect(f4ParityProblems(['SegmentedControl', 'Select'], [], [], [])).toEqual([
+      'SegmentedControl exists but has no entry in the f4GroupSubjects table',
+      'Select exists but has no entry in the f4CompositeSubjects table',
+    ]);
+    expect(
+      f4ParityProblems(['SegmentedControl', 'Select'], ['SegmentedControl'], ['Select'], rows('SegmentedControl'), ['Select :: pair :: x']),
+    ).toEqual([]);
+    expect(f4ParityProblems([], ['SegmentedControl'], ['Select'], rows('SegmentedControl'), ['Select :: pair :: x'])).toEqual([
+      'SegmentedControl is registered in f4GroupSubjects but src/SegmentedControl has no source (stale entry)',
+      'Select is registered in f4CompositeSubjects but src/Select has no source (stale entry)',
+    ]);
+    expect(
+      f4ParityProblems(['SegmentedControl'], ['SegmentedControl'], [], rows('SegmentedControl').slice(1)),
+    ).toEqual([`SegmentedControl has no group row for "${REQUIRED_GROUP_STATES[0]}"`]);
+    // A composite subject that ran no rows is a failure, as for a group.
+    expect(f4ParityProblems(['Select'], [], ['Select'], [], [])).toEqual(['Select ran 0 composite rows']);
+    expect(f4ParityProblems(['Select'], [], ['Select'], [], ['Select :: pair :: x'])).toEqual([]);
+    // The table keys are directory names: the Select sits in the composite table, never the group one.
+    expect(f4ParityProblems(['Select'], ['Select'], [], rows('Select'))).toEqual([
+      'Select exists but has no entry in the f4CompositeSubjects table',
+    ]);
+  });
+});

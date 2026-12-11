@@ -388,6 +388,150 @@ describe('Native Select chevron and Number Input stepper glyph contrast (3 modes
   });
 });
 
+// F4 (Segmented Control, Select; no new token, design-system.md "F4 looks"). The looks are settled at
+// CP-S (developer screenshot review), so these rows pin the PAIRINGS the recipes may paint, all from
+// existing tokens, in the same form as the F2 and F3 rows: a recipe that picks a colour outside this
+// set adds its row here first. A pairing that failed would be reported with a proposed token choice, never
+// patched by changing the token contract.
+//
+// Segmented Control. solid: the track is `bg.subtle` with a `border.control` edge, the sliding indicator
+// takes the scheme fill (TOGGLE_PAINT: warning takes `warning.text`, neutral `fg.muted`) and its text is the
+// scheme mark (`fg.onX`, or `bg.canvas` for the two remedies), which is real text, so 4.5:1 on the fill.
+// outline: the track is the page canvas with the `border.control` edge, the indicator is the scheme tint
+// (`SCHEMES[scheme].tint`) carrying `fg.default` text and a scheme edge. Unchecked item text is `fg.default`
+// or `fg.muted` on the track. Disabled text is exempt from 1.4.3 but gated anyway (as the F1 rows do), and
+// the contrast theme's dashed disabled edge is gated by the block further down.
+describe('Segmented Control contrast, solid variant (3 modes x 5 schemes)', () => {
+  it.each(schemeByMode)('%s %s indicator fill >= 3:1 on the track (bg.subtle) and on the canvas (WCAG 1.4.11)', (mode, scheme) => {
+    const fill = TOGGLE_PAINT[scheme].fill;
+    for (const surface of SURFACES) {
+      expect(ratio(mode, fill, surface), `indicator ${fill} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(schemeByMode)('%s %s checked item text (the scheme mark) >= 4.5:1 on the indicator fill (WCAG 1.4.3)', (mode, scheme) => {
+    const { fill, mark } = TOGGLE_PAINT[scheme];
+    expect(ratio(mode, mark, fill), `${mark} on ${fill}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(modeBySurface)('%s unchecked item text (fg.default and fg.muted) >= 4.5:1 on the track (%s)', (mode, surface) => {
+    expect(ratio(mode, 'fg.default', surface)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    expect(ratio(mode, 'fg.muted', surface)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(modeBySurface)('%s track edge: border.control on %s >= 3:1 (WCAG 1.4.11)', (mode, surface) => {
+    expect(ratio(mode, 'border.control', surface)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+});
+
+describe('Segmented Control contrast, outline variant (3 modes x 5 schemes)', () => {
+  it.each(schemeByMode)('%s %s indicator tint carries the checked text (fg.default) >= 4.5:1', (mode, scheme) => {
+    const tint = SCHEMES[scheme].tint;
+    expect(ratio(mode, 'fg.default', tint), `fg.default on ${tint}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(schemeByMode)('%s %s indicator edge (the scheme fill) >= 3:1 on canvas, subtle and the tint (WCAG 1.4.11)', (mode, scheme) => {
+    const fill = TOGGLE_PAINT[scheme].fill;
+    for (const surface of ['bg.canvas', 'bg.subtle', SCHEMES[scheme].tint]) {
+      expect(ratio(mode, fill, surface), `${fill} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(schemeByMode)('%s %s unchecked text (fg.default and fg.muted) >= 4.5:1 on the canvas track and the tint (a hovered or subtle track)', (mode, scheme) => {
+    for (const surface of ['bg.canvas', SCHEMES[scheme].tint]) {
+      expect(ratio(mode, 'fg.default', surface), `fg.default on ${surface}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+      expect(ratio(mode, 'fg.muted', surface), `fg.muted on ${surface}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    }
+  });
+});
+
+describe('Segmented Control contrast, disabled (exempt from 1.4.3, gated anyway)', () => {
+  it.each(MODES)('%s disabled item text: fg.muted on neutral.bg >= 4.5:1', (mode) => {
+    expect(ratio(mode, 'fg.muted', 'neutral.bg')).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+});
+
+// Select. Trigger: the value (`fg.default`) and the placeholder (`fg.muted`) are text on the control surface
+// (canvas for outline, subtle for subtle, the scheme tint for a coloured subtle trigger); the edge is
+// `border.control`; the chevron (`--panux-select-indicator-color`, fg.muted or fg.default) is a graphic.
+// Content: the list surface is the canvas, the overlay surface (`bg.overlay`) or the subtle surface;
+// item text is `fg.default`, a group label `fg.muted`. The highlighted item is the keyboard-focus
+// indicator of a combobox (aria-activedescendant, WCAG 2.4.11 and 1.4.11), so the tint alone is not
+// enough: the recipe must also draw a mark in the scheme ring colour (`SCHEMES[scheme].ring`) that is
+// >= 3:1 on the list surface and on the tint. The selected indicator (the check) is a graphic in
+// `fg.default` or the scheme fill, >= 3:1 on the list surface and on the highlight tint.
+const SELECT_CONTENT_SURFACES = ['bg.canvas', 'bg.overlay', 'bg.subtle'] as const;
+const SELECT_TRIGGER_SURFACES = (scheme: SchemeName) => ['bg.canvas', 'bg.subtle', SCHEMES[scheme].tint] as const;
+
+describe('Select trigger contrast (3 modes x 5 schemes)', () => {
+  it.each(schemeByMode)('%s %s value (fg.default) and placeholder (fg.muted) >= 4.5:1 on the trigger surfaces', (mode, scheme) => {
+    for (const surface of SELECT_TRIGGER_SURFACES(scheme)) {
+      expect(ratio(mode, 'fg.default', surface), `value on ${surface}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+      expect(ratio(mode, 'fg.muted', surface), `placeholder on ${surface}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    }
+  });
+
+  it.each(schemeByMode)('%s %s edge (border.control), invalid edge (danger.solid) and chevron (fg.muted, fg.default) >= 3:1 on the trigger surfaces and the disabled fill (WCAG 1.4.11)', (mode, scheme) => {
+    for (const surface of SELECT_TRIGGER_SURFACES(scheme)) {
+      expect(ratio(mode, 'border.control', surface), `edge on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+      expect(ratio(mode, 'danger.solid', surface), `invalid edge on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+      for (const glyph of ['fg.muted', 'fg.default']) {
+        expect(ratio(mode, glyph, surface), `chevron ${glyph} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+      }
+    }
+    for (const glyph of ['fg.muted', 'fg.default']) {
+      expect(ratio(mode, glyph, 'neutral.bg'), `chevron ${glyph} on neutral.bg`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(schemeByMode)('%s %s the scheme ring (focus ring and open edge) >= 3:1 on the trigger surfaces (WCAG 1.4.11, 2.4.11)', (mode, scheme) => {
+    const ring = SCHEMES[scheme].ring;
+    for (const surface of SELECT_TRIGGER_SURFACES(scheme)) {
+      expect(ratio(mode, ring, surface), `${ring} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(MODES)('%s disabled trigger text: fg.muted on neutral.bg >= 4.5:1 (exempt from 1.4.3, gated anyway)', (mode) => {
+    expect(ratio(mode, 'fg.muted', 'neutral.bg')).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+});
+
+describe('Select content contrast (3 modes x 3 list surfaces, and 5 schemes for the highlight)', () => {
+  const modeByContentSurface = MODES.flatMap((mode) =>
+    SELECT_CONTENT_SURFACES.map((surface) => [mode, surface] as const),
+  );
+
+  it.each(modeByContentSurface)('%s on %s: item text (fg.default) and group label (fg.muted) >= 4.5:1; the list edge (border.control) >= 3:1', (mode, surface) => {
+    expect(ratio(mode, 'fg.default', surface), `item on ${surface}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    expect(ratio(mode, 'fg.muted', surface), `group label on ${surface}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    expect(ratio(mode, 'border.control', surface), `list edge on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(schemeByMode)('%s %s highlighted item: fg.default >= 4.5:1 on the tint, and the scheme ring mark >= 3:1 on the tint and on every list surface', (mode, scheme) => {
+    const tint = SCHEMES[scheme].tint;
+    const ring = SCHEMES[scheme].ring;
+    expect(ratio(mode, 'fg.default', tint), `highlight text on ${tint}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    expect(ratio(mode, ring, tint), `highlight mark ${ring} on ${tint}`).toBeGreaterThanOrEqual(NON_TEXT);
+    for (const surface of SELECT_CONTENT_SURFACES) {
+      expect(ratio(mode, ring, surface), `highlight mark ${ring} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(schemeByMode)('%s %s selected indicator (fg.default, or the scheme fill) >= 3:1 on every list surface and on the highlight tint', (mode, scheme) => {
+    const fill = TOGGLE_PAINT[scheme].fill;
+    for (const surface of [...SELECT_CONTENT_SURFACES, SCHEMES[scheme].tint]) {
+      expect(ratio(mode, 'fg.default', surface), `check fg.default on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+      expect(ratio(mode, fill, surface), `check ${fill} on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT);
+    }
+  });
+
+  it.each(MODES)('%s a disabled item (fg.muted) >= 4.5:1 on every list surface (exempt from 1.4.3, gated anyway)', (mode) => {
+    for (const surface of SELECT_CONTENT_SURFACES) {
+      expect(ratio(mode, 'fg.muted', surface), `disabled item on ${surface}`).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    }
+  });
+});
+
 // The contrast theme maps fg.muted to a near-black step, so faded text is no
 // disabled cue; the control draws a dashed fg.default edge instead (as Button
 // does). That edge is a UI boundary: 3:1 against every surface a control sits on.

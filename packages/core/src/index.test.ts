@@ -18,6 +18,23 @@ import {
   parseNumber,
   precisionOf,
   snapToStep,
+  SegmentedControl,
+  SegmentedControlItem,
+  SegmentedControlRoot,
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectIcon,
+  SelectItem,
+  SelectItemIndicator,
+  SelectItemText,
+  SelectLabel,
+  SelectRoot,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+  SelectViewport,
+  useSelectContext,
   Slider,
   SliderRange,
   SliderRoot,
@@ -125,14 +142,30 @@ describe('@panux-ui/core barrel', () => {
       SliderTrack,
       SliderRange,
       SliderThumb,
+      SegmentedControlRoot,
+      SegmentedControlItem,
+      SelectTrigger,
+      SelectValue,
+      SelectIcon,
+      SelectContent,
+      SelectViewport,
+      SelectItem,
+      SelectItemText,
+      SelectItemIndicator,
+      SelectGroup,
+      SelectLabel,
+      SelectSeparator,
     ]) {
       expect(typeof part).toBe('object'); // forwardRef components
     }
-    for (const hook of [useCheckboxContext, useCheckboxGroupContext, useRadioGroupContext, useRadioItemContext, useSwitchContext, useNumberInputContext, useSliderContext]) {
+    expect(typeof SelectRoot).toBe('function'); // Select.Root renders no element, so it has no ref and is a plain function component
+    for (const hook of [useCheckboxContext, useCheckboxGroupContext, useRadioGroupContext, useRadioItemContext, useSwitchContext, useNumberInputContext, useSliderContext, useSelectContext]) {
       expect(typeof hook).toBe('function');
     }
     expect(Object.keys(NumberInput)).toEqual(['Root', 'Input', 'Increment', 'Decrement']);
     expect(Object.keys(Slider)).toEqual(['Root', 'Track', 'Range', 'Thumb']);
+    expect(Object.keys(SegmentedControl)).toEqual(['Root', 'Item']);
+    expect(Object.keys(Select)).toEqual(['Root', 'Trigger', 'Value', 'Icon', 'Content', 'Viewport', 'Item', 'ItemText', 'ItemIndicator', 'Group', 'Label', 'Separator']);
     expect(typeof FormRoot).toBe('object'); // forwardRef component
     expect(typeof useFormContext).toBe('function');
     expect(typeof FieldFormContext).toBe('object');

@@ -31,7 +31,7 @@ function warningEffects(source: string): { line: number; firstStatement: string 
 }
 
 describe('development warnings start with the production return', () => {
-  for (const file of ['NumberInput/NumberInput.tsx', 'Slider/Slider.tsx']) {
+  for (const file of ['NumberInput/NumberInput.tsx', 'Slider/Slider.tsx', 'SegmentedControl/SegmentedControl.tsx', 'Select/Select.tsx']) {
     it(`${file}: every effect that warns is gated on its first line`, () => {
       const source = readFileSync(resolve(__dirname, file), 'utf8');
       const effects = warningEffects(source);

@@ -177,6 +177,48 @@ export type {
   SliderTrackProps,
 } from './Slider/Slider';
 
+export {
+  SegmentedControl,
+  SegmentedControlItem,
+  SegmentedControlRoot,
+} from './SegmentedControl/SegmentedControl';
+export type {
+  SegmentedControlItemProps,
+  SegmentedControlRootProps,
+} from './SegmentedControl/SegmentedControl';
+
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectIcon,
+  SelectItem,
+  SelectItemIndicator,
+  SelectItemText,
+  SelectLabel,
+  SelectRoot,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+  SelectViewport,
+  useSelectContext,
+} from './Select/Select';
+export type {
+  SelectContentProps,
+  SelectContextValue,
+  SelectGroupProps,
+  SelectIconProps,
+  SelectItemIndicatorProps,
+  SelectItemProps,
+  SelectItemTextProps,
+  SelectLabelProps,
+  SelectRootProps,
+  SelectSeparatorProps,
+  SelectTriggerProps,
+  SelectValueProps,
+  SelectViewportProps,
+} from './Select/Select';
+
 export { getButtonStateProps, shouldBlockClick } from './buttonState/buttonState';
 export type { ButtonState, ButtonStateOptions, ButtonStateProps } from './buttonState/buttonState';
 

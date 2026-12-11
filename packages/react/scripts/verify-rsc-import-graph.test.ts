@@ -245,6 +245,48 @@ const presentF3 = Object.entries(F3_ENTRIES).filter(([, { dir }]) =>
   existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
 );
 
+/**
+ * The F4 policy (F4-4, built F4-5 and F4-6; the F4 plan, boundary A1 as F2 and F3): core gains `segmented-control`
+ * and `select`, both client modules (`select` also carries the private `@floating-ui/dom` wrapper, an
+ * external import of core's own, G2). The react parts carry no directive and are server entries over their
+ * core client entry, exactly as the toggles and F3 are, so the client list stays `announce`, `form`,
+ * `theme-provider`. `@floating-ui/dom` is core's runtime dependency and is never imported, listed or bundled
+ * by `@panux-ui/react`. The react rows are skipped until their directory exists (PENDING marker);
+ * `f4EntryProblems` is `toggleEntryProblems` (the same server-entry contract: no directive, no own-output
+ * import, no barrel, the core client entry imported, at most slot and warn besides) and is proven on fixtures
+ * below.
+ */
+const F4_ENTRIES: Record<string, { dir: string; core: string }> = {
+  'segmented-control': { dir: 'SegmentedControl', core: '@panux-ui/core/segmented-control' },
+  select: { dir: 'Select', core: '@panux-ui/core/select' },
+};
+
+const F4_CORE_POLICY: Record<string, 'server' | 'client'> = {
+  '@panux-ui/core/segmented-control': 'client',
+  '@panux-ui/core/select': 'client',
+};
+
+const presentF4 = Object.entries(F4_ENTRIES).filter(([, { dir }]) =>
+  existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
+);
+
+/** The non-test source files under a directory, recursively. */
+function sourceFiles(root: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const full = join(root, entry.name);
+    if (entry.isDirectory()) out.push(...sourceFiles(full));
+    else if (/\.(?:ts|tsx)$/.test(entry.name) && !/\.(?:test|stories|a11y\.test)\.tsx?$/.test(entry.name))
+      out.push(full);
+  }
+  return out;
+}
+
+/** The files, among the given ones, that name `@floating-ui` (an import, a require or a re-export). */
+function floatingUiMentions(files: Array<{ file: string; code: string }>): string[] {
+  return files.filter(({ code }) => /@floating-ui\//.test(code)).map(({ file }) => file);
+}
+
 interface Reached {
   file: string;
   code: string;
@@ -726,6 +768,109 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
     ).toEqual(['slider imports @panux-ui/core/use-controllable-state']);
     expect(f3EntryProblems('slider', clean, 'esm', core, `export const x = 1;${LF}`)).toEqual([
       `${core} is not a "use client" module`,
+    ]);
+  });
+
+  // F4-4: the two new core entries are client modules; the react entries are server entries over them
+  // (skipped until present). The generic walk in the `%s output` blocks below covers their server graph.
+  describe.each(['esm', 'cjs'] as const)('F4 core entries, %s', (format) => {
+    it.each(Object.entries(F4_CORE_POLICY))('%s is %s (G2/G3 policy)', (specifier, policy) => {
+      const code = readFileSync(resolveCoreSpecifier(specifier, format), 'utf8');
+      expect(f3CoreEntryProblems(specifier, code, format, policy)).toEqual([]);
+    });
+  });
+
+  it('the F4 components add no client entry: the client list stays announce, form and theme-provider (the client entries are asserted exactly above; this pins the F4 names)', () => {
+    for (const format of ['esm', 'cjs'] as const) {
+      for (const name of Object.keys(F4_ENTRIES)) {
+        if (!entries.includes(name)) continue;
+        expect(
+          hasDirective(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8')),
+          `${name}.${EXT[format]}`,
+        ).toBe(false);
+      }
+    }
+    expect(Object.keys(F4_ENTRIES).filter((name) => ['announce', 'form', 'theme-provider'].includes(name))).toEqual([]);
+  });
+
+  for (const [name, { core, dir }] of Object.entries(F4_ENTRIES)) {
+    const present = presentF4.some(([key]) => key === name);
+    it.skipIf(!present)(
+      `${name} is server-importable (PENDING until src/${dir} exists): no "use client", it renders the core client entry ${core} (a client reference), plus at most slot and warn, never the barrel`,
+      () => {
+        expect(entries).toContain(name);
+        for (const format of ['esm', 'cjs'] as const) {
+          const code = readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8');
+          expect(
+            toggleEntryProblems(
+              name,
+              code,
+              format,
+              core,
+              readFileSync(resolveCoreSpecifier(core, format), 'utf8'),
+            ),
+            `${format} problems`,
+          ).toEqual([]);
+          // The part never reaches @floating-ui itself: positioning is core's, behind the client entry.
+          expect(specifiers(code, format).filter((item) => item.startsWith('@floating-ui')), `${format} floating-ui`).toEqual([]);
+        }
+      },
+    );
+  }
+
+  it('every F4 component directory that exists became a built entry (the guard above is not silently skipped)', () => {
+    for (const [name] of presentF4) expect(entries, name).toContain(name);
+  });
+
+  it('@floating-ui/dom is core\'s alone: no built react entry (esm or cjs) imports it, no react source names it, and react\'s package.json lists no @floating-ui package', () => {
+    for (const format of ['esm', 'cjs'] as const) {
+      const offenders = entries.filter((name) =>
+        specifiers(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8'), format).some((item) =>
+          item.startsWith('@floating-ui'),
+        ),
+      );
+      expect(offenders, `${format} entries importing @floating-ui`).toEqual([]);
+    }
+    const sources = sourceFiles(join(packageRoot, 'src')).map((file) => ({
+      file: file.replace(packageRoot, ''),
+      code: readFileSync(file, 'utf8'),
+    }));
+    expect(sources.length).toBeGreaterThan(50);
+    expect(floatingUiMentions(sources)).toEqual([]);
+    const manifest = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as Record<string, unknown>;
+    for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies', 'devDependencies']) {
+      expect(Object.keys((manifest[field] as Record<string, string> | undefined) ?? {}).filter((item) => item.startsWith('@floating-ui')), field).toEqual([]);
+    }
+  });
+
+  it('the F4 guards go red on fixtures: a floating-ui mention is found, a core client entry without the directive is rejected, and a part that imports a stray core entry or carries a directive is rejected', () => {
+    const LF = String.fromCharCode(10);
+    expect(floatingUiMentions([{ file: 'a', code: 'import { x } from "@floating-ui/dom";' }, { file: 'b', code: 'import { y } from "@panux-ui/core/select";' }])).toEqual(['a']);
+    expect(specifiers('import { x } from "@floating-ui/dom";', 'esm').some((item) => item.startsWith('@floating-ui'))).toBe(true);
+    expect(specifiers('var a = require("@floating-ui/dom");', 'cjs').some((item) => item.startsWith('@floating-ui'))).toBe(true);
+    expect(f3CoreEntryProblems('x/select', `export const a = 1;${LF}`, 'esm', 'client')).toEqual(['x/select is not a "use client" module']);
+    const core = '@panux-ui/core/select';
+    const client = ['"use client";', 'export const x = 1;', ''].join(LF);
+    const clean = [
+      'import { jsx } from "react/jsx-runtime";',
+      `import { SelectRoot } from "${core}";`,
+      'import { Slot } from "@panux-ui/core/slot";',
+      'export { SelectRoot, Slot, jsx };',
+      '',
+    ].join(LF);
+    expect(toggleEntryProblems('select', clean, 'esm', core, client)).toEqual([]);
+    expect(toggleEntryProblems('select', `"use client";${LF}${clean}`, 'esm', core, client)).toEqual([
+      'select has a "use client" directive',
+    ]);
+    expect(
+      toggleEntryProblems('select', `${clean}import { q } from "@panux-ui/core/anchor-position";${LF}`, 'esm', core, client),
+    ).toEqual(['select imports @panux-ui/core/anchor-position']);
+    expect(toggleEntryProblems('select', clean, 'esm', core, `export const x = 1;${LF}`)).toEqual([
+      `${core} is not a "use client" module`,
+    ]);
+    expect(toggleEntryProblems('select', clean.replace(core, '@panux-ui/core/field'), 'esm', core, client)).toEqual([
+      `select does not import ${core}`,
+      'select imports @panux-ui/core/field',
     ]);
   });
 
