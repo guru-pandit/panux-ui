@@ -140,6 +140,16 @@
       "import": "./dist/mark.js",
       "require": "./dist/mark.cjs"
     },
+    "./native-select": {
+      "types": "./dist/native-select.d.ts",
+      "import": "./dist/native-select.js",
+      "require": "./dist/native-select.cjs"
+    },
+    "./number-input": {
+      "types": "./dist/number-input.d.ts",
+      "import": "./dist/number-input.js",
+      "require": "./dist/number-input.cjs"
+    },
     "./prose": {
       "types": "./dist/prose.d.ts",
       "import": "./dist/prose.js",
@@ -154,6 +164,11 @@
       "types": "./dist/simple-grid.d.ts",
       "import": "./dist/simple-grid.js",
       "require": "./dist/simple-grid.cjs"
+    },
+    "./slider": {
+      "types": "./dist/slider.d.ts",
+      "import": "./dist/slider.js",
+      "require": "./dist/slider.cjs"
     },
     "./stack": {
       "types": "./dist/stack.d.ts",

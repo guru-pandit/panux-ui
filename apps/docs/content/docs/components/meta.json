@@ -40,6 +40,9 @@
     "checkbox",
     "radio",
     "switch",
+    "native-select",
+    "number-input",
+    "slider",
     "---Utilities---",
     "announce"
   ]

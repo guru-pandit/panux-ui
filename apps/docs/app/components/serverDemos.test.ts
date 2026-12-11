@@ -193,3 +193,36 @@ describe('FormsServerDemos.tsx also keeps the Checkbox, Radio and Switch proofs 
     expect(formsSource).toMatch(/<Switch\.Root asChild\b/);
   });
 });
+
+/**
+ * G5 pin for the F3 controls: `NativeSelectServerRenderedExample`, `NumberInputServerRenderedExample`
+ * and `SliderServerRenderedExample` in `FormsServerDemos.tsx` are the end-to-end proof that
+ * `NativeSelect`, `NumberInput` and `Slider` render in a Server Component with native constraints only
+ * (a handler such as `onValueChange` cannot cross, so the controlled and commit demos live in the
+ * client modules). The no-directive, no-hook and no-handler checks above run over the whole file.
+ */
+describe('FormsServerDemos.tsx also keeps the NativeSelect, NumberInput and Slider proofs (G5)', () => {
+  it('imports the native-select subpath and renders a select, a read-only one and an asChild one', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/native-select'/);
+    expect(formsSource).toMatch(/export function NativeSelectServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<NativeSelect\b[^>]*\bplaceholder=/s);
+    expect(formsSource).toMatch(/<NativeSelect\b[^>]*\breadOnly\b/s);
+    expect(formsSource).toMatch(/<NativeSelect asChild>/);
+  });
+
+  it('imports the number-input subpath and renders the root with its three parts, with asChild', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/number-input'/);
+    expect(formsSource).toMatch(/export function NumberInputServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<NumberInput\.Root\b/);
+    expect(formsSource).toMatch(/<NumberInput\.Increment \/>/);
+    expect(formsSource).toMatch(/<NumberInput\.Root asChild\b/);
+  });
+
+  it('imports the slider subpath and renders a single thumb, a range and an asChild root', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/slider'/);
+    expect(formsSource).toMatch(/export function SliderServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<Slider\.Root\b/);
+    expect(formsSource).toMatch(/aria-label="Maximum price"/);
+    expect(formsSource).toMatch(/<Slider\.Root asChild\b/);
+  });
+});

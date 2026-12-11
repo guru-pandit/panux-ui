@@ -69,7 +69,8 @@ describe('Form logs nothing on the happy paths', () => {
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true'));
     expect(warn).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
-  });
+    // ~60 simulated keystrokes under StrictMode: ~1.7 s alone, over the 5 s default on a loaded runner.
+  }, 20000);
 
   it('asChild onto a real form is silent', () => {
     render(

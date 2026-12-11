@@ -173,7 +173,11 @@ describe('ComponentsIndex', () => {
       // subtrees, and the thumbnail is aria-hidden, so `queryAllByRole('link')`
       // could never see a real <a> rendered inside it (a nested-interactive
       // violation nobody would notice). This selector sees everything.
-      const nested = link.querySelectorAll('a, button, input, select, textarea, [href]');
+      // The one exception is a subtree marked `inert` (the Slider thumbnail: a Slider.Thumb always
+      // holds a native range input, so its preview is inert and cannot take focus or a press).
+      const nested = Array.from(
+        link.querySelectorAll('a, button, input, select, textarea, [href]'),
+      ).filter((el) => el.closest('[inert]') === null);
       expect(nested).toHaveLength(0); // no interactive elements nested inside the card link
       const thumbnail = link.querySelector('[aria-hidden="true"]');
       expect(thumbnail).not.toBeNull();
@@ -234,6 +238,47 @@ describe('ComponentsIndex', () => {
       ).toHaveLength(0);
     },
   );
+
+  it.each([
+    ['native-select', '[data-panux-control~="select"]'],
+    ['number-input', '[role="spinbutton"][data-panux-control~="number-input"]'],
+  ])(
+    'renders the %s thumbnail from the real component, with no native control, label or tab stop inside the link',
+    (slug, drawn) => {
+      render(<ComponentsIndex />);
+      const card = screen
+        .getAllByRole('link')
+        .find((el) => el.getAttribute('href') === `/docs/components/${slug}`);
+      expect(card).toBeTruthy();
+      const preview = card?.querySelector('[aria-hidden="true"]');
+      expect(preview).not.toBeNull();
+      // The real recipe is on the page: a part carries the hook the recipe and the Field read.
+      expect(preview?.querySelector(drawn), `${slug}: a part carries ${drawn}`).not.toBeNull();
+      expect(preview?.querySelector('[class*="panux-"]')).not.toBeNull();
+      expect(
+        preview?.querySelectorAll('a, button, input, textarea, select, label, [href], [tabindex]'),
+      ).toHaveLength(0);
+    },
+  );
+
+  it('renders the slider thumbnail from the real component, as an inert subtree', () => {
+    render(<ComponentsIndex />);
+    const card = screen
+      .getAllByRole('link')
+      .find((el) => el.getAttribute('href') === '/docs/components/slider');
+    expect(card).toBeTruthy();
+    const preview = card?.querySelector('[inert]');
+    expect(preview).not.toBeNull();
+    // A Slider.Thumb holds a native range input (visually hidden, focusable). The whole preview is
+    // inert, so none of them can take focus or a press, and a range of two thumbs is drawn as well.
+    expect(preview).toHaveAttribute('inert');
+    expect(preview?.querySelectorAll('[data-orientation]').length).toBeGreaterThan(0);
+    const inputs = preview?.querySelectorAll('input[type="range"]') ?? [];
+    expect(inputs.length).toBe(3);
+    for (const input of inputs) expect(input.closest('[inert]')).toBe(preview);
+    expect(preview?.querySelector('a, button, select, textarea, [href]')).toBeNull();
+    expect(preview?.querySelector('[class*="panux-"]')).not.toBeNull();
+  });
 
   it('renders the prose thumbnail from the real component, inside a not-prose wrapper, with no anchors', () => {
     render(<ComponentsIndex />);

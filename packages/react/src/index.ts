@@ -96,8 +96,30 @@ export { IconButton, type IconButtonProps } from './IconButton/IconButton';
 export { Input, type InputProps } from './Input/Input';
 export { Link, type LinkProps } from './Link/Link';
 export { Mark, type MarkProps } from './Mark/Mark';
+export { NativeSelect, type NativeSelectProps } from './NativeSelect/NativeSelect';
+export {
+  NumberInput,
+  NumberInputDecrement,
+  NumberInputIncrement,
+  NumberInputInput,
+  NumberInputRoot,
+  type NumberInputInputProps,
+  type NumberInputRootProps,
+  type NumberInputStepperProps,
+} from './NumberInput/NumberInput';
 export { Prose, type ProseProps } from './Prose/Prose';
 export { SimpleGrid, type SimpleGridProps } from './SimpleGrid/SimpleGrid';
+export {
+  Slider,
+  SliderRange,
+  SliderRoot,
+  SliderThumb,
+  SliderTrack,
+  type SliderRangeProps,
+  type SliderRootProps,
+  type SliderThumbProps,
+  type SliderTrackProps,
+} from './Slider/Slider';
 export { Wrap, type WrapProps } from './Wrap/Wrap';
 export {
   Switch,

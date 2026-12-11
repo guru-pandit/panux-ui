@@ -19,6 +19,9 @@
     { "slug": "checkbox", "label": "Checkbox" },
     { "slug": "radio", "label": "Radio" },
     { "slug": "switch", "label": "Switch" },
+    { "slug": "native-select", "label": "Native Select" },
+    { "slug": "number-input", "label": "Number Input" },
+    { "slug": "slider", "label": "Slider" },
     { "slug": "announce", "label": "Announce" }
   ],
   "cells": {
@@ -33,6 +36,9 @@
     "checkbox": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
     "radio": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
     "switch": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "native-select": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "number-input": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "slider": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
     "announce": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } }
   }
 }

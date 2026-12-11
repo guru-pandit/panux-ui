@@ -29,7 +29,8 @@
 //      comment-stripped, whitespace-squashed text), not the generator's scanner:
 //      the component's own `--panux-<slug>-*` names equal the spec's, and no
 //      name falls outside every component's namespace;
-//   6. no string value is `undefined`, `NaN`, `null` or `[object Object]`;
+//   6. no string value is `undefined`, `NaN`, `null` or `[object Object]` (the one exception is a
+//      prop's documented `default`, which may be the literal text `null`);
 //   7. no local path leaked in: a Windows drive path with either slash, a UNC
 //      path, `file:`, `/Users/`, `/home/`, `/root/`, `/tmp/`, `/var/`, `/private/`,
 //      `/vercel/`, `/github/workspace`, `/runner/`, `node_modules` or a
@@ -233,7 +234,19 @@ export function checkBodies({
           fail(`${c.slug}: dist/${c.subpath}.css declares ${name} but the spec does not list it`);
       }
     }
-    for (const text of strings(spec)) {
+    // A prop whose TypeScript default is the literal `null` (the empty `defaultValue` of NumberInput)
+    // is documented as the text "null" in `props.*.default`: that is a real default value, not a
+    // generator leak, so only that one field is left out of the scan. A string "null" anywhere else
+    // (a description, a CSS value, a key) still fails.
+    const scanned = JSON.parse(JSON.stringify(spec));
+    for (const c of scanned.components ?? []) {
+      for (const part of c.parts ?? []) {
+        for (const prop of Object.values(part.props ?? {})) {
+          if (prop && prop.default === 'null') delete prop.default;
+        }
+      }
+    }
+    for (const text of strings(scanned)) {
       if (BAD_VALUES.has(text)) fail(`spec contains the string value ${JSON.stringify(text)}`);
     }
     if (LEAK_PATTERN.test(specText)) fail('spec contains a local path or node_modules string');

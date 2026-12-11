@@ -4,8 +4,6 @@ import { cx } from '../styles/cx';
 import { knownAxisValue } from '../styles/controlHook';
 import { TEXTAREA_DEFAULTS, textareaRecipe } from './Textarea.css';
 
-type ControlChange = ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
-
 // The native attributes are all accepted as they are (rows, cols, wrap, maxLength, minLength,
 // name, form, spellCheck, ...); the props below are the ones the component adds, each with its
 // own JSDoc that the docgen props table reads.
@@ -153,8 +151,6 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
     asChild,
     className,
     placeholder,
-    onChange,
-    onValueChange,
     ...rest
   },
   ref,
@@ -182,10 +178,6 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         `radius-${knownAxisValue(textareaRecipe.classNames.variants.radius, radius, TEXTAREA_DEFAULTS.radius)}`,
       ].join(' ')}
       className={cx(textareaRecipe({ variant, size, radius, colorScheme, resize, autoGrow }), className)}
-      // The core control types its change event for either native element; a Textarea only ever
-      // renders a textarea, so the event target is an HTMLTextAreaElement and the casts only widen it.
-      onChange={onChange as ((event: ControlChange) => void) | undefined}
-      onValueChange={onValueChange as ((value: string, event: ControlChange) => void) | undefined}
     />
   );
 });

@@ -1119,7 +1119,10 @@ describe('the real repository', () => {
         c.slug !== 'form' &&
         c.slug !== 'checkbox' &&
         c.slug !== 'radio' &&
-        c.slug !== 'switch',
+        c.slug !== 'switch' &&
+        c.slug !== 'native-select' &&
+        c.slug !== 'number-input' &&
+        c.slug !== 'slider',
     )) {
       if (c.composes) {
         assert.deepEqual(
@@ -1185,6 +1188,51 @@ describe('the real repository', () => {
         ['Shift+Tab', 'Root'],
       ],
       'Switch documents Tab, Space and Shift+Tab with @keyboard tags',
+    );
+    // The three F3 controls document their keys with @keyboard tags: a native select (one part, so Root),
+    // the number input on its Input part and the slider on its Thumb part.
+    assert.deepEqual(
+      by('native-select').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Tab', 'Root'],
+        ['Shift+Tab', 'Root'],
+        ['Space', 'Root'],
+        ['Enter', 'Root'],
+        ['Alt+ArrowDown', 'Root'],
+        ['ArrowDown', 'Root'],
+        ['ArrowUp', 'Root'],
+        ['Typeahead', 'Root'],
+      ],
+      'NativeSelect documents the native select keys with @keyboard tags',
+    );
+    assert.deepEqual(
+      by('number-input').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['ArrowUp', 'Input'],
+        ['ArrowDown', 'Input'],
+        ['PageUp', 'Input'],
+        ['PageDown', 'Input'],
+        ['Home', 'Input'],
+        ['End', 'Input'],
+        ['Enter', 'Input'],
+        ['Tab', 'Input'],
+      ],
+      'NumberInput documents the stepping, commit and Tab keys on its Input part with @keyboard tags',
+    );
+    assert.deepEqual(
+      by('slider').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['ArrowRight', 'Thumb'],
+        ['ArrowLeft', 'Thumb'],
+        ['ArrowUp', 'Thumb'],
+        ['ArrowDown', 'Thumb'],
+        ['PageUp', 'Thumb'],
+        ['PageDown', 'Thumb'],
+        ['Home', 'Thumb'],
+        ['End', 'Thumb'],
+        ['Tab', 'Thumb'],
+      ],
+      'Slider documents the arrow, page, Home, End and Tab keys on its Thumb part with @keyboard tags',
     );
     // Form tags Enter on its Root (implicit submission) and Enter and Space on Submit. The inherited Button
     // keys are attributed by resolveComposes to the part whose export carries @composes (Submit), where they
@@ -1388,10 +1436,23 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'styles/toggle.ts data-readonly',
       'styles/toggle.ts data-state',
       'styles/toggle.ts data-theme',
-      // the toggle recipes (Checkbox, Radio, Switch): rules that READ the state attributes the core toggle parts
-      // set on their own parts, and the group's layout hook (data-orientation, which core sets on the group)
+      // the F3 recipes (NativeSelect, NumberInput, Slider) and the toggle recipes (Checkbox, Radio, Switch):
+      // rules that READ the state attributes the core parts set on their own parts (the Field state hooks,
+      // the Slider data-orientation and data-dragging, the group's layout hook), and the dark and contrast
+      // theme ancestor reads of data-theme
+      'NativeSelect/NativeSelect.css.ts data-disabled',
+      'NativeSelect/NativeSelect.css.ts data-invalid',
+      'NativeSelect/NativeSelect.css.ts data-theme',
+      'NumberInput/NumberInput.css.ts data-disabled',
+      'NumberInput/NumberInput.css.ts data-invalid',
       'Radio/Radio.css.ts data-checked',
       'Radio/Radio.css.ts data-invalid',
+      'Slider/Slider.css.ts data-disabled',
+      'Slider/Slider.css.ts data-dragging',
+      'Slider/Slider.css.ts data-invalid',
+      'Slider/Slider.css.ts data-orientation',
+      'Slider/Slider.css.ts data-readonly',
+      'Slider/Slider.css.ts data-theme',
       'Switch/Switch.css.ts data-checked',
       'Switch/Switch.css.ts data-disabled',
       'Switch/Switch.css.ts data-state',
@@ -2099,8 +2160,11 @@ describe('what the spec really contains today (claims in README, identity.md and
       'input',
       'link',
       'mark',
+      'native-select',
+      'number-input',
       'prose',
       'radio',
+      'slider',
       'switch',
       'text',
       'textarea',

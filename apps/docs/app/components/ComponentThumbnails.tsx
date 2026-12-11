@@ -26,9 +26,12 @@ import {
   Input,
   Link,
   Mark,
+  NativeSelect,
+  NumberInput,
   Prose,
   Radio,
   SimpleGrid,
+  Slider,
   Stack,
   Switch,
   Text,
@@ -36,7 +39,7 @@ import {
   Wrap,
 } from '@panux-ui/react';
 import { colorVars } from '@panux-ui/tokens';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 /**
  * Miniature live renders of the real `@panux-ui/react` exports for the
@@ -592,6 +595,107 @@ function SwitchThumbnail() {
   );
 }
 
+// A span that takes the recipe class, style and state hooks of the control it stands in for.
+// `asChild` needs one element to merge onto, and the card is one anchor, so a real select or input
+// cannot nest in it. Only the class, the `data-*` and `aria-*` attributes, the role and the id pass
+// through: the value, the handlers and the tab order of the real control stay off the span. A
+// component child (not a bare span) is what lets the NativeSelect `asChild` development check pass:
+// the check wants a select, and the face here is deliberately not one.
+function Face({
+  children,
+  style,
+  ...rest
+}: {
+  children?: ReactNode;
+  style?: CSSProperties;
+  [prop: string]: unknown;
+}) {
+  const passed = Object.fromEntries(
+    Object.entries(rest).filter(([name]) => /^(data-|aria-)/.test(name) || ['className', 'id', 'role'].includes(name)),
+  );
+  return (
+    <span {...passed} style={{ display: 'flex', alignItems: 'center', ...style }}>
+      {children}
+    </span>
+  );
+}
+
+function NativeSelectThumbnail() {
+  // Two real NativeSelect recipes: an outline select with its value and a subtle one showing the
+  // muted placeholder. The card is one anchor, so each select is a span (`asChild`) with the real
+  // recipe: no <select> nests inside the link. The whole preview is aria-hidden: the card's one
+  // anchor names it.
+  return (
+    <div
+      aria-hidden="true"
+      style={{ ...wrapperStyle, flexDirection: 'column', gap: 10, padding: 16 }}
+    >
+      <NativeSelect asChild aria-label="Country">
+        <Face>France</Face>
+      </NativeSelect>
+      <NativeSelect asChild aria-label="City" variant="subtle">
+        <Face style={{ color: 'var(--panux-fg-muted)' }}>Choose a city</Face>
+      </NativeSelect>
+    </div>
+  );
+}
+
+function NumberInputThumbnail() {
+  // A real NumberInput.Root with its input and both steppers, each a span (`asChild`) so no <input>
+  // or <button> nests inside the link. The steppers carry a plain text glyph in place of the private
+  // plus and minus drawings. The whole preview is aria-hidden: the card's one anchor names it.
+  return (
+    <div
+      aria-hidden="true"
+      style={{ ...wrapperStyle, flexDirection: 'column', gap: 10, padding: 16 }}
+    >
+      <NumberInput.Root defaultValue={12} style={{ inlineSize: '100%', maxInlineSize: 190 }}>
+        <NumberInput.Input asChild aria-label="Quantity">
+          <Face>12</Face>
+        </NumberInput.Input>
+        <NumberInput.Decrement asChild>
+          <Face style={{ justifyContent: 'center' }}>-</Face>
+        </NumberInput.Decrement>
+        <NumberInput.Increment asChild>
+          <Face style={{ justifyContent: 'center' }}>+</Face>
+        </NumberInput.Increment>
+      </NumberInput.Root>
+    </div>
+  );
+}
+
+function SliderThumbnail() {
+  // Two real Sliders, a single value and a range. A Slider.Thumb always holds a native range input,
+  // so the preview is `inert`: nothing in it can take focus or a press, and the card's one anchor
+  // names it (the preview is also aria-hidden).
+  return (
+    <div
+      aria-hidden="true"
+      inert
+      style={{ ...wrapperStyle, flexDirection: 'column', gap: 14, padding: 20 }}
+    >
+      <Slider.Root defaultValue={[60]} style={{ inlineSize: '100%', maxInlineSize: 190 }}>
+        <Slider.Track>
+          <Slider.Range />
+        </Slider.Track>
+        <Slider.Thumb aria-label="Volume" />
+      </Slider.Root>
+      <Slider.Root
+        defaultValue={[20, 70]}
+        colorScheme="success"
+        aria-label="Range"
+        style={{ inlineSize: '100%', maxInlineSize: 190 }}
+      >
+        <Slider.Track>
+          <Slider.Range />
+        </Slider.Track>
+        <Slider.Thumb aria-label="Minimum" />
+        <Slider.Thumb aria-label="Maximum" />
+      </Slider.Root>
+    </div>
+  );
+}
+
 function FormThumbnail() {
   // A real Form.Root holding one Field and a Form.Submit. An `asChild` button draws no status
   // glyph, so the thumbnail leaves the state at `idle`. The card is one anchor, so the label, the
@@ -754,6 +858,9 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   checkbox: CheckboxThumbnail,
   radio: RadioThumbnail,
   switch: SwitchThumbnail,
+  'native-select': NativeSelectThumbnail,
+  'number-input': NumberInputThumbnail,
+  slider: SliderThumbnail,
   announce: AnnounceThumbnail,
 };
 

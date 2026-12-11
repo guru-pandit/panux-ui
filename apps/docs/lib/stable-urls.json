@@ -55,10 +55,18 @@
       "/docs/accessibility/keyboard",
       "/docs/accessibility/contrast"
     ],
+    "WARN-1": [
+      "/docs/contract/warnings"
+    ],
     "F2-8": [
       "/docs/components/checkbox",
       "/docs/components/radio",
       "/docs/components/switch"
+    ],
+    "F3-10": [
+      "/docs/components/native-select",
+      "/docs/components/number-input",
+      "/docs/components/slider"
     ]
   },
   "anchors": {
@@ -159,6 +167,16 @@
       "customization",
       "css-variables"
     ],
+    "/docs/components/native-select": [
+      "density",
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/number-input": [
+      "density",
+      "customization",
+      "css-variables"
+    ],
     "/docs/components/prose": [
       "customization",
       "css-variables"
@@ -170,6 +188,11 @@
     ],
     "/docs/components/simple-grid": [
       "customization"
+    ],
+    "/docs/components/slider": [
+      "density",
+      "customization",
+      "css-variables"
     ],
     "/docs/components/stack": [
       "customization"

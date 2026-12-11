@@ -1,0 +1,111 @@
+/*
+ * Layout for the Native Select, Number Input and Slider demos (NativeSelectDemos.tsx,
+ * NumberInputDemos.tsx, SliderDemos.tsx). Docs scaffolding only: labels, cells, the colour
+ * matrices, the vertical slider stage and the backing classes of the className styling and asChild
+ * examples. Rows, grids, readouts and the density panes come from ToggleDemos.module.css. Nothing
+ * here styles a component recipe except `.mono` (the className example) and `.tinted` (a surface for
+ * the asChild roots).
+ */
+.label {
+  font-size: var(--panux-font-size-sm);
+  font-weight: var(--panux-font-weight-medium);
+  color: var(--panux-fg-default);
+}
+
+.cell {
+  display: grid;
+  gap: var(--panux-space-1);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+}
+
+.gridWide {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--panux-space-5);
+  inline-size: 100%;
+}
+
+.stack {
+  display: grid;
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+  max-inline-size: 22rem;
+}
+
+.error {
+  margin: 0;
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-danger-text);
+}
+
+/* The vertical slider stage: the sliders stand side by side, each with its caption underneath. */
+.verticalRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--panux-space-8);
+  inline-size: 100%;
+}
+
+.verticalCell {
+  display: grid;
+  gap: var(--panux-space-2);
+  justify-items: center;
+}
+
+/* The wide slider cell keeps a track long enough to read a drag. */
+.sliderCell {
+  display: grid;
+  gap: var(--panux-space-2);
+  align-content: start;
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: 22rem;
+}
+
+.matrixScroll {
+  inline-size: 100%;
+  overflow-x: auto;
+  padding-block-end: var(--panux-space-2);
+}
+
+.matrix {
+  display: grid;
+  grid-template-columns: 4.5rem repeat(2, minmax(11rem, 1fr));
+  gap: var(--panux-space-3) var(--panux-space-4);
+  align-items: center;
+  min-inline-size: 28rem;
+}
+
+.matrixHead {
+  margin: 0;
+  font-size: var(--panux-font-size-xs);
+  color: var(--panux-fg-muted);
+}
+
+.matrixRow {
+  margin: 0;
+  font-family: var(--panux-font-family-mono);
+  font-size: var(--panux-font-size-sm);
+  color: var(--panux-fg-default);
+}
+
+/* Backing class of the className styling examples: a property the recipe leaves alone. */
+.mono {
+  font-family: var(--panux-font-family-mono);
+  letter-spacing: 0.04em;
+}
+
+.tinted {
+  padding: var(--panux-space-3);
+  border-radius: var(--panux-radius-md);
+  background: var(--panux-bg-subtle);
+}

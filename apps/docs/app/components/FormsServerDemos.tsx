@@ -1,6 +1,7 @@
-// Live demos for input.mdx, field.mdx, textarea.mdx, fieldset.mdx, checkbox.mdx, radio.mdx and
-// switch.mdx that render in a SERVER module (no "use client"): the G5 proof, inside a real Next
-// build, that `Input`, `Textarea`, `Fieldset`, `Checkbox`, `Radio` and `Switch` can be imported into a Server Component and rendered there, including with
+// Live demos for input.mdx, field.mdx, textarea.mdx, fieldset.mdx, checkbox.mdx, radio.mdx,
+// switch.mdx, native-select.mdx, number-input.mdx and slider.mdx that render in a SERVER module (no
+// "use client"): the G5 proof, inside a real Next build, that `Input`, `Textarea`, `Fieldset`,
+// `Checkbox`, `Radio`, `Switch`, `NativeSelect`, `NumberInput` and `Slider` can be imported into a Server Component and rendered there, including with
 // `asChild` (which attaches the shared Slot) and with native constraints only (required,
 // readOnly, name, type, maxLength, rows). `next build` therefore proves the import graph and the
 // prerender; the pin test `serverDemos.test.ts` fails if a directive, a hook or
@@ -14,7 +15,10 @@ import { Checkbox } from '@panux-ui/react/checkbox';
 import { Field } from '@panux-ui/react/field';
 import { Fieldset } from '@panux-ui/react/fieldset';
 import { Input } from '@panux-ui/react/input';
+import { NativeSelect } from '@panux-ui/react/native-select';
+import { NumberInput } from '@panux-ui/react/number-input';
 import { Radio } from '@panux-ui/react/radio';
+import { Slider } from '@panux-ui/react/slider';
 import { Stack } from '@panux-ui/react/stack';
 import { Switch } from '@panux-ui/react/switch';
 import { Textarea } from '@panux-ui/react/textarea';
@@ -211,6 +215,96 @@ export function SwitchServerRenderedExample() {
             <Switch.Label>Managed by your admin</Switch.Label>
           </div>
         </Switch.Root>
+      </Stack>
+    </Example>
+  );
+}
+
+export function NativeSelectServerRenderedExample() {
+  return (
+    <Example>
+      <Stack gap="md">
+        <NativeSelect
+          aria-label="Country"
+          name="country"
+          placeholder="Choose a country"
+          required
+        >
+          <option value="de">Germany</option>
+          <option value="fr">France</option>
+        </NativeSelect>
+        <NativeSelect aria-label="Plan" name="plan" variant="subtle" defaultValue="team" readOnly>
+          <option value="free">Free</option>
+          <option value="team">Team</option>
+        </NativeSelect>
+        <NativeSelect asChild>
+          <select aria-label="Region" name="region" defaultValue="eu" disabled>
+            <option value="eu">Europe</option>
+          </select>
+        </NativeSelect>
+      </Stack>
+    </Example>
+  );
+}
+
+export function NumberInputServerRenderedExample() {
+  return (
+    <Example>
+      <Stack gap="md">
+        <NumberInput.Root name="quantity" min={0} max={10} defaultValue={2}>
+          <NumberInput.Input aria-label="Quantity" />
+          <NumberInput.Decrement />
+          <NumberInput.Increment />
+        </NumberInput.Root>
+        <NumberInput.Root
+          name="discount"
+          min={0}
+          max={1}
+          step={0.05}
+          defaultValue={0.1}
+          formatOptions={{ style: 'percent' }}
+        >
+          <NumberInput.Input aria-label="Discount" variant="subtle" />
+          <NumberInput.Decrement />
+          <NumberInput.Increment />
+        </NumberInput.Root>
+        <NumberInput.Root asChild disabled defaultValue={5}>
+          <div>
+            <NumberInput.Input aria-label="Seats" />
+            <NumberInput.Decrement />
+            <NumberInput.Increment />
+          </div>
+        </NumberInput.Root>
+      </Stack>
+    </Example>
+  );
+}
+
+export function SliderServerRenderedExample() {
+  return (
+    <Example>
+      <Stack gap="md" align="stretch" style={{ inlineSize: '100%', maxInlineSize: '22rem' }}>
+        <Slider.Root name="volume" defaultValue={[40]}>
+          <Slider.Track>
+            <Slider.Range />
+          </Slider.Track>
+          <Slider.Thumb aria-label="Volume" />
+        </Slider.Root>
+        <Slider.Root name="price" defaultValue={[20, 70]} aria-label="Price range">
+          <Slider.Track>
+            <Slider.Range />
+          </Slider.Track>
+          <Slider.Thumb aria-label="Minimum price" />
+          <Slider.Thumb aria-label="Maximum price" />
+        </Slider.Root>
+        <Slider.Root asChild disabled defaultValue={[30]}>
+          <div>
+            <Slider.Track>
+              <Slider.Range />
+            </Slider.Track>
+            <Slider.Thumb aria-label="Bass" />
+          </div>
+        </Slider.Root>
       </Stack>
     </Example>
   );

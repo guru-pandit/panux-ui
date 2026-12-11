@@ -1998,6 +1998,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   const DASHED_TEXT_CONTROLS: string[] = [
     'input',
     'textarea',
+    'native-select',
+    'number-input',
+    'slider',
     ...['Checkbox', 'Radio', 'Switch']
       .filter((dir) => componentDirs.includes(dir))
       .map((dir) => kebabCase(dir)),
@@ -2023,7 +2026,11 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       // Contrast is the only mode the dashed edge is scoped to: no other
       // data-theme selector, and no unscoped dashed border, anywhere in the sheet.
       const themed = css.match(/\[data-theme[^\]]*\]/g) ?? [];
-      expect(new Set(themed), `${name}.css`).toEqual(new Set(['[data-theme=contrast]']));
+      // The barrel also carries NativeSelect's local `color-scheme: dark` rule (F3-6, the native picker
+      // under the dark theme), the one other data-theme selector in the package; it sets no border.
+      expect(new Set(themed), `${name}.css`).toEqual(
+        new Set(name === 'index' ? ['[data-theme=contrast]', '[data-theme=dark]'] : ['[data-theme=contrast]']),
+      );
       // The barrel also carries every other text control's own contrast-scoped dashed disabled
       // edge (Input I-G7, Textarea T-G7), so the stylesheet that bundles every component has
       // Button's plus one per control in DASHED_TEXT_CONTROLS, each inside a contrast-scoped rule.
@@ -3010,6 +3017,19 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     expect(narrow.some((body) => /\[data-panux-control\] \{\s*align-self: auto;/.test(body))).toBe(true);
     // The rule is scoped to the inline Root: its selector starts at a Field class, never the bare hook.
     expect(css).not.toMatch(/(?:^|\n)\[data-panux-control\]\s*\{/);
+  });
+
+  it("Field's built CSS aligns the Number Input wrapper of an inline Field to the first baseline through one additive :has selector, and back to auto below the container width (F-G13b)", () => {
+    const css = fieldCss();
+    // The wrapper is the grid item and the hook is on the input inside it: one selector, scoped to the inline Root.
+    expect(css).toMatch(/> :has\(> \[data-panux-control~=number-input\]\) \{\s*align-self: first baseline;\s*\}/);
+    expect(css.match(/:has\(> \[data-panux-control~=number-input\]\)/g)?.length).toBe(2);
+    const container = /@container \(max-inline-size: 28rem\)\s*\{([\s\S]*?\n\})/g;
+    const narrow = Array.from(css.matchAll(container)).map((m) => m[1] ?? '');
+    expect(narrow.some((body) => /number-input\]\) \{\s*align-self: auto;/.test(body))).toBe(true);
+    // The generic rule is untouched and no other control gets a wrapper rule.
+    expect(css).toMatch(/> \[data-panux-control\] \{\s*align-self: first baseline;\s*\}/);
+    expect(css.match(/:has\(> \[data-panux-control/g)?.length).toBe(2);
   });
 
   it("Field's built CSS derives the Textarea label band colour on the Root from the control's variant, scheme and disabled state, at the specificity of the Root's own seed, and never for outline (F-G14)", () => {

@@ -1,0 +1,390 @@
+---
+title: Slider
+description: A control that picks a number, or a range of two, by dragging a thumb or by keyboard, with size, radius and colorScheme axes, horizontal and vertical orientation, value text and native form behavior.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Slider/Slider.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Slider/Slider.css.ts
+---
+
+```tsx
+import { Slider } from '@panux-ui/react';
+// or, from its own entry point:
+import { Slider } from '@panux-ui/react/slider';
+```
+
+```tsx
+<Slider.Root defaultValue={[40]}>
+  <Slider.Track>
+    <Slider.Range />
+  </Slider.Track>
+  <Slider.Thumb aria-label="Volume" />
+</Slider.Root>
+```
+
+## Usage
+
+`Slider` is a compound component for picking a number, or a range of two, along a track. `Slider.Root` holds the state and carries the three style axes (`size`, `radius`, `colorScheme`; there is no `variant`, a slider has one look). `Slider.Track` is the bar the thumbs travel along and the pointer surface, `Slider.Range` is the filled part inside it, and each `Slider.Thumb` is one value. The value is a `number[]`: one number for one thumb, two for a range. The thumbs take their values by order, so the first `Slider.Thumb` is the first value. `Slider` can be rendered by a Server Component.
+
+Each `Slider.Thumb` holds a real, visually hidden native `<input type="range">`, which is the slider for the keyboard, form submission and assistive technology; the track, the range and the thumb are drawn to follow its value. The pointer, drag and press-on-the-track handlers live on the Root, so a drag ends with or without a `Slider.Track`.
+
+<SliderUsageExample />
+
+A slider needs an accessible name on its thumb. `aria-label`, `aria-labelledby`, `aria-describedby` and `id` go on the hidden input (so a `<label htmlFor>` can point at `id`, as on this page); every other prop and the ref go on the thumb element. Inside a [`Field`](/docs/components/field) a single thumb is the Field's control and the `Field.Label` names it. **A range needs more:** with two values the Root is a group (`role="group"`), and each of its two thumbs needs its own `aria-label` (development warns with `Slider:thumb-no-name`), such as "Minimum price" and "Maximum price"; name the group with an `aria-labelledby` on the Root.
+
+## Examples
+
+### Sizes
+
+Use the `size` prop of `Slider.Root` to change the thickness of the track and the size of the thumb. `md` is the default. The thumb is 1, 1.25 or 1.5 rem square and the track 4, 6 or 8 px thick; the press area never falls under the minimum target size.
+
+<SliderSizesExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the color of the range, the thumb and the focus ring together: `accent` (default), `neutral`, `danger`, `success` and `warning`. An invalid slider is always the danger color, whatever the scheme. For a custom color set `--panux-slider-accent`, which moves all three together (see [Styling](#styling)). Press Tab to put the ring on each thumb.
+
+<SliderColorsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius of the track, read from the radius tokens: `none`, `sm`, `md` (default), `lg` and `full`. The thumb takes half of it, so it stays a square-ish rounded rectangle. The sliders below use `size="lg"` so the corners are visible.
+
+<SliderRadiusExample />
+
+### Range
+
+Pass two numbers and two `Slider.Thumb` parts for a range: the `Slider.Range` fills between the thumbs, the two thumbs never cross, and `minStepsBetweenThumbs` keeps a gap between them. Press a point on the track and the nearer thumb moves there. Each thumb needs its own `aria-label`, and the Root is a group named by `aria-labelledby`. The state below is controlled: `value` with `onValueChange`.
+
+<SliderRangeExample />
+
+### Step and large step
+
+`step` is the amount an arrow key changes a value by and the grid every value is snapped to, counted from `min`; it must be above zero and fit the range a finite number of times, and anything else (zero, a negative number, `5e-324`) falls back to 1 and warns in development (`Slider:step-invalid`). `largeStep` is what `PageUp` and `PageDown` add, and defaults to ten times `step`. `min` defaults to 0 and `max` to 100; when `max - min` is not a multiple of `step` the largest reachable value is the last step below `max`, as for a native range input. The line under the demo is the value the form would submit.
+
+<SliderStepExample />
+
+### Orientation
+
+Use `orientation="vertical"` for a slider whose value grows from bottom to top. The default is `horizontal`, which grows from left to right and from right to left in a right-to-left context. Both are on the page side by side. A vertical slider is as long as `--panux-slider-length` (`12rem` by default; the third slider sets it to `8rem`), and its press area keeps the page scroll on the other axis (`touch-action` is `pan-y`, and `pan-x` when vertical). The arrow keys work in a vertical slider as well: up and down, and left and right.
+
+<SliderOrientationExample />
+
+### Value text
+
+A thumb has `aria-valuenow` always, and `aria-valuetext` only when you ask for it: `formatOptions` (the options of `Intl.NumberFormat`, with `locale`) turns each value into text such as a percent or a currency, and `getValueText(value, index)` returns the text itself, such as "3 days", and wins over `formatOptions`. Without either, a thumb has no value text. The default `locale` is the fixed string `'en-US'`, never the browser's language, so the server and the client write the same text. The readouts are read from the DOM.
+
+<SliderValueTextExample />
+
+### Disabled and read-only
+
+`disabled` disables the thumbs and the pointer, takes the default border color for the range, thumb and track, and gives a not-allowed cursor; it leaves the tab order and is not submitted. A read-only slider blocks the keyboard, the pointer and native changes, sets `aria-readonly` on each thumb input, stays focusable and is submitted. Press a key or drag on the second slider below: nothing moves.
+
+<SliderDisabledReadOnlyExample />
+
+### Invalid and required
+
+`invalid` sets `data-invalid` on the Root and the thumb and `aria-invalid="true"` on the input, and draws the track edge, the range and the thumb in the danger color. `required` sets `data-required` and the `required` attribute on each thumb input, **but it has no effect on validity**: native validation ignores `required` on a range input, because a range always has a value, so it never blocks a submit and never makes the slider invalid. Enforce a rule with a validator on the surrounding `Field`, or with `invalid`. Press the button with the required slider at its minimum: the submit goes through.
+
+<SliderInvalidRequiredExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, `defaultValue` is the initial value and the component owns it afterwards (it defaults to `[min]`, and values outside the range are clamped). Controlled, pass `value` together with `onValueChange` and keep the array in your own state, as the left slider does: the buttons set it from outside. `onValueChange` is called with all the values whenever one changes, many times during a drag, and not for a form reset or a prop change. More than two values warns in development (`Slider:too-many-thumbs`) and the first two are used.
+
+<SliderControlledUncontrolledExample />
+
+### Commit
+
+Use `onValueCommit` to react once a change is final, instead of on every step of a drag. It is called with all the values when a drag ends (`pointerup` or `pointercancel`, only if the drag changed a value), after each key that changed a value, and after a native `input` event from assistive technology. Drag the thumb below: `onValueChange` counts every step while `onValueCommit` counts once per drag, and a key press commits once per press.
+
+<SliderCommitExample />
+
+### Inside a Field
+
+Inside a [`Field`](/docs/components/field), `Field.Label` names the single thumb through `for`, `Field.Description` and `Field.Error` join its `aria-describedby`, and the Field's state arrives on the slider (either its own `invalid` or the Field's makes it invalid). The second Field is invalid from the start, through the Field's `invalid` prop and an error written as `Field.Error` children; the third is disabled by the Field. A range registers the Root group with the Field instead, and its validator receives the joined `a,b` text as `value` and the array as `values`.
+
+<SliderInsideFieldExample />
+
+### Form reset
+
+Each thumb input is a real native input, so a slider submits **one entry per thumb** under the Root's `name` (lower value first for a range), and a native form reset restores `defaultValue`. Move both sliders and press Reset. A controlled slider follows its `value` prop instead, so a form reset does not change what a parent keeps in state.
+
+<SliderFormResetExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, and `Slider` does not read it: the track and the thumb are sized from the space tokens, and the press area floors at the minimum target size (`--panux-target-min`: 24 CSS pixels, and `max(44px, 2.75rem)` under a coarse pointer, `@media (pointer: coarse)`). The readout is each Root's measured height, which is the same in every pane, and it is what the page promises: a press area of at least the minimum target size, not a density-scaled control.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`.
+
+<SliderDensityExample />
+
+### Right to left
+
+In a right-to-left context a horizontal slider grows from the right, the range fills from the right, and the arrow keys follow the visual direction: `ArrowRight` decreases the value and `ArrowLeft` increases it (the keyboard section names the test that pins it). The direction is read from the computed style of the Root, and the pointer geometry is mirrored with it. Each pane below pins its own `dir`, so the preview direction toggle cannot flip the comparison.
+
+<SliderRightToLeftExample />
+
+### As Child
+
+Use `asChild` on a part to render its recipe, state attributes and ref onto a single child element. The Root below is a `<section>`. The child of a `Slider.Thumb` must be able to hold children, because the hidden input is placed inside it: a void element such as `<img>` warns in development (`Slider:thumb-asChild-void`) and gets no input.
+
+<SliderAsChildExample />
+
+### Server Rendering
+
+`Slider` has no `'use client'` directive of its own: it renders the headless parts of `@panux-ui/core`, which are client components, and adds a class. A Server Component can render it, with `asChild` too, and the position of each part is an inline custom property written by the headless layer (a unitless fraction from 0 to 1), so the server HTML already draws the thumb in place. This page's `FormsServerDemos.tsx` has no `'use client'` directive, imports `Slider` from its subpath and renders three of them (a single thumb, a range and a disabled `asChild` root), and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it. A handler such as `onValueCommit` cannot cross from a Server Component.
+
+<SliderServerRenderedExample />
+
+### Ref
+
+Each part forwards its ref to its DOM node, an `HTMLDivElement`: `Slider.Root`, `Slider.Track`, `Slider.Range` and `Slider.Thumb` (the thumb element, not the hidden input). With `asChild`, the ref is the child element.
+
+```tsx
+const root = useRef<HTMLDivElement>(null);
+<Slider.Root ref={root} defaultValue={[40]}>
+  <Slider.Track>
+    <Slider.Range />
+  </Slider.Track>
+  <Slider.Thumb aria-label="Volume" />
+</Slider.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add slider` command today.
+
+```bash
+npx panux add slider
+```
+
+`Slider.css.ts` holds the recipe: three variant axes (`size`, `radius`, `colorScheme`, no `variant`) and `defaultVariants` read from the exported `SLIDER_DEFAULTS`, plus the plain styles of the track, the range and the thumb. The recipe emits the ten `--panux-slider-*` variables on the Root, and the base rule seeds each one from a semantic token. The public unions in `Slider.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`Slider.css.test.ts` pins them to the recipe keys). Axis order matters: each step reassigns variables at the same specificity as the base, so the recipe's `size`, `radius`, `colorScheme` order is the cascade order.
+
+### Adding a new variant
+
+A slider has no `variant` axis: it has one look, and the three axes (`size`, `radius`, `colorScheme`) vary it. Adding a `variant` prop would change the public API of a shipped component, which needs a plan and a changeset, so the supported way to add a look is a class that sets the documented `--panux-slider-*` variables, scoped to the slider it names. A thin, square look, with the track, the thumb and the radius set in one class:
+
+```css
+/* app.css */
+.slider-hairline {
+  --panux-slider-track-size: 2px;
+  --panux-slider-thumb-size: 0.875rem;
+  --panux-slider-radius: var(--panux-radius-none);
+}
+```
+
+```tsx
+<Slider.Root className="slider-hairline" radius="none" defaultValue={[40]}>
+  {/* ...parts */}
+</Slider.Root>
+```
+
+Set `radius` as well when you want the token and the class to agree: the `radius` axis writes `--panux-slider-radius` on the same element, and a class later in the cascade at the same specificity wins. The variables are listed under [CSS Variables](#css-variables) and the attributes under [Data Attributes](#data-attributes).
+
+### Adding a new size
+
+A size is two variables: the track thickness and the thumb size. An `xl` step:
+
+```ts
+// Slider.css.ts
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [sliderVars.trackSize]: staticVars.space['3'],
+      [sliderVars.thumbSize]: staticVars.space['8'],
+    },
+  },
+},
+```
+
+```tsx
+// Slider.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Slider size today. */}
+<Slider.Root size="xl" defaultValue={[40]}>
+  {/* ...parts */}
+</Slider.Root>
+```
+
+### Changing the default size
+
+Set the default in the recipe, never as a prop default in `Slider.tsx`, or the recipe and the component drift out of sync. `Slider.tsx` does not destructure a default for `size`, so changing `SLIDER_DEFAULTS.size` (which `defaultVariants` reads) changes every bare `Slider.Root`:
+
+```ts
+// Slider.css.ts
+export const SLIDER_DEFAULTS = {
+  size: 'lg', // was 'md'
+  radius: 'md',
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<Slider.Root defaultValue={[40]}>{/* ...parts */}</Slider.Root> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+A slider has no variant, so the nearest default to change is the shape. This makes every bare slider's track a pill, through `SLIDER_DEFAULTS.radius`:
+
+```ts
+// Slider.css.ts
+export const SLIDER_DEFAULTS = {
+  size: 'md',
+  radius: 'full', // was 'md'
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<Slider.Root defaultValue={[40]}>{/* ...parts */}</Slider.Root> {/* now renders a pill track */}
+```
+
+## Props
+
+Each part has its own table, generated from its named export. `Slider.Root`, `Slider.Track`, `Slider.Range` and `Slider.Thumb` also accept every `<div>` prop.
+
+### Slider.Root
+
+<PropsTable component="SliderRoot" />
+
+### Slider.Track
+
+<PropsTable component="SliderTrack" />
+
+### Slider.Range
+
+<PropsTable component="SliderRange" />
+
+### Slider.Thumb
+
+<PropsTable component="SliderThumb" />
+
+`size`, `radius` and `colorScheme` show a real default above because `Slider.tsx` documents each with a `@default` JSDoc tag. The actual default of each lives in `Slider.css.ts` (`SLIDER_DEFAULTS`), never as a prop default in the component. `Slider` has no `variant` prop, on purpose. The `Slider` object (`Slider.Root` and the other parts) is a plain namespace, not a component, so it has no table of its own. On `Slider.Thumb`, `aria-label`, `aria-labelledby`, `aria-describedby` and `id` are the props of the hidden input, not of the thumb element.
+
+## Data Attributes
+
+On `Slider.Root`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-orientation` | `horizontal`, `vertical` | Always present: the direction the value grows in. |
+| `data-dragging` | `""` | A pointer drag is in progress. |
+| `data-invalid` | `""` | The slider is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The slider is required, from its own `required` prop or from the surrounding `Field`. |
+| `data-disabled` | `""` | The slider is disabled, from its own `disabled` prop, the surrounding `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The slider is read-only, from its own `readOnly` prop or from the surrounding `Field`. |
+
+On `Slider.Track`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-orientation` | `horizontal`, `vertical` | Always present: the direction the value grows in. |
+
+On `Slider.Range`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-orientation` | `horizontal`, `vertical` | Always present: the direction the value grows in. |
+
+On `Slider.Thumb`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-orientation` | `horizontal`, `vertical` | Always present: the direction the value grows in. |
+| `data-dragging` | `""` | This thumb is being dragged. |
+| `data-invalid` | `""` | The slider is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The slider is required, from its own `required` prop or from the surrounding `Field`. |
+| `data-disabled` | `""` | The slider is disabled, from its own `disabled` prop, the surrounding `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The slider is read-only, from its own `readOnly` prop or from the surrounding `Field`. |
+
+No attribute carries a lifecycle. The attributes are set by the component, not by you: a value you pass by hand is replaced. The Root and each thumb also carry inline custom properties with the position of each thumb as a unitless fraction from 0 to 1 (`--panux-slider-position-0` and `--panux-slider-position-1` on the Root, `--panux-slider-position` on a thumb); they are internal to the styled layer, not part of the contract. Each thumb input has `aria-valuenow`, `aria-valuemin` and `aria-valuemax` (the other thumb's value bounds the neighbour in a range), `aria-valuetext` when there is one, `aria-orientation` for a vertical slider, `aria-readonly` and `aria-invalid`.
+
+## CSS Variables
+
+`Slider` ships ten component-tier tokens, set by the recipe on `Slider.Root` and overridable per instance (see [Styling](#styling)). Every default reads a semantic token, never a primitive, so a theme change moves the slider with no edit.
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/slider.css`. The `size`, `radius` and `colorScheme` classes then reassign some of them (for example `size="lg"` sets `--panux-slider-track-size` to `var(--panux-space-2)` and `--panux-slider-thumb-size` to `var(--panux-space-6)`, and `colorScheme="danger"` sets `--panux-slider-accent` to `var(--panux-danger-solid)`). An inline `style` on the Root still wins over all of them.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-slider-track-size` | `calc(var(--panux-space-1) * 1.5)` | The thickness of the track. |
+| `--panux-slider-track-bg` | `var(--panux-bg-subtle)` | The track background color. |
+| `--panux-slider-track-border-color` | `var(--panux-border-control)` | The track edge color. |
+| `--panux-slider-range-bg` | `var(--panux-slider-accent)` | The fill color of the range. |
+| `--panux-slider-thumb-size` | `var(--panux-space-5)` | The edge length of the square thumb. |
+| `--panux-slider-thumb-bg` | `var(--panux-slider-accent)` | The thumb fill color. |
+| `--panux-slider-thumb-border-color` | `var(--panux-fg-onaccent)` | The thumb edge color. |
+| `--panux-slider-radius` | `var(--panux-radius-md)` | The corner radius of the track (the thumb takes half). |
+| `--panux-slider-accent` | `var(--panux-focusring)` | The focus ring color and the default for the range and thumb fill (the `colorScheme` sets it per scheme). An invalid slider keeps the danger color, and forced colors use the system colors. |
+| `--panux-slider-length` | `12rem` | The length of a vertical slider. |
+
+## Keyboard Interactions
+
+Each `Slider.Thumb` holds a native range input, so it is the one focus stop of its value. The arrow keys work in a vertical slider as well, and `ArrowRight` and `ArrowLeft` follow the reading direction: the component handles them itself, so the browser never moves the native input.
+
+| Key | Behavior |
+|---|---|
+| `ArrowRight` | Increases the value by `step` (decreases it in a right-to-left context: arrows follow the visual direction; also works in a vertical slider). |
+| `ArrowLeft` | Decreases the value by `step` (increases it in a right-to-left context; also works in a vertical slider). |
+| `ArrowUp` | Increases the value by `step`. |
+| `ArrowDown` | Decreases the value by `step`. |
+| `PageUp` | Increases the value by `largeStep`. |
+| `PageDown` | Decreases the value by `largeStep`. |
+| `Home` | Sets the value to `min`, or to the other thumb's value plus `minStepsBetweenThumbs` for the upper thumb of a range. |
+| `End` | Sets the value to `max`, or to the other thumb's value minus `minStepsBetweenThumbs` for the lower thumb of a range. |
+| `Tab` | Moves focus to the next thumb or out of the slider (native browser behavior). |
+
+This table matches `Slider.test.tsx`: 'ArrowRight and ArrowUp add the step, ArrowLeft and ArrowDown subtract it (LTR)', 'PageUp and PageDown move by largeStep; Home and End go to the bounds', 'flips Left and Right inside an RTL context', 'a vertical slider takes Up and Down, and Left and Right as well' and 'Home and End stop at the neighbouring thumb of a range'. A disabled or read-only slider does not change ('a disabled or read-only slider does not change'). `Tab` is the browser's. `onValueCommit` fires once per key that changed a value ('onValueCommit fires through the styled parts: once at pointer up, once per key').
+
+## Accessibility
+
+- **Role and name.** Each thumb is a native `<input type="range">`, which has the `slider` role, with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and, when you pass `formatOptions` or `getValueText`, `aria-valuetext` ('renders a slider named by its thumb aria-label and a div root'). The name goes on the input: `aria-label`, `aria-labelledby` or a `<label for>` that points at the thumb's `id`; inside a `Field` the `Field.Label` names a single thumb.
+- **A range is a group.** With two values the Root has `role="group"` and each thumb is its own slider with its own name: 'a range Root is a group with two named sliders'. Name the group with `aria-labelledby` ('a range takes its group name from aria-labelledby of an outside label'). The two thumbs bound each other in `aria-valuemin` and `aria-valuemax`.
+- **Pointer and keyboard.** A press on the track moves the nearest thumb there and starts a drag; the keyboard is the native input's, handled by the component (see the table above). The Track extends its press area to the minimum target size, and a drag works with or without a `Slider.Track`.
+- **Invalid is not color alone.** `invalid` sets `aria-invalid="true"` on the input and `data-invalid`, and draws the track edge in the danger color; a message must still say what is wrong in text, tied by `aria-describedby` (inside a `Field`, `Field.Error` does it).
+- **`required` is not validation.** Native validation ignores `required` on a range input, so it sets the attribute and `data-required` but never blocks a submit. Validate with a validator on the `Field`.
+- **Read-only and disabled.** A read-only slider is focusable, sets `aria-readonly` and blocks the keyboard, the pointer and native changes, and its value is submitted. A disabled one leaves the tab order and is not submitted.
+- **Target size and zoom (WCAG 2.5.8).** The Root has a `min-block-size` of `--panux-target-min` (`min-inline-size` when vertical): 24 CSS pixels, and 44 under a coarse pointer. The thumb can be smaller than that (1 rem at `sm`), so the press area is the track's, not the thumb's.
+- **Forced colors.** Under `@media (forced-colors: active)` the range is `Highlight`, the thumb is `ButtonFace` with a `ButtonText` edge, the track edge is `FieldText`, the focus ring is `Highlight`, and a disabled slider is `GrayText`. These rules are in the compiled `slider.css`.
+- **Motion.** The range and the thumb follow the pointer at once and never animate their position.
+- **Right to left.** The layout uses logical properties, a horizontal slider grows from the inline start, and the arrow keys follow the visual direction.
+- **Screen-reader behavior and touch are unverified.** The tests check the attributes, the keyboard behavior, a stubbed pointer geometry and axe-core in jsdom. A manual NVDA, VoiceOver, touch and Windows High Contrast pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader, and the drag has not been tried on a real touch screen.
+
+## Composition
+
+A settings form with a volume slider in a [`Field`](/docs/components/field) (the percent style gives it value text, and the form receives the number) and a budget range. The form reads both with `FormData`: `volume` is one entry, and `budget` is two, lower value first. The submit handler is the native one; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it.
+
+<SliderCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here a padded background on the Root):
+
+<SliderClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`FormControlDemos.module.css`) via `className={styles.tinted}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.tinted {
+  padding: var(--panux-space-3);
+  border-radius: var(--panux-radius-md);
+  background: var(--panux-bg-subtle);
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new size, a different default), you'll eject the recipe with `npx panux add slider` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the ten tokens (see [CSS Variables](#css-variables)) with an inline `style` on `Slider.Root`, no recipe ejection needed. The first slider below changes the accent (the range, the thumb and the ring follow), the second the size of the track and the thumb, and the third the track and range colors:
+
+<SliderStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Slider)

@@ -913,8 +913,8 @@ function f3CssProblems(rawCss: string, name: F3Name): string[] {
       problems.push('appearance: the select has no appearance: none');
     const chevron = rules.find((rule) => /(?<![-a-z])background-image:/.test(rule.body));
     const indicator = '--panux-native-select-indicator-color';
-    if (!chevron || (chevron.body.match(/linear-gradient\(/g) ?? []).length < 2)
-      problems.push('chevron: no two-gradient background-image chevron on the select');
+    if (!chevron || (chevron.body.match(/conic-gradient\(/g) ?? []).length !== 1)
+      problems.push('chevron: no single conic-gradient background-image chevron on the select');
     else if (!chevron.body.includes(`var(${indicator}`))
       problems.push(`chevron: the chevron does not read var(${indicator})`);
     if (!new RegExp(String.raw`(?:^|[\s{;])${indicator}\s*:`, 'm').test(css))
@@ -929,13 +929,22 @@ function f3CssProblems(rawCss: string, name: F3Name): string[] {
     if (dark.length === 0) problems.push('color-scheme: no color-scheme: dark under [data-theme=dark]');
     if (schemed.length > dark.length)
       problems.push('color-scheme: a color-scheme rule outside the dark data-theme');
-    // 9. The chevron mirrors for RTL (a gradient position cannot be logical).
+    // 9. The chevron mirrors for RTL (a background position cannot be logical) through the dir
+    // attribute: the docs CSS build rewrites :dir(rtl) into a :lang() list, so :dir() is not accepted.
     const mirrored = rules.some(
       (rule) =>
-        rule.selectors.some((selector) => /:dir\(rtl\)|\[dir=["']?rtl["']?\]/.test(selector)) &&
+        rule.selectors.some((selector) => /\[dir=["']?rtl["']?\]/.test(selector)) &&
         /(?<![-a-z])background-position:/.test(rule.body),
     );
-    if (!mirrored) problems.push('rtl: the chevron is not mirrored under :dir(rtl)');
+    if (!mirrored) problems.push('rtl: the chevron is not mirrored under [dir=rtl]');
+    if (rules.some((rule) => rule.selectors.some((selector) => /:dir\(/.test(selector))))
+      problems.push('rtl: a :dir() selector is used (the docs CSS build rewrites it to :lang())');
+    // Both directions place the chevron by an edge offset, so the gap to the end edge is equal.
+    const positions = rules
+      .map((rule) => /(?<![-a-z])background-position:\s*([^;]+)/.exec(rule.body)?.[1] ?? '')
+      .filter(Boolean);
+    if (positions.length === 0 || positions.some((value) => !/^(?:left|right)\s+calc\(.*\)\s+top\s+50%$/.test(value.trim())))
+      problems.push(`chevron: a background-position is not an edge offset (left|right <offset> top 50%): ${positions.join(' | ')}`);
   }
 
   if (name === 'number-input') {
@@ -960,8 +969,9 @@ const F3_SELECT_REFERENCE = `
   padding-inline-end: calc(var(--panux-space-3) * 2 + 1em);
   border: 1px solid var(--panux-color-border-control);
   background-color: var(--panux-color-bg-canvas);
-  background-image: linear-gradient(45deg, transparent 50%, var(--panux-native-select-indicator-color) 50%), linear-gradient(135deg, var(--panux-native-select-indicator-color) 50%, transparent 50%);
-  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-image: conic-gradient(from -45deg at 50% 100%, var(--panux-native-select-indicator-color) 89deg, transparent 91deg);
+  background-position: right calc(var(--panux-space-3) + 5px) top 50%;
+  background-size: 10px 5px;
   background-repeat: no-repeat;
   transition-property: border-color, background-color;
   transition-duration: var(--panux-duration-fast);
@@ -970,7 +980,7 @@ const F3_SELECT_REFERENCE = `
 .panux-native-select-root-a1[data-disabled] { color: var(--panux-color-fg-muted); }
 .panux-native-select-root-a1[data-readonly] { cursor: default; }
 .panux-native-select-root-a1:has(option[value='']:checked) { color: var(--panux-color-fg-muted); }
-.panux-native-select-root-a1:dir(rtl) { background-position: 18px 50%, 13px 50%; }
+:where([dir=rtl]) .panux-native-select-root-a1 { background-position: left calc(var(--panux-space-3) + 5px) top 50%; }
 :where([data-theme='dark']) .panux-native-select-root-a1 { color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) { .panux-native-select-root-a1 { transition: none; } }
 @media (forced-colors: active) {
@@ -1171,9 +1181,9 @@ describe('F3 CSS: every rule goes red on a mutated stylesheet (each rule bites)'
         (css) => css.replaceAll('var(--panux-native-select-indicator-color)', 'currentColor'),
       ],
       [
-        'has one gradient only',
+        'has two gradients instead of one wedge',
         'chevron',
-        (css) => css.replace(/, linear-gradient\(135deg[^;]*;/, ';'),
+        (css) => css.replace(/background-image: conic-gradient\([^;]*;/, 'background-image: linear-gradient(red, red), linear-gradient(red, red);'),
       ],
       [
         'loses the dark color-scheme',
@@ -1188,7 +1198,17 @@ describe('F3 CSS: every rule goes red on a mutated stylesheet (each rule bites)'
       [
         'drops the RTL mirror',
         'rtl',
-        (css) => css.replace(':dir(rtl)', ':hover'),
+        (css) => css.replace('[dir=rtl]', '[dir=ltr]'),
+      ],
+      [
+        'uses :dir(rtl), which the docs CSS build rewrites to :lang()',
+        'rtl',
+        (css) => css.replace(':where([dir=rtl])', ':dir(rtl)'),
+      ],
+      [
+        'places the chevron with a bare percentage again',
+        'chevron',
+        (css) => css.replace('right calc(var(--panux-space-3) + 5px) top 50%', 'calc(100% - 24px) 50%'),
       ],
     ],
     'number-input': [

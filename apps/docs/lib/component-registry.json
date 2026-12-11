@@ -192,6 +192,24 @@
     "description": "An on and off switch with size, radius and colorScheme axes, an optional onAction lifecycle that flips at once and then shows pending, success or error, Field wiring and native form behavior."
   },
   {
+    "slug": "native-select",
+    "name": "Native Select",
+    "category": "Forms",
+    "description": "A native select element with outline and subtle variants, size, radius and colorScheme axes, an optional placeholder option, Field wiring, an emulated read-only state and native form behavior."
+  },
+  {
+    "slug": "number-input",
+    "name": "Number Input",
+    "category": "Forms",
+    "description": "A text field for a number that commits on blur and Enter, steps with the arrow keys, the page keys and two buttons, clamps to min and max, formats and parses by locale and submits one canonical value."
+  },
+  {
+    "slug": "slider",
+    "name": "Slider",
+    "category": "Forms",
+    "description": "A control that picks a number, or a range of two, by dragging a thumb or by keyboard, with size, radius and colorScheme axes, horizontal and vertical orientation, value text and native form behavior."
+  },
+  {
     "slug": "announce",
     "name": "Announce",
     "category": "Utilities",

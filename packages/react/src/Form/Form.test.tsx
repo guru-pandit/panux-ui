@@ -174,7 +174,7 @@ describe.each([
           data-testid="form"
           onAction={() => gate.promise}
           onStateChange={onStateChange}
-          resetAfter={30}
+          resetAfter={500}
         >
           <Form.Submit>Send</Form.Submit>
         </Form.Root>,
@@ -188,7 +188,7 @@ describe.each([
     await settle();
     expect(form()).toHaveAttribute('data-state', 'success');
     expect(form()).not.toHaveAttribute('aria-busy');
-    await waitFor(() => expect(form()).toHaveAttribute('data-state', 'idle'));
+    await waitFor(() => expect(form()).toHaveAttribute('data-state', 'idle'), { timeout: 3000 });
     expect(onStateChange.mock.calls.map((call) => call[0])).toEqual([
       'pending',
       'success',

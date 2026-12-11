@@ -87,6 +87,14 @@ import { Group } from './Group/Group';
 import { Heading } from './Heading/Heading';
 import { IconButton } from './IconButton/IconButton';
 import { Input } from './Input/Input';
+import { SliderRange, SliderRoot, SliderThumb, SliderTrack } from './Slider/Slider';
+import { NativeSelect } from './NativeSelect/NativeSelect';
+import {
+  NumberInputDecrement,
+  NumberInputIncrement,
+  NumberInputInput,
+  NumberInputRoot,
+} from './NumberInput/NumberInput';
 import { Textarea } from './Textarea/Textarea';
 import { Link } from './Link/Link';
 import { Mark } from './Mark/Mark';
@@ -115,9 +123,11 @@ interface Row {
   /**
    * The aria-label the element must carry when the probe passes
    * aria-label="probe". It is 'probe' unless the component owns the attribute:
-   * IconButton and CloseButton set aria-label from their required `label`.
+   * IconButton and CloseButton set aria-label from their required `label`. It is
+   * `null` when the element must NOT carry it: a Slider.Thumb sends the label to
+   * the hidden input inside it.
    */
-  ariaLabel?: string;
+  ariaLabel?: string | null;
   /**
    * Wraps the rendered element, for a part that only works inside its Root (a
    * Field part inside a Field root, a Fieldset legend inside a fieldset). The
@@ -385,6 +395,76 @@ const table: Record<string, Row> = {
   // Textarea renders the core FieldControl as a textarea: the plain render has no children (a controlled
   // textarea cannot take them), and the asChild renders still pass the child element.
   Textarea: { C: Textarea as unknown as AnyComponent, props: {}, childless: true },
+  // NativeSelect renders the core FieldControl as a select, and its asChild child must be a select (any
+  // other element logs `NativeSelect:asChild-not-select`). The matrix probes asChild with a span, so the
+  // row turns that child into a select carrying the span's props (and its ref); the plain render has no children.
+  NativeSelect: { C: nativeSelectRow(), props: {}, childless: true },
+  // NumberInput is a compound over the core number input parts, one row per part (F3-7). The Input and the
+  // two steppers only work inside the Root, so `wrap` supplies it; the Root row adds the visible Input itself
+  // (a Root without one warns in development). The Input renders a void input, so its plain render has no children.
+  'NumberInput (Root)': {
+    C: rootWithInput(
+      NumberInputRoot as unknown as AnyComponent,
+      NumberInputInput as unknown as AnyComponent,
+    ),
+    props: {},
+  },
+  'NumberInput (Input)': {
+    C: NumberInputInput as unknown as AnyComponent,
+    props: {},
+    childless: true,
+    wrap: (node) => <NumberInputRoot>{node}</NumberInputRoot>,
+  },
+  'NumberInput (Increment)': {
+    C: NumberInputIncrement as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => (
+      <NumberInputRoot>
+        <NumberInputInput aria-label="Quantity" />
+        {node}
+      </NumberInputRoot>
+    ),
+  },
+  'NumberInput (Decrement)': {
+    C: NumberInputDecrement as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => (
+      <NumberInputRoot>
+        <NumberInputInput aria-label="Quantity" />
+        {node}
+      </NumberInputRoot>
+    ),
+  },
+  // Slider is a compound over the core slider parts, one row per part (F3-8). The Track, Range and Thumb only work
+  // inside the Root, so `wrap` supplies it (a Thumb needs a Track beside it only for the pointer, not to render).
+  // The Thumb carries its aria-label on the hidden input inside it, not on the element, so the label probe is
+  // not expected on the element (`ariaLabel: null`).
+  'Slider (Root)': { C: SliderRoot as unknown as AnyComponent, props: {} },
+  'Slider (Track)': {
+    C: SliderTrack as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <SliderRoot>{node}</SliderRoot>,
+  },
+  'Slider (Range)': {
+    C: SliderRange as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => (
+      <SliderRoot>
+        <SliderTrack>{node}</SliderTrack>
+      </SliderRoot>
+    ),
+  },
+  'Slider (Thumb)': {
+    C: SliderThumb as unknown as AnyComponent,
+    props: {},
+    ariaLabel: null,
+    wrap: (node) => (
+      <SliderRoot>
+        <SliderTrack />
+        {node}
+      </SliderRoot>
+    ),
+  },
 };
 
 /**
@@ -412,6 +492,24 @@ function rootWithInput(Root: AnyComponent, Input: AnyComponent): AnyComponent {
           <Input />
         </Root>
       );
+    },
+  );
+  return Row as unknown as AnyComponent;
+}
+
+/** `NativeSelect` with the matrix's span child swapped for a select that carries the span's props, ref included. */
+function nativeSelectRow(): AnyComponent {
+  const Row = forwardRef<HTMLSelectElement, { asChild?: boolean; children?: ReactElement | string }>(
+    function NativeSelectRow({ asChild, children, ...rest }, ref) {
+      if (asChild && isValidElement(children)) {
+        const { children: _text, ...childProps } = children.props as Record<string, unknown>;
+        return (
+          <NativeSelect asChild ref={ref} {...rest}>
+            <select {...childProps} />
+          </NativeSelect>
+        );
+      }
+      return <NativeSelect ref={ref} {...rest} />;
     },
   );
   return Row as unknown as AnyComponent;

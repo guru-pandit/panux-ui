@@ -4,8 +4,6 @@ import { cx } from '../styles/cx';
 import { knownAxisValue } from '../styles/controlHook';
 import { INPUT_DEFAULTS, inputRecipe } from './Input.css';
 
-type ControlChange = ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
-
 // `size` is the native character-width attribute and `type` is narrowed below, so both are
 // re-declared with their own JSDoc; the docgen props table reads those entries.
 export type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | 'type'> & {
@@ -133,7 +131,7 @@ export type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | 'type'
  * @keyboard Enter => Submits the enclosing form (native implicit submission).
  */
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { variant, size, radius, colorScheme, asChild, className, placeholder, onChange, onValueChange, ...rest },
+  { variant, size, radius, colorScheme, asChild, className, placeholder, ...rest },
   ref,
 ) {
   return (
@@ -157,10 +155,6 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         knownAxisValue(inputRecipe.classNames.variants.colorScheme, colorScheme, INPUT_DEFAULTS.colorScheme),
       ].join(' ')}
       className={cx(inputRecipe({ variant, size, radius, colorScheme }), className)}
-      // The core control types its change event for either native element; an Input only ever
-      // renders an input, so the event target is an HTMLInputElement and the casts only widen it.
-      onChange={onChange as ((event: ControlChange) => void) | undefined}
-      onValueChange={onValueChange as ((value: string, event: ControlChange) => void) | undefined}
     />
   );
 });

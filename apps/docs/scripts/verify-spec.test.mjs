@@ -375,6 +375,19 @@ describe('verify-spec leak and value patterns', () => {
     assert.deepEqual(check(), [], 'the real spec has JSON nulls and must stay clean');
   });
 
+  it('allows the text "null" as a prop default (a real TypeScript default), and nowhere else', () => {
+    const asDefault = mutated((s) => {
+      const props = s.components[0].parts[0].props;
+      props[Object.keys(props)[0]].default = 'null';
+    });
+    assert.deepEqual(check({ specText: asDefault }), []);
+    const asType = mutated((s) => {
+      const props = s.components[0].parts[0].props;
+      props[Object.keys(props)[0]].type = 'null';
+    });
+    assert.match(check({ specText: asType }).join('\n'), /string value "null"/);
+  });
+
   it('flags a Windows path, a mac and a Linux home path, and node_modules, in the spec, the schema and llms.txt', () => {
     for (const leak of [
       'C:\\Windows\\x',

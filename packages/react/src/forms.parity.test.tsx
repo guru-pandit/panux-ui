@@ -35,7 +35,7 @@ import {
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { ReactElement } from 'react';
+import { useLayoutEffect, useRef, type ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
   CheckboxControl as ReactCheckboxControl,
@@ -48,6 +48,14 @@ import { FieldRoot as ReactFieldRoot } from './Field/Field';
 import { FieldsetLegend, FieldsetRoot } from './Fieldset/Fieldset';
 import { FormRoot as ReactFormRoot } from './Form/Form';
 import { Input } from './Input/Input';
+import { SliderRange, SliderRoot, SliderThumb, SliderTrack } from './Slider/Slider';
+import { NativeSelect } from './NativeSelect/NativeSelect';
+import {
+  NumberInputDecrement,
+  NumberInputIncrement,
+  NumberInputInput,
+  NumberInputRoot,
+} from './NumberInput/NumberInput';
 import {
   RadioControl as ReactRadioControl,
   RadioGroup as ReactRadioGroup,
@@ -97,7 +105,20 @@ import { coreElementsRendered } from './test-utils';
  * itself, the `reference` subject, so the rows are real today.
  */
 
-type ControlElement = HTMLInputElement | HTMLTextAreaElement;
+type ControlElement = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+/**
+ * A select and a range input have no native `readOnly`: they say so through `aria-readonly` (the emulation). A read-only select
+ * also carries no native `required` (`required` and `aria-required` say it); a range input keeps it. The matrix keeps one expectation
+ * per state and reads the select's flags through these two helpers.
+ */
+const readOnlyOf = (element: ControlElement): boolean =>
+  element instanceof HTMLSelectElement || (element instanceof HTMLInputElement && element.type === 'range')
+    ? element.getAttribute('aria-readonly') === 'true'
+    : element.readOnly;
+const requiredOf = (element: ControlElement): boolean => element.required;
+const expectedRequired = (element: ControlElement, native: { required: boolean; readOnly: boolean }): boolean =>
+  element instanceof HTMLSelectElement && native.readOnly ? false : native.required;
 
 interface ControlProps {
   disabled?: boolean;
@@ -129,6 +150,21 @@ const subjects: Record<string, Subject> = {
   [REFERENCE_KEY]: { reference: true, render: (props) => <FieldControl {...props} /> },
   Input: { render: (props) => <Input {...props} /> },
   Textarea: { render: (props) => <Textarea {...props} /> },
+  // The options carry every value the matrix types or asserts ('abc', 'bad', 'edited', 'x').
+  NativeSelect: {
+    render: ({ value, defaultValue, ...props }) => (
+      <NativeSelect
+        {...props}
+        {...(value !== undefined ? { value } : {})}
+        {...(defaultValue !== undefined ? { defaultValue } : {})}
+      >
+        <option value="abc">abc</option>
+        <option value="bad">bad</option>
+        <option value="edited">edited</option>
+        <option value="x">x</option>
+      </NativeSelect>
+    ),
+  },
 };
 
 /** What a row expects: the state core's helpers are asked about, and what the control must show. */
@@ -536,8 +572,8 @@ async function checkRow(subject: Subject, make: ScenarioFactory): Promise<void> 
 
     // The native attributes are always set, never only the data-* mirror.
     expect(element.disabled, 'disabled').toBe(native.disabled);
-    expect(element.required, 'required').toBe(native.required);
-    expect(element.readOnly, 'readOnly').toBe(native.readOnly);
+    expect(requiredOf(element), 'required').toBe(expectedRequired(element, native));
+    expect(readOnlyOf(element), 'readOnly').toBe(native.readOnly);
 
     // The validator message is mirrored into the browser's own validity; nothing else is.
     expect(element.validity.customError, 'validity.customError').toBe(message !== undefined);
@@ -556,8 +592,8 @@ function snapshot(element: ControlElement) {
     data: dataNames(element),
     ariaInvalid: element.getAttribute('aria-invalid'),
     disabled: element.disabled,
-    required: element.required,
-    readOnly: element.readOnly,
+    required: requiredOf(element),
+    readOnly: readOnlyOf(element),
   };
 }
 
@@ -2175,13 +2211,66 @@ describe('Forms parity (checkable): the row assertions catch a broken toggle', (
 //   `f3CompositeSubjects` (the F3 matrix: the Forms five `data-*` set, aria-invalid, aria-describedby tokens,
 //   the native disabled/required/readonly state, validity.customError mirroring, inside Field, Fieldset and
 //   a disabled Fieldset, controlled and uncontrolled, inside a FieldFormContext). The entry is added with
-//   the component; today the table is empty and the guard is silent.
+//   the component: NumberInput's is in (F3-7), the Slider's is in (F3-8).
 const F3_PARITY_DIRS: Record<string, 'FieldControl' | 'composite'> = {
   NativeSelect: 'FieldControl',
   NumberInput: 'composite',
   Slider: 'composite',
 };
-const f3CompositeSubjects: Record<string, Subject | undefined> = {};
+function SliderSubject({
+  'data-testid': testId,
+  'aria-label': ariaLabel,
+  name,
+  disabled,
+  required,
+  readOnly,
+  invalid,
+}: ControlProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (testId) rootRef.current?.querySelector('input')?.setAttribute('data-testid', testId);
+  });
+  return (
+    <SliderRoot ref={rootRef} {...{ disabled, required, readOnly, invalid }} name={name}>
+      <SliderTrack>
+        <SliderRange />
+      </SliderTrack>
+      <SliderThumb aria-label={ariaLabel} />
+    </SliderRoot>
+  );
+}
+
+/**
+ * The composite subjects (F3-7: NumberInput; F3-8: Slider). The flags go on the Root (the
+ * state owner), the test id and the name on the visible input, the element the matrix reads, as a
+ * Field's control is the input. The steppers render too, so their disabled state follows the flags.
+ */
+const f3CompositeSubjects: Record<string, Subject | undefined> = {
+  NumberInput: {
+    render: ({
+      'data-testid': testId,
+      'aria-label': ariaLabel,
+      name,
+      disabled,
+      required,
+      readOnly,
+      invalid,
+    }) => (
+      <NumberInputRoot {...{ disabled, required, readOnly, invalid }} name={name}>
+        <NumberInputInput data-testid={testId} aria-label={ariaLabel} />
+        <NumberInputDecrement />
+        <NumberInputIncrement />
+      </NumberInputRoot>
+    ),
+  },
+  // The Slider's control is the hidden range input inside the Thumb, which takes no DOM props of its own
+  // (the Thumb sends only aria-label, aria-labelledby, aria-describedby and id to it). The matrix finds the
+  // control by test id, so `SliderSubject` stamps the id on that input from a layout effect (a plain attribute
+  // React does not manage). The flags go on the Root; the single thumb is the Field's control.
+  Slider: {
+    render: (props) => <SliderSubject {...props} />,
+  },
+};
 
 /** What is wrong between the F3 directories that exist (with sources), the control table and the composite table. */
 function f3ParityProblems(
@@ -2199,6 +2288,27 @@ function f3ParityProblems(
   }
   return problems;
 }
+
+describe.each(
+  Object.entries(f3CompositeSubjects).filter((entry): entry is [string, Subject] => entry[1] !== undefined),
+)('Forms parity (F3 composite): %s', (_name, subject) => {
+  describe.each(FLAG_SETS)('standalone with props equals inside a Field: %s', (_label, flags) => {
+    it('has the same data-*, aria-invalid and native attributes on both paths', async () => {
+      await checkPair(subject, flags);
+    });
+  });
+
+  describe.each([['no flags', {} as Flags], ...FLAG_SETS])('placement invariance: %s', (_label, flags) => {
+    it('has identical control attributes and Root state attributes in all four placements', () => {
+      const [first, ...others] = PLACEMENTS.map((placement) => placed(subject, flags, placement));
+      for (const other of others) {
+        expect(other.control).toEqual(first!.control);
+        expect(other.rootData).toEqual(first!.rootData);
+      }
+      expect(first!.rootData).toContain('data-label-placement');
+    });
+  });
+});
 
 describe('Forms parity (F3): completeness guard', () => {
   it('has an entry for every existing NativeSelect, NumberInput and Slider directory, and no stale entry', () => {
