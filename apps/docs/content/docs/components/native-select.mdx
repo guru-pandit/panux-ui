@@ -1,0 +1,351 @@
+---
+title: Native Select
+description: A native select element with outline and subtle variants, size, radius and colorScheme axes, an optional placeholder option, Field wiring, an emulated read-only state and native form behavior.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/NativeSelect/NativeSelect.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/NativeSelect/NativeSelect.css.ts
+---
+
+```tsx
+import { NativeSelect } from '@panux-ui/react';
+// or, from its own entry point:
+import { NativeSelect } from '@panux-ui/react/native-select';
+```
+
+```tsx
+<NativeSelect aria-label="Country" placeholder="Choose a country">
+  <option value="de">Germany</option>
+  <option value="fr">France</option>
+</NativeSelect>
+```
+
+## Usage
+
+`NativeSelect` (the Select (Native) of the component list) renders a native `<select>` with four style axes (`variant`, `size`, `radius`, `colorScheme`). It is not a custom listbox: the browser draws and owns the picker, so touch, screen readers, type-ahead and the platform list all work as the user expects. It is one component, not a compound: the children are native `<option>` and `<optgroup>` elements. The value is the native one, not React state, so `form.reset()` and browser autofill keep working. `NativeSelect` can be rendered by a Server Component.
+
+<NativeSelectUsageExample />
+
+A select needs an accessible name: a `<label>` that points at it, an `aria-label` or an `aria-labelledby` (a `title` also names it). A placeholder is not a name. In development, a select with no name logs one warning. Inside a [`Field`](/docs/components/field) the `Field.Label` is the name (see [Inside a Field](#inside-a-field)); the simple examples on this page use a native `<label htmlFor>`.
+
+There is no `multiple`: a select here has one value, and passing `multiple` logs a development warning (`NativeSelect:multiple-unsupported`). Use a group of checkboxes for several values. `size` is the control size, not the native visible-rows attribute, so the select is always a one-row drop-down. The chevron is drawn by the recipe on the select itself (one conic gradient, no wrapper element or icon import), and the open list takes the dark palette under the dark theme through a local `color-scheme`.
+
+## Examples
+
+### Sizes
+
+Use the `size` prop to change the control height, inline padding and type size. `md` is the default. The height reads the density-aware `--panux-control-height-*` token and never falls under the minimum target size (see [Density](#density)).
+
+<NativeSelectSizesExample />
+
+### Variants
+
+Use the `variant` prop to change the surface. `outline` (default) is a transparent field with a border. `subtle` fills the field with the tint of its `colorScheme` and keeps the border: with the default `accent` scheme that is a faint teal. A disabled `subtle` select takes the neutral surface.
+
+<NativeSelectVariantsExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the color of the focus ring, of the hover border and of the `subtle` fill: `accent` (default), `neutral`, `danger`, `success` and `warning`. It changes nothing else. The resting border stays the control border color, the text keeps its color, and an invalid select stays the danger color whatever the scheme. The `danger` scheme looks like an invalid select on hover and focus, apart from the thicker edge; at rest it keeps the neutral edge (`outline`) or the danger tint fill (`subtle`). Use it for a destructive or critical field, never to report an error: that is `invalid`. The matrix scrolls sideways on a narrow screen; Tab into each select to see its ring and hover to see its edge.
+
+<NativeSelectColorsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius, read from the radius tokens: `none`, `sm`, `md` (default), `lg` and `full`.
+
+<NativeSelectRadiusExample />
+
+### Placeholder
+
+Use the `placeholder` prop to render a first, empty option (`value=""`) with that text, shown muted while it is the selected one. The option stays enabled and selectable, so the user can go back to it, and a select with a `defaultValue` shows that value instead. The muted color is on the select while its empty option is checked (a CSS `:has` rule): there is no `placeholder` attribute on the element, and the open list shows the option in its own muted color. With `required`, the placeholder is what makes the select invalid (`valueMissing`) until the user picks a real option: submit the last form without a choice. The prop is ignored with `asChild`, where you render the empty option yourself.
+
+<NativeSelectPlaceholderExample />
+
+### Option groups
+
+Children are native `<option>` and `<optgroup>` elements, so groups, disabled options and disabled groups are the browser's own. The recipe gives every option and group the default text color on the canvas background, so the open list reads in every theme, and a disabled option takes the muted text color.
+
+<NativeSelectOptionGroupsExample />
+
+### Disabled
+
+Use the native `disabled` attribute. A disabled select fades its text, takes the default border color and a not-allowed cursor, leaves the tab order and is not submitted. In the **contrast** theme the faded text is no cue (it maps the muted foreground to the default one), so a disabled select also gets a dashed border.
+
+<NativeSelectDisabledExample />
+
+### Invalid and required
+
+`invalid` sets `aria-invalid="true"` and `data-invalid` and draws a thicker danger-color edge, so it is not carried by color alone. `required` is the native attribute, with `data-required`: with the empty placeholder option selected the select is `valueMissing`. Inside a [`Field`](/docs/components/field) the Field's validation moves the select in and out of the invalid state (set `required` on the Field, not on the select). The `validating` state shows `data-validating` and a progress cursor while an asynchronous validator of the Field runs: the last cell is a real `Field` whose validator takes a fixed 3 seconds. Change the select and leave it, and it is in the validating state until the timer ends.
+
+<NativeSelectInvalidRequiredExample />
+
+### Read-only
+
+A native select has no `readonly` attribute, so `readOnly` is emulated: the select sets `aria-readonly="true"` and `data-readonly`, blocks the pointer and the keys that open or change it, and puts back any change that gets through. It stays focusable (Tab is not blocked), its text can be read, and its value **still submits** with the form, unlike a disabled select. It never carries the native `required` attribute while it is read-only, because a read-only control must not block a submit. The first select below is read-only: click it, and press the arrow keys, Space, Enter or letters, and nothing changes. The readout under it is read from the DOM, and the form readout shows the value the form would submit for each select.
+
+This is an emulation, not a browser feature. How a real phone's picker and a real Safari behave with it, and whether the open keys of each platform (F4, Alt+ArrowDown) are all caught, are items of the manual-QA matrix that nobody has run yet (see [Accessibility](#accessibility)).
+
+<NativeSelectReadOnlyExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, `defaultValue` is the initial value and the browser owns it afterwards. Controlled, pass `value` together with `onValueChange` (or `onChange`) and keep the value in your own state, as the left select does (the button selects India from outside). `onValueChange(value, event)` runs on every change, after `onChange`. `value` and `defaultValue` are the native attributes: `NativeSelect` does not mirror the value into React state.
+
+<NativeSelectControlledUncontrolledExample />
+
+### Inside a Field
+
+Inside a [`Field`](/docs/components/field), `Field.Label` names the select through `for`, `Field.Description` and `Field.Error` join its `aria-describedby`, and the Field's validation moves it in and out of the invalid state. `NativeSelect` merges the Field's state with its own (either one being invalid or read-only makes the select so). The first Field is validated on blur: open the select, leave it with the placeholder selected and the error appears. The third is disabled by the Field and the fourth is read-only through the Field's `readOnly` prop. A read-only select is not validated.
+
+<NativeSelectInsideFieldExample />
+
+### Form reset
+
+Because the value is not held in React state, a native form reset restores `defaultValue`, and a select with a placeholder returns to the placeholder. Change both selects and press Reset. A controlled select follows its `value` prop instead, so a form reset does not change what a parent keeps in state.
+
+<NativeSelectFormResetExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `NativeSelect`. `density` scales every `--panux-control-height-*` token inside the provider (`compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x), and the select reads its height from them, with a floor of the 24 CSS pixel minimum target size (`--panux-target-min`, which becomes `max(44px, 2.75rem)` under a coarse pointer, `@media (pointer: coarse)`). The readout is each select's measured height.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`.
+
+<NativeSelectDensityExample />
+
+### Right to left
+
+The chevron sits at the inline-end side of the select. A background position cannot be logical, so the recipe places the glyph by an edge offset (`right` in a left-to-right select, `left` in a right-to-left one), which leaves the same gap to the end edge in both directions. The right-to-left form is chosen by the `dir` attribute (the select's own, then the nearest ancestor's, so a nested `dir="ltr"` inside an RTL page keeps its chevron on the right), not by `:dir()`, which the docs build rewrites into a language list that ignores a `dir` pane. A direction set only through the CSS `direction` property carries no attribute and keeps the left-to-right position. The text and the padding use logical properties. Each pane below pins its own `dir`, so the preview direction toggle cannot flip the comparison.
+
+<NativeSelectRightToLeftExample />
+
+### As Child
+
+Use `asChild` to render the recipe, state attributes and ref onto a single `<select>` child that you configure yourself. The child must be a select: it is what holds the options, the value and the read-only emulation, and any other plain element logs a development warning (`NativeSelect:asChild-not-select`). The child's own `id`, `disabled`, `required` and other native attributes are honored, and the data attributes are always the control's own. A component child that renders a select works. `placeholder` is ignored: write the empty option yourself, as below.
+
+<NativeSelectAsChildExample />
+
+### Server Rendering
+
+`NativeSelect` uses no hook of its own and has no `'use client'` directive, so a Server Component can render it, with `asChild` too. The state wiring lives in the headless field control it renders, a client component of `@panux-ui/core`. This page's `FormsServerDemos.tsx` has no `'use client'` directive, imports `NativeSelect` from its subpath and renders three selects (a required one with a placeholder, a read-only subtle one and a disabled `asChild` one), and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it. A handler such as `onValueChange` cannot cross from a Server Component.
+
+<NativeSelectServerRenderedExample />
+
+### Ref
+
+`NativeSelect` forwards its ref to the underlying DOM node: an `HTMLSelectElement`, or the child element with `asChild`.
+
+```tsx
+const ref = useRef<HTMLSelectElement>(null);
+<NativeSelect ref={ref} aria-label="Country">
+  <option value="de">Germany</option>
+</NativeSelect>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add native-select` command today.
+
+```bash
+npx panux add native-select
+```
+
+`NativeSelect.css.ts` holds the recipe: four variant axes (`variant`, `size`, `radius`, `colorScheme`) built on the shared text-control fragment in `styles/control.ts`, five compound variants that tint the `subtle` variant per scheme, and `defaultVariants` read from the exported `NATIVE_SELECT_DEFAULTS`. The recipe emits the ten `--panux-native-select-*` variables, and the base rule seeds each one from a semantic token. The public unions in `NativeSelect.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`NativeSelect.css.test.ts` pins them to the recipe keys). Axis order matters: each step reassigns variables at the same specificity as the base, so the recipe's `variant`, `size`, `radius`, `colorScheme` order is the cascade order, and the compound variants come after every axis.
+
+### Adding a new variant
+
+A `filled` variant is a subtle select with no visible edge at rest. `controlVariant` builds the fill and its disabled fill; a new step overrides the border color variable on top of it:
+
+```ts
+// NativeSelect.css.ts
+variants: {
+  variant: {
+    outline: controlVariant(nativeSelectVars, 'outline'),
+    subtle: controlVariant(nativeSelectVars, 'subtle'),
+    filled: [
+      controlVariant(nativeSelectVars, 'subtle'),
+      { vars: { [nativeSelectVars.borderColor]: 'transparent' } },
+    ],
+  },
+  // ...existing size, radius and colorScheme axes
+},
+```
+
+```tsx
+// NativeSelect.tsx
+variant?: 'outline' | 'subtle' | 'filled';
+```
+
+```tsx
+{/* Illustrative: `filled` is not a shipped NativeSelect variant today. */}
+<NativeSelect variant="filled" aria-label="Country">
+  {/* ...options */}
+</NativeSelect>
+```
+
+### Adding a new size
+
+A size is three variables set by `controlSizeVars` (the height, inline padding and font size). An `xl` step that reads the density-aware height of `lg` and scales it:
+
+```ts
+// NativeSelect.css.ts
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [nativeSelectVars.height]: `calc(${staticVars.control.height.lg} * 1.25)`,
+      [nativeSelectVars.paddingInline]: staticVars.space['5'],
+      [nativeSelectVars.fontSize]: staticVars.font.size.xl,
+    },
+  },
+},
+```
+
+```tsx
+// NativeSelect.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped NativeSelect size today. */}
+<NativeSelect size="xl" aria-label="Country">
+  {/* ...options */}
+</NativeSelect>
+```
+
+### Changing the default size
+
+Set the default in the recipe, never as a prop default in `NativeSelect.tsx`, or the recipe and the component drift out of sync. `NativeSelect.tsx` does not destructure a default for `size`, so changing `NATIVE_SELECT_DEFAULTS.size` (which `defaultVariants` reads) changes every bare `<NativeSelect>`:
+
+```ts
+// NativeSelect.css.ts
+export const NATIVE_SELECT_DEFAULTS = {
+  variant: 'outline',
+  size: 'lg', // was 'md'
+  radius: 'md',
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<NativeSelect aria-label="Country">{/* ...options */}</NativeSelect> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+The same applies to `variant`. This makes every bare select a subtle select:
+
+```ts
+// NativeSelect.css.ts
+export const NATIVE_SELECT_DEFAULTS = {
+  variant: 'subtle', // was 'outline'
+  size: 'md',
+  radius: 'md',
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<NativeSelect aria-label="Country">{/* ...options */}</NativeSelect> {/* now renders as a subtle select */}
+```
+
+## Props
+
+<PropsTable component="NativeSelect" />
+
+`variant`, `size`, `radius` and `colorScheme` show a real default above because `NativeSelect.tsx` documents each with a `@default` JSDoc tag. The actual default of each lives in `NativeSelect.css.ts`'s `defaultVariants` (`NATIVE_SELECT_DEFAULTS`), never as a prop default in the component.
+
+**Accepted props.** `NativeSelect` accepts every native `<select>` prop except `size` and `multiple`: `size` (the native visible-rows attribute) is replaced by the style axis, and `multiple` is not supported. `value` and `defaultValue` are the native attributes, and `onChange` is the native handler: it runs before `onValueChange`. Your `onBlur` and `onChange` run before the engine's own handlers, so a handler of yours never replaces the Field's validation triggers.
+
+## Data Attributes
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-invalid` | `""` | The select is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The select is required, from its own `required` prop or from the surrounding `Field`. |
+| `data-disabled` | `""` | The select is disabled, from its own `disabled` prop, the surrounding `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The select is read-only, from its own `readOnly` prop or from the surrounding `Field`. |
+
+No attribute carries a lifecycle. The attributes are set by `NativeSelect`, not by you: a `data-invalid` you pass by hand is not applied ('a consumer cannot set a state data attribute by hand'). The native `disabled` and `required` attributes are set as well (a read-only select has neither the native `readonly`, which a select does not have, nor `required`), and `invalid` also sets `aria-invalid="true"`. The placeholder has no attribute: the muted color is a CSS rule on the select while its empty option is checked. Style a state with `select[data-invalid]` or `[data-disabled]`.
+
+## CSS Variables
+
+`NativeSelect` ships ten component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling)): the nine of [`Input`](/docs/components/input) and the color of the chevron. Every default reads a semantic token, never a primitive, so a theme change moves the select with no edit.
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/native-select.css`. The `variant`, `size`, `radius` and `colorScheme` classes then reassign some of them (for example `size="lg"` sets `--panux-native-select-height` to `var(--panux-control-height-lg)`, `colorScheme="danger"` sets `--panux-native-select-accent` to `var(--panux-danger-solid)`, and a `subtle` select with the default `accent` scheme sets `--panux-native-select-bg` to `var(--panux-accent-bg)`). An inline `style` still wins over all of them.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-native-select-bg` | `transparent` | Background color. |
+| `--panux-native-select-fg` | `var(--panux-fg-default)` | Text color. |
+| `--panux-native-select-placeholder` | `var(--panux-fg-muted)` | Text color while the empty placeholder option is selected. |
+| `--panux-native-select-border-color` | `var(--panux-border-control)` | The resting edge only. Hover and focus use `--panux-native-select-accent`, an invalid select always draws `var(--panux-danger-solid)`, and a disabled select uses its own border color, so this variable changes none of those. |
+| `--panux-native-select-radius` | `var(--panux-radius-md)` | Corner radius. |
+| `--panux-native-select-height` | `var(--panux-control-height-md)` | Block size. A floor of `--panux-target-min` always applies. |
+| `--panux-native-select-padding-inline` | `var(--panux-space-3)` | Inline padding. The chevron sits inside the extra padding on the inline-end side, two paddings and the glyph wide. |
+| `--panux-native-select-font-size` | `var(--panux-font-size-md)` | Font size. On a coarse pointer the size is at least `1rem`, whatever this is set to. |
+| `--panux-native-select-accent` | `var(--panux-focusring)` | The focus ring color and the hover border color together (the `colorScheme` sets it per scheme). An invalid select keeps the danger color, and forced colors keep the system `Highlight`. |
+| `--panux-native-select-indicator-color` | `var(--panux-fg-muted)` | The color of the chevron. Under forced colors it is `FieldText` (`GrayText` when disabled). |
+
+## Keyboard Interactions
+
+`NativeSelect` renders a native `<select>` (or the `asChild` element), so keyboard behavior is the browser's, and it differs by platform: whether an arrow key opens the list or changes the value, and what the open list looks like.
+
+| Key | Behavior |
+|---|---|
+| `Tab` | Moves focus to the select (native browser behavior). |
+| `Shift+Tab` | Moves focus to the previous focusable element (native browser behavior). |
+| `Space` | Opens the native list; with it open, picks the highlighted option (native browser behavior; blocked when read-only). |
+| `Enter` | Picks the highlighted option in the open list, or submits the enclosing form when closed on some platforms (native browser behavior; blocked when read-only). |
+| `Alt+ArrowDown` | Opens the native list (native browser behavior; blocked when read-only). |
+| `ArrowDown` | Selects the next option, or moves the highlight in the open list (native browser behavior; blocked when read-only). |
+| `ArrowUp` | Selects the previous option, or moves the highlight in the open list (native browser behavior; blocked when read-only). |
+| `Typeahead` | Typing characters selects the next option whose text starts with them (native browser behavior; blocked when read-only). |
+
+This table matches `NativeSelect.test.tsx` as far as a test can: 'Tab moves focus into the select and on to the next control; Shift+Tab goes back', 'keyboard: ArrowDown on a closed select changes the value through the change event path' and, for the read-only rows, 'a read-only select blocks pointerdown and the open and change keys, and still submits its value' (it blocks ArrowDown, ArrowUp, Space, Enter, Home, End, PageDown and a letter, and leaves Tab alone). The jsdom tests cannot open the native list, so what each key does in an open list is the browser's and is **not** tested here. F4, the Windows open shortcut, is blocked in a read-only select and not otherwise, pinned in core by 'F4 (the Windows open shortcut) is prevented on a read-only select and not otherwise'. A disabled select is not in the tab order ('a disabled select is not in the tab order') and a read-only one stays focusable ('a read-only select stays focusable').
+
+## Accessibility
+
+- **Role and name.** A native `<select>` without `multiple` has the `combobox` role ('is a combobox named by its aria-label, a native select element'). It takes its name from a `<label>`, `aria-label`, `aria-labelledby` or `title`; the placeholder option is not a name (see [Usage](#usage)). Inside a `Field`, the `Field.Label` names it through `for`, which is computed during render and is in the server HTML.
+- **Invalid is not color alone.** `invalid` sets `aria-invalid="true"` and `data-invalid`, draws the danger border, and thickens the border (hairline to thin) with the padding reduced by the difference, so the text does not move. An error message must still say what is wrong in text, tied by `aria-describedby`.
+- **Description and error wiring.** Outside a `Field` you own `aria-describedby`. Inside a `Field` it lists the description, then the error. In server-rendered output the Field's description and error register in a layout effect, so `aria-describedby` appears on the select only after hydration; the label's `for` is present on the server.
+- **Native states.** `required` and `disabled` are the native attributes, so assistive technology reads them as for any select. A disabled select leaves the tab order and is not submitted.
+- **Read-only is an emulation.** A read-only select sets `aria-readonly="true"`, stays focusable, blocks the pointer and the open and change keys, puts back a change that gets through and submits its value. A native select has no read-only state, so a screen reader that ignores `aria-readonly` on a combobox may not say it is read-only: the page makes no claim about any particular screen reader.
+- **Placeholder.** The empty option is a real option with an empty value: a screen reader reads its text when it is selected. A `required` select is invalid until a real option is chosen.
+- **Target size and zoom (WCAG 2.5.8).** The block size has a floor of `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer. Under a coarse pointer the text is at least `1rem`, so mobile browsers do not zoom the page on focus.
+- **Forced colors.** Under `@media (forced-colors: active)` the border is `FieldText` (`Highlight` on hover), an invalid select keeps the thicker border in `FieldText`, a disabled one is `GrayText`, and the chevron follows (`FieldText`, `GrayText` when disabled). These rules are in the compiled `native-select.css`.
+- **Contrast theme.** A disabled select gets a dashed border in the default foreground color, a cue that does not rely on the faded text.
+- **Dark theme.** Under `[data-theme="dark"]` the select sets a local `color-scheme: dark`, so the browser draws the open list and its scrollbars dark. It is local to the select (the page sets none).
+- **Right to left.** The text and padding use logical properties and the chevron is mirrored by `[dir=rtl]` rules.
+- **Screen-reader behavior and real pickers are unverified.** The tests check the attributes, the keyboard behavior that jsdom can run and axe-core in jsdom. A manual NVDA, VoiceOver, touch and Windows High Contrast pass has not been done, and nobody has opened the native picker of a real phone or a real Safari (the Playwright WebKit build is not Safari), so this page does not claim a message is spoken in any particular screen reader or that a picker looks a certain way. The open list is drawn by the browser: its colors, size and position are not styleable beyond the option colors and `color-scheme` above.
+
+## Composition
+
+A sign-up step with two [`Field`](/docs/components/field)s, each holding a `NativeSelect`, and a submit [`Button`](/docs/components/button). The country Field is `required` (the state goes on the Field, not on the select), so the empty placeholder option blocks the submit with the native message, and the form reads both values with `FormData`. The submit handler is the native one; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it.
+
+<NativeSelectCompositionExample />
+
+## Styling
+
+- **`className`**: every component spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here `font-family` and `letter-spacing`):
+
+<NativeSelectClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`FormControlDemos.module.css`) via `className={styles.mono}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.mono {
+  font-family: var(--panux-font-family-mono);
+  letter-spacing: 0.04em;
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add native-select` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the ten tokens (see [CSS Variables](#css-variables)) with an inline `style` on one instance, no recipe ejection needed. The first select below changes the resting border color, the second its height and inline padding, and the third its accent and the chevron color (Tab into it, or hover):
+
+<NativeSelectStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/NativeSelect)
