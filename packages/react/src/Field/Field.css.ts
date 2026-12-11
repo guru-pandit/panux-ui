@@ -479,3 +479,13 @@ globalStyle(`${inline} > [data-panux-control]`, {
     [`(max-inline-size: ${INLINE_STACK_BELOW})`]: { alignSelf: 'auto' },
   },
 });
+
+// The Number Input is the one control whose hook sits one level down: the grid item is its
+// wrapper and `data-panux-control` is on the input inside it. The same alignment, found
+// through the hook, so the label baseline meets the input text. Additive: nothing else matches.
+globalStyle(`${inline} > :has(> [data-panux-control~=number-input])`, {
+  alignSelf: 'first baseline',
+  '@container': {
+    [`(max-inline-size: ${INLINE_STACK_BELOW})`]: { alignSelf: 'auto' },
+  },
+});

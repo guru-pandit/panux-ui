@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { CSSProperties } from 'react';
 import { Input } from '../Input/Input';
+import { NumberInput } from '../NumberInput/NumberInput';
 import { Field } from './Field';
 
 const meta: Meta<typeof Field.Root> = {
@@ -119,6 +120,30 @@ export const InlineAlignment: Story = {
         <Input defaultValue="oops" />
         <Field.Error>That does not look right.</Field.Error>
       </Field.Root>
+    </div>
+  ),
+};
+
+/** An inline Field with a Number Input and, for reference, an Input at every size: the label text sits on the same baseline as the control text. */
+export const InlineNumberInput: Story = {
+  render: () => (
+    <div style={{ ...column, gap: 16, inlineSize: 560 }}>
+      {sizes.map((size) => (
+        <div key={size} style={{ ...column, gap: 8 }}>
+          <Field.Root labelPlacement="inline" data-testid={`input-${size}`}>
+            <Field.Label>Name {size}</Field.Label>
+            <Input size={size} defaultValue="Ada" />
+          </Field.Root>
+          <Field.Root labelPlacement="inline" data-testid={`number-${size}`}>
+            <Field.Label>Quantity {size}</Field.Label>
+            <NumberInput.Root defaultValue={2}>
+              <NumberInput.Input size={size} />
+              <NumberInput.Decrement />
+              <NumberInput.Increment />
+            </NumberInput.Root>
+          </Field.Root>
+        </div>
+      ))}
     </div>
   ),
 };

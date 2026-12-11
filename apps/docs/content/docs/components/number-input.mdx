@@ -1,0 +1,394 @@
+---
+title: Number Input
+description: A text field for a number that commits on blur and Enter, steps with the arrow keys, the page keys and two buttons, clamps to min and max, formats and parses by locale and submits one canonical value.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/NumberInput/NumberInput.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/NumberInput/NumberInput.css.ts
+---
+
+```tsx
+import { NumberInput } from '@panux-ui/react';
+// or, from its own entry point:
+import { NumberInput } from '@panux-ui/react/number-input';
+```
+
+```tsx
+<NumberInput.Root min={0} max={10} defaultValue={2}>
+  <NumberInput.Input aria-label="Quantity" />
+  <NumberInput.Decrement />
+  <NumberInput.Increment />
+</NumberInput.Root>
+```
+
+## Usage
+
+`NumberInput` is a compound component for a number the user can type or step. `NumberInput.Root` holds the state (the value, `min`, `max`, `step`, `locale`, `formatOptions`, `name` and the state flags), `NumberInput.Input` is the visible text field (a `role="spinbutton"`), and `NumberInput.Decrement` and `NumberInput.Increment` are the two stepper buttons. The value is a `number` or `null` (empty), never the text. `NumberInput` can be rendered by a Server Component.
+
+**The look props are on `NumberInput.Input`, not on the Root.** `variant`, `size`, `radius` and `colorScheme` go on `NumberInput.Input`, the element that draws the box, because a Server Component cannot share them with the other parts through context. The Root rejects them at the type level ('Root rejects the look props at type level'), and the Root sizes its two steppers from the input's `size` by CSS. The stepper variables (`--panux-number-input-stepper-size` and `--panux-number-input-stepper-color`) are the one place the Root carries a style.
+
+<NumberInputUsageExample />
+
+Typing is filtered to the characters a number can hold for the Root's `locale` and `formatOptions`: digits (the locale's own and ASCII), the minus and plus signs, whitespace, both `.` and `,` as separators (the commit decides which is the decimal), a `%` only in the percent style, parentheses only for accounting, and the characters of the currency, unit and compact-suffix text. Letters and other symbols are dropped as they are typed, pasted or dropped, so a paste of `12abc` gives `12`, the caret stays where it was, and scientific notation (`e`) is never read. An IME composition is left alone until it ends. Nothing is parsed while the field has focus. The text is parsed and committed on blur, on Enter and on every step; text that is not a number goes back to the last value, empty text becomes `null`, and every commit is clamped to `min` and `max` and rounded to the precision of `step`. Nothing is parsed while an IME composition is open. The visible field has no `name`: a hidden input next to it submits the canonical value (a dot for the decimal, no grouping, or an empty string) under the Root's `name`, so a form never sees the localised text. The hidden input submits `String(n)`, so a very large or very small value (for example `1e21` or `1e-7`) arrives as exponent text: parse it on the server with `Number()`, not a decimal-only pattern. There is no mouse wheel stepping ('does not step on the mouse wheel').
+
+A number input needs an accessible name: a `<label>` that points at the input (`NumberInput.Input` honours its `id`), an `aria-label` or an `aria-labelledby`. Inside a [`Field`](/docs/components/field) the `Field.Label` is the name (see [Inside a Field](#inside-a-field)); the simple examples on this page use a native `<label htmlFor>`. The two steppers are out of the tab order (the arrow keys of the input are the keyboard way) and hidden from assistive technology, unless you give one an `aria-label`.
+
+## Examples
+
+### Sizes
+
+Use the `size` prop of `NumberInput.Input` to change the control height, inline padding, type size and the width of the two steppers. `md` is the default. The height reads the density-aware `--panux-control-height-*` token and never falls under the minimum target size (see [Density](#density)).
+
+<NumberInputSizesExample />
+
+### Variants
+
+Use the `variant` prop of `NumberInput.Input` to change the surface. `outline` (default) is a transparent field with a border. `subtle` fills the field with the tint of its `colorScheme` and keeps the border.
+
+<NumberInputVariantsExample />
+
+### Colors
+
+Use the `colorScheme` prop of `NumberInput.Input` to change the color of the focus ring, of the hover border and of the `subtle` fill: `accent` (default), `neutral`, `danger`, `success` and `warning`. It changes nothing else: an invalid input stays the danger color whatever the scheme, and the `danger` scheme is for a destructive field, not for an error. The matrix scrolls sideways on a narrow screen; Tab into each field to see its ring and hover to see its edge.
+
+<NumberInputColorsExample />
+
+### Radius
+
+Use the `radius` prop of `NumberInput.Input` to change the corner radius, read from the radius tokens: `none`, `sm`, `md` (default), `lg` and `full`.
+
+<NumberInputRadiusExample />
+
+### Min, max and step
+
+`min` and `max` bound the value: every commit is clamped, `Home` and `End` jump to the bounds that are set, and a stepper is disabled (with `data-disabled`) when the value is at its bound. `step` is the amount a step changes the value by and the precision every commit is rounded to: `step={0.25}` rounds to two decimals and `step={5}` to whole numbers. A `step` that is not above zero falls back to 1 and warns in development (`NumberInput:step-not-positive`); when `min` is above `max`, `max` wins and development warns (`NumberInput:min-above-max`). The line under the demo is the value the form would submit.
+
+<NumberInputMinMaxStepExample />
+
+### Large step
+
+Use `largeStep` to change what `PageUp` and `PageDown` add. It defaults to ten times `step`. Focus a field and press the page keys, then the arrow keys to compare the two amounts.
+
+<NumberInputLargeStepExample />
+
+### Formatting
+
+Use `formatOptions`, the options of `Intl.NumberFormat`, to change how the value is written and read back: decimal digits, `style: 'percent'`, `style: 'currency'` and `style: 'unit'`. The text is parsed with the same locale and options, and the form always receives the canonical number (`0.25` for 25%, `19.99` for $19.99), as the readout shows. In the percent style a bare number reads as a percent: typing `50` and typing `50%` both commit `0.5`. With `currencySign: 'accounting'` a number in parentheses is negative, and with `notation: 'compact'` the suffixes the format writes (such as `1.5K`) are read back. Type a value into each field, then press Tab.
+
+<NumberInputFormattingExample />
+
+### Locales
+
+Use `locale` to write and read numbers the way a language does. The default is the fixed string `'en-US'`, never the browser's language, so the server and the first client render write the same text, and the text is formatted again right after hydration; pass the user's locale to localise it. The five rows below show the same value in `en-US`, `de-DE`, `fr-FR`, `hi-IN` and `ar-EG` (Arabic-Indic digits and a right-to-left row), and each is read back with its own separators and digits. The form readout is the same canonical number in all five. Every row pins its own `dir`, so the preview direction toggle cannot flip the Arabic row or turn another one right to left.
+
+<NumberInputLocalesExample />
+
+### Disabled and read-only
+
+A disabled input fades its text, takes the default border color and disables both steppers; it leaves the tab order and is not submitted. In the **contrast** theme it also gets a dashed border. A read-only input stays focusable, can be selected, sets `aria-readonly` and blocks typing and stepping, and it is submitted with its form; the steppers are disabled with `data-disabled`.
+
+<NumberInputDisabledReadOnlyExample />
+
+### Invalid and required
+
+`invalid` on the Root sets `data-invalid` on every part and `aria-invalid="true"` on the input, and draws a thicker danger-color edge, so it is not carried by color alone. `required` is the native attribute of the visible input (with `data-required`): an empty required field blocks a native submit. Press the button below with the required field empty.
+
+<NumberInputInvalidRequiredExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, `defaultValue` is the initial value and the component owns it afterwards. Controlled, pass `value` together with `onValueChange` and keep the value in your own state, as the left input does: the buttons set 15 or `null` from outside. `onValueChange` is called with the new `number | null` after a commit (blur, Enter, a step or a key), never for a form reset or a prop change. A controlled value outside `min` and `max`, or not a finite number, is shown and submitted clamped (or empty) and warns in development; the parent's own state is never rewritten.
+
+<NumberInputControlledUncontrolledExample />
+
+### Inside a Field
+
+Inside a [`Field`](/docs/components/field), `Field.Label` names the input through `for`, `Field.Description` and `Field.Error` join its `aria-describedby`, and the Field's validation moves it in and out of the invalid state. The first Field validates on blur: set the value to 0 and leave the field. The second is invalid from the start, through the Field's `invalid` prop and an error written as `Field.Error` children; the third is disabled by the Field, so the input and both steppers are disabled with it.
+
+<NumberInputInsideFieldExample />
+
+### Form reset
+
+The visible input and the hidden one are kept in step with the state, so a native form reset restores `defaultValue`, including an empty field. Change both fields and press Reset. A controlled input follows its `value` prop instead, so a form reset does not change what a parent keeps in state.
+
+<NumberInputFormResetExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `NumberInput`. `density` scales every `--panux-control-height-*` token inside the provider (`compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x), and the input reads its height from them, with a floor of the 24 CSS pixel minimum target size (`--panux-target-min`, which becomes `max(44px, 2.75rem)` under a coarse pointer). The readout is each input's measured height; the steppers are as tall as the control.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`.
+
+<NumberInputDensityExample />
+
+### Right to left
+
+The input reserves room on its inline-end side for the two steppers, so the layout reads value, decrement, increment, and mirrors in a right-to-left layout with no prop (the steppers are positioned with `inset-inline-end`). The arrow keys step the same way in both directions ('arrows are the same in right to left'). Each pane below pins its own `dir`, so the preview direction toggle cannot flip the comparison; the right-to-left pane also uses the `ar-EG` locale.
+
+<NumberInputRightToLeftExample />
+
+### As Child
+
+Use `asChild` on a part to render its recipe, state attributes and ref onto a single child element. The Root below is a `<section>`, and the two steppers are your own buttons: the child replaces the drawn glyph, and an `aria-label` makes a stepper a named button. The child of `NumberInput.Input` must be an input element: the component sets its value, role and state attributes on it.
+
+<NumberInputAsChildExample />
+
+### Server Rendering
+
+`NumberInput` has no `'use client'` directive of its own: it renders the headless parts of `@panux-ui/core`, which are client components, and adds a class. A Server Component can render it, with `asChild` too. This page's `FormsServerDemos.tsx` has no `'use client'` directive, imports `NumberInput` from its subpath and renders three of them (a plain one, a percent one and a disabled `asChild` root), and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it. A handler such as `onValueChange` cannot cross from a Server Component.
+
+<NumberInputServerRenderedExample />
+
+### Ref
+
+Each part forwards its ref to its DOM node: `NumberInput.Root` to an `HTMLDivElement`, `NumberInput.Input` to the `HTMLInputElement` and the two steppers to an `HTMLButtonElement`. With `asChild`, the ref is the child element.
+
+```tsx
+const input = useRef<HTMLInputElement>(null);
+<NumberInput.Root>
+  <NumberInput.Input ref={input} aria-label="Quantity" />
+  <NumberInput.Decrement />
+  <NumberInput.Increment />
+</NumberInput.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add number-input` command today.
+
+```bash
+npx panux add number-input
+```
+
+`NumberInput.css.ts` holds the recipe of the input: four variant axes (`variant`, `size`, `radius`, `colorScheme`) built on the shared text-control fragment in `styles/control.ts`, five compound variants that tint the `subtle` variant per scheme, and `defaultVariants` read from the exported `NUMBER_INPUT_DEFAULTS`. The file also holds the plain styles of the Root and the steppers. The recipe emits the nine `--panux-number-input-*` variables of the input, and the Root two more for the steppers; the base rule seeds each one from a semantic token. The public unions in `NumberInput.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`NumberInput.css.test.ts` pins them to the recipe keys). Axis order matters: each step reassigns variables at the same specificity as the base, so the recipe's `variant`, `size`, `radius`, `colorScheme` order is the cascade order, and the compound variants come after every axis.
+
+### Adding a new variant
+
+A `filled` variant is a subtle input with no visible edge at rest. `controlVariant` builds the fill and its disabled fill; a new step overrides the border color variable on top of it:
+
+```ts
+// NumberInput.css.ts
+variants: {
+  variant: {
+    outline: controlVariant(numberInputVars, 'outline'),
+    subtle: controlVariant(numberInputVars, 'subtle'),
+    filled: [
+      controlVariant(numberInputVars, 'subtle'),
+      { vars: { [numberInputVars.borderColor]: 'transparent' } },
+    ],
+  },
+  // ...existing size, radius and colorScheme axes
+},
+```
+
+```tsx
+// NumberInput.tsx
+variant?: 'outline' | 'subtle' | 'filled';
+```
+
+```tsx
+{/* Illustrative: `filled` is not a shipped NumberInput variant today. */}
+<NumberInput.Input variant="filled" aria-label="Quantity" />
+```
+
+### Adding a new size
+
+A size is three variables set by `controlSizeVars` (the height, inline padding and font size). An `xl` step that reads the density-aware height of `lg` and scales it; the Root sizes the steppers from the input's `size` hook, so a new size also needs a `:has` rule for its stepper width in `numberInputRoot`:
+
+```ts
+// NumberInput.css.ts
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [numberInputVars.height]: `calc(${staticVars.control.height.lg} * 1.25)`,
+      [numberInputVars.paddingInline]: staticVars.space['5'],
+      [numberInputVars.fontSize]: staticVars.font.size.xl,
+    },
+  },
+},
+```
+
+```tsx
+// NumberInput.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped NumberInput size today. */}
+<NumberInput.Input size="xl" aria-label="Quantity" />
+```
+
+### Changing the default size
+
+Set the default in the recipe, never as a prop default in `NumberInput.tsx`, or the recipe and the component drift out of sync. `NumberInput.tsx` does not destructure a default for `size`, so changing `NUMBER_INPUT_DEFAULTS.size` (which `defaultVariants` reads) changes every bare `NumberInput.Input`:
+
+```ts
+// NumberInput.css.ts
+export const NUMBER_INPUT_DEFAULTS = {
+  variant: 'outline',
+  size: 'lg', // was 'md'
+  radius: 'md',
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<NumberInput.Input aria-label="Quantity" /> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+The same applies to `variant`. This makes every bare number input a subtle one:
+
+```ts
+// NumberInput.css.ts
+export const NUMBER_INPUT_DEFAULTS = {
+  variant: 'subtle', // was 'outline'
+  size: 'md',
+  radius: 'md',
+  colorScheme: 'accent',
+} as const;
+```
+
+```tsx
+<NumberInput.Input aria-label="Quantity" /> {/* now renders as a subtle input */}
+```
+
+## Props
+
+Each part has its own table, generated from its named export. `NumberInput.Root` also accepts every `<div>` prop, `NumberInput.Input` every `<input>` prop except the ones the component owns and the two steppers every `<button>` prop.
+
+### NumberInput.Root
+
+<PropsTable component="NumberInputRoot" />
+
+### NumberInput.Input
+
+<PropsTable component="NumberInputInput" />
+
+### NumberInput.Increment
+
+<PropsTable component="NumberInputIncrement" />
+
+### NumberInput.Decrement
+
+<PropsTable component="NumberInputDecrement" />
+
+`variant`, `size`, `radius` and `colorScheme` show a real default above because `NumberInput.tsx` documents each with a `@default` JSDoc tag. The actual default of each lives in `NumberInput.css.ts`'s `defaultVariants` (`NUMBER_INPUT_DEFAULTS`), never as a prop default in the component, and they are props of `NumberInput.Input` only. The `NumberInput` object (`NumberInput.Root` and the other parts) is a plain namespace, not a component, so it has no table of its own. `NumberInput.Input` takes every native input prop except `type`, `value`, `defaultValue`, `checked`, `name`, `form`, `min`, `max`, `step`, `disabled`, `required` and `readOnly` (set on the Root) and `size`, which is the style axis. The input always renders a `placeholder` attribute: a single space when you pass none, which a floating `Field` label reads with the CSS `:placeholder-shown` state; a placeholder you pass wins.
+
+## Data Attributes
+
+On `NumberInput.Root`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-invalid` | `""` | The input is invalid, from the Root's `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The input is required. |
+| `data-disabled` | `""` | The input is disabled, from the Root's `disabled` prop, the surrounding `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The input is read-only. |
+
+On `NumberInput.Input`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-invalid` | `""` | The input is invalid, from the Root's `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The input is required. |
+| `data-disabled` | `""` | The input is disabled. |
+| `data-readonly` | `""` | The input is read-only. |
+
+On `NumberInput.Increment`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-disabled` | `""` | The stepper cannot step: at `max`, or while the input is disabled or read-only. |
+
+On `NumberInput.Decrement`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-disabled` | `""` | The stepper cannot step: at `min`, or while the input is disabled or read-only. |
+
+No attribute carries a lifecycle. The attributes are set by the component, not by you: a value you pass by hand is replaced. The native `disabled` and `required` attributes are set as well, `invalid` also sets `aria-invalid="true"`, and a read-only input sets `aria-readonly="true"`. The input also carries `aria-valuenow` (left out while empty), `aria-valuemin` and `aria-valuemax` when set, and `aria-valuetext` with the formatted text. Style a state with `[data-invalid]` or `[data-disabled]`.
+
+## CSS Variables
+
+`NumberInput` ships eleven component-tier tokens: nine set by the recipe on `NumberInput.Input` (the same nine as [`Input`](/docs/components/input)) and two set on `NumberInput.Root` for the steppers. Every default reads a semantic token, never a primitive, so a theme change moves the control with no edit. Override the nine per instance with an inline `style` on `NumberInput.Input`, and the two stepper tokens with an inline `style` on `NumberInput.Root` (see [Styling](#styling)).
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/number-input.css`. The `variant`, `size`, `radius` and `colorScheme` classes then reassign some of them (for example `size="lg"` sets `--panux-number-input-height` to `var(--panux-control-height-lg)` and `colorScheme="danger"` sets `--panux-number-input-accent` to `var(--panux-danger-solid)`), and the Root reassigns `--panux-number-input-stepper-size` to `var(--panux-control-height-sm)` or `var(--panux-control-height-lg)` when its input has `size="sm"` or `size="lg"`. An inline `style` still wins over all of them.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-number-input-bg` | `transparent` | Background color of the input. |
+| `--panux-number-input-fg` | `var(--panux-fg-default)` | Text color. |
+| `--panux-number-input-placeholder` | `var(--panux-fg-muted)` | Placeholder color. |
+| `--panux-number-input-border-color` | `var(--panux-border-control)` | The resting edge only. Hover and focus use `--panux-number-input-accent`, an invalid input always draws `var(--panux-danger-solid)`, and a disabled input uses its own border color. |
+| `--panux-number-input-radius` | `var(--panux-radius-md)` | Corner radius. |
+| `--panux-number-input-height` | `var(--panux-control-height-md)` | Block size. A floor of `--panux-target-min` always applies. |
+| `--panux-number-input-padding-inline` | `var(--panux-space-3)` | Inline padding; the steppers sit inside the extra inline-end padding. |
+| `--panux-number-input-font-size` | `var(--panux-font-size-md)` | Font size. On a coarse pointer the size is at least `1rem`, whatever this is set to. |
+| `--panux-number-input-accent` | `var(--panux-focusring)` | The focus ring color and the hover border color together (the `colorScheme` sets it per scheme). An invalid input keeps the danger color, and forced colors keep the system `Highlight`. |
+| `--panux-number-input-stepper-size` | `var(--panux-control-height-md)` | The width of each stepper (as tall as the control, never under the minimum target size). Set it on the Root. |
+| `--panux-number-input-stepper-color` | `var(--panux-fg-default)` | The color of the stepper glyphs. Set it on the Root. |
+
+## Keyboard Interactions
+
+`NumberInput.Input` is a text field with `role="spinbutton"` (or the `asChild` element). Typing, selection and editing keys are the browser's own; the keys below are the number input's. The steppers are not in the tab order.
+
+| Key | Behavior |
+|---|---|
+| `ArrowUp` | Increases the value by `step`. |
+| `ArrowDown` | Decreases the value by `step`. |
+| `PageUp` | Increases the value by `largeStep`. |
+| `PageDown` | Decreases the value by `largeStep`. |
+| `Home` | Sets the value to `min`, only when `min` is set; otherwise moves the caret as usual. |
+| `End` | Sets the value to `max`, only when `max` is set; otherwise moves the caret as usual. |
+| `Enter` | Commits the typed text, then the browser submits the form as usual. |
+| `Tab` | Commits the typed text on blur and moves focus (native browser behavior). |
+
+This table matches `NumberInput.test.tsx`: 'ArrowUp and ArrowDown step by step, PageUp and PageDown by largeStep', 'Home and End go to min and max, and only when they are set' and 'Enter commits the typed text and Tab (blur) commits it too'. The arrows are the same in right to left ('arrows are the same in right to left'). A press on a stepper steps once and holding it repeats; a click is covered by 'a click on each stepper steps the value and reaches onValueChange'. A disabled input is not in the tab order.
+
+## Accessibility
+
+- **Role and name.** `NumberInput.Input` is a text field with `role="spinbutton"` ('renders a spinbutton named by its aria-label, a div root and two aria-hidden buttons'), with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext` (the formatted text). It takes its name from a `<label>`, `aria-label` or `aria-labelledby`; a placeholder is not a name. Inside a `Field`, the `Field.Label` names it through `for`.
+- **Why a text field.** The input is `type="text"` with `inputmode="decimal"` (`numeric` for an integer step with a `min` of zero or more), so the number can carry a locale's separators, a percent sign or a currency symbol, and the on-screen keyboard is the numeric one. `autocomplete`, `autocorrect` and `spellcheck` are off.
+- **Steppers.** Each stepper is a button that is out of the tab order and `aria-hidden`, because the arrow, page, Home and End keys of the input do the same. Give a stepper an `aria-label` and it becomes a named button instead ('a stepper with an aria-label is a named button, not aria-hidden'). A stepper at its bound, or while the input is disabled or read-only, is disabled.
+- **Invalid is not color alone.** `invalid` sets `aria-invalid="true"` and `data-invalid` and draws a thicker danger-colored edge, with the padding reduced by the difference so the text does not move. An error message must still say what is wrong in text, tied by `aria-describedby`.
+- **Native states.** A required empty input blocks a native submit. A read-only input stays focusable, sets `aria-readonly` and is submitted; a disabled one leaves the tab order and is not submitted.
+- **Text entry and IME.** Only number characters for the locale and format reach the field (letters are dropped as they are typed or pasted, and the caret stays put), so a screen reader never hears stray text read back as a value. Nothing is parsed, and nothing is filtered, while an IME composition is open: the composed text is filtered when it ends, and commits on blur or Enter.
+- **Target size and zoom (WCAG 2.5.8).** The input and each stepper keep a size of at least `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer, where the text is at least `1rem` so mobile browsers do not zoom on focus.
+- **Forced colors.** Under `@media (forced-colors: active)` the border is `FieldText` (`Highlight` on hover), an invalid input keeps the thicker border and a disabled one is `GrayText`. These rules are in the compiled `number-input.css`.
+- **Contrast theme.** A disabled input gets a dashed border, a cue that does not rely on the faded text.
+- **Right to left.** The layout uses logical properties only: the steppers sit on the inline-end side and mirror with the direction.
+- **Screen-reader behavior is unverified.** The tests check the attributes, the keyboard behavior and axe-core in jsdom. A manual NVDA, VoiceOver, touch and Windows High Contrast pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader. How a screen reader announces `aria-valuetext` while the text is being typed is not tested.
+
+## Composition
+
+An order line with two [`Field`](/docs/components/field)s: a required quantity with bounds, and a discount in the percent style. The form reads both with `FormData`: the quantity is `null` while empty (the required Field blocks the submit first), and the discount arrives as `0.1`, the canonical number, not the text `10%`. The submit handler is the native one; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it.
+
+<NumberInputCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here `font-family` and `letter-spacing` on the input):
+
+<NumberInputClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`FormControlDemos.module.css`) via `className={styles.mono}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.mono {
+  font-family: var(--panux-font-family-mono);
+  letter-spacing: 0.04em;
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add number-input` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the eleven tokens (see [CSS Variables](#css-variables)) with an inline `style`: the nine on `NumberInput.Input` and the two stepper tokens on `NumberInput.Root`, no recipe ejection needed. The first input below changes the resting border color, the second its height and inline padding, and the third the width and color of the steppers:
+
+<NumberInputStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/NumberInput)
