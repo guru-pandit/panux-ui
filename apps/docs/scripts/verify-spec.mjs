@@ -44,7 +44,13 @@
 // spec 250000 B raw and 45000 B gzip, because F2, F3, F4 and the data
 // components grow the spec and it stays ONE complete file (no split, no
 // truncation); llms.txt stays 20000 B and the schema 30000 B. At the raise the
-// built spec was about 130 KB raw. The ceilings still leave visible headroom
+// built spec was about 130 KB raw. RAISED AGAIN 2026-12-11 (F4-0, developer
+// approved OQ-F4-3): raw 250000 B -> 320000 B (gzip 45000 B and llms.txt 20000 B
+// unchanged), because F4 projects 245-254 KB raw (the built spec was 209,593 B
+// raw / 28,921 B gzip at the F3 gate) and the spec stays ONE complete file. A
+// docs-only dedupe study (shared definitions for the repeated Forms attribute
+// descriptions and the axis unions) is scheduled before Data Display; it must not
+// change the spec schema contract. The ceilings still leave visible headroom
 // and still fail a runaway body.
 //
 // Run after `next build` (the docs `build` script does). Exits non-zero with a
@@ -63,7 +69,7 @@ import {
   specSchema,
 } from './spec-schema.mjs';
 
-export const MAX_SPEC_RAW_BYTES = 250_000;
+export const MAX_SPEC_RAW_BYTES = 320_000;
 export const MAX_SPEC_GZIP_BYTES = 45_000;
 export const MAX_LLMS_BYTES = 20_000;
 export const MAX_SCHEMA_BYTES = 30_000;
