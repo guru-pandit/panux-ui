@@ -253,7 +253,9 @@ describe('@panux-ui/core real build output (G2)', () => {
       // Its own context only: the Field seam lives in ./field.js and is imported, never recreated.
       expect(code.match(/createContext\)?\(/g) ?? []).toHaveLength(1);
       // The shared toggle input is tree-shaken away: no Field registration, no Slot, no warned-set and no announcer copy.
-      expect(code).not.toMatch(/registerControl|composeRefs|mergeProps|new Set\(|ToggleInput|data-panux-announcer|aria-live/);
+      expect(code).not.toMatch(/registerControl|composeRefs|mergeProps|ToggleInput|data-panux-announcer|aria-live/);
+      // Exactly one Set: the Root's own stepper registry (aria-controls follows the Input's id). A second one would be a copied warned-set.
+      expect(code.match(/new Set\(/g) ?? []).toHaveLength(1);
       // The parser and formatter live in ./number.js: no Intl work and no locale table here beyond the formatter call.
       expect(code).not.toMatch(/formatToParts|normalize\("NFKC"\)/);
     });

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { NumberInputRoot } from './NumberInput';
 import { NumberInputFixture } from './numberInputTestUtils';
 
 // warnOnce keeps one process-wide set, so each key is asserted once per file: the negative cases are in NumberInput.nowarn.test.tsx.
@@ -27,6 +28,17 @@ describe('NumberInput development warnings', () => {
   it('NumberInput:min-above-max warns once, and max wins', () => {
     render(<NumberInputFixture min={10} max={5} defaultValue={7} />);
     expect(messages().filter((m) => m.includes('`min` is above `max`'))).toHaveLength(1);
+  });
+
+  it('NumberInput:no-input warns once when the Root has no Input part', () => {
+    render(<NumberInputRoot defaultValue={3} />);
+    expect(messages().filter((m) => m.includes('has no NumberInput.Input'))).toHaveLength(1);
+  });
+
+  it('a step below 1e-100 widens the digits to at most 100 and does not warn about format options', () => {
+    render(<NumberInputFixture step={1e-120} defaultValue={0.5} />);
+    expect(messages().filter((m) => m.includes('formatOptions'))).toHaveLength(0);
+    expect((screen.getByTestId('input') as HTMLInputElement).value).toBe('0.5');
   });
 
   it('the controlled/uncontrolled switch warns through useControllableState and names NumberInput', () => {

@@ -516,7 +516,7 @@ const CONTROL_OWNED = [
 ] as const;
 
 /**
- * The input or textarea of a field. Inside a `Field.Root` it takes its id, its
+ * The input, textarea or select of a field. Inside a `Field.Root` it takes its id, its
  * `aria-describedby` and its validation triggers from the field; outside one
  * it is a standalone control with the same attributes. Both paths compute the
  * state attributes once, with `getFieldStateProps` and `getFieldControlAria`,

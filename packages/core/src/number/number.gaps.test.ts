@@ -3,16 +3,16 @@ import {
   clamp,
   createNumberFormatter,
   getNumberSymbols,
+  MAX_NUMBER_TEXT_LENGTH,
   parseNumber,
   precisionOf,
   snapToStep,
 } from './number';
 
 /*
- * CP-F3 test-engineer gap tests for the number engine. Findings that cannot be
- * written to pass are `it.fails` with a `FINDING` marker in the title: they go
- * green the day the engine is fixed, which flips the test red and forces the
- * marker to be removed.
+ * CP-F3 test-engineer gap tests for the number engine. No open findings: every case here
+ * passes. If a future gap cannot be written to pass, record it as `it.fails`
+ * with a `FINDING` marker in the title and note it here.
  */
 
 const read = (locale: string, text: string, options?: Intl.NumberFormatOptions) =>
@@ -242,6 +242,11 @@ describe('number engine gaps: locale fallback', () => {
 describe('number engine gaps: rounding and precision', () => {
   it('rounds from a negative min on the grid of min', () => {
     expect(snapToStep(-0.25, -1, 0.5)).toBe(0);
+  });
+
+  it('snapToStep never returns Infinity: a subnormal step or a span wider than MAX_VALUE returns the value unchanged (SEC-R1)', () => {
+    expect(snapToStep(50, 0, 5e-324)).toBe(50);
+    expect(snapToStep(1e308, -1.7e308, 1)).toBe(1e308);
     expect(snapToStep(-0.75, -1, 0.5)).toBe(-0.5); // a tie rounds up, toward +Infinity
     expect(snapToStep(-1.2, -1, 0.5)).toBe(-1);
     expect(snapToStep(7, -3, 4)).toBe(9); // grid is -3, 1, 5, 9; a tie rounds up
@@ -297,5 +302,54 @@ describe('number engine gaps: rounding and precision', () => {
   it('clamp with equal bounds returns that bound', () => {
     expect(clamp(5, 3, 3)).toBe(3);
     expect(clamp(1, 3, 3)).toBe(3);
+  });
+});
+
+describe('parseNumber at the 256 character cap stays linear', () => {
+  // Shapes that make a backtracking number regex explode: long digit runs that fail on the last character,
+  // dot runs, sign runs and group-separator runs. Each is exactly at the cap, so none is rejected by length.
+  const cap = MAX_NUMBER_TEXT_LENGTH;
+  const shapes: Array<[string, string]> = [
+    ['digits then a letter', '1'.repeat(cap - 1) + 'x'],
+    ['digits, dot, digits, letter', '1'.repeat(120) + '.' + '1'.repeat(134) + 'x'],
+    ['dots', '.'.repeat(cap - 1) + 'x'],
+    ['signs', '-'.repeat(cap - 1) + '1'],
+    ['digit and dot pairs', '1.'.repeat(cap / 2 - 1) + 'x'],
+    ['group separators', '1,'.repeat(cap / 2 - 1) + 'x'],
+    ['spaces and digits', '1 '.repeat(cap / 2 - 1) + 'x'],
+  ];
+  const symbols = getNumberSymbols('en-US');
+
+  it('every adversarial shape at the cap parses to null or a number without hanging', () => {
+    for (const [name, text] of shapes) {
+      expect(text.length, name).toBeLessThanOrEqual(cap);
+      const result = parseNumber(text, symbols);
+      expect(result === null || Number.isFinite(result), name).toBe(true);
+    }
+  });
+
+  it('300 parses of each shape finish far inside a quadratic or exponential budget', () => {
+    // A linear parse of 256 characters costs microseconds; 300 x 7 shapes finishing inside 3 s leaves
+    // a ~100x margin for a loaded CI box while an exponential regex would not finish at all.
+    const start = performance.now();
+    for (let round = 0; round < 300; round += 1) {
+      for (const [, text] of shapes) parseNumber(text, symbols);
+    }
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+
+  it('the cost grows roughly linearly: 4x the text costs far less than 16x the time', () => {
+    const measure = (length: number) => {
+      const text = '1'.repeat(length - 1) + 'x';
+      const rounds = 2000;
+      const start = performance.now();
+      for (let round = 0; round < rounds; round += 1) parseNumber(text, symbols);
+      return performance.now() - start;
+    };
+    measure(64); // warm up
+    const small = Math.max(measure(64), 1);
+    const large = measure(256);
+    // Linear is ~4x; quadratic is ~16x. 40x leaves room for timer noise yet still catches a superlinear regex.
+    expect(large / small).toBeLessThan(40);
   });
 });

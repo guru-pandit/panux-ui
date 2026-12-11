@@ -5,8 +5,9 @@ import { SliderRoot, SliderThumb, SliderTrack } from './Slider';
 import { pointer, SliderFixture, stubCapture, stubRect, type SliderFixtureProps } from './sliderTestUtils';
 
 /*
- * CP-F3 test-engineer gap tests for the slider. Findings that cannot be written
- * to pass are `it.fails` with a `FINDING` marker in the title.
+ * CP-F3 test-engineer gap tests for the slider. No open findings: every case here
+ * passes. If a future gap cannot be written to pass, record it as `it.fails`
+ * with a `FINDING` marker in the title and note it here.
  */
 
 const thumbInput = (index = 0) =>

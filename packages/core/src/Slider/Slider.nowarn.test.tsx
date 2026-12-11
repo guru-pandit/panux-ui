@@ -54,14 +54,11 @@ describe('Slider stays silent for valid props', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it('an invalid step falls back to 1 without a warning of its own, and a controlled empty array shows min', () => {
+  it('a controlled empty array shows min without a warning', () => {
     render(
-      <>
-        <SliderFixture step={0} defaultValue={[4]} />
-        <SliderRoot value={[]} onValueChange={() => {}}>
-          <SliderThumb aria-label="v" />
-        </SliderRoot>
-      </>,
+      <SliderRoot value={[]} onValueChange={() => {}}>
+        <SliderThumb aria-label="v" />
+      </SliderRoot>,
     );
     expect(warn).not.toHaveBeenCalled();
   });

@@ -17,10 +17,12 @@ import { Slot } from '../Slot/Slot';
 import { useAction, type ActionState } from '../useAction/useAction';
 import { useControllableState } from '../useControllableState/useControllableState';
 import {
-  ToggleInput,
   useInputRegistry,
   useRequiredContext,
-  useToggleFlags,
+  useControlFlags,
+} from '../controlShared';
+import {
+  ToggleInput,
   type ToggleInputProps,
   type ToggleModel,
 } from '../Checkbox/toggleInput';
@@ -191,7 +193,7 @@ export const SwitchRoot = forwardRef<HTMLSpanElement, SwitchRootProps>(function 
   const field = useFieldContext();
   const ownId = useId();
   const [reportedId, setReportedId] = useState<string | undefined>(undefined);
-  const flags = useToggleFlags({ disabled, required, readOnly, invalid });
+  const flags = useControlFlags({ disabled, required, readOnly, invalid });
 
   const silent = useRef(false);
   const [checked, setChecked] = useControllableState<boolean>({

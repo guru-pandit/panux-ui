@@ -19,12 +19,14 @@ import { useMergedRefs } from '../useMergedRefs/useMergedRefs';
 import { warnOnce } from '../warn/warn';
 import {
   mergeItemFlags,
-  ToggleInput,
   useFormReset,
   useInputRegistry,
   useRequiredContext,
-  useToggleFlags,
-  type ToggleFlags,
+  useControlFlags,
+  type ControlFlags,
+} from '../controlShared';
+import {
+  ToggleInput,
   type ToggleInputProps,
   type ToggleModel,
 } from './toggleInput';
@@ -60,7 +62,7 @@ export interface CheckboxGroupContextValue {
 }
 
 interface CheckboxGroupInternalContext extends CheckboxGroupContextValue {
-  flags: ToggleFlags;
+  flags: ControlFlags;
   setItem(itemValue: string, checked: boolean): void;
 }
 
@@ -156,7 +158,7 @@ export const CheckboxRoot = forwardRef<HTMLSpanElement, CheckboxRootProps>(funct
   const ownId = useId();
   const [reportedId, setReportedId] = useState<string | undefined>(undefined);
   const own = { disabled, required, readOnly, invalid };
-  const singleFlags = useToggleFlags(own);
+  const singleFlags = useControlFlags(own);
   const flags = group ? mergeItemFlags(group.flags, own) : singleFlags;
 
   const silent = useRef(false);
@@ -400,7 +402,7 @@ export const CheckboxGroup = forwardRef<HTMLDivElement, CheckboxGroupProps>(func
 ) {
   const element = useRef<HTMLDivElement | null>(null);
   const merged = useMergedRefs<HTMLDivElement>(ref, element);
-  const flags = useToggleFlags({ disabled, readOnly, invalid });
+  const flags = useControlFlags({ disabled, readOnly, invalid });
 
   const silent = useRef(false);
   const [value, setValue] = useControllableState<string[]>({

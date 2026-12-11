@@ -6,8 +6,9 @@ import { FieldControl, FieldError, FieldLabel, FieldRoot, FieldsetRoot } from '.
 import { removeAnnouncer } from './fieldTestUtils';
 
 /*
- * CP-F3 test-engineer gap tests for FieldControl as="select". Findings that
- * cannot be written to pass are `it.fails` with a `FINDING` marker in the title.
+ * CP-F3 test-engineer gap tests for FieldControl as="select". No open findings: every case here
+ * passes. If a future gap cannot be written to pass, record it as `it.fails`
+ * with a `FINDING` marker in the title and note it here.
  */
 
 beforeEach(() => {

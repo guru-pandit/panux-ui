@@ -135,7 +135,7 @@ describe('NumberInput.Input keyboard: details', () => {
   it('steps from an unparseable draft as if it were the last value', () => {
     render(<NumberInputFixture defaultValue={5} />);
     act(() => input().focus());
-    fireEvent.change(input(), { target: { value: 'abc' } });
+    fireEvent.change(input(), { target: { value: '1-2' } });
     key('ArrowUp');
     expect(input().value).toBe('6');
   });

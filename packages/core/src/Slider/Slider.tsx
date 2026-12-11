@@ -30,8 +30,8 @@ import { useFieldCompositeControl } from '../Field/Field';
 import {
   useFormReset,
   useRequiredContext,
-  useToggleFlags,
-} from '../Checkbox/toggleInput';
+  useControlFlags,
+} from '../controlShared';
 import {
   clamp,
   createNumberFormatter,
@@ -324,7 +324,7 @@ export const SliderRoot = forwardRef<HTMLDivElement, SliderRootProps>(function S
   },
   ref,
 ) {
-  const flags = useToggleFlags({ disabled, required, readOnly, invalid });
+  const flags = useControlFlags({ disabled, required, readOnly, invalid });
   const rootRef = useRef<HTMLDivElement | null>(null);
   const merged = useMergedRefs<HTMLDivElement>(ref, rootRef);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -342,15 +342,19 @@ export const SliderRoot = forwardRef<HTMLDivElement, SliderRootProps>(function S
     thumbPass.committed = true;
   });
 
-  const stepValid = Number.isFinite(stepProp) && stepProp > 0;
+  const lo = Number.isFinite(min) ? min : 0;
+  const maxFinite = Number.isFinite(max) ? max : lo;
+  // A step is valid when it is positive and finite and the whole range holds a finite number of them (a step of 5e-324, or a span wider than MAX_VALUE, would reach Infinity).
+  const stepValid =
+    Number.isFinite(stepProp) &&
+    stepProp > 0 &&
+    (maxFinite <= lo || Number.isFinite((maxFinite - lo) / stepProp));
   const step = stepValid ? stepProp : 1;
   const largeStep =
     largeStepProp !== undefined && Number.isFinite(largeStepProp) && largeStepProp > 0
       ? largeStepProp
       : 10 * step;
-  const lo = Number.isFinite(min) ? min : 0;
   const precision = gridPrecision(step, lo);
-  const maxFinite = Number.isFinite(max) ? max : lo;
   const stepCount = maxFinite > lo ? Math.floor(Number(((maxFinite - lo) / step).toPrecision(12))) : 0;
   // The largest value on the step grid, which is what a native range input can reach.
   const hi = roundToPrecision(lo + stepCount * step, precision);
@@ -397,6 +401,15 @@ export const SliderRoot = forwardRef<HTMLDivElement, SliderRootProps>(function S
       );
     }
   }, [outOfRange]);
+  useEffect(() => {
+    if (process.env.NODE_ENV === 'production') return;
+    if (!stepValid) {
+      warnOnce(
+        'Slider:step-invalid',
+        'Slider `step` must be a number above 0 that fits the range a finite number of times. Falling back to 1.',
+      );
+    }
+  }, [stepValid]);
   useEffect(() => {
     if (process.env.NODE_ENV === 'production') return;
     if (minNotBelowMax) {

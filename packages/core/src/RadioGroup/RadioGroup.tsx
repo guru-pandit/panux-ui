@@ -18,12 +18,14 @@ import { useMergedRefs } from '../useMergedRefs/useMergedRefs';
 import { warnOnce } from '../warn/warn';
 import {
   mergeItemFlags,
-  ToggleInput,
   useFormReset,
   useInputRegistry,
   useRequiredContext,
-  useToggleFlags,
-  type ToggleFlags,
+  useControlFlags,
+  type ControlFlags,
+} from '../controlShared';
+import {
+  ToggleInput,
   type ToggleInputProps,
   type ToggleModel,
 } from '../Checkbox/toggleInput';
@@ -40,7 +42,7 @@ export interface RadioGroupContextValue {
 }
 
 interface RadioGroupInternalContext extends RadioGroupContextValue {
-  flags: ToggleFlags;
+  flags: ControlFlags;
   select(value: string): void;
 }
 
@@ -155,7 +157,7 @@ export const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(function R
 ) {
   const element = useRef<HTMLDivElement | null>(null);
   const merged = useMergedRefs<HTMLDivElement>(ref, element);
-  const flags = useToggleFlags({ disabled, required, readOnly, invalid });
+  const flags = useControlFlags({ disabled, required, readOnly, invalid });
   const generatedName = useId();
   const name = nameProp ?? generatedName;
 

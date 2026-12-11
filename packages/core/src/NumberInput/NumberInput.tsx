@@ -27,15 +27,17 @@ import { useFieldCompositeControl, useFieldContext } from '../Field/Field';
 import {
   useFormReset,
   useRequiredContext,
-  useToggleFlags,
-} from '../Checkbox/toggleInput';
+  useControlFlags,
+} from '../controlShared';
 import {
   clamp,
   createNumberFormatter,
+  filterNumberText,
   getNumberSymbols,
   gridPrecision,
   parseNumber,
   roundToPrecision,
+  type NumberSymbols,
 } from '../number/number';
 import { Slot } from '../Slot/Slot';
 import { useControllableState } from '../useControllableState/useControllableState';
@@ -62,6 +64,8 @@ export interface NumberInputContextValue {
   invalid: boolean;
   /** The id of the visible input, which `aria-controls` of the steppers and the Label's `for` point at. */
   inputId: string;
+  /** The mounted steppers. Their `aria-controls` is written from the Input's real DOM id (never rendered, so the server markup cannot carry an id that dangles). */
+  steppers: MutableRefObject<Set<HTMLElement>>;
 }
 
 interface FieldEvents {
@@ -88,6 +92,8 @@ interface NumberInputInternalContext extends NumberInputContextValue {
   toBound(bound: 'min' | 'max'): boolean;
   commitDraft(): void;
   setDraft(text: string): void;
+  /** The number characters and separators of the Root's locale and format, for filtering typed text. */
+  symbols: NumberSymbols;
   /** Restores the default after a form reset; `undefined` for a controlled input. */
   onFormReset: (() => void) | undefined;
   reportId(id: string | undefined): void;
@@ -215,7 +221,8 @@ export const NumberInputRoot = forwardRef<HTMLDivElement, NumberInputRootProps>(
     const field = useFieldContext();
     const ownId = useId();
     const [reportedId, setReportedId] = useState<string | undefined>(undefined);
-    const flags = useToggleFlags({ disabled, required, readOnly, invalid });
+    const steppers = useRef(new Set<HTMLElement>());
+    const flags = useControlFlags({ disabled, required, readOnly, invalid });
     const inputRef = useRef<HTMLInputElement | null>(null);
     const fieldEvents = useRef<FieldEvents>({ onBlur: () => {}, onChange: () => {} });
     const [, rerender] = useReducer((count: number) => count + 1, 0);
@@ -236,6 +243,16 @@ export const NumberInputRoot = forwardRef<HTMLDivElement, NumberInputRootProps>(
         );
       }
     }, [stepValid]);
+    // Child effects and refs are done by now, so an empty input ref means no Input part rendered.
+    useEffect(() => {
+      if (process.env.NODE_ENV === 'production') return;
+      if (inputRef.current === null) {
+        warnOnce(
+          'NumberInput:no-input',
+          'NumberInput.Root has no NumberInput.Input, so nothing is shown or submitted. Render a NumberInput.Input inside the Root.',
+        );
+      }
+    }, []);
     useEffect(() => {
       if (process.env.NODE_ENV === 'production') return;
       if (minAboveMax) {
@@ -290,7 +307,7 @@ export const NumberInputRoot = forwardRef<HTMLDivElement, NumberInputRootProps>(
       // The default fraction limit of three digits would hide a finer step, so widen it unless the consumer set any digit option or a non-decimal style.
       const plainDecimal = !options?.style || options.style === 'decimal';
       if (plainDecimal && !DIGIT_OPTION_KEYS.some((key) => (options as Record<string, unknown> | undefined)?.[key] !== undefined)) {
-        options = { ...options, maximumFractionDigits: Math.max(3, precision) };
+        options = { ...options, maximumFractionDigits: Math.min(100, Math.max(3, precision)) };
       }
       let invalid = false;
       return {
@@ -440,6 +457,7 @@ export const NumberInputRoot = forwardRef<HTMLDivElement, NumberInputRootProps>(
       readOnly: flags.readOnly,
       invalid: flags.invalid,
       inputId,
+      steppers,
       stateProps,
       inputRef,
       fieldEvents,
@@ -454,6 +472,7 @@ export const NumberInputRoot = forwardRef<HTMLDivElement, NumberInputRootProps>(
       toBound,
       commitDraft,
       setDraft: updateDraft,
+      symbols,
       onFormReset:
         valueProp === undefined
           ? () => {
@@ -501,7 +520,10 @@ export interface NumberInputInputProps extends Omit<
 
 /**
  * The visible `<input type="text">`: a text field with `role="spinbutton"`.
- * It must be rendered inside `NumberInput.Root`, otherwise it throws. It
+ * It must be rendered inside `NumberInput.Root`, otherwise it throws. Typed,
+ * pasted and dropped text is filtered to the characters a number can hold for the
+ * Root's locale and format (letters are dropped; an IME composition is filtered
+ * when it ends), and parsing and committing are unchanged. It
  * carries `aria-valuenow` (left out while empty), `aria-valuemin` and
  * `aria-valuemax` when set, `aria-valuetext` with the formatted text,
  * `aria-readonly`, `autocomplete="off"`, `autocorrect="off"` and
@@ -558,7 +580,13 @@ export const NumberInputInput = forwardRef<HTMLInputElement, NumberInputInputPro
       readOnly: () => context.readOnly,
     });
 
-    const { reportId, fieldEvents } = context;
+    const { reportId, steppers, fieldEvents } = context;
+    // After every render, so an id that changes (a consumer `id`, a Field's id) reaches the steppers. The input element's id is the source of truth: the steppers may have mounted before it.
+    useLayoutEffect(() => {
+      const id = context.inputRef.current?.id;
+      if (!id) return;
+      steppers.current.forEach((stepper) => stepper.setAttribute('aria-controls', id));
+    });
     useLayoutEffect(() => {
       fieldEvents.current = composite.events;
     });
@@ -588,11 +616,45 @@ export const NumberInputInput = forwardRef<HTMLInputElement, NumberInputInputPro
     const isComposing = (event: KeyboardEvent<HTMLInputElement>) =>
       composing.current || event.nativeEvent.isComposing || event.keyCode === 229;
 
+    // Where the caret goes after a filtered change; applied once React has written the filtered text back.
+    const pendingCaret = useRef<number | null>(null);
+    const placeCaret = () => {
+      const element = context.inputRef.current;
+      const caret = pendingCaret.current;
+      if (element && caret !== null && document.activeElement === element) {
+        element.setSelectionRange(caret, caret);
+      }
+    };
+    useLayoutEffect(() => {
+      placeCaret();
+      pendingCaret.current = null;
+    });
+
+    // Typing, pasting and dropping keep only the characters a number can hold for this locale and format; which separator is the decimal is for the commit to decide. An IME composition is left alone until it ends.
+    const takeText = (element: HTMLInputElement) => {
+      const raw = element.value;
+      const filtered = filterNumberText(raw, context.symbols);
+      if (filtered !== raw) {
+        const caret = element.selectionStart ?? raw.length;
+        pendingCaret.current = filterNumberText(raw.slice(0, caret), context.symbols).length;
+        // React writes the controlled text back after the handler when the draft did not change, so place the caret again once it has.
+        queueMicrotask(placeCaret);
+        setTimeout(() => {
+          pendingCaret.current = null;
+        }, 0);
+      }
+      // The same text as now: the field does not change.
+      if (filtered !== context.text) context.setDraft(filtered);
+    };
     const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
       onChange?.(event);
       // A blocked input (read-only, disabled) never starts a draft: a script or autofill setting its value commits nothing.
       if (context.readOnly || context.disabled) return;
-      context.setDraft(event.target.value);
+      if (composing.current) {
+        context.setDraft(event.target.value);
+        return;
+      }
+      takeText(event.target);
     };
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
       onKeyDown?.(event);
@@ -654,6 +716,7 @@ export const NumberInputInput = forwardRef<HTMLInputElement, NumberInputInputPro
     const handleCompositionEnd = (event: CompositionEvent<HTMLInputElement>) => {
       onCompositionEnd?.(event);
       composing.current = false;
+      if (!context.readOnly && !context.disabled) takeText(event.currentTarget);
       if (blurPending.current) {
         blurPending.current = false;
         context.commitDraft();
@@ -751,6 +814,20 @@ const NumberInputStepper = forwardRef<HTMLButtonElement, StepperInternalProps>(
     ref,
   ) {
     const context = useRequiredContext(NumberInputContext, part, 'NumberInput.Root');
+    const own = useRef<HTMLButtonElement | null>(null);
+    const merged = useMergedRefs<HTMLButtonElement>(ref, own);
+    // `aria-controls` is written in a layout effect from the input's real id, and never rendered: the server markup cannot know an Input's own `id`, an auto id would dangle, and React does not patch an attribute that differs at hydration.
+    const { steppers, inputRef: inputElement } = context;
+    useLayoutEffect(() => {
+      const element = own.current;
+      if (!element) return;
+      steppers.current.add(element);
+      const id = inputElement.current?.id;
+      if (id) element.setAttribute('aria-controls', id);
+      return () => {
+        steppers.current.delete(element);
+      };
+    }, [steppers, inputElement]);
     const timers = useRef<{
       delay?: ReturnType<typeof setTimeout>;
       repeat?: ReturnType<typeof setInterval>;
@@ -826,12 +903,11 @@ const NumberInputStepper = forwardRef<HTMLButtonElement, StepperInternalProps>(
     const Comp = asChild ? Slot : 'button';
     return (
       <Comp
-        ref={ref}
+        ref={merged}
         {...rest}
         type="button"
         aria-label={ariaLabel}
         aria-hidden={ariaLabel === undefined ? true : undefined}
-        aria-controls={context.inputId}
         tabIndex={-1}
         disabled={disabled}
         data-disabled={disabled ? '' : undefined}

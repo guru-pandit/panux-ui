@@ -44,9 +44,10 @@ describe('NumberInput edge cases', () => {
   it('an enormous value commits and formats without throwing', () => {
     render(<NumberInputFixture step={1} />);
     type('1e21');
+    // Scientific notation is never read: the e is dropped as it is typed, not guessed at.
+    expect(input().value).toBe('121');
     blur();
-    // 1e21 is not written as a plain number by the parser: it reverts rather than guessing.
-    expect(input().value).toBe('');
+    expect(input().value).toBe('121');
     type('99999999999999999999');
     blur();
     expect(input().getAttribute('aria-valuenow')).not.toBeNull();

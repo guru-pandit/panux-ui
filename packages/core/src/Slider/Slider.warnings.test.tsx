@@ -29,6 +29,20 @@ describe('Slider development warnings', () => {
     expect(messages().filter((m) => m.includes('`min` is not below `max`'))).toHaveLength(1);
   });
 
+  it('Slider:step-invalid warns once for a step of 0, a subnormal step and a span wider than MAX_VALUE, and the step falls back to 1', () => {
+    render(<SliderFixture step={0} defaultValue={[4]} />).unmount();
+    expect(messages().filter((m) => m.includes('`step` must be a number above 0'))).toHaveLength(1);
+    const { unmount } = render(<SliderFixture step={5e-324} defaultValue={[50]} />);
+    expect(messages().filter((m) => m.includes('`step` must be a number above 0'))).toHaveLength(1);
+    const input = document.querySelector('input[type="range"]') as HTMLInputElement;
+    expect(input.value).toBe('50');
+    expect(input.step).toBe('1');
+    unmount();
+    render(<SliderFixture min={-1.7e308} max={1e308} step={1} defaultValue={[0]} />);
+    expect(messages().filter((m) => m.includes('`step` must be a number above 0'))).toHaveLength(1);
+    expect(document.querySelector('input[type="range"]')?.getAttribute('value')).not.toMatch(/Infinity|NaN/);
+  });
+
   it('Slider:too-many-thumbs warns once, only two values are used', () => {
     render(
       <SliderRoot defaultValue={[10, 20, 30]}>

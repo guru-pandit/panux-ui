@@ -49,7 +49,8 @@ describe('NumberInput in the server HTML', () => {
       expect(button).toHaveAttribute('aria-hidden', 'true');
       expect(button).toHaveAttribute('tabindex', '-1');
       expect(button).not.toHaveAttribute('disabled');
-      expect(button.getAttribute('aria-controls')).toBe(dom.querySelector('input[role="spinbutton"]')!.id);
+      // The Input's own id is only known after it mounts: the server writes no aria-controls rather than one that could dangle.
+      expect(button).not.toHaveAttribute('aria-controls');
     }
   });
 

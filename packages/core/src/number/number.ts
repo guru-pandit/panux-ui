@@ -245,6 +245,52 @@ export function parseNumber(text: string, symbols: NumberSymbols): number | null
 }
 
 /**
+ * Keeps only the characters that can be part of a number written for
+ * `symbols`, in order, and drops the rest, so `filterNumberText('12abc', symbols)`
+ * is `'12'`. Allowed: the ASCII digits and the locale's digits (and any
+ * character that normalises to a digit, such as a full-width one), both
+ * separators `.` and `,` plus the locale's own decimal and group (which one is
+ * the decimal is for `parseNumber` to decide, not this filter), the ASCII
+ * hyphen, U+2212, the dash-like characters and the locale minus, `+`,
+ * whitespace (NBSP and narrow NBSP included), bidirectional marks, every
+ * character of a currency or unit affix and of a compact suffix, `%` and the
+ * Arabic percent sign only for the percent style, and parentheses only for
+ * accounting. Never `e` or `E` (scientific notation is not read). It changes
+ * no value: the text still goes through `parseNumber` on commit.
+ */
+export function filterNumberText(text: string, symbols: NumberSymbols): string {
+  const allowed = new Set<string>(['.', ',', '+', '-']);
+  const add = (chars: string) => {
+    for (const char of Array.from(chars)) allowed.add(char);
+  };
+  add(symbols.decimal);
+  add(symbols.group);
+  add(symbols.minus);
+  add(normalize(symbols.minus));
+  for (const digit of symbols.digits) add(digit);
+  for (const affix of symbols.affixes) add(affix);
+  for (const suffix of symbols.suffixes ?? []) add(suffix.text);
+  if (symbols.percent) add('%٪');
+  if (symbols.accounting) add('()');
+  const isAllowed = (char: string): boolean =>
+    allowed.has(char) ||
+    /^[\d\s]$/.test(char) ||
+    /^[\u2010-\u2015\u2212]$/.test(char) ||
+    /^[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]$/.test(char);
+  let result = '';
+  for (const char of Array.from(text)) {
+    if (isAllowed(char)) {
+      result += char;
+      continue;
+    }
+    // A character that normalises to allowed ones (a full-width digit or minus).
+    const folded = normalize(char);
+    if (folded !== char && folded !== '' && Array.from(folded).every(isAllowed)) result += char;
+  }
+  return result;
+}
+
+/**
  * Limits `value` to the range from `min` to `max`. Either bound may be left
  * out (`undefined`). If `min` is above `max`, `max` wins.
  */
@@ -272,11 +318,14 @@ export function precisionOf(step: number): number {
  * Rounds `value` to the nearest multiple of `step` counted from `min`, then
  * to the precision of `step` and `min`, so `snapToStep(0.1 + 0.2, 0, 0.1)` is
  * exactly `0.3`. It does not clamp: clamp the result to the range. A `step`
- * that is not a positive finite number returns `value` unchanged.
+ * that is not a positive finite number, or one so small that the distance from
+ * `min` divided by `step` is not finite (a step of `5e-324`), returns `value`
+ * unchanged.
  */
 export function snapToStep(value: number, min: number, step: number): number {
   if (!Number.isFinite(value) || !Number.isFinite(step) || step <= 0) return value;
   const base = Number.isFinite(min) ? min : 0;
+  if (!Number.isFinite((value - base) / step)) return value;
   // toPrecision absorbs float noise so a tie such as 1.005 / 0.01 rounds as written.
   const steps = Math.round(Number(((value - base) / step).toPrecision(12)));
   const precision = Math.min(100, Math.max(precisionOf(step), precisionOf(base)));

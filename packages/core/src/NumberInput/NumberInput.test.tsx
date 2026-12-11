@@ -218,7 +218,7 @@ describe('NumberInput: the value (controlled and uncontrolled)', () => {
     render(<NumberInputFixture defaultValue={5} onValueChange={onValueChange} />);
     type('5');
     blur();
-    type('garbage');
+    type('5-5');
     blur();
     expect(onValueChange).not.toHaveBeenCalled();
   });
@@ -245,17 +245,29 @@ describe('NumberInput: the commit model', () => {
     expect(input()).toHaveAttribute('aria-valuenow', '1234.5');
   });
 
-  it('unparseable text reverts to the last valid value', () => {
+  it('unparseable text made of number characters reverts to the last valid value', () => {
     render(<NumberInputFixture defaultValue={7} />);
-    type('seven');
+    type('1-2');
+    expect(input().value).toBe('1-2');
     blur();
     expect(input().value).toBe('7');
     expect(input()).toHaveAttribute('aria-valuenow', '7');
   });
 
-  it('unparseable text on an empty field stays empty', () => {
+  it('letters never reach the field: they are dropped as they are typed, before any commit', () => {
+    render(<NumberInputFixture defaultValue={7} />);
+    type('7a');
+    expect(input().value).toBe('7');
+    type('seven');
+    expect(input().value).toBe('');
+    blur();
+    expect(input().value).toBe('');
+  });
+
+  it('letters typed on an empty field leave it empty', () => {
     render(<NumberInputFixture />);
     type('abc');
+    expect(input().value).toBe('');
     blur();
     expect(input().value).toBe('');
   });

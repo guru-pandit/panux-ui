@@ -6,8 +6,9 @@ import { NumberInputFixture } from './numberInputTestUtils';
 import { NumberInputIncrement, NumberInputInput, NumberInputRoot } from './NumberInput';
 
 /*
- * CP-F3 test-engineer gap tests for the number input. Findings that cannot be
- * written to pass are `it.fails` with a `FINDING` marker in the title.
+ * CP-F3 test-engineer gap tests for the number input. No open findings: every case here
+ * passes. If a future gap cannot be written to pass, record it as `it.fails`
+ * with a `FINDING` marker in the title and note it here.
  */
 
 const input = () => screen.getByTestId('input') as HTMLInputElement;
@@ -132,10 +133,12 @@ describe('NumberInput gaps: parse and commit edge cases', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(1.01);
   });
 
-  it('scientific text is not read and reverts', () => {
+  it('scientific text is not read: the e is dropped as it is typed, so 1e3 is the digits 13', () => {
     render(<NumberInputFixture defaultValue={3} />);
-    commit('1e3');
-    expect(input().value).toBe('3');
+    type('1e3');
+    expect(input().value).toBe('13');
+    act(() => input().blur());
+    expect(input().value).toBe('13');
   });
 
   it('CP-F3-TE-1 (fixed): accounting currency text typed back by the user is read, so ($7.00) is -7', () => {
