@@ -11,6 +11,7 @@ import { DocsTable, createDocsPre } from '../../components/mdxElements';
 import { PropsTable } from '../../components/PropsTable';
 import { ValidationTestedLibraries } from '../../components/ValidationTested';
 import { ManualQaMatrix } from '../../components/ManualQaMatrix';
+import { WarningsNote, WarningsReference } from '../../components/ReferenceWarnings';
 import { LintRulesReference, SizeBudgetsReference, SpecExplorer } from '../../components/ReferenceContract';
 import { ClientEntries, CssVariablesReference, DataAttributesReference, DerivedNote, KeyboardReference } from '../../components/ReferenceLists';
 import { ContrastReference, TokensReference } from '../../components/ReferenceTokens';
@@ -50,6 +51,8 @@ const staticMdxComponents = {
   SpecExplorer,
   LintRulesReference,
   SizeBudgetsReference,
+  WarningsNote,
+  WarningsReference,
   ...demoComponents,
 };
 

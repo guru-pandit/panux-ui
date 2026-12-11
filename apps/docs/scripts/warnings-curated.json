@@ -1,0 +1,326 @@
+{
+  "comment": "The human text of the Warnings reference page (/docs/contract/warnings). generate-warnings.mjs reads every warnOnce id from packages/core/src and packages/react/src and joins it to this file: an id with no entry here, an entry here for an id the code no longer emits, or a group name used by an entry but not declared below, fails the generator. Ids are never typed anywhere else. `when` states the condition read from the code, `why` the consequence, `fix` what to change. A pattern id keeps the placeholder the code builds it from, in braces.",
+  "groups": [
+    { "name": "Button", "links": [{ "label": "Button", "href": "/docs/components/button" }] },
+    { "name": "Icon Button", "links": [{ "label": "Icon Button", "href": "/docs/components/icon-button" }] },
+    { "name": "Link", "links": [{ "label": "Link", "href": "/docs/components/link" }] },
+    { "name": "Mark", "links": [{ "label": "Mark", "href": "/docs/components/mark" }] },
+    { "name": "Highlight", "links": [{ "label": "Highlight", "href": "/docs/components/highlight" }] },
+    {
+      "name": "Checkbox, Radio and Switch",
+      "links": [
+        { "label": "Checkbox", "href": "/docs/components/checkbox" },
+        { "label": "Radio", "href": "/docs/components/radio" },
+        { "label": "Switch", "href": "/docs/components/switch" }
+      ]
+    },
+    { "name": "Field", "links": [{ "label": "Field", "href": "/docs/components/field" }] },
+    { "name": "Form", "links": [{ "label": "Form", "href": "/docs/components/form" }] },
+    { "name": "Native Select", "links": [{ "label": "Native Select", "href": "/docs/components/native-select" }] },
+    { "name": "Number Input", "links": [{ "label": "Number Input", "href": "/docs/components/number-input" }] },
+    { "name": "Slider", "links": [{ "label": "Slider", "href": "/docs/components/slider" }] },
+    { "name": "Validation helpers", "links": [{ "label": "Validation guide", "href": "/docs/get-started/validation" }] },
+    { "name": "Theme Provider", "links": [{ "label": "Theming", "href": "/docs/theming" }] },
+    {
+      "name": "Shared building blocks",
+      "links": [],
+      "note": "These come from code that several components share, so no single component page owns them."
+    }
+  ],
+  "ids": {
+    "Button:asChild-disabled": {
+      "group": "Button",
+      "when": "A Button (or a component built on it) has both `asChild` and `disabled`.",
+      "why": "A link or other non-button child cannot be disabled natively. It gets `aria-disabled` and `data-disabled` and its click is prevented, but it stays in the tab order.",
+      "fix": "Remove `href` from a disabled link, or render a native `<button>` instead of using `asChild`."
+    },
+    "IconButton:empty-label": {
+      "group": "Icon Button",
+      "when": "An IconButton has a `label` that is not a string or is empty once trimmed.",
+      "why": "The label is the only accessible name of an icon-only button, so a screen reader announces an unnamed button.",
+      "fix": "Pass a short description of the action, such as `label=\"Close\"`."
+    },
+    "Link:non-anchor-as": {
+      "group": "Link",
+      "when": "A Link without `asChild` is given an `as` that is a string other than `a`.",
+      "why": "A non-anchor element has no native link role and no keyboard activation.",
+      "fix": "Render an anchor (`as=\"a\"`, or a router link component that renders one), or use `asChild` with an anchor child."
+    },
+    "Mark:announce-with-aschild": {
+      "group": "Mark",
+      "when": "A Mark has both `announce` and `asChild`.",
+      "why": "`announce` is ignored with `asChild`, so the highlight is not announced.",
+      "fix": "Put `VisuallyHidden` text inside your own child instead of using `announce`."
+    },
+    "Highlight:non-string-children": {
+      "group": "Highlight",
+      "when": "A Highlight is given `children` that is not a string.",
+      "why": "The children render untouched, with no matching applied.",
+      "fix": "Pass the text as a single string."
+    },
+    "Toggle:two-labels": {
+      "group": "Checkbox, Radio and Switch",
+      "when": "After mount, a checkbox, radio or switch input has more than one label, for example its own Label part and a Field.Label.",
+      "why": "The second label names the input twice for assistive technology.",
+      "fix": "Keep one label."
+    },
+    "Checkbox.Group:duplicate-value": {
+      "group": "Checkbox, Radio and Switch",
+      "when": "Two items of a Checkbox.Group have the same value. An item with no `value` is \"on\", so two of those collide.",
+      "why": "The items check and uncheck together.",
+      "fix": "Give every Checkbox.Root a distinct `value`."
+    },
+    "RadioGroup:duplicate-value": {
+      "group": "Checkbox, Radio and Switch",
+      "when": "Two items of a RadioGroup have the same value.",
+      "why": "Selecting that value shows both items as checked.",
+      "fix": "Give every RadioItem a distinct `value`."
+    },
+    "RadioGroup:no-name": {
+      "group": "Checkbox, Radio and Switch",
+      "when": "A RadioGroup with no `name` sits inside a `<form>`.",
+      "why": "The value is submitted under a generated name, so it does not reach the form (or a Form's `errors` map) under the key you expect.",
+      "fix": "Pass `name` to the RadioGroup."
+    },
+    "Field:multiple-controls": {
+      "group": "Field",
+      "when": "A second control registers inside one Field.",
+      "why": "The label, description and error point at the first control and the rest share its id.",
+      "fix": "Use one control per Field, and a Fieldset to group several controls."
+    },
+    "FieldControl:select-multiple": {
+      "group": "Field",
+      "when": "A Field control with `as=\"select\"` has `multiple`.",
+      "why": "The read-only emulation and the single value the Field validates assume a single select.",
+      "fix": "Use a listbox or a group of checkboxes for several values."
+    },
+    "FieldControl:value-without-handler": {
+      "group": "Field",
+      "when": "A Field control has a `value` but none of `onValueChange`, `onChange` or `readOnly`.",
+      "why": "The control is controlled but nothing updates the value, so it cannot be edited.",
+      "fix": "Add `onValueChange`, or use `defaultValue` for an uncontrolled control."
+    },
+    "FieldControl:own-{prop}": {
+      "group": "Field",
+      "when": "A Field.Control sets `disabled`, `required` or `readOnly` but its Field.Root does not. One warning per prop.",
+      "why": "The label, description and error read the state from the Field.Root and do not see it.",
+      "fix": "Set the prop on the Field.Root instead."
+    },
+    "FieldControl:no-name": {
+      "group": "Field",
+      "when": "After mount, a Field control has no label, `aria-label`, `aria-labelledby` or `title`.",
+      "why": "The control has no accessible name. A placeholder is not a name.",
+      "fix": "Add a Field.Label, an `aria-label`, an `aria-labelledby` or a `title`."
+    },
+    "Field:invalid-no-message": {
+      "group": "Field",
+      "when": "A Field turns invalid, but the validator returned no text, the browser gave no `validationMessage` and Field.Error has no children.",
+      "why": "The field is marked invalid with nothing to tell the user why.",
+      "fix": "Pass children to Field.Error, or return a message from the validator."
+    },
+    "Field:validate-threw": {
+      "group": "Field",
+      "when": "A Field validator throws or rejects.",
+      "why": "The run is discarded and the field is not marked invalid, so a thrown error reads as valid.",
+      "fix": "Return a message from the validator instead of throwing."
+    },
+    "Field:external-no-error-part": {
+      "group": "Field",
+      "when": "A Form pushes a message into a Field that has no Field.Error.",
+      "why": "The message is stored but nothing renders it.",
+      "fix": "Add a Field.Error to the Field."
+    },
+    "Form:unmapped-errors": {
+      "group": "Form",
+      "when": "The Form's validator returns messages that name no registered Field that can show one. An empty key counts.",
+      "why": "Nobody can see the message and the submit is blocked.",
+      "fix": "Give every message the `name` of an editable Field control. For a schema, add `refine(..., { path: ['fieldName'] })`."
+    },
+    "Form:unmatched-errors": {
+      "group": "Form",
+      "when": "The `errors` prop or the map `onAction` returns names no registered Field that can show it.",
+      "why": "Those messages are ignored and never block the submit. A Field whose control is disabled or read-only cannot show a message.",
+      "fix": "Use the `name` of an editable Field control as the key."
+    },
+    "Form:empty-message": {
+      "group": "Form",
+      "when": "The Form's `validate` returns an empty or non-string message for a key.",
+      "why": "The message is ignored and the form is treated as valid for that field.",
+      "fix": "Return a non-empty string."
+    },
+    "Form:validate-threw": {
+      "group": "Form",
+      "when": "The Form's `validate` throws or rejects.",
+      "why": "The run is discarded and the form is not marked invalid.",
+      "fix": "Return messages instead of throwing."
+    },
+    "Form:asChild-not-form": {
+      "group": "Form",
+      "when": "A Form has `asChild` and its child renders an element other than `<form>`.",
+      "why": "Submit handling does not work on another element.",
+      "fix": "Use a child that renders a `<form>`, for example `next/form`."
+    },
+    "NativeSelect:multiple-unsupported": {
+      "group": "Native Select",
+      "when": "A NativeSelect has `multiple`.",
+      "why": "It is a one-row drop-down with a single value, and the read-only emulation and the Field assume that.",
+      "fix": "Use a group of checkboxes for several values."
+    },
+    "NativeSelect:asChild-not-select": {
+      "group": "Native Select",
+      "when": "A NativeSelect has `asChild` and its child is an element other than `select`.",
+      "why": "A `select` child holds the options, the value and the read-only emulation.",
+      "fix": "Pass a `select` element as the child."
+    },
+    "NumberInput:step-not-positive": {
+      "group": "Number Input",
+      "when": "`step` is not a number above 0.",
+      "why": "The input falls back to a step of 1.",
+      "fix": "Pass a finite `step` above 0."
+    },
+    "NumberInput:no-input": {
+      "group": "Number Input",
+      "when": "After mount, a NumberInput.Root has no NumberInput.Input inside it.",
+      "why": "Nothing is shown or submitted.",
+      "fix": "Render a NumberInput.Input inside the Root."
+    },
+    "NumberInput:min-above-max": {
+      "group": "Number Input",
+      "when": "`min` is above `max`.",
+      "why": "Every value is clamped to `max`.",
+      "fix": "Make `min` no larger than `max`."
+    },
+    "NumberInput:value-not-finite": {
+      "group": "Number Input",
+      "when": "The controlled `value` is `NaN` or an infinity.",
+      "why": "It is read as an empty field.",
+      "fix": "Pass a finite number or `null`."
+    },
+    "NumberInput:value-out-of-range": {
+      "group": "Number Input",
+      "when": "The controlled `value` is outside `min` and `max`.",
+      "why": "The field shows and submits the value clamped into the range, while your own state keeps the original.",
+      "fix": "Clamp the value in your state, or widen `min` and `max`."
+    },
+    "NumberInput:format-options-invalid": {
+      "group": "Number Input",
+      "when": "`formatOptions` are not valid for `Intl.NumberFormat`, for example a currency that is not a code.",
+      "why": "The text is written as a plain number instead.",
+      "fix": "Pass options that `Intl.NumberFormat` accepts."
+    },
+    "Slider:too-many-thumbs": {
+      "group": "Slider",
+      "when": "The Slider value has more than two entries.",
+      "why": "Only the first two are used. A slider has at most two thumbs.",
+      "fix": "Pass one or two values."
+    },
+    "Slider:value-out-of-range": {
+      "group": "Slider",
+      "when": "A Slider value is outside `min` and `max`.",
+      "why": "The value is clamped into the range.",
+      "fix": "Keep the values inside the range, or widen `min` and `max`."
+    },
+    "Slider:step-invalid": {
+      "group": "Slider",
+      "when": "`step` is not a number above 0 that fits the range a finite number of times.",
+      "why": "The slider falls back to a step of 1.",
+      "fix": "Pass a finite `step` above 0 that suits the range."
+    },
+    "Slider:min-not-below-max": {
+      "group": "Slider",
+      "when": "`min` is not below `max`.",
+      "why": "The slider has no room to move.",
+      "fix": "Make `max` larger than `min`."
+    },
+    "Slider:thumb-count-mismatch": {
+      "group": "Slider",
+      "when": "After mount, the number of Slider.Thumb parts differs from the number of values.",
+      "why": "A thumb without a value renders nothing, and a value without a thumb has no handle.",
+      "fix": "Render one Slider.Thumb for each value."
+    },
+    "Slider:format-options-invalid": {
+      "group": "Slider",
+      "when": "`formatOptions` are not valid for `Intl.NumberFormat`.",
+      "why": "The value text is a plain number instead.",
+      "fix": "Pass options that `Intl.NumberFormat` accepts."
+    },
+    "Slider:thumb-no-name": {
+      "group": "Slider",
+      "when": "A thumb of a range Slider (two values) has neither `aria-label` nor `aria-labelledby`.",
+      "why": "The Field label names the group, not the thumbs, so each thumb has no name of its own.",
+      "fix": "Pass `aria-label` or `aria-labelledby` to every Slider.Thumb."
+    },
+    "Slider:thumb-asChild-void": {
+      "group": "Slider",
+      "when": "A Slider.Thumb has `asChild` and its child is a void element or not an element.",
+      "why": "The hidden range input renders inside the child, which a void element or text cannot hold, so no input is rendered.",
+      "fix": "Use a single child that can hold children, such as a `<div>` or `<span>`."
+    },
+    "{caller}:version": {
+      "group": "Validation helpers",
+      "when": "A schema passed to `schemaValidator` or `schemaFormValidator` reports a Standard Schema version other than 1.",
+      "why": "The helpers were written for version 1. The schema is used anyway because it has a `validate` function.",
+      "fix": "Use a schema library release that implements Standard Schema version 1."
+    },
+    "schemaValidator:bad-result": {
+      "group": "Validation helpers",
+      "when": "A schema's result has `issues` that is neither undefined nor an array.",
+      "why": "The field is treated as valid.",
+      "fix": "Check the schema library: a failed result has `issues` as an array."
+    },
+    "schemaValidator:empty-message": {
+      "group": "Validation helpers",
+      "when": "A schema reports a failure but the message is empty or not a string.",
+      "why": "The field is treated as valid.",
+      "fix": "Give the schema a message, or pass the `message` option to `schemaValidator()`."
+    },
+    "schemaFormValidator:bad-result": {
+      "group": "Validation helpers",
+      "when": "A schema's result has `issues` that is neither undefined nor an array.",
+      "why": "The form is treated as valid.",
+      "fix": "Check the schema library: a failed result has `issues` as an array."
+    },
+    "issuesToErrors:bad-issues": {
+      "group": "Validation helpers",
+      "when": "`issuesToErrors()` is given something other than the `issues` array of a failed result.",
+      "why": "It returns no errors.",
+      "fix": "Pass `result.issues` when `result.issues` is defined."
+    },
+    "issuesToErrors:empty-message": {
+      "group": "Validation helpers",
+      "when": "A schema reports a failure but the message is empty or not a string.",
+      "why": "That field is left out of the errors.",
+      "fix": "Give the schema a message, or pass the `message` option to `issuesToErrors()`."
+    },
+    "ThemeProvider:density": {
+      "group": "Theme Provider",
+      "when": "ThemeProvider `density` is set to a value that is not one of the allowed densities.",
+      "why": "No `data-density` attribute is rendered, so the default density applies.",
+      "fix": "Pass one of the density values the Theming page lists."
+    },
+    "useControllableState:ThemeProvider": {
+      "group": "Theme Provider",
+      "when": "ThemeProvider changes between `theme` (controlled) and `defaultTheme` (uncontrolled) across renders.",
+      "why": "A component that switches mode loses track of which value is the source of truth.",
+      "fix": "Pick one of the two and keep it for the life of the component."
+    },
+    "useControllableState:{name}": {
+      "group": "Shared building blocks",
+      "when": "A stateful component changes between `value` (controlled) and `defaultValue` (uncontrolled) across renders. The name is the component that switched.",
+      "why": "A component that switches mode loses track of which value is the source of truth.",
+      "fix": "Pass `value` or `defaultValue`, not one and then the other, and keep the choice for the life of the component."
+    },
+    "Slot:invalid-child": {
+      "group": "Shared building blocks",
+      "when": "A component with `asChild` is given a child that is not a single valid React element (and not empty).",
+      "why": "The extra props the component passes to the child are not applied.",
+      "fix": "Pass exactly one element as the child."
+    },
+    "focus-trap-inert-outside-body": {
+      "group": "Shared building blocks",
+      "when": "A focus trap is asked to make the rest of the page inert (`inertOthers`) but its container is not inside `document.body`.",
+      "why": "The page cannot be made inert around the container.",
+      "fix": "Render the overlay inside `document.body`, for example with a Portal."
+    }
+  }
+}

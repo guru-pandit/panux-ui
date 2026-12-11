@@ -2,5 +2,5 @@
   "title": "Contract",
   "description": "The machine-readable spec, the lint rules and the size budgets.",
   "root": true,
-  "pages": ["index", "---Reference---", "spec-explorer", "lint-rules", "size-budgets"]
+  "pages": ["index", "---Reference---", "spec-explorer", "lint-rules", "warnings", "size-budgets"]
 }

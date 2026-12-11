@@ -1,0 +1,82 @@
+---
+title: Warnings
+description: Every development warning Panux UI logs, grouped by component, with when each one fires, why it matters and how to fix it.
+searchTier: summary
+---
+
+Panux UI logs a warning to the browser console when a component is used in a way that leaves it broken or inaccessible but does not stop it rendering. **These warnings are development only.** A production build (`NODE_ENV=production`) never logs them and does no work to detect them. Each id is logged once per page load, so a component rendered a hundred times warns once. Nothing here throws; a broken compound-component tree throws a separate error.
+
+A warning starts with `[panux-ui]` and the sentence that explains the misuse. The id on this page is the name of the check, as it appears in the code and in the tests.
+
+```text
+[panux-ui] A Field control has no accessible name: add a Field.Label, an aria-label, an aria-labelledby or a title. A placeholder is not a name.
+```
+
+That message is the id `FieldControl:no-name`. The fix is to name the control:
+
+```tsx
+<Field.Root>
+  <Field.Label>Email</Field.Label>
+  <Input type="email" />
+</Field.Root>
+```
+
+This page serves the pillar of a contract that tools can check. The observable is the warning in the browser console, which a test can capture and which carries the id listed here.
+
+<WarningsNote />
+
+## Button
+
+<WarningsReference group="Button" />
+
+## Icon Button
+
+<WarningsReference group="Icon Button" />
+
+## Link
+
+<WarningsReference group="Link" />
+
+## Mark
+
+<WarningsReference group="Mark" />
+
+## Highlight
+
+<WarningsReference group="Highlight" />
+
+## Checkbox, Radio and Switch
+
+<WarningsReference group="Checkbox, Radio and Switch" />
+
+## Field
+
+<WarningsReference group="Field" />
+
+## Form
+
+<WarningsReference group="Form" />
+
+## Native Select
+
+<WarningsReference group="Native Select" />
+
+## Number Input
+
+<WarningsReference group="Number Input" />
+
+## Slider
+
+<WarningsReference group="Slider" />
+
+## Validation helpers
+
+<WarningsReference group="Validation helpers" />
+
+## Theme Provider
+
+<WarningsReference group="Theme Provider" />
+
+## Shared building blocks
+
+<WarningsReference group="Shared building blocks" />

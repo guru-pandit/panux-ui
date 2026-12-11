@@ -47,6 +47,7 @@ export const REFERENCE_COMPONENTS = [
   'SpecExplorer',
   'LintRulesReference',
   'SizeBudgetsReference',
+  'WarningsReference',
 ] as const;
 
 /** Which category list of reference-data.json a reference component's `##` headings must equal; `null` means it has no category headings. */
@@ -59,6 +60,7 @@ export const REFERENCE_CATEGORY_FIELD: Record<(typeof REFERENCE_COMPONENTS)[numb
   SpecExplorer: null,
   LintRulesReference: null,
   SizeBudgetsReference: null,
+  WarningsReference: null,
 };
 
 interface RootMeta {
@@ -266,6 +268,7 @@ describe('the reference components', () => {
         '/docs/contract/lint-rules',
         '/docs/contract/size-budgets',
         '/docs/contract/spec-explorer',
+        '/docs/contract/warnings',
         '/docs/styling/css-variables',
         '/docs/styling/data-attributes',
         '/docs/theming/tokens',
