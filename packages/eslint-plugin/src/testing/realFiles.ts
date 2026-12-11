@@ -35,6 +35,10 @@ export const PATTERNS = [
   'apps/docs/app/components/{CheckboxDemos,RadioDemos,SwitchDemos}.tsx',
   'packages/react/src/{Checkbox,Radio,Switch}/*.{ts,tsx}',
   'packages/react/src/forms.parity.test.tsx',
+  // NativeSelect, NumberInput and Slider (F3). Their stories and tests import the parts by
+  // relative path, which the rules ignore; the stories are linted with rewritten imports in
+  // `rules/f3.realfiles.test.ts`. The docs demos join the globs when they exist (F3-10).
+  'packages/react/src/{NativeSelect,NumberInput,Slider}/*.{ts,tsx}',
 ];
 
 /** An ESLint that runs `panux.configs.recommended` over TypeScript and JSX. */

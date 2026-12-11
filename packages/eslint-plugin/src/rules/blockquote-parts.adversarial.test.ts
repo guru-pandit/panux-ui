@@ -492,9 +492,12 @@ describe('blockquote-parts: file types and configuration as a consumer sees them
         'labelHtmlFor',
         'legendOutsideFieldset',
         'multipleControls',
+        'nativeSelectAsChildNotSelect',
+        'numberInputRootLookProp',
         'toggleLabelHtmlFor',
         'toggleLabelTwice',
         'toggleWithoutInput',
+        'valueControlWithoutPart',
       ],
       'icon-button-label': [
         'emptyLabel',

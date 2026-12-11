@@ -1,6 +1,6 @@
 # panux/control-name
 
-Reports an `Input`, `Textarea`, `Checkbox.Group` or `Radio.Group` from `@panux-ui/react` inside a `Field.Root` that provably gives it no accessible name, and a `Checkbox`, `Radio` item or `Switch` that provably has none.
+Reports an `Input`, `Textarea`, `NativeSelect`, `NumberInput.Root`, a single-thumb `Slider.Root`, `Checkbox.Group` or `Radio.Group` from `@panux-ui/react` inside a `Field.Root` that provably gives it no accessible name, and a `Checkbox`, `Radio` item or `Switch` that provably has none.
 
 A control with no accessible name is invisible to a screen reader user, and a placeholder is not a name. Inside a Field the name normally comes from the `Field.Label`; this rule catches the Field that has none, or only an empty one. A toggle is named by its own `Label` part, by a `Field.Label` when it is the single control of a Field, or by an `aria-label` or `aria-labelledby` on its `Input`. It is enabled as an error by `panux.configs.recommended`.
 
@@ -10,7 +10,7 @@ The rule reports only what it can prove from the one file being linted. It stays
 
 ### `fieldWithoutLabel`
 
-The control's nearest enclosing `Field.Root` in the same file holds no `Field.Label` at all. The control is an `Input`, a `Textarea`, a `Checkbox.Group` or a `Radio.Group`: a Field names a group with `aria-labelledby` pointing at its label.
+The control's nearest enclosing `Field.Root` in the same file holds no `Field.Label` at all. The control is an `Input`, a `Textarea`, a `NativeSelect`, a `NumberInput.Root` (its `NumberInput.Input` is the control the label follows), a single-thumb `Slider.Root` (its one `Slider.Thumb`), a `Checkbox.Group` or a `Radio.Group`: a Field names a group with `aria-labelledby` pointing at its label.
 
 Incorrect:
 
@@ -47,6 +47,64 @@ import { Field, Input } from '@panux-ui/react';
   <label>
     Email <Input type="email" />
   </label>
+</Field.Root>;
+```
+
+A `NativeSelect`, a `NumberInput` and a single-thumb `Slider` are reported the same way:
+
+Incorrect:
+
+```tsx
+import { Field, NativeSelect, NumberInput, Slider } from '@panux-ui/react';
+
+<Field.Root>
+  <NativeSelect placeholder="Pick a plan" />
+</Field.Root>;
+
+<Field.Root>
+  <NumberInput.Root>
+    <NumberInput.Input />
+    <NumberInput.Decrement />
+    <NumberInput.Increment />
+  </NumberInput.Root>
+</Field.Root>;
+
+<Field.Root>
+  <Slider.Root defaultValue={[40]}>
+    <Slider.Track>
+      <Slider.Range />
+    </Slider.Track>
+    <Slider.Thumb />
+  </Slider.Root>
+</Field.Root>;
+```
+
+Correct:
+
+```tsx
+import { Field, NativeSelect, NumberInput, Slider } from '@panux-ui/react';
+
+<Field.Root>
+  <Field.Label>Plan</Field.Label>
+  <NativeSelect placeholder="Pick a plan" />
+</Field.Root>;
+
+// A name on the control itself is enough.
+<Field.Root>
+  <NumberInput.Root>
+    <NumberInput.Input aria-label="Quantity" />
+  </NumberInput.Root>
+</Field.Root>;
+
+// A range Slider has a runtime thumb count, so it is not reported; each thumb needs its own name.
+<Field.Root>
+  <Slider.Root defaultValue={[20, 80]}>
+    <Slider.Track>
+      <Slider.Range />
+    </Slider.Track>
+    <Slider.Thumb aria-label="Minimum" />
+    <Slider.Thumb aria-label="Maximum" />
+  </Slider.Root>
 </Field.Root>;
 ```
 
@@ -90,7 +148,7 @@ Every `Field.Label` the Root holds is provably empty: no children, only whitespa
 Incorrect:
 
 ```tsx
-import { Field, Textarea } from '@panux-ui/react';
+import { Field, NativeSelect, Textarea } from '@panux-ui/react';
 
 <Field.Root>
   <Field.Label />
@@ -102,6 +160,12 @@ import { Field, Textarea } from '@panux-ui/react';
     <span aria-hidden="true">*</span>
   </Field.Label>
   <Textarea />
+</Field.Root>;
+
+// The same for a NativeSelect, a NumberInput and a single-thumb Slider.
+<Field.Root>
+  <Field.Label />
+  <NativeSelect />
 </Field.Root>;
 ```
 
@@ -209,6 +273,7 @@ import { Checkbox } from '@panux-ui/react';
 
 The policy is to report only provable misuse and to produce no false positives where the code cannot be judged. The rule is silent when:
 
+- a `NumberInput.Root` or `Slider.Root` has a spread, `asChild`, `id` or naming attribute, its `NumberInput.Input` or `Slider.Thumb` has one, it holds a component the rule does not know, or a Slider is a range (a literal `value` or `defaultValue` array that is not one number, two or more thumbs, or thumbs from a `.map` or a condition: the thumb count is a runtime value),
 - the control has a spread attribute (`{...props}`), an `asChild` that is not provably off, an `id` (a label elsewhere may point at it), or an `aria-label`, `aria-labelledby` or `title` that is not provably empty,
 - an intrinsic `<label>` element encloses the control between it and the Root (a wrapping native label names the control by implicit association),
 - anything inside the Root is a component the rule does not know, a child expression such as `{children}` or a call, or a spread child: it may render the label,

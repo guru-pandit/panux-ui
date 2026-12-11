@@ -40,8 +40,9 @@ describe('buttonImportTable', () => {
 });
 
 describe('form controls table', () => {
-  it('lists exactly Input and Textarea with their subpaths', () => {
-    expect(FORM_CONTROL_NAMES).toEqual(['Input', 'Textarea']);
+  it('lists exactly Input, Textarea and NativeSelect with their subpaths', () => {
+    expect(FORM_CONTROL_NAMES).toEqual(['Input', 'Textarea', 'NativeSelect']);
+    expect(FORM_CONTROLS.NativeSelect.subpath).toBe('native-select');
     expect(FORM_CONTROLS.Input.subpath).toBe('input');
     expect(FORM_CONTROLS.Textarea.subpath).toBe('textarea');
   });

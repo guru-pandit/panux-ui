@@ -8,11 +8,14 @@ import {
   isToggleGroupId,
   isToggleLabelId,
   isToggleRootId,
+  isValueControlRootId,
   toggleCompoundOf,
   type FormsId,
   type ToggleGroupId,
   type ToggleRootId,
+  type ValueControlRootId,
 } from '../utils/compounds';
+import { collectValueControlContent, VALUE_CONTROL_PART } from '../utils/controlTree';
 import { createRule } from '../utils/createRule';
 import { collectFieldRootContent } from '../utils/fieldTree';
 import { intrinsicTag, meaningfulChildren, walkJsxAncestors } from '../utils/jsx';
@@ -27,7 +30,13 @@ type MessageIds =
   | 'toggleWithoutInput'
   | 'toggleLabelTwice'
   | 'toggleLabelHtmlFor'
-  | 'duplicateItemValue';
+  | 'duplicateItemValue'
+  | 'valueControlWithoutPart'
+  | 'nativeSelectAsChildNotSelect'
+  | 'numberInputRootLookProp';
+
+/** The look props of NumberInput: they belong to `NumberInput.Input`, not to the Root. */
+const NUMBER_INPUT_LOOK_PROPS = new Set(['variant', 'size', 'radius', 'colorScheme']);
 
 /** The parts that hold content a screen reader reads, so an `asChild` child must be able to hold it. */
 const CONTENT_PARTS = new Set<FormsId>([
@@ -42,6 +51,8 @@ const CONTENT_PARTS = new Set<FormsId>([
   'Radio.Label',
   'Switch.Root',
   'Switch.Label',
+  // The thumb holds the hidden range input, so its child must be able to hold children.
+  'Slider.Thumb',
 ]);
 
 /**
@@ -75,7 +86,8 @@ const VOID_TAGS = new Set([
  *   `Field.Root`. A Field labels one control; the second and later ones are
  *   reported.
  * - asChildTagMismatch: `asChild` (or `asChild={true}`) on `Field.Label`,
- *   `Fieldset.Root` or `Fieldset.Legend` with exactly one JSX element child that
+ *   `Fieldset.Root`, `Fieldset.Legend` or `Slider.Thumb` (which holds a hidden range input)
+ *   with exactly one JSX element child that
  *   is an HTML void element (`input`, `img`, `br`, `hr`, ...). Such a child cannot
  *   hold the part's text or fields, which is provably broken. Any other tag is
  *   not reported: the headless parts support them by design (a label rendered
@@ -108,6 +120,20 @@ const VOID_TAGS = new Set([
  *   certainly both rendered and have the same provable `value` (a Checkbox with
  *   no `value` is `on`). Selecting one shows both as selected.
  *
+ * - valueControlWithoutPart: a `NumberInput.Root` whose content is fully visible in
+ *   this file and holds no `NumberInput.Input`, or a `Slider.Root` that holds no
+ *   `Slider.Thumb`. The Root renders no focusable control without it, and a Slider
+ *   with no Thumb warns at run time (`Slider:thumb-count-mismatch`).
+ * - nativeSelectAsChildNotSelect: `NativeSelect` with `asChild` and exactly one
+ *   intrinsic child that is provably not a `select`. The child holds the options, the
+ *   value and the read-only emulation. A capitalised, hyphenated or member-expression
+ *   child is unknown and silent.
+ * - numberInputRootLookProp: `variant`, `size`, `radius` or `colorScheme` on
+ *   `NumberInput.Root`. The look props belong to `NumberInput.Input` (decision 2026-12-08).
+ *   A `Slider.Thumb` with `asChild` onto a void element is reported as `asChildTagMismatch`.
+ *   `htmlFor` on the `Field.Label` of a `NativeSelect`, `NumberInput` or `Slider` is
+ *   reported as `labelHtmlFor`: the Field already points the label at the control.
+ *
  * Toggle parts used outside their Root are not linted: a helper component that
  * renders one may be rendered inside the Root by its caller, as for `Field.Label`.
  *
@@ -120,9 +146,18 @@ export const fieldParts = createRule<[], MessageIds>({
   meta: {
     type: 'problem',
     docs: {
-      components: ['field', 'fieldset', 'checkbox', 'radio', 'switch'],
+      components: [
+        'field',
+        'fieldset',
+        'checkbox',
+        'radio',
+        'switch',
+        'native-select',
+        'number-input',
+        'slider',
+      ],
       description:
-        "Disallow provable misuse of the Field, Fieldset, Checkbox, Radio and Switch parts: several controls in one Field.Root, an asChild child that cannot hold the part's content, a Fieldset.Legend outside a fieldset, htmlFor on a label, a toggle with no Input or two labels, and duplicate item values in a group.",
+        "Disallow provable misuse of the Field, Fieldset, Checkbox, Radio, Switch, NativeSelect, NumberInput and Slider parts: several controls in one Field.Root, an asChild child that cannot hold the part's content or is not a select, a Fieldset.Legend outside a fieldset, htmlFor on a label, a toggle with no Input or two labels, duplicate item values in a group, a NumberInput.Root with no Input or a Slider.Root with no Thumb, and look props on NumberInput.Root.",
     },
     messages: {
       multipleControls:
@@ -141,6 +176,12 @@ export const fieldParts = createRule<[], MessageIds>({
         'The toggle sets the for attribute of {{name}} to its own input and replaces htmlFor, so this htmlFor has no effect. Remove it, or set id on the Input to point another label at it.',
       duplicateItemValue:
         'This {{name}} has the same value ("{{value}}") as an earlier item of its group, so selecting one shows both as selected. Give every item a distinct value.',
+      valueControlWithoutPart:
+        '{{name}} holds no {{part}}, so it has no {{what}}. Add {{part}} inside it.',
+      nativeSelectAsChildNotSelect:
+        '{{name}} with asChild renders onto its child, which must be a <select>: the select holds the options, the value and the read-only emulation. A <{{actual}}> cannot.',
+      numberInputRootLookProp:
+        '{{prop}} is not a prop of NumberInput.Root: the look props (variant, size, radius, colorScheme) belong to NumberInput.Input. Move {{prop}} to NumberInput.Input.',
     },
     schema: [],
   },
@@ -170,6 +211,47 @@ export const fieldParts = createRule<[], MessageIds>({
         node: only.openingElement.name,
         messageId: 'asChildTagMismatch',
         data: { name: nameOf(element), expected, actual },
+      });
+    }
+
+    function checkNativeSelectChild(element: TSESTree.JSXElement): void {
+      const only = onlyChild(element);
+      const actual = only ? intrinsicTag(only) : undefined;
+      if (!only || actual === undefined || actual === 'select') return;
+      context.report({
+        node: only.openingElement.name,
+        messageId: 'nativeSelectAsChildNotSelect',
+        data: { name: nameOf(element), actual },
+      });
+    }
+
+    function checkValueControlRoot(root: TSESTree.JSXElement, id: ValueControlRootId): void {
+      if (id === 'NumberInput.Root') {
+        for (const attribute of root.openingElement.attributes) {
+          if (
+            attribute.type === AST_NODE_TYPES.JSXAttribute &&
+            attribute.name.type === AST_NODE_TYPES.JSXIdentifier &&
+            NUMBER_INPUT_LOOK_PROPS.has(attribute.name.name)
+          ) {
+            context.report({
+              node: attribute,
+              messageId: 'numberInputRootLookProp',
+              data: { prop: attribute.name.name },
+            });
+          }
+        }
+      }
+      const content = collectValueControlContent(root, id, resolve);
+      if (content.opaque || content.parts.length > 0) return;
+      const part = VALUE_CONTROL_PART[id];
+      context.report({
+        node: root.openingElement.name,
+        messageId: 'valueControlWithoutPart',
+        data: {
+          name: nameOf(root),
+          part,
+          what: id === 'Slider.Root' ? 'thumb to drag' : 'text field',
+        },
       });
     }
 
@@ -311,6 +393,8 @@ export const fieldParts = createRule<[], MessageIds>({
         if (isToggleGroupId(id)) checkItemValues(element, id);
         if (id === 'Fieldset.Legend') checkLegend(element);
         if (id === 'Field.Root') checkControls(element);
+        if (id === 'NativeSelect') checkNativeSelectChild(element);
+        if (isValueControlRootId(id)) checkValueControlRoot(element, id);
       },
     };
   },

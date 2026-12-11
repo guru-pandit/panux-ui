@@ -9,11 +9,19 @@ import {
   FIELD_COMPOUND,
   FIELD_PARTS,
   FIELD_PART_NAMES,
+  NUMBER_INPUT_COMPOUND,
+  NUMBER_INPUT_PARTS,
+  NUMBER_INPUT_PART_NAMES,
+  SLIDER_COMPOUND,
+  SLIDER_PARTS,
+  SLIDER_PART_NAMES,
   TOGGLE_COMPOUNDS,
   TOGGLE_IDS,
   TOGGLE_PARTS,
   fieldFlatExportName,
   fieldsetFlatExportName,
+  numberInputFlatExportName,
+  sliderFlatExportName,
   toggleCompoundOf,
   toggleFlatExportName,
   togglePartOf,
@@ -110,8 +118,8 @@ describe('the compound exports of @panux-ui/react', () => {
 });
 
 describe('FORM_CONTROLS against the real package', () => {
-  it('lists exactly Input and Textarea', () => {
-    expect(FORM_CONTROL_NAMES).toEqual(['Input', 'Textarea']);
+  it('lists exactly Input, Textarea and NativeSelect', () => {
+    expect(FORM_CONTROL_NAMES).toEqual(['Input', 'Textarea', 'NativeSelect']);
   });
 
   it.each(FORM_CONTROL_NAMES)('exports %s from the barrel, its source and its subpath', (name) => {
@@ -181,5 +189,92 @@ describe('TOGGLE_PARTS against the headless sources and @panux-ui/react', () => 
   it.each(TOGGLE_COMPOUNDS)('exports the namespace object %s and its subpath', (compound) => {
     expect(barrel.split(/\W+/)).toContain(compound);
     expect(Object.keys(reactPkg.exports)).toContain(SUBPATH[compound]);
+  });
+});
+
+describe('FORM_CONTROLS NativeSelect against the real component', () => {
+  it('renders a native select through the Field control', () => {
+    const source = readFileSync(`${reactRoot}src/NativeSelect/NativeSelect.tsx`, 'utf8');
+    expect(source).toContain('as="select"');
+    expect(source).toContain('asChild={asChild}');
+  });
+});
+
+describe('NUMBER_INPUT_PARTS and SLIDER_PARTS against the headless sources and @panux-ui/react', () => {
+  const coreRoot = fileURLToPath(new URL('../../../core/src/', import.meta.url));
+  const coreNumber = readFileSync(`${coreRoot}NumberInput/NumberInput.tsx`, 'utf8');
+  const coreSlider = readFileSync(`${coreRoot}Slider/Slider.tsx`, 'utf8');
+  const reactNumber = readFileSync(`${reactRoot}src/NumberInput/NumberInput.tsx`, 'utf8');
+  const reactSlider = readFileSync(`${reactRoot}src/Slider/Slider.tsx`, 'utf8');
+
+  /** The tag a Slider part renders when asChild is off: `Comp = asChild ? Slot : 'div'`, or, for the Thumb, the plain `<div` returned after the asChild branch. */
+  function sliderTag(part: (typeof SLIDER_PART_NAMES)[number]): string | undefined {
+    if (part !== 'Thumb') return renderedTag(coreSlider, sliderFlatExportName(part));
+    const start = coreSlider.indexOf('export const SliderThumb = forwardRef');
+    expect(start, 'export const SliderThumb not found').toBeGreaterThan(-1);
+    const body = coreSlider.slice(start);
+    const end = body.indexOf('\n});');
+    return /\n {2}return \(\s*<([a-z]+) \{\.\.\.common\}>/.exec(body.slice(0, end))?.[1];
+  }
+
+  it.each(SLIDER_PART_NAMES)(
+    'renders Slider.%s as the element in the table when asChild is off',
+    (part) => {
+      expect(sliderTag(part)).toBe(SLIDER_PARTS[part]);
+    },
+  );
+
+  it.each(['Root', 'Input'] as const)(
+    'renders NumberInput.%s as the element in the table when asChild is off',
+    (part) => {
+      expect(renderedTag(coreNumber, numberInputFlatExportName(part))).toBe(
+        NUMBER_INPUT_PARTS[part],
+      );
+    },
+  );
+
+  it.each(['Increment', 'Decrement'] as const)(
+    'renders NumberInput.%s through the one shared stepper, as a button when asChild is off',
+    (part) => {
+      expect(coreNumber).toContain(`export const ${numberInputFlatExportName(part)} = forwardRef`);
+      expect(
+        /const Comp = asChild \? Slot : '([a-z]+)';/.exec(
+          coreNumber.slice(coreNumber.indexOf('NumberInputStepperProps {')),
+        )?.[1],
+      ).toBe('button');
+      expect(NUMBER_INPUT_PARTS[part]).toBe('button');
+    },
+  );
+
+  it('has exactly the parts of the NumberInput namespace object, each keyed to its flat export', () => {
+    expect(namespaceObject(reactNumber, NUMBER_INPUT_COMPOUND)).toEqual(
+      NUMBER_INPUT_PART_NAMES.map((part) => ({
+        key: part,
+        value: numberInputFlatExportName(part),
+      })),
+    );
+  });
+
+  it('has exactly the parts of the Slider namespace object, each keyed to its flat export', () => {
+    expect(namespaceObject(reactSlider, SLIDER_COMPOUND)).toEqual(
+      SLIDER_PART_NAMES.map((part) => ({ key: part, value: sliderFlatExportName(part) })),
+    );
+  });
+
+  it.each([
+    ...NUMBER_INPUT_PART_NAMES.map(numberInputFlatExportName).map((n) => [n, reactNumber] as const),
+    ...SLIDER_PART_NAMES.map(sliderFlatExportName).map((n) => [n, reactSlider] as const),
+  ])('exports %s from the barrel and from its source', (name, source) => {
+    expect(barrel.split(/\W+/)).toContain(name);
+    expect(source).toContain(`export const ${name} = forwardRef`);
+  });
+
+  it.each([
+    [NUMBER_INPUT_COMPOUND, './number-input'],
+    [SLIDER_COMPOUND, './slider'],
+    ['NativeSelect', './native-select'],
+  ])('exports %s from the barrel and the %s subpath', (name, subpath) => {
+    expect(barrel.split(/\W+/)).toContain(name);
+    expect(Object.keys(reactPkg.exports)).toContain(subpath);
   });
 });

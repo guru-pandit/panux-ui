@@ -89,8 +89,9 @@ export const iconButtonImportTable: ImportTable<IconButtonTargetId> = {
 };
 
 /**
- * The text controls `panux/control-name` knows about, each with the
- * `@panux-ui/react` subpath it is also exported from. Both render a native form
+ * The single-part controls `panux/control-name` knows about (the text controls and the native
+ * select), each with the
+ * `@panux-ui/react` subpath it is also exported from. Each renders a native form
  * control that takes its accessible name from a surrounding `Field.Label`, an
  * `aria-label`, an `aria-labelledby` or a `title`.
  *
@@ -104,6 +105,7 @@ export interface FormControlEntry {
 export const FORM_CONTROLS = {
   Input: { subpath: 'input' },
   Textarea: { subpath: 'textarea' },
+  NativeSelect: { subpath: 'native-select' },
 } as const satisfies Record<string, FormControlEntry>;
 
 export type FormControlName = keyof typeof FORM_CONTROLS;

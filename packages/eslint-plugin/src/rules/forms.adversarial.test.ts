@@ -237,3 +237,88 @@ describe('the toggle checks on odd syntax', () => {
     expect(messages.map((m) => m.messageId)).toEqual(['fieldWithoutLabel', 'toggleWithoutName']);
   });
 });
+
+describe('the NativeSelect, NumberInput and Slider checks on odd syntax', () => {
+  const F3 = "import { Field, NativeSelect, NumberInput, Slider } from '@panux-ui/react';\n";
+
+  it.each([
+    ['a Root with a spread child', `<NumberInput.Root>{...xs}</NumberInput.Root>`],
+    ['a self-closing Root', `<Slider.Root />`],
+    ['a deep member name', `<NumberInput.Root.X><NumberInput.Input.Y /></NumberInput.Root.X>`],
+    ['an unknown part of a compound', `<Slider.Root><Slider.Knob /></Slider.Root>`],
+    ['a part of the other compound', `<Slider.Root><NumberInput.Input /></Slider.Root>`],
+    ['namespaced JSX names', `<Slider.Root><svg:g /><Slider.Thumb /></Slider.Root>`],
+    ['a Root with a spread and children', `<NumberInput.Root {...p} children={x} />`],
+    ['an empty expression child', `<Slider.Root>{}<Slider.Thumb /></Slider.Root>`],
+    ['a template literal child', '<Slider.Root>{`a${b}`}<Slider.Thumb /></Slider.Root>'],
+    ['a computed map', `<Slider.Root>{xs['map']((x) => <Slider.Thumb />)}</Slider.Root>`],
+    ['a spread array element', `<Slider.Root>{[...xs, <Slider.Thumb key="a" />]}</Slider.Root>`],
+    [
+      'a satisfies wrapper',
+      `<Slider.Root>{(x satisfies JSX.Element)!}<Slider.Thumb /></Slider.Root>`,
+    ],
+    ['a spread in the value array', `<Slider.Root value={[...v]}><Slider.Thumb /></Slider.Root>`],
+    ['a value that is an identifier', `<Slider.Root value={v}><Slider.Thumb /></Slider.Root>`],
+    ['an asChild select with no children', `<NativeSelect asChild />`],
+    ['an asChild select with a text child', `<NativeSelect asChild>text</NativeSelect>`],
+    [
+      'an asChild select with a fragment child',
+      `<NativeSelect asChild><><select /></></NativeSelect>`,
+    ],
+    ['an asChild thumb with a fragment child', `<Slider.Thumb asChild><></></Slider.Thumb>`],
+    ['a Field around a Slider with a spread', `<Field.Root><Slider.Root {...p} /></Field.Root>`],
+    [
+      'an attribute named like a part',
+      `<Foo Slider={<Slider.Root><Slider.Thumb /></Slider.Root>} />`,
+    ],
+  ])('does not crash on %s', (_name, jsx) => {
+    const messages = lint(`${F3}const a = ${jsx};`);
+    expect(messages.filter((m) => m.fatal)).toEqual([]);
+  });
+
+  it('reports every F3 message without a fix, with a message id and no raw placeholder', () => {
+    const messages = lint(
+      `${F3}const a = <Field.Root><NativeSelect asChild><div /></NativeSelect><Slider.Root />\n</Field.Root>;
+      const b = <Field.Root><Field.Label htmlFor="x">A</Field.Label><NativeSelect /></Field.Root>;
+      const c = <NumberInput.Root size="lg"><NumberInput.Input /></NumberInput.Root>;
+      const d = <Slider.Root><Slider.Thumb asChild><img /></Slider.Thumb></Slider.Root>;
+      const e = <Field.Root><Field.Label /><NumberInput.Root><NumberInput.Input /></NumberInput.Root></Field.Root>;`,
+    );
+    expect(messages.map((m) => m.messageId).sort()).toEqual([
+      'asChildTagMismatch',
+      'emptyFieldLabel',
+      'labelHtmlFor',
+      'multipleControls',
+      'nativeSelectAsChildNotSelect',
+      'numberInputRootLookProp',
+      'valueControlWithoutPart',
+    ]);
+    for (const message of messages) {
+      expect(message.fix).toBeUndefined();
+      expect(message.suggestions).toBeUndefined();
+      expect(message.message).not.toMatch(/\{\{/);
+    }
+  });
+
+  it('a local binding that shadows the import is ignored', () => {
+    expect(
+      lint(
+        `${F3}function f(Slider, NativeSelect) { return <Field.Root><Slider.Root /><NativeSelect asChild><div /></NativeSelect></Field.Root>; }`,
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports once per element, not once per enclosing Root', () => {
+    const messages = lint(
+      `${F3}const a = <Field.Root><Field.Root><NativeSelect /></Field.Root></Field.Root>;`,
+    );
+    expect(messages.map((m) => m.messageId)).toEqual(['fieldWithoutLabel']);
+  });
+
+  it('a Slider.Root inside a NumberInput.Root is not read as its Input or Thumb', () => {
+    const messages = lint(
+      `${F3}const a = <NumberInput.Root><Slider.Root><Slider.Thumb /></Slider.Root></NumberInput.Root>;`,
+    );
+    expect(messages.map((m) => m.messageId)).toEqual(['valueControlWithoutPart']);
+  });
+});

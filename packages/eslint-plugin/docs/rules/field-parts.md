@@ -1,6 +1,6 @@
 # panux/field-parts
 
-Reports provable misuse of the `Field`, `Fieldset`, `Checkbox`, `Radio` and `Switch` parts from `@panux-ui/react`.
+Reports provable misuse of the `Field`, `Fieldset`, `Checkbox`, `Radio`, `Switch`, `NativeSelect`, `NumberInput` and `Slider` parts from `@panux-ui/react`.
 
 It is enabled as an error by `panux.configs.recommended`.
 
@@ -10,17 +10,26 @@ The rule reports only what it can prove from the one file being linted. It stays
 
 ### `multipleControls`
 
-A `Field.Root` names and describes one control: its label, description and error are tied to a single control. Two or more controls (`Input`, `Textarea`, a single `Checkbox.Root` or `Switch.Root`, a `Checkbox.Group`, a `Radio.Group`) that are certainly all rendered make the second one unreachable by the Field. The rule reports every control after the first. A group is one control however many items it holds.
+A `Field.Root` names and describes one control: its label, description and error are tied to a single control. Two or more controls (`Input`, `Textarea`, `NativeSelect`, a `NumberInput.Root`, a `Slider.Root`, a single `Checkbox.Root` or `Switch.Root`, a `Checkbox.Group`, a `Radio.Group`) that are certainly all rendered make the second one unreachable by the Field. The rule reports every control after the first. A group is one control however many items it holds, and so is a NumberInput with its steppers or a range Slider with its two thumbs.
 
 Incorrect:
 
 ```tsx
-import { Field, Input } from '@panux-ui/react';
+import { Field, Input, NativeSelect, Slider } from '@panux-ui/react';
 
 <Field.Root>
   <Field.Label>Name</Field.Label>
   <Input />
   <Input />
+</Field.Root>;
+
+// A select and a slider cannot share one Field either.
+<Field.Root>
+  <Field.Label>Plan</Field.Label>
+  <NativeSelect />
+  <Slider.Root>
+    <Slider.Thumb />
+  </Slider.Root>
 </Field.Root>;
 ```
 
@@ -50,7 +59,7 @@ import { Field, Fieldset, Input, Textarea } from '@panux-ui/react';
 
 ### `asChildTagMismatch`
 
-With `asChild` a part renders onto its single child and keeps the child's element. `Field.Label`, `Fieldset.Root`, `Fieldset.Legend` and the toggle Roots, groups and labels (`Checkbox.Root`, `Checkbox.Group`, `Checkbox.Label`, `Radio.Group`, `Radio.Item`, `Radio.Label`, `Switch.Root`, `Switch.Label`) hold content (the label's text, the group's fields, the native input), so the child must be an element that can hold it. The rule reports a child that is an HTML void element (`input`, `img`, `br`, `hr` and the other elements that cannot have children), which would drop that content.
+With `asChild` a part renders onto its single child and keeps the child's element. `Field.Label`, `Fieldset.Root`, `Fieldset.Legend`, `Slider.Thumb` (it holds a hidden range input) and the toggle Roots, groups and labels (`Checkbox.Root`, `Checkbox.Group`, `Checkbox.Label`, `Radio.Group`, `Radio.Item`, `Radio.Label`, `Switch.Root`, `Switch.Label`) hold content (the label's text, the group's fields, the native input), so the child must be an element that can hold it. The rule reports a child that is an HTML void element (`input`, `img`, `br`, `hr` and the other elements that cannot have children), which would drop that content.
 
 Any other element is supported by design and is not reported: a `Field.Label` rendered onto a `span` is tied to the control with `aria-labelledby` instead of `for`, a `Fieldset.Root` onto a `div` with `role="group"`, and a `Fieldset.Legend` onto a heading. Prefer the native element (`label`, `fieldset`, `legend`) when you can: it keeps click-to-focus on the label and the browser's own group semantics.
 
@@ -64,10 +73,30 @@ import { Fieldset } from '@panux-ui/react';
 </Fieldset.Legend>;
 ```
 
+A `Slider.Thumb` holds the hidden range input, so it is reported the same way:
+
+Incorrect:
+
+```tsx
+import { Slider } from '@panux-ui/react';
+
+<Slider.Root>
+  <Slider.Thumb asChild>
+    <img alt="" src="/thumb.svg" />
+  </Slider.Thumb>
+</Slider.Root>;
+```
+
 Correct:
 
 ```tsx
-import { Field, Fieldset } from '@panux-ui/react';
+import { Field, Fieldset, Slider } from '@panux-ui/react';
+
+<Slider.Root>
+  <Slider.Thumb asChild>
+    <span />
+  </Slider.Thumb>
+</Slider.Root>;
 
 <Fieldset.Legend asChild>
   <legend>Contact</legend>
@@ -136,16 +165,21 @@ import { Fieldset } from '@panux-ui/react';
 
 ### `labelHtmlFor`
 
-The Field owns the label's `for`: it sets it to the id of its control and replaces any `htmlFor` (also on an `asChild` child), so an `htmlFor` there has no effect.
+The Field owns the label's `for`: it sets it to the id of its control and replaces any `htmlFor` (also on an `asChild` child), so an `htmlFor` there has no effect. This holds for every control a Field can own, a `NativeSelect`, a `NumberInput` and a Slider included: the Field already points the label at the control (a range Slider is named by `aria-labelledby` instead, and an `htmlFor` is just as useless there).
 
 Incorrect:
 
 ```tsx
-import { Field, Input } from '@panux-ui/react';
+import { Field, Input, NativeSelect } from '@panux-ui/react';
 
 <Field.Root>
   <Field.Label htmlFor="email">Email</Field.Label>
   <Input />
+</Field.Root>;
+
+<Field.Root>
+  <Field.Label htmlFor="plan">Plan</Field.Label>
+  <NativeSelect />
 </Field.Root>;
 ```
 
@@ -303,6 +337,100 @@ import { Radio } from '@panux-ui/react';
 </Radio.Group>;
 ```
 
+### `valueControlWithoutPart`
+
+A `NumberInput.Root` that holds no `NumberInput.Input`, or a `Slider.Root` that holds no `Slider.Thumb`. The Root renders no text field or thumb of its own: the part is explicit, and a Slider with no Thumb warns at run time (`Slider:thumb-count-mismatch`). The part may sit in any intrinsic element (a `Slider.Thumb` in a `Slider.Track`).
+
+Incorrect:
+
+```tsx
+import { NumberInput, Slider } from '@panux-ui/react';
+
+<NumberInput.Root>
+  <NumberInput.Decrement />
+  <NumberInput.Increment />
+</NumberInput.Root>;
+
+<Slider.Root>
+  <Slider.Track>
+    <Slider.Range />
+  </Slider.Track>
+</Slider.Root>;
+```
+
+Correct:
+
+```tsx
+import { NumberInput, Slider } from '@panux-ui/react';
+
+<NumberInput.Root>
+  <NumberInput.Input aria-label="Quantity" />
+  <NumberInput.Decrement />
+  <NumberInput.Increment />
+</NumberInput.Root>;
+
+<Slider.Root>
+  <Slider.Track>
+    <Slider.Range />
+  </Slider.Track>
+  <Slider.Thumb aria-label="Volume" />
+</Slider.Root>;
+```
+
+### `nativeSelectAsChildNotSelect`
+
+With `asChild` a `NativeSelect` renders onto its single child, and that child holds the options, the value and the read-only emulation, so it must be a `select`. The rule reports a lowercase element that is provably not a `select`. A component, a member expression, a custom element or several children are unknown and not reported.
+
+Incorrect:
+
+```tsx
+import { NativeSelect } from '@panux-ui/react';
+
+<NativeSelect asChild>
+  <div />
+</NativeSelect>;
+```
+
+Correct:
+
+```tsx
+import { NativeSelect } from '@panux-ui/react';
+
+<NativeSelect asChild>
+  <select>
+    <option value="a">A</option>
+  </select>
+</NativeSelect>;
+
+<NativeSelect asChild>
+  <MySelect />
+</NativeSelect>;
+```
+
+### `numberInputRootLookProp`
+
+`variant`, `size`, `radius` and `colorScheme` on `NumberInput.Root`. The Root is a layout container: the look props belong to `NumberInput.Input` (decision 2026-12-08), which styles the field and the steppers, so on the Root they do nothing. The message names the prop to move.
+
+Incorrect:
+
+```tsx
+import { NumberInput } from '@panux-ui/react';
+
+<NumberInput.Root size="lg" variant="subtle">
+  <NumberInput.Input aria-label="Quantity" />
+</NumberInput.Root>;
+```
+
+Correct:
+
+```tsx
+import { NumberInput } from '@panux-ui/react';
+
+<NumberInput.Root min={0} max={9}>
+  <NumberInput.Input size="lg" variant="subtle" aria-label="Quantity" />
+</NumberInput.Root>;
+```
+
 ## What it does not report
 
 The policy is to report only provable misuse and to produce no false positives where the code cannot be judged. The rule is silent when:
@@ -315,6 +443,7 @@ The policy is to report only provable misuse and to produce no false positives w
 - a toggle label is used with a `Field.Label` while the toggle sits inside a component the rule does not know (it may be a group) or in a group,
 - two items of a group are not both certainly rendered, are in a `.map` or a nested group, or have a value the rule cannot read (a variable, a spread),
 - a toggle part (`Checkbox.Label`, `Radio.Input`, `Switch.Thumb`, a `Radio.Item` outside a `Radio.Group` and so on) is used outside its Root. It throws at run time, but one file can never prove it: a helper that renders the part may be rendered inside the Root by its caller. This is deliberately not linted, as for `Field.Label`,
+- a `NumberInput.Root` or `Slider.Root` holds a spread, a `children` attribute, a child expression or a component the rule does not know (it may render the Input or the Thumb), or a `NativeSelect` or `Slider.Thumb` `asChild` has a child that is a component, a fragment or several elements,
 - the part is not imported from `@panux-ui/react` or one of its subpaths (a local `Field` is ignored; a type-only import is ignored).
 
 ## Import forms recognised

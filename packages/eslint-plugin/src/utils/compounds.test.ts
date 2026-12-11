@@ -147,3 +147,39 @@ describe('the toggle part of the Forms import table', () => {
     expect(formsElementOf('Switch.Input')).toBe('input');
   });
 });
+
+describe('the Forms import table for NativeSelect, NumberInput and Slider', () => {
+  it('resolves the compound and the flat exports to the part id', () => {
+    expect(formsImportTable.resolve(['NativeSelect'])).toBe('NativeSelect');
+    expect(formsImportTable.resolve(['NumberInput', 'Root'])).toBe('NumberInput.Root');
+    expect(formsImportTable.resolve(['NumberInputInput'])).toBe('NumberInput.Input');
+    expect(formsImportTable.resolve(['NumberInputIncrement'])).toBe('NumberInput.Increment');
+    expect(formsImportTable.resolve(['Slider', 'Thumb'])).toBe('Slider.Thumb');
+    expect(formsImportTable.resolve(['SliderRoot'])).toBe('Slider.Root');
+    expect(formsImportTable.resolve(['SliderTrack'])).toBe('Slider.Track');
+  });
+
+  it('does not resolve an unknown part, a deeper path or a bare compound', () => {
+    for (const segments of [
+      ['NumberInput'],
+      ['Slider'],
+      ['NumberInput', 'Wheel'],
+      ['Slider', 'Knob'],
+      ['Slider', 'Thumb', 'x'],
+      ['NativeSelect', 'Option'],
+      ['NumberInput', 'constructor'],
+      ['SliderKnob'],
+      ['NumberInputWheel'],
+    ]) {
+      expect(formsImportTable.resolve(segments), segments.join('.')).toBeUndefined();
+    }
+  });
+
+  it('maps a NumberInput or Slider part to its element', () => {
+    expect(formsElementOf('NumberInput.Root')).toBe('div');
+    expect(formsElementOf('NumberInput.Input')).toBe('input');
+    expect(formsElementOf('NumberInput.Increment')).toBe('button');
+    expect(formsElementOf('Slider.Thumb')).toBe('div');
+    expect(formsElementOf('NativeSelect')).toBeUndefined();
+  });
+});

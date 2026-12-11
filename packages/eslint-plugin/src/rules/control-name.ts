@@ -3,11 +3,14 @@ import { isFormControlName } from '../utils/components';
 import {
   formsImportTable,
   isToggleGroupId,
+  isValueControlRootId,
   isToggleRootId,
   toggleCompoundOf,
   type FormsId,
   type ToggleRootId,
+  type ValueControlRootId,
 } from '../utils/compounds';
+import { collectValueControlContent, hasNonSingleLiteralValue } from '../utils/controlTree';
 import { createRule } from '../utils/createRule';
 import {
   collectFieldRootContent,
@@ -23,14 +26,19 @@ type MessageIds =
   'fieldWithoutLabel' | 'emptyFieldLabel' | 'toggleWithoutName' | 'emptyToggleLabel';
 
 /**
- * Reports an `Input`, `Textarea`, `Checkbox.Group` or `Radio.Group` inside a
+ * Reports an `Input`, `Textarea`, `NativeSelect`, `NumberInput.Root`, a single-thumb
+ * `Slider.Root`, `Checkbox.Group` or `Radio.Group` inside a
  * `Field.Root` that provably gives it no accessible name, and a `Checkbox`,
  * `Radio` or `Switch` that provably has none, and stays silent whenever it cannot
  * prove that from the one file it is linting (policy OQ11).
  *
  * - fieldWithoutLabel: the control's nearest enclosing `Field.Root` in this file
  *   holds no `Field.Label` at all. The control is an `Input`, a `Textarea` or a
- *   group of toggles, which a Field names with `aria-labelledby`.
+ *   group of toggles, which a Field names with `aria-labelledby`, a `NativeSelect`, or
+ *   the Root of a `NumberInput` or of a single-thumb `Slider` (its `NumberInput.Input` or
+ *   `Slider.Thumb` is the control the Field label follows). A range Slider (a literal value
+ *   array that is not one number, more than one `Slider.Thumb`, or a thumb that is not
+ *   certainly rendered, as in a `.map`) is silent: its thumb count is a runtime value.
  * - emptyFieldLabel: every `Field.Label` it holds is provably empty (no children,
  *   whitespace or blank expressions only, or only `aria-hidden` elements such as
  *   the required indicator).
@@ -69,9 +77,18 @@ export const controlName = createRule<[], MessageIds>({
   meta: {
     type: 'problem',
     docs: {
-      components: ['input', 'textarea', 'checkbox', 'radio', 'switch'],
+      components: [
+        'input',
+        'textarea',
+        'checkbox',
+        'radio',
+        'switch',
+        'native-select',
+        'number-input',
+        'slider',
+      ],
       description:
-        'Disallow an Input, Textarea or group of toggles inside a Field.Root, and a Checkbox, Radio or Switch, that provably has no accessible name: no label, or only empty ones.',
+        'Disallow an Input, Textarea, NativeSelect, NumberInput, single-thumb Slider or group of toggles inside a Field.Root, and a Checkbox, Radio or Switch, that provably has no accessible name: no label, or only empty ones.',
     },
     messages: {
       fieldWithoutLabel:
@@ -92,8 +109,23 @@ export const controlName = createRule<[], MessageIds>({
     const resolve = (element: TSESTree.JSXElement): FormsId | undefined =>
       imports.resolveJsxName(element.openingElement.name);
 
-    function checkFieldControl(element: TSESTree.JSXElement): void {
+    /**
+     * True when a NumberInput or Slider Root provably has exactly the one control part the
+     * Field label follows and that part does not name itself; false (silent) otherwise.
+     */
+    function valueControlIsUnnamed(element: TSESTree.JSXElement, id: ValueControlRootId): boolean {
+      if (id === 'Slider.Root' && hasNonSingleLiteralValue(element)) return false;
+      const content = collectValueControlContent(element, id, resolve);
+      if (content.opaque) return false;
+      const [only, ...more] = content.parts;
+      // No part (field-parts reports that), or several: a range Slider, or an unusual second Input.
+      if (!only || more.length > 0 || !only.certain) return false;
+      return !controlMayNameItself(only.element);
+    }
+
+    function checkFieldControl(element: TSESTree.JSXElement, id: FormsId): void {
       if (controlMayNameItself(element)) return;
+      if (isValueControlRootId(id) && !valueControlIsUnnamed(element, id)) return;
 
       const { ancestors } = walkJsxAncestors(element);
       // The nearest Root; a Root further out does not label a control in a nested one.
@@ -191,8 +223,9 @@ export const controlName = createRule<[], MessageIds>({
       JSXElement(element) {
         const id = resolve(element);
         if (id === undefined) return;
-        if (isFormControlName(id) || isToggleGroupId(id)) checkFieldControl(element);
-        else if (isToggleRootId(id)) checkToggle(element, id);
+        if (isFormControlName(id) || isToggleGroupId(id) || isValueControlRootId(id)) {
+          checkFieldControl(element, id);
+        } else if (isToggleRootId(id)) checkToggle(element, id);
       },
     };
   },

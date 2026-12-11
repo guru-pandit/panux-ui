@@ -34,7 +34,7 @@ export interface ToggleContent {
 }
 
 /** True when the root's children may come from somewhere the rule cannot read: a spread, `children` or raw HTML. */
-function hasHiddenChildren(root: TSESTree.JSXElement): boolean {
+export function hasHiddenChildren(root: TSESTree.JSXElement): boolean {
   return (
     hasSpread(root) ||
     findAttribute(root, 'children') !== undefined ||

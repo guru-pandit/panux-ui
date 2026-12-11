@@ -137,8 +137,65 @@ export type ToggleId =
   | `Radio.${keyof (typeof TOGGLE_PARTS)['Radio']}`
   | `Switch.${keyof (typeof TOGGLE_PARTS)['Switch']}`;
 
-/** Everything the Forms rules resolve a JSX name to: a part, or a text control. */
-export type FormsId = FieldPartId | FieldsetPartId | FormControlName | ToggleId;
+/**
+ * The NumberInput and Slider compounds: for each part, the intrinsic element it renders when
+ * `asChild` is off. Hand-maintained, so `forms.drift.test.ts` reads the headless sources
+ * (`packages/core/src/NumberInput` and `Slider`) and the compound exports of `@panux-ui/react`,
+ * and fails when they stop matching. `Slider.Thumb` renders a `div` that holds a hidden range
+ * input (so its `asChild` child must be able to hold children).
+ */
+export const NUMBER_INPUT_PARTS = {
+  Root: 'div',
+  Input: 'input',
+  Increment: 'button',
+  Decrement: 'button',
+} as const;
+
+export const SLIDER_PARTS = {
+  Root: 'div',
+  Track: 'div',
+  Range: 'div',
+  Thumb: 'div',
+} as const;
+
+export const NUMBER_INPUT_COMPOUND = 'NumberInput';
+export const SLIDER_COMPOUND = 'Slider';
+
+export type NumberInputPartName = keyof typeof NUMBER_INPUT_PARTS;
+export type SliderPartName = keyof typeof SLIDER_PARTS;
+export type NumberInputPartId = `NumberInput.${NumberInputPartName}`;
+export type SliderPartId = `Slider.${SliderPartName}`;
+
+export const NUMBER_INPUT_PART_NAMES = Object.keys(NUMBER_INPUT_PARTS) as NumberInputPartName[];
+export const SLIDER_PART_NAMES = Object.keys(SLIDER_PARTS) as SliderPartName[];
+
+/** The flat named export of a part: `NumberInputInput`, `SliderThumb`. */
+export function numberInputFlatExportName(part: NumberInputPartName): string {
+  return `${NUMBER_INPUT_COMPOUND}${part}`;
+}
+
+export function sliderFlatExportName(part: SliderPartName): string {
+  return `${SLIDER_COMPOUND}${part}`;
+}
+
+/** Everything the Forms rules resolve a JSX name to: a part, or a single-part control. */
+export type FormsId =
+  FieldPartId | FieldsetPartId | FormControlName | ToggleId | NumberInputPartId | SliderPartId;
+
+/** The Roots of the two compounds whose control is a part inside them: `NumberInput.Root`, `Slider.Root`. */
+export type ValueControlRootId = 'NumberInput.Root' | 'Slider.Root';
+
+export function isValueControlRootId(id: FormsId): id is ValueControlRootId {
+  return id === 'NumberInput.Root' || id === 'Slider.Root';
+}
+
+export function isNumberInputPartId(id: FormsId): id is NumberInputPartId {
+  return id.startsWith(`${NUMBER_INPUT_COMPOUND}.`);
+}
+
+export function isSliderPartId(id: FormsId): id is SliderPartId {
+  return id.startsWith(`${SLIDER_COMPOUND}.`);
+}
 
 /** The part that holds one toggle's state and its parts: `Checkbox.Root`, `Radio.Item`, `Switch.Root`. */
 export const TOGGLE_ROOT = {
@@ -233,6 +290,14 @@ function isFieldPartName(name: string): name is FieldPartName {
   return Object.prototype.hasOwnProperty.call(FIELD_PARTS, name);
 }
 
+function isNumberInputPartName(name: string): name is NumberInputPartName {
+  return Object.prototype.hasOwnProperty.call(NUMBER_INPUT_PARTS, name);
+}
+
+function isSliderPartName(name: string): name is SliderPartName {
+  return Object.prototype.hasOwnProperty.call(SLIDER_PARTS, name);
+}
+
 function isFieldsetPartName(name: string): name is FieldsetPartName {
   return Object.prototype.hasOwnProperty.call(FIELDSET_PARTS, name);
 }
@@ -253,6 +318,11 @@ export function formsElementOf(id: FormsId): string | undefined {
     return FIELDSET_PARTS[id.slice(FIELDSET_COMPOUND.length + 1) as FieldsetPartName];
   }
   if (isToggleId(id)) return toggleElementOf(id);
+  if (isNumberInputPartId(id)) {
+    return NUMBER_INPUT_PARTS[id.slice(NUMBER_INPUT_COMPOUND.length + 1) as NumberInputPartName];
+  }
+  if (isSliderPartId(id))
+    return SLIDER_PARTS[id.slice(SLIDER_COMPOUND.length + 1) as SliderPartName];
   return undefined;
 }
 
@@ -260,7 +330,8 @@ export function formsElementOf(id: FormsId): string | undefined {
  * The Forms exports as one import table, shared by `panux/control-name` and
  * `panux/field-parts`: `Field.Label` and the flat `FieldLabel`, the Fieldset and
  * toggle equivalents (`Checkbox.Label` and `CheckboxLabel`), and the plain
- * `Input` and `Textarea` all resolve to their id;
+ * `Input`, `Textarea` and `NativeSelect`, and the NumberInput and Slider compounds
+ * (`NumberInput.Input` and `NumberInputInput`, `Slider.Thumb` and `SliderThumb`) all resolve to their id;
  * anything else (an unknown part, a deeper member path, another export) does not.
  */
 export const formsImportTable: ImportTable<FormsId> = {
@@ -277,8 +348,20 @@ export const formsImportTable: ImportTable<FormsId> = {
       const id = part === undefined ? undefined : `${exported}.${part}`;
       return id !== undefined && isToggleIdString(id) ? id : undefined;
     }
+    if (exported === NUMBER_INPUT_COMPOUND) {
+      return part !== undefined && isNumberInputPartName(part) ? `NumberInput.${part}` : undefined;
+    }
+    if (exported === SLIDER_COMPOUND) {
+      return part !== undefined && isSliderPartName(part) ? `Slider.${part}` : undefined;
+    }
     if (part !== undefined) return undefined;
     if (isFormControlName(exported)) return exported;
+    const numberInput = NUMBER_INPUT_PART_NAMES.find(
+      (name) => numberInputFlatExportName(name) === exported,
+    );
+    if (numberInput) return `NumberInput.${numberInput}`;
+    const slider = SLIDER_PART_NAMES.find((name) => sliderFlatExportName(name) === exported);
+    if (slider) return `Slider.${slider}`;
     const field = FIELD_PART_NAMES.find((name) => fieldFlatExportName(name) === exported);
     if (field) return `Field.${field}`;
     const fieldset = FIELDSET_PART_NAMES.find((name) => fieldsetFlatExportName(name) === exported);

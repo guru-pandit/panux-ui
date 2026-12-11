@@ -88,6 +88,9 @@ describe('plugin entry', () => {
       'checkbox',
       'radio',
       'switch',
+      'native-select',
+      'number-input',
+      'slider',
     ]);
     expect(rules['field-parts'].meta.docs?.components).toEqual([
       'field',
@@ -95,6 +98,9 @@ describe('plugin entry', () => {
       'checkbox',
       'radio',
       'switch',
+      'native-select',
+      'number-input',
+      'slider',
     ]);
     expect(rules['icon-button-label'].meta.docs?.components).toEqual([
       'icon-button',
