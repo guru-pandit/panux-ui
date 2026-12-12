@@ -192,10 +192,22 @@
     "description": "An on and off switch with size, radius and colorScheme axes, an optional onAction lifecycle that flips at once and then shows pending, success or error, Field wiring and native form behavior."
   },
   {
+    "slug": "segmented-control",
+    "name": "Segmented Control",
+    "category": "Forms",
+    "description": "A single-choice control drawn as joined segments, with solid and outline variants, size, radius and colorScheme axes, a block that slides under the checked segment, horizontal and vertical orientation, Field wiring and native form behavior."
+  },
+  {
     "slug": "native-select",
     "name": "Native Select",
     "category": "Forms",
     "description": "A native select element with outline and subtle variants, size, radius and colorScheme axes, an optional placeholder option, Field wiring, an emulated read-only state and native form behavior."
+  },
+  {
+    "slug": "select",
+    "name": "Select",
+    "category": "Forms",
+    "description": "A custom select with a positioned, styled list that has groups, a check on the chosen row, typeahead, outline and subtle trigger variants, size, radius and colorScheme axes, Field wiring and a hidden native select for form behavior."
   },
   {
     "slug": "number-input",

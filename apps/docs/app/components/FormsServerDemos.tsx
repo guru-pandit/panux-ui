@@ -1,7 +1,7 @@
 // Live demos for input.mdx, field.mdx, textarea.mdx, fieldset.mdx, checkbox.mdx, radio.mdx,
-// switch.mdx, native-select.mdx, number-input.mdx and slider.mdx that render in a SERVER module (no
+// switch.mdx, native-select.mdx, number-input.mdx, slider.mdx, segmented-control.mdx and select.mdx that render in a SERVER module (no
 // "use client"): the G5 proof, inside a real Next build, that `Input`, `Textarea`, `Fieldset`,
-// `Checkbox`, `Radio`, `Switch`, `NativeSelect`, `NumberInput` and `Slider` can be imported into a Server Component and rendered there, including with
+// `Checkbox`, `Radio`, `Switch`, `NativeSelect`, `NumberInput`, `Slider`, `SegmentedControl` and `Select` can be imported into a Server Component and rendered there, including with
 // `asChild` (which attaches the shared Slot) and with native constraints only (required,
 // readOnly, name, type, maxLength, rows). `next build` therefore proves the import graph and the
 // prerender; the pin test `serverDemos.test.ts` fails if a directive, a hook or
@@ -18,6 +18,8 @@ import { Input } from '@panux-ui/react/input';
 import { NativeSelect } from '@panux-ui/react/native-select';
 import { NumberInput } from '@panux-ui/react/number-input';
 import { Radio } from '@panux-ui/react/radio';
+import { SegmentedControl } from '@panux-ui/react/segmented-control';
+import { Select } from '@panux-ui/react/select';
 import { Slider } from '@panux-ui/react/slider';
 import { Stack } from '@panux-ui/react/stack';
 import { Switch } from '@panux-ui/react/switch';
@@ -305,6 +307,93 @@ export function SliderServerRenderedExample() {
             <Slider.Thumb aria-label="Bass" />
           </div>
         </Slider.Root>
+      </Stack>
+    </Example>
+  );
+}
+
+export function SegmentedControlServerRenderedExample() {
+  return (
+    <Example>
+      <Stack gap="md">
+        <SegmentedControl.Root name="view" defaultValue="list" aria-label="View">
+          <SegmentedControl.Item value="list">List</SegmentedControl.Item>
+          <SegmentedControl.Item value="grid">Grid</SegmentedControl.Item>
+        </SegmentedControl.Root>
+        <SegmentedControl.Root
+          name="period"
+          variant="outline"
+          defaultValue="week"
+          readOnly
+          aria-label="Period"
+        >
+          <SegmentedControl.Item value="day">Day</SegmentedControl.Item>
+          <SegmentedControl.Item value="week">Week</SegmentedControl.Item>
+        </SegmentedControl.Root>
+        <SegmentedControl.Root asChild disabled defaultValue="b" aria-label="Alignment">
+          <div>
+            <SegmentedControl.Item value="a">Start</SegmentedControl.Item>
+            <SegmentedControl.Item value="b">End</SegmentedControl.Item>
+          </div>
+        </SegmentedControl.Root>
+      </Stack>
+    </Example>
+  );
+}
+
+export function SelectServerRenderedExample() {
+  return (
+    <Example>
+      <Stack gap="md">
+        <Select.Root name="fruit" defaultValue="banana" required>
+          <Select.Trigger aria-label="Fruit">
+            <Select.Value>Banana</Select.Value>
+            <Select.Icon />
+          </Select.Trigger>
+          <Select.Content>
+            <Select.Viewport aria-label="Fruit">
+              <Select.Item value="apple">
+                <Select.ItemText>Apple</Select.ItemText>
+                <Select.ItemIndicator />
+              </Select.Item>
+              <Select.Item value="banana">
+                <Select.ItemText>Banana</Select.ItemText>
+                <Select.ItemIndicator />
+              </Select.Item>
+            </Select.Viewport>
+          </Select.Content>
+        </Select.Root>
+        <Select.Root name="plan" defaultValue="team" readOnly>
+          <Select.Trigger aria-label="Plan" variant="subtle">
+            <Select.Value>Team</Select.Value>
+            <Select.Icon />
+          </Select.Trigger>
+          <Select.Content>
+            <Select.Viewport aria-label="Plan">
+              <Select.Item value="free">
+                <Select.ItemText>Free</Select.ItemText>
+              </Select.Item>
+              <Select.Item value="team">
+                <Select.ItemText>Team</Select.ItemText>
+              </Select.Item>
+            </Select.Viewport>
+          </Select.Content>
+        </Select.Root>
+        <Select.Root disabled>
+          <Select.Trigger asChild>
+            <button type="button" aria-label="Region">
+              <Select.Value placeholder="Choose a region" />
+              <Select.Icon />
+            </button>
+          </Select.Trigger>
+          <Select.Content>
+            <Select.Viewport aria-label="Region">
+              <Select.Item value="eu">
+                <Select.ItemText>Europe</Select.ItemText>
+              </Select.Item>
+            </Select.Viewport>
+          </Select.Content>
+        </Select.Root>
       </Stack>
     </Example>
   );

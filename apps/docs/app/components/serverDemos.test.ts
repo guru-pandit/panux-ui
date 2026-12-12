@@ -226,3 +226,28 @@ describe('FormsServerDemos.tsx also keeps the NativeSelect, NumberInput and Slid
     expect(formsSource).toMatch(/<Slider\.Root asChild\b/);
   });
 });
+
+/**
+ * G5 pin for the F4 controls: `SegmentedControlServerRenderedExample` and `SelectServerRenderedExample`
+ * in `FormsServerDemos.tsx` are the end-to-end proof that `SegmentedControl` and `Select` render in a
+ * Server Component with native constraints only (a handler such as `onValueChange` cannot cross, so
+ * the controlled demos live in the client modules). The no-directive, no-hook and no-handler checks
+ * above run over the whole file.
+ */
+describe('FormsServerDemos.tsx also keeps the SegmentedControl and Select proofs (G5)', () => {
+  it('imports the segmented-control subpath and renders a group, a read-only one and an asChild one', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/segmented-control'/);
+    expect(formsSource).toMatch(/export function SegmentedControlServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<SegmentedControl\.Root\b[^>]*\breadOnly\b/s);
+    expect(formsSource).toMatch(/<SegmentedControl\.Root asChild\b/);
+  });
+
+  it('imports the select subpath and renders the full tree, a read-only select and an asChild trigger', () => {
+    expect(formsSource).toMatch(/from '@panux-ui\/react\/select'/);
+    expect(formsSource).toMatch(/export function SelectServerRenderedExample\b/);
+    expect(formsSource).toMatch(/<Select\.Root\b[^>]*\brequired\b/s);
+    expect(formsSource).toMatch(/<Select\.Root\b[^>]*\breadOnly\b/s);
+    expect(formsSource).toMatch(/<Select\.Trigger asChild>/);
+    expect(formsSource).toMatch(/<Select\.Value>Banana<\/Select\.Value>/);
+  });
+});

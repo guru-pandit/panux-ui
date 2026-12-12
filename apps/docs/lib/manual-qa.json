@@ -22,6 +22,8 @@
     { "slug": "native-select", "label": "Native Select" },
     { "slug": "number-input", "label": "Number Input" },
     { "slug": "slider", "label": "Slider" },
+    { "slug": "segmented-control", "label": "Segmented Control" },
+    { "slug": "select", "label": "Select" },
     { "slug": "announce", "label": "Announce" }
   ],
   "cells": {
@@ -39,6 +41,8 @@
     "native-select": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
     "number-input": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
     "slider": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "segmented-control": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
+    "select": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } },
     "announce": { "nvda-firefox": { "status": "not-run" }, "voiceover-safari": { "status": "not-run" }, "voiceover-ios": { "status": "not-run" }, "touch-device": { "status": "not-run" }, "windows-high-contrast": { "status": "not-run" } }
   }
 }

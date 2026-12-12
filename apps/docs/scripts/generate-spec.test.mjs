@@ -1122,7 +1122,9 @@ describe('the real repository', () => {
         c.slug !== 'switch' &&
         c.slug !== 'native-select' &&
         c.slug !== 'number-input' &&
-        c.slug !== 'slider',
+        c.slug !== 'slider' &&
+        c.slug !== 'segmented-control' &&
+        c.slug !== 'select',
     )) {
       if (c.composes) {
         assert.deepEqual(
@@ -1204,6 +1206,21 @@ describe('the real repository', () => {
         ['Typeahead', 'Root'],
       ],
       'NativeSelect documents the native select keys with @keyboard tags',
+    );
+    // F4: the Select keys sit on the Trigger (the 14 rows of its docs table); the Segmented Control keys are
+    // the native radio ones, on the Root. Both documented keys lists end the spec blockers found by F4-7.
+    assert.deepEqual(
+      by('select').keyboard.map((k) => [k.keys, k.part]),
+      [
+        'Enter', 'Space', 'ArrowDown', 'ArrowUp', 'Alt+ArrowDown', 'Alt+ArrowUp', 'Home', 'End',
+        'PageDown', 'PageUp', 'Escape', 'Tab', 'Shift+Tab', 'Typeahead',
+      ].map((keys) => [keys, 'Trigger']),
+      'Select documents its keys on the Trigger',
+    );
+    assert.deepEqual(
+      by('segmented-control').keyboard.map((k) => k.keys),
+      ['Tab', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Space', 'Shift+Tab'],
+      'SegmentedControl documents the native radio keys',
     );
     assert.deepEqual(
       by('number-input').keyboard.map((k) => [k.keys, k.part]),
@@ -1447,6 +1464,21 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'NumberInput/NumberInput.css.ts data-invalid',
       'Radio/Radio.css.ts data-checked',
       'Radio/Radio.css.ts data-invalid',
+      'SegmentedControl/SegmentedControl.css.ts data-checked',
+      'SegmentedControl/SegmentedControl.css.ts data-disabled',
+      'SegmentedControl/SegmentedControl.css.ts data-invalid',
+      'SegmentedControl/SegmentedControl.css.ts data-measured',
+      'SegmentedControl/SegmentedControl.css.ts data-orientation',
+      'SegmentedControl/SegmentedControl.css.ts data-readonly',
+      'SegmentedControl/SegmentedControl.css.ts data-theme',
+      'SegmentedControl/SegmentedControl.css.ts data-validating',
+      'Select/Select.css.ts data-disabled',
+      'Select/Select.css.ts data-highlighted',
+      'Select/Select.css.ts data-invalid',
+      'Select/Select.css.ts data-placeholder',
+      'Select/Select.css.ts data-selected',
+      'Select/Select.css.ts data-state',
+      'Select/Select.css.ts data-theme',
       'Slider/Slider.css.ts data-disabled',
       'Slider/Slider.css.ts data-dragging',
       'Slider/Slider.css.ts data-invalid',
@@ -2164,6 +2196,8 @@ describe('what the spec really contains today (claims in README, identity.md and
       'number-input',
       'prose',
       'radio',
+      'segmented-control',
+      'select',
       'slider',
       'switch',
       'text',

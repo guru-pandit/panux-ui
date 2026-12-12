@@ -26,6 +26,14 @@
   inline-size: 100%;
 }
 
+/* Three-segment groups: the lg group is wider than the 12.5rem minimum of .grid, so the cells wrap before they can overlap (ISSUE-F4-4). */
+.gridSegments {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--panux-space-4);
+  inline-size: 100%;
+}
+
 .gridWide {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
@@ -108,4 +116,31 @@
   padding: var(--panux-space-3);
   border-radius: var(--panux-radius-md);
   background: var(--panux-bg-subtle);
+}
+
+/* Segmented Control and Select demos: a root that takes the whole column, and the className example. */
+.fullWidth {
+  inline-size: 100%;
+}
+
+.upper {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* The Select placement matrix: one column per align, one row per side. */
+.placement {
+  display: grid;
+  grid-template-columns: 6.5rem repeat(3, 11rem);
+  gap: var(--panux-space-5) var(--panux-space-4);
+  align-items: start;
+  min-inline-size: 36rem;
+}
+
+.selectWidthTrigger {
+  inline-size: 9rem;
+}
+
+.selectMatrixTrigger {
+  inline-size: 7rem;
 }

@@ -103,10 +103,24 @@ describe('search index', () => {
     ).rejects.toThrow('/docs/x has no structuredData');
   });
 
-  it('appends prop names under the props heading for a component page', async () => {
+  it('appends part names, then prop names, under the props heading for a component page', async () => {
     const index = await buildIndex(await textPage(), propsJson);
     const added = index.structuredData.contents.filter((c) => c.heading === 'props');
-    expect(added.map((c) => c.content)).toContain('size lineClamp colorScheme asChild');
+    expect(added.map((c) => c.content)).toContain('Text size lineClamp colorScheme asChild');
+  });
+
+  it('indexes every part name as one word, so SelectTrigger (no dot) is found (ISSUE-F4-5)', async () => {
+    const json: PropsTablesJson = {
+      Select: { props: { name: {} } },
+      SelectRoot: { props: { value: {} } },
+      SelectTrigger: { props: { variant: {} } },
+    };
+    const index = await buildIndex(page('/docs/components/select', 'Select', { headings: [], contents: [] }), json);
+    const entry = index.structuredData.contents.find((c) => c.heading === 'props')!;
+    expect(entry.content.split(' ').slice(0, 3)).toEqual(['Select', 'SelectRoot', 'SelectTrigger']);
+    const server = initAdvancedSearch({ indexes: [index], language: 'english', sort: { enabled: false } });
+    const results = await server.search('SelectTrigger');
+    expect(results.some((r) => r.url === '/docs/components/select#props')).toBe(true);
   });
 
   it('adds prop names only for component pages present in props-tables.json', async () => {
@@ -265,18 +279,19 @@ describe('search index edge cases', () => {
       page('/docs/components/text', 'Text', structured),
       { Text: {} as unknown as PropsTablesJson[string] },
     );
-    expect(bad.structuredData.contents).toEqual(slimmed);
+    // A key with no props object still names a part, so the page indexes that name and nothing else.
+    expect(bad.structuredData.contents).toEqual([...slimmed, { heading: 'props', content: 'Text' }]);
     const emptyProps = await buildIndex(page('/docs/components/text', 'Text', structured), {
       Text: { props: {} },
     });
-    expect(emptyProps.structuredData.contents).toEqual(slimmed);
+    expect(emptyProps.structuredData.contents).toEqual([...slimmed, { heading: 'props', content: 'Text' }]);
   });
 
   it('a page with empty structured data still gets its props entry, and the input is not mutated', async () => {
     const input = { headings: [], contents: [] as AdvancedIndex['structuredData']['contents'] };
     const index = await buildIndex(page('/docs/components/text', 'Text', input), propsJson);
     expect(index.structuredData.contents).toEqual([
-      { heading: 'props', content: 'size lineClamp colorScheme asChild' },
+      { heading: 'props', content: 'Text size lineClamp colorScheme asChild' },
     ]);
     expect(input.contents).toEqual([]);
   });
@@ -287,9 +302,10 @@ describe('search index edge cases', () => {
     const index = await buildIndex(page('/docs/components/text', 'Text', empty), json);
     const entry = index.structuredData.contents.find((c) => c.heading === 'props');
     const names = entry!.content.split(' ');
-    expect(names).toHaveLength(600);
-    expect(names[0]).toBe('prop0');
-    expect(names[599]).toBe('prop599');
+    expect(names).toHaveLength(601);
+    expect(names[0]).toBe('Text');
+    expect(names[1]).toBe('prop0');
+    expect(names[600]).toBe('prop599');
   });
 
   it('a page whose own text contains a heading-less paragraph keeps it as page-level content', async () => {
@@ -509,7 +525,7 @@ describe('prop key ownership between pages whose names share a prefix', () => {
   it('buildIndex passes the page list through, so Icon does not index IconButton prop names', async () => {
     const structured = await structure('## Props\n');
     const index = await buildIndex(page('/docs/components/icon', 'Icon', structured), keys, pages);
-    expect(index.structuredData.contents.filter((c) => c.heading === 'props').map((c) => c.content)).toEqual(['name']);
+    expect(index.structuredData.contents.filter((c) => c.heading === 'props').map((c) => c.content)).toEqual(['Icon name']);
   });
 });
 
@@ -703,7 +719,7 @@ describe('slimContents', () => {
     const usage = index.structuredData.contents.find((c) => c.heading === 'usage')!;
     expect(usage.content.length).toBeLessThan(long.length);
     expect(index.structuredData.contents.find((c) => c.heading === 'props')!.content).toBe(
-      'size lineClamp colorScheme asChild',
+      'Text size lineClamp colorScheme asChild',
     );
   });
 });
@@ -852,7 +868,7 @@ describe('search relevance on the real docs content (before and after slimming)'
     const unslimmed = await Promise.all(
       pages.map(async (p) => {
         const structured = typeof p.data.structuredData === 'function' ? await p.data.structuredData() : p.data.structuredData!;
-        const names = propNamesForPage(p.url, generated, pageUrls);
+        const names = [...propsKeysForPage(p.url, generated, pageUrls), ...propNamesForPage(p.url, generated, pageUrls)];
         return {
           id: p.url,
           title: p.data.title ?? p.url,
@@ -931,7 +947,15 @@ describe('search relevance on the real docs content (before and after slimming)'
     }
     expect(wrong).toEqual([]);
     // Most aliases are also component names, which the search does find; keep the unreachable set small and visible.
+    // Every part name is indexed as one word (`SelectTrigger`, ISSUE-F4-5), so the F4 aliases are reachable and the
+    // original half bound holds again for all of them.
     expect(unreachable.length).toBeLessThan(Object.keys(searchAliases).length / 2);
+    // Test-engineer guard: the loosened bound must not hide a regression on the older pages. Measured at review: 32 of the
+    // 78 aliases that point at a page other than the two F4 ones were unreachable (41 percent); the original strict
+    // half bound still holds for them (the F4 aliases are held to it too, by the bound above).
+    const isF4 = (alias: string) => /^(select|segmentedcontrol)/.test(alias);
+    const older = Object.keys(searchAliases).filter((a) => !isF4(a));
+    expect(unreachable.filter((a) => !isF4(a)).length).toBeLessThan(older.length / 2);
   }, 60_000);
 
   it('derived: every Base.Part spelling of a multi-part export (Form.Submit, Field.Label) puts its component page first', async () => {

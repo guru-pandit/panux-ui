@@ -1,0 +1,378 @@
+---
+title: Segmented Control
+description: A single-choice control drawn as joined segments, with solid and outline variants, size, radius and colorScheme axes, a block that slides under the checked segment, horizontal and vertical orientation, Field wiring and native form behavior.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/SegmentedControl/SegmentedControl.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/SegmentedControl/SegmentedControl.css.ts
+---
+
+```tsx
+import { SegmentedControl } from '@panux-ui/react';
+// or, from its own entry point:
+import { SegmentedControl } from '@panux-ui/react/segmented-control';
+```
+
+```tsx
+<SegmentedControl.Root name="view" defaultValue="list" aria-label="View">
+  <SegmentedControl.Item value="list">List</SegmentedControl.Item>
+  <SegmentedControl.Item value="grid">Grid</SegmentedControl.Item>
+</SegmentedControl.Root>
+```
+
+## Usage
+
+`SegmentedControl` is a compound component for one choice among a few short options that are all visible at once (a view, a unit, a period). `SegmentedControl.Root` is a `div` with `role="radiogroup"` that holds the state (`value`, `defaultValue`, `onValueChange`, `name`, `orientation` and the state flags) and carries the style axes (`variant`, `size`, `radius`, `colorScheme`). Each choice is a `SegmentedControl.Item`: a span that holds a real native `<input type="radio">` and a label for its children (text, an icon, or both). A block slides under the checked segment.
+
+Every segment is a native radio, so the browser does the work: the group is one tab stop, the arrow keys move and select, a disabled segment is skipped, the value submits under `name`, `form.reset()` works and the browser's own required validation applies. The native input is laid over the whole segment at zero opacity, so a click anywhere on the segment reaches it, and a segment is never under the minimum target size.
+
+<SegmentedControlUsageExample />
+
+**When to use it, and when not.** Use it for a single choice from two to five short labels. Several independent on and off choices are toggle buttons, not a segmented control. A switch between panels of content is tabs (the Navigation phase, not built yet). A long list of choices, or one that needs groups or typeahead, is a [`Select`](/docs/components/select) or a [`NativeSelect`](/docs/components/native-select). A choice that needs a description beside each option is a [`Radio`](/docs/components/radio) group.
+
+**Nothing is selected for you.** `defaultValue` is `''` when omitted and no segment is checked: there is no auto-selected first value, and the group submits nothing while none is chosen (see [Nothing selected](#nothing-selected)). Tab then lands on the first segment.
+
+**Naming.** Name the group with `aria-label`, `aria-labelledby` or, inside a [`Field`](/docs/components/field), the `Field.Label`. Each segment is named by its text. A segment that holds only an icon needs `aria-label` on its `SegmentedControl.Item`, which names the radio; a segment with no text and no label logs one development warning (`SegmentedControl:item-no-name`, see [Warnings](/docs/contract/warnings#segmented-control)). Give the group a `name` inside a form, or its value is not submitted under a name you chose (`RadioGroup:no-name`).
+
+**Server rendering.** The styled parts carry no `'use client'` directive and render the headless parts of `@panux-ui/core`, so a Server Component can render `SegmentedControl` (see [Server Rendering](#server-rendering)). The sliding block is placed after mount, and until then the checked segment paints its own fill, so the server HTML is already right and nothing shifts.
+
+## Examples
+
+### Sizes
+
+Use the `size` prop of `SegmentedControl.Root` to change the strip height and the text size. `md` is the default. The height reads the density-aware `--panux-control-height-*` token and every segment keeps the minimum target size whatever the step (see [Density](#density)).
+
+<SegmentedControlSizesExample />
+
+### Variants
+
+Use the `variant` prop to change the look. `solid` (default) is the subtle surface with a block filled in the scheme color and its readable mark. `outline` is the page canvas with a block that is a light tint of the scheme color, drawn with a scheme-colored edge and the default text color.
+
+<SegmentedControlVariantsExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the color of the block, of the focus ring and of the block edge: `accent` (default), `neutral`, `danger`, `success` and `warning`. Every scheme crosses both variants in the grid below. An invalid group is always the danger edge whatever the scheme, so use `danger` for a destructive choice and `invalid` to report an error. The matrix scrolls sideways on a narrow screen; Tab into a group to see its ring.
+
+<SegmentedControlColorsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius of the strip, read from the radius tokens: `none`, `sm`, `md` (default), `lg` and `full`. The block and the segments take the same radius less the padding, so the corners stay concentric.
+
+<SegmentedControlRadiusExample />
+
+### With Icon
+
+A segment's children are free: text, an icon, or both. An icon next to text is named by the text. An icon-only segment is named by `aria-label` on its `SegmentedControl.Item`, which is forwarded to the radio. Mark the icon `aria-hidden`. The icons below are inline SVG; this page does not depend on an icon package.
+
+<SegmentedControlWithIconExample />
+
+### Orientation
+
+Use the `orientation` prop of `SegmentedControl.Root`: `horizontal` (default) lays the segments in a row and `vertical` stacks them. `data-orientation` is always present. The block follows the axis: it slides along the inline axis in a horizontal group and along the block axis in a vertical one. The arrow keys are the native radio ones in both.
+
+<SegmentedControlOrientationExample />
+
+### Full width
+
+There is no width prop. A `SegmentedControl.Root` is as wide as its segments and never wider than its container; give it a width through `className` (here a class with `inline-size: 100%`) and the segments share the free width equally. A vertical group stacks them and each takes the full width.
+
+<SegmentedControlFullWidthExample />
+
+### Nothing selected
+
+With no `value` or `defaultValue`, no segment is checked, no block is drawn (the readout reads the block's `data-measured`: it is absent) and the group submits nothing. The form readout below shows no `size` entry until you choose one.
+
+<SegmentedControlNothingSelectedExample />
+
+### Disabled
+
+Use the `disabled` prop on the Root to disable the group, or on one `SegmentedControl.Item` to disable that segment. A disabled group takes a calm block and a not-allowed cursor, leaves the tab order and is not submitted. A disabled segment cannot be clicked and is skipped by the arrow keys. In the **contrast** theme a disabled group also gets a dashed edge, a cue that does not rely on faded color.
+
+<SegmentedControlDisabledExample />
+
+### Invalid and required
+
+`invalid` sets `aria-invalid="true"` and `data-invalid` and draws a danger edge that is also thicker (an inset hairline on top of the border), so it is not carried by color alone; the thicker edge is a shadow, not a wider border, so the block never moves. `required` sets the native required constraint on the radios and `data-required` on the group: submit the second form with nothing chosen and the browser reports it. Inside a [`Field`](/docs/components/field) the Field's validation moves the group in and out of the invalid state (set `required` on the Field).
+
+<SegmentedControlInvalidRequiredExample />
+
+### Read-only
+
+`readOnly` keeps the value: a click and the arrow keys change nothing, the group sets `aria-readonly="true"` and `data-readonly`. The value still submits with the form, unlike a disabled group. The readout under the form shows what the form would submit.
+
+<SegmentedControlReadOnlyExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, `defaultValue` is the initial value and the group owns it afterwards. Controlled, pass `value` together with `onValueChange` and keep the value in your own state, as the left group does (the button selects Month from outside). `onValueChange(value)` runs when the user chooses a segment; it is not called for a form reset or a change of the `value` prop.
+
+<SegmentedControlControlledUncontrolledExample />
+
+### Inside a Field
+
+Inside a [`Field`](/docs/components/field) the group is the Field's control: `Field.Label` names it, `Field.Description` and `Field.Error` join its `aria-describedby`, and the Field's validation moves it in and out of the invalid state. The first Field validates on blur: Tab into the group and out without choosing, and the error appears. The third is disabled by the Field and the fourth is read-only through the Field's `readOnly` prop.
+
+<SegmentedControlInsideFieldExample />
+
+### Form reset
+
+The segments are native radios, so a native form reset returns an uncontrolled group to its `defaultValue`, and a group with no default returns to nothing selected. Change both groups and press Reset. A controlled group follows its `value` prop instead.
+
+<SegmentedControlFormResetExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `SegmentedControl`. `density` scales every `--panux-control-height-*` token inside the provider (`compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x), and the strip reads its height from them, with a floor of the 24 CSS pixel minimum target size (`--panux-target-min`, which becomes `max(44px, 2.75rem)` under a coarse pointer, `@media (pointer: coarse)`). The readout is each strip's measured size.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`.
+
+<SegmentedControlDensityExample />
+
+### Right to left
+
+The block is placed from the inline-start edge, read from the group's computed direction, so it sits under the checked segment in a right-to-left group whether the direction comes from a `dir` attribute or from CSS `direction`: the offset is a logical one and there is no `dir` selector to keep in sync. The padding and the corner radii are logical too. Each pane below pins its own `dir`, so the preview direction toggle cannot flip the comparison. Which way the horizontal arrow keys move in a right-to-left group is the browser's own native radio behavior: this page does not claim a direction (see [Accessibility](#accessibility)).
+
+<SegmentedControlRightToLeftExample />
+
+### As Child
+
+Use `asChild` to render the recipe, state attributes and ref onto a single element you configure yourself. On `SegmentedControl.Root` the child becomes the `radiogroup` (here a `div`) and keeps its own `className`; the sliding block is rendered inside it. On `SegmentedControl.Item` the child becomes the segment (here a `b`) and the native radio is rendered inside it.
+
+<SegmentedControlAsChildExample />
+
+### Server Rendering
+
+`SegmentedControl` has no `'use client'` directive of its own, so a Server Component can render it, with `asChild` too. The state wiring lives in the headless parts it renders, client components of `@panux-ui/core`. This page's `FormsServerDemos.tsx` has no `'use client'` directive, imports `SegmentedControl` from its subpath and renders three groups (one with a `defaultValue`, a read-only outline one and a disabled `asChild` one), and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it. A handler such as `onValueChange` cannot cross from a Server Component.
+
+<SegmentedControlServerRenderedExample />
+
+### Ref
+
+`SegmentedControl.Root` forwards its ref to the underlying `div` (an `HTMLDivElement`, or the child element with `asChild`), and `SegmentedControl.Item` forwards its ref to the segment `span` (an `HTMLSpanElement`).
+
+```tsx
+const rootRef = useRef<HTMLDivElement>(null);
+const itemRef = useRef<HTMLSpanElement>(null);
+<SegmentedControl.Root ref={rootRef} aria-label="View">
+  <SegmentedControl.Item ref={itemRef} value="list">
+    List
+  </SegmentedControl.Item>
+</SegmentedControl.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add segmented-control` command today.
+
+```bash
+npx panux add segmented-control
+```
+
+`SegmentedControl.css.ts` holds the recipe: four variant axes (`variant`, `size`, `radius`, `colorScheme`) on the Root, five compound variants that tint the `outline` block per scheme, and `defaultVariants` written out as a literal. The recipe seeds the eleven `--panux-segmented-control-*` variables on the Root, and each axis step reassigns the ones it owns at the same specificity, so the recipe's `variant`, `size`, `radius`, `colorScheme` order is the cascade order and the compound variants come after every axis. The public unions in `SegmentedControl.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`SegmentedControl.css.test.ts` pins them to the recipe keys). The segment (`SegmentedControl.Item`) has no variant of its own: it reads the Root's variables.
+
+### Adding a new variant
+
+A `plain` variant is a track with no fill. The track is one variable, so the step sets only that:
+
+```ts
+// SegmentedControl.css.ts
+variants: {
+  variant: {
+    solid: { vars: { [segmentedControlVars.bg]: colorVars.bg.subtle } },
+    outline: { vars: { [segmentedControlVars.bg]: colorVars.bg.canvas } },
+    plain: { vars: { [segmentedControlVars.bg]: 'transparent' } },
+  },
+  // ...existing size, radius and colorScheme axes
+},
+```
+
+```tsx
+// SegmentedControl.tsx
+variant?: 'solid' | 'outline' | 'plain';
+```
+
+```tsx
+{/* Illustrative: `plain` is not a shipped SegmentedControl variant today. */}
+<SegmentedControl.Root variant="plain" aria-label="View">
+  {/* ...items */}
+</SegmentedControl.Root>
+```
+
+### Adding a new size
+
+A size is two variables: the strip height and the text size. An `xl` step that scales the `lg` height:
+
+```ts
+// SegmentedControl.css.ts
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [segmentedControlVars.height]: `calc(${staticVars.control.height.lg} * 1.25)`,
+      [segmentedControlVars.fontSize]: staticVars.font.size.xl,
+    },
+  },
+},
+```
+
+```tsx
+// SegmentedControl.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped SegmentedControl size today. */}
+<SegmentedControl.Root size="xl" aria-label="View">
+  {/* ...items */}
+</SegmentedControl.Root>
+```
+
+### Changing the default size
+
+Set the default in the recipe, never as a prop default in `SegmentedControl.tsx`, or the recipe and the component drift out of sync. `SegmentedControl.tsx` does not destructure a default for `size`, so changing the `defaultVariants` literal changes every bare `<SegmentedControl.Root>`. Keep the exported `SEGMENTED_CONTROL_DEFAULTS` in step with it: `SegmentedControl.css.test.ts` fails when the two differ.
+
+```ts
+// SegmentedControl.css.ts
+defaultVariants: { variant: 'solid', size: 'lg', radius: 'md', colorScheme: 'accent' }, // size was 'md'
+```
+
+```tsx
+<SegmentedControl.Root aria-label="View">{/* ...items */}</SegmentedControl.Root> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+The same applies to `variant`. This makes every bare group an outline group:
+
+```ts
+// SegmentedControl.css.ts
+defaultVariants: { variant: 'outline', size: 'md', radius: 'md', colorScheme: 'accent' }, // variant was 'solid'
+```
+
+```tsx
+<SegmentedControl.Root aria-label="View">{/* ...items */}</SegmentedControl.Root> {/* now renders as an outline group */}
+```
+
+## Props
+
+Each part has its own table, generated from its named export. `SegmentedControl.Root` also accepts every `<div>` prop and `SegmentedControl.Item` every `<span>` prop.
+
+### SegmentedControl.Root
+
+<PropsTable component="SegmentedControlRoot" />
+
+### SegmentedControl.Item
+
+<PropsTable component="SegmentedControlItem" />
+
+`variant`, `size`, `radius` and `colorScheme` show a real default above because `SegmentedControl.tsx` documents each with a `@default` JSDoc tag. The actual default of each lives in `SegmentedControl.css.ts`'s `defaultVariants`, never as a prop default in the component, and they are props of `SegmentedControl.Root` only. The `SegmentedControl` object (`SegmentedControl.Root` and `SegmentedControl.Item`) is a plain namespace, not a component, so it has no table of its own. The sliding block is an internal part that the Root renders by itself: it is not exported and takes no props.
+
+## Data Attributes
+
+On `SegmentedControl.Root`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-orientation` | `horizontal`, `vertical` | Always. |
+| `data-invalid` | `""` | The group is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The group is required. |
+| `data-disabled` | `""` | The group is disabled, from its own prop, the surrounding `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The group is read-only. |
+| `data-measured` | `""` | On the internal sliding block (the `aria-hidden` span inside the Root), once its position and size have been measured after mount. Absent in the server HTML and while no segment is checked, when the checked segment paints its own fill. |
+
+On `SegmentedControl.Item`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-checked` | `""` | The segment is selected. |
+| `data-disabled` | `""` | The segment is disabled, from its own prop, the group, the Field or a disabled `Fieldset`. |
+| `data-invalid` | `""` | The group is invalid. |
+| `data-readonly` | `""` | The group is read-only. |
+
+No attribute carries a lifecycle. The attributes are set by the component, not by you: a value you pass by hand is replaced. The native `required` and `disabled` attributes are set on the radios as well, and `invalid` also sets `aria-invalid="true"` on the group (a read-only group sets `aria-readonly="true"`). The block also carries the reserved `data-panux-segmented-control-indicator` hook, which is internal and not part of the contract. Style a state with `[data-checked]` or `[data-disabled]`.
+
+## CSS Variables
+
+`SegmentedControl` ships eleven component-tier tokens, set by the recipe on `SegmentedControl.Root` and overridable per instance (see [Styling](#styling)). Every default reads a semantic token, never a primitive, so a theme change moves the control with no edit.
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/segmented-control.css`. The `variant`, `size`, `radius` and `colorScheme` classes then reassign some of them (for example `size="lg"` sets `--panux-segmented-control-height` to `var(--panux-control-height-lg)`, `colorScheme="danger"` sets `--panux-segmented-control-accent` to `var(--panux-danger-solid)`, and an `outline` group with the default scheme sets `--panux-segmented-control-indicator-bg` to `var(--panux-accent-bg)`). An inline `style` still wins over all of them.
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-segmented-control-bg` | `var(--panux-bg-subtle)` | The track fill (the `outline` variant sets the page canvas). |
+| `--panux-segmented-control-border-color` | `var(--panux-border-control)` | The track edge color. An invalid group always draws `var(--panux-danger-solid)`, and a disabled one its own edge. |
+| `--panux-segmented-control-radius` | `var(--panux-radius-md)` | Corner radius of the track. The block and the segments take this radius less the padding. |
+| `--panux-segmented-control-height` | `var(--panux-control-height-md)` | The minimum height of a horizontal strip. A segment's own floor of `--panux-target-min` always applies, and a taller segment grows the strip. |
+| `--panux-segmented-control-padding` | `calc(var(--panux-space-1) / 2)` | The space between the track edge and the segments, which the block sits in. |
+| `--panux-segmented-control-gap` | `0rem` | The space between two segments. |
+| `--panux-segmented-control-font-size` | `var(--panux-font-size-md)` | The text size of the segments. |
+| `--panux-segmented-control-accent` | `var(--panux-focusring)` | The block edge, the focus ring, and the block fill of the solid look (the `colorScheme` sets it per scheme). Forced colors keep the system `Highlight`. |
+| `--panux-segmented-control-indicator-bg` | `var(--panux-segmented-control-accent)` | The fill of the sliding block. |
+| `--panux-segmented-control-indicator-fg` | `var(--panux-fg-onaccent)` | The text color of the checked segment. |
+| `--panux-segmented-control-item-fg` | `var(--panux-fg-muted)` | The text color of an unchecked segment. |
+
+Two more variables, `--panux-segmented-control-indicator-start` and `--panux-segmented-control-indicator-size`, are written by the headless layer at runtime (CSSOM) and only read by the recipe. They are not part of the contract: do not set them.
+
+## Keyboard Interactions
+
+`SegmentedControl` holds native radios, so keyboard behavior is the browser's. In the group, one segment is the tab stop: the selected one, or the first when nothing is selected.
+
+| Key | Behavior |
+|---|---|
+| `Tab` | Moves focus into the group, to the selected segment or the first one. |
+| `ArrowRight` | Selects and focuses the next segment in reading order, wrapping at the end (native browser behavior). |
+| `ArrowLeft` | Selects and focuses the previous segment in reading order, wrapping at the start (native browser behavior). |
+| `ArrowDown` | Selects and focuses the next segment, wrapping at the end (native browser behavior). |
+| `ArrowUp` | Selects and focuses the previous segment, wrapping at the start (native browser behavior). |
+| `Space` | Selects the focused segment. |
+| `Shift+Tab` | Moves focus out of the group to the previous focusable element (native browser behavior). |
+
+This table matches `SegmentedControl.test.tsx` as far as a test can: 'is one tab stop: Tab lands on the selected segment, arrows move and select and wrap, Space selects' and 'skips a disabled segment with the arrow keys' (a disabled segment is never focused and never chosen by an arrow key). A read-only group changes nothing on a click ('a read-only group does not change on a click and says so'). The jsdom tests drive the radios through user-event, so how each browser maps the horizontal arrows in a right-to-left group is the browser's and is **not** tested here.
+
+In a right-to-left group the horizontal arrows are the engine's choice: measured in Chromium and Firefox, `ArrowRight` moves to the segment on the visual right (the previous one in the DOM), while the WebKit port moves to the next one in the DOM. The component adds no handler of its own, so it does not change this, and real Safari was not tested. Do not rely on one direction in a right-to-left layout.
+
+## Accessibility
+
+- **Pattern.** A radio group (`role="radiogroup"`) of native radio buttons, not `aria-pressed` toggle buttons (those are several independent choices) and not tabs (those switch panels). Each segment's radio is a real `<input type="radio">`, so role, checked state, group membership and form behavior are the platform's.
+- **Name.** The group needs a name from `aria-label`, `aria-labelledby` or a `Field.Label`; a segment is named by its text. An icon-only segment is named by `aria-label` on its `SegmentedControl.Item`, forwarded to the radio. Name the group once: a visible label plus an `aria-label` would name it twice. The sliding block is `aria-hidden`.
+- **Focus.** The group is one tab stop. The focus ring is drawn on the focused segment in the scheme color and is raised above its neighbours so they never cover it. An invalid group keeps a danger-colored ring.
+- **Invalid is not color alone.** `invalid` sets `aria-invalid="true"` and `data-invalid`, draws the danger border and thickens it with an inset hairline. An error message must still say what is wrong in text, tied by `aria-describedby` (inside a `Field` it lists the description, then the error).
+- **Native states.** `required` and `disabled` are the native attributes of the radios, so assistive technology reads them as for any radio. A disabled group is not submitted. Read-only sets `aria-readonly="true"`, keeps the value and blocks a change by click.
+- **Target size and zoom (WCAG 2.5.8).** Every segment has a floor of `--panux-target-min` in both axes (24 CSS pixels, and 44 under a coarse pointer), so an icon-only segment is at least as wide as it is tall.
+- **Forced colors.** Under `@media (forced-colors: active)` the track edge is `FieldText`, an invalid group keeps a thicker outline in `FieldText`, a disabled one is `GrayText`, and the checked segment is drawn in `Highlight` with `HighlightText`.
+- **Contrast theme.** A disabled group gets a dashed edge in the default foreground color, a cue that does not rely on the faded text.
+- **Reduced motion.** Under `prefers-reduced-motion: reduce` the block jumps and the text color does not transition.
+- **Right to left.** The block offset and the padding are logical. The way a browser maps the horizontal arrow keys of a native radio group in right-to-left is its own, and this page makes no claim about it.
+- **Screen-reader behavior and real devices are unverified.** The tests check the roles, attributes, the keyboard behavior that jsdom can run and axe-core in jsdom. A manual NVDA, VoiceOver, touch and Windows High Contrast pass has not been done, so this page does not claim a message is spoken in any particular screen reader or how a real browser handles the arrow keys in right-to-left.
+
+## Composition
+
+A plan step with two [`Field`](/docs/components/field)s, each holding a `SegmentedControl`, and a submit [`Button`](/docs/components/button). The plan Field is `required` (the state goes on the Field, not on the group), so submitting with no plan chosen shows the native message, and the form reads both values with `FormData`. The submit handler is the native one; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it.
+
+<SegmentedControlCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here `text-transform` and `letter-spacing`, which the segments inherit):
+
+<SegmentedControlClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`FormControlDemos.module.css`) via `className={styles.upper}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.upper {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add segmented-control` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the eleven tokens (see [CSS Variables](#css-variables)) with an inline `style` on `SegmentedControl.Root`, no recipe ejection needed. The first group changes the track fill and edge, the second the padding and gap, and the third the block color and the text on it (set `--panux-segmented-control-indicator-fg` together with `--panux-segmented-control-accent` for readable text):
+
+<SegmentedControlStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/SegmentedControl)

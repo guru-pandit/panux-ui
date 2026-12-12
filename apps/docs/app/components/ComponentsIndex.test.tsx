@@ -183,7 +183,12 @@ describe('ComponentsIndex', () => {
       expect(thumbnail).not.toBeNull();
       // Nothing inside the aria-hidden thumbnail should carry a tabindex
       // that would pull it back into the tab order.
-      expect(thumbnail?.querySelectorAll('[tabindex]')).toHaveLength(0);
+      // (An inert subtree is exempt, as above: the F4 thumbnails hold a native radio or a trigger button and
+      // its hidden select, which carries tabindex -1, and inert keeps all of them out of the tab order.)
+      const tabbable = Array.from(thumbnail?.querySelectorAll('[tabindex]') ?? []).filter(
+        (el) => el.closest('[inert]') === null,
+      );
+      expect(tabbable).toHaveLength(0);
     }
   });
 
@@ -241,7 +246,6 @@ describe('ComponentsIndex', () => {
 
   it.each([
     ['native-select', '[data-panux-control~="select"]'],
-    ['number-input', '[role="spinbutton"][data-panux-control~="number-input"]'],
   ])(
     'renders the %s thumbnail from the real component, with no native control, label or tab stop inside the link',
     (slug, drawn) => {
@@ -279,6 +283,33 @@ describe('ComponentsIndex', () => {
     expect(preview?.querySelector('a, button, select, textarea, [href]')).toBeNull();
     expect(preview?.querySelector('[class*="panux-"]')).not.toBeNull();
   });
+
+  it.each([
+    ['segmented-control', '[role="radiogroup"][data-orientation]', 'input[type="radio"]'],
+    ['select', 'button[role="combobox"][data-panux-control~="select"]', 'button'],
+    // A real input and real steppers: a stand-in span cannot hold the input ref, and the Root warns about it (ISSUE-F4-6).
+    ['number-input', 'input[role="spinbutton"][data-panux-control~="number-input"]', 'input'],
+  ])(
+    'renders the %s thumbnail from the real component, as an inert subtree',
+    (slug, drawn, nativeControl) => {
+      render(<ComponentsIndex />);
+      const card = screen
+        .getAllByRole('link')
+        .find((el) => el.getAttribute('href') === `/docs/components/${slug}`);
+      expect(card).toBeTruthy();
+      const preview = card?.querySelector('[inert]');
+      expect(preview).not.toBeNull();
+      expect(preview).toHaveAttribute('aria-hidden', 'true');
+      // The real recipe is on the page, and the native control it holds (a radio, or the trigger
+      // button) sits inside the inert subtree, so it can take neither focus nor a press.
+      expect(preview?.querySelector(drawn), `${slug}: a part carries ${drawn}`).not.toBeNull();
+      expect(preview?.querySelector('[class*="panux-"]')).not.toBeNull();
+      const controls = preview?.querySelectorAll(nativeControl) ?? [];
+      expect(controls.length).toBeGreaterThan(0);
+      for (const control of controls) expect(control.closest('[inert]')).toBe(preview);
+      expect(preview?.querySelector('a, textarea, [href]')).toBeNull();
+    },
+  );
 
   it('renders the prose thumbnail from the real component, inside a not-prose wrapper, with no anchors', () => {
     render(<ComponentsIndex />);

@@ -35,7 +35,7 @@
 /** The longest list the dialog shows: Fumadocs' own default `limit` for the Orama client. */
 export const RESULT_LIMIT = 60;
 /** How many items the client is asked for, so an exact title past the default cut can still be moved up. */
-export const CANDIDATE_LIMIT = 200;
+export const CANDIDATE_LIMIT = 230;
 
 /** The slice of a Fumadocs search result the boost reads. */
 export interface BoostableResult {

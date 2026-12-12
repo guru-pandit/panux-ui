@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CANDIDATE_LIMIT } from '../../lib/search-boost';
 import { optionIdFor } from './PanuxSearchDialog';
 import { SearchHarness, TEXT_RESULTS, router, type SearchItemFixture } from './PanuxSearchDialog.harness';
 
@@ -89,7 +90,7 @@ describe('PanuxSearchDialog exact-title ranking', () => {
     expect(options[0]).toHaveTextContent('Form');
     expect(options.map((o) => o.textContent)).toEqual(['Form', 'Usage', 'Field', 'Inside a form']);
     expect(search.options.length).toBeGreaterThan(0);
-    for (const given of search.options) expect(given).toMatchObject({ search: { limit: 200 } });
+    for (const given of search.options) expect(given).toMatchObject({ search: { limit: CANDIDATE_LIMIT } });
   });
 
   it('puts the component page first for the dotted export spelling (alias)', async () => {

@@ -11,8 +11,8 @@ import type { StructuredData } from 'fumadocs-core/mdx-plugins';
  * description, every heading, every paragraph/table cell the MDX structure
  * pass extracts (Fumadocs' `structure()` skips code fences, so no code is
  * indexed), plus, for component pages only, the NAMES of the component's props
- * from `.generated/props-tables.json` appended under the page's `props`
- * heading. The `<PropsTable>` element is a JSX flow element with no text of
+ * and of its parts (`SelectTrigger`) from `.generated/props-tables.json` appended
+ * under the page's `props` heading. The `<PropsTable>` element is a JSX flow element with no text of
  * its own, so without this step a search for `lineClamp` finds nothing.
  *
  * The text is then slimmed (`slimContents`: capped, de-duplicated and merged
@@ -144,7 +144,7 @@ export const SLIM_DEFAULTS: SlimOptions = {
   cellMaxChars: 100,
   mergeMaxChars: 400,
   chunkMaxChars: 320,
-  sectionMaxChars: 1200,
+  sectionMaxChars: 900,
   referenceSections: [
     'customization',
     'adding-a-new-variant',
@@ -340,9 +340,13 @@ export async function buildIndex(
     };
   }
   const names = propNamesForPage(page.url, propsJson, allPageUrls);
+  // The part names (`SelectTrigger`, written without the dot) go in front of the prop names: the
+  // tokenizer splits `Select.Trigger` into two words, so the one-word spelling of an export only
+  // matches when it is itself indexed (ISSUE-F4-5).
+  const parts = propsKeysForPage(page.url, propsJson, allPageUrls);
   const contents = slimContents(structured.contents);
-  if (names.length > 0) {
-    contents.push({ heading: PROPS_HEADING_ID, content: names.join(' ') });
+  if (names.length > 0 || parts.length > 0) {
+    contents.push({ heading: PROPS_HEADING_ID, content: [...parts, ...names].join(' ') });
   }
   return {
     id: page.url,

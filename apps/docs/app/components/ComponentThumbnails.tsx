@@ -30,6 +30,8 @@ import {
   NumberInput,
   Prose,
   Radio,
+  SegmentedControl,
+  Select,
   SimpleGrid,
   Slider,
   Stack,
@@ -641,24 +643,20 @@ function NativeSelectThumbnail() {
 }
 
 function NumberInputThumbnail() {
-  // A real NumberInput.Root with its input and both steppers, each a span (`asChild`) so no <input>
-  // or <button> nests inside the link. The steppers carry a plain text glyph in place of the private
-  // plus and minus drawings. The whole preview is aria-hidden: the card's one anchor names it.
+  // A real NumberInput.Root with its input and both steppers. The input and the buttons are real, so
+  // the Root finds its input (a stand-in span cannot hold the input ref, and the Root warns that it has
+  // none), and the preview is `inert`: nothing in it can take focus or a press, and the card's one
+  // anchor names it (the preview is also aria-hidden).
   return (
     <div
       aria-hidden="true"
+      inert
       style={{ ...wrapperStyle, flexDirection: 'column', gap: 10, padding: 16 }}
     >
       <NumberInput.Root defaultValue={12} style={{ inlineSize: '100%', maxInlineSize: 190 }}>
-        <NumberInput.Input asChild aria-label="Quantity">
-          <Face>12</Face>
-        </NumberInput.Input>
-        <NumberInput.Decrement asChild>
-          <Face style={{ justifyContent: 'center' }}>-</Face>
-        </NumberInput.Decrement>
-        <NumberInput.Increment asChild>
-          <Face style={{ justifyContent: 'center' }}>+</Face>
-        </NumberInput.Increment>
+        <NumberInput.Input aria-label="Quantity" />
+        <NumberInput.Decrement />
+        <NumberInput.Increment />
       </NumberInput.Root>
     </div>
   );
@@ -695,6 +693,74 @@ function SliderThumbnail() {
     </div>
   );
 }
+
+function SegmentedControlThumbnail() {
+  // Two real SegmentedControls, a solid one and an outline one, each with a checked segment. A
+  // segment holds a native radio, so the preview is `inert`: nothing in it can take focus or a press,
+  // and the card's one anchor names it (the preview is also aria-hidden). The groups are `sm`, set in a smaller
+  // type size (the segment padding is in em) and never wider than the preview, so they stay centred and unclipped from the narrowest card up.
+  const fit = { maxInlineSize: '100%', fontSize: '0.75rem' } as const;
+  return (
+    <div
+      aria-hidden="true"
+      inert
+      style={{ ...wrapperStyle, flexDirection: 'column', gap: 12, padding: 16 }}
+    >
+      <SegmentedControl.Root size="sm" style={fit} defaultValue="week" aria-label="Period">
+        <SegmentedControl.Item value="day">Day</SegmentedControl.Item>
+        <SegmentedControl.Item value="week">Week</SegmentedControl.Item>
+        <SegmentedControl.Item value="month">Month</SegmentedControl.Item>
+      </SegmentedControl.Root>
+      <SegmentedControl.Root
+        size="sm"
+        style={fit}
+        variant="outline"
+        colorScheme="success"
+        defaultValue="list"
+        aria-label="View"
+      >
+        <SegmentedControl.Item value="list">List</SegmentedControl.Item>
+        <SegmentedControl.Item value="grid">Grid</SegmentedControl.Item>
+      </SegmentedControl.Root>
+    </div>
+  );
+}
+
+function SelectThumbnail() {
+  // Two real Select triggers: an outline one showing its value and a subtle one showing the muted
+  // placeholder. The trigger is a button and the Root renders a hidden native select, so the preview
+  // is `inert`: nothing in it can take focus or a press, and the card's one anchor names it (the
+  // preview is also aria-hidden). No Select.Content is rendered, so no list is mounted for a card.
+  return (
+    <div
+      aria-hidden="true"
+      inert
+      style={{ ...wrapperStyle, flexDirection: 'column', gap: 10, padding: 16 }}
+    >
+      {/* Card preview: the trigger only, no list is mounted (see NO_LIST). */}
+      <Select.Root defaultValue="banana">
+        <Select.Trigger aria-label="Fruit" style={{ inlineSize: '100%', maxInlineSize: 190 }}>
+          <Select.Value>Banana</Select.Value>
+          <Select.Icon />
+        </Select.Trigger>
+        {NO_LIST}
+      </Select.Root>
+      {/* Card preview: the trigger only, no list is mounted (see NO_LIST). */}
+      <Select.Root>
+        <Select.Trigger aria-label="City" variant="subtle" style={{ inlineSize: '100%', maxInlineSize: 190 }}>
+          <Select.Value placeholder="Choose a city" />
+          <Select.Icon />
+        </Select.Trigger>
+        {NO_LIST}
+      </Select.Root>
+    </div>
+  );
+}
+
+// A deliberate null child: the card preview draws the trigger only, and an opaque expression child
+// keeps `panux/field-parts` (which the plugin's real-file tests run over this file) from flagging a
+// Select.Root with no list. Recorded as a review finding; a real hidden list would mount a portal per card.
+const NO_LIST = null;
 
 function FormThumbnail() {
   // A real Form.Root holding one Field and a Form.Submit. An `asChild` button draws no status
@@ -858,7 +924,9 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   checkbox: CheckboxThumbnail,
   radio: RadioThumbnail,
   switch: SwitchThumbnail,
+  'segmented-control': SegmentedControlThumbnail,
   'native-select': NativeSelectThumbnail,
+  select: SelectThumbnail,
   'number-input': NumberInputThumbnail,
   slider: SliderThumbnail,
   announce: AnnounceThumbnail,

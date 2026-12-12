@@ -67,6 +67,10 @@
       "/docs/components/native-select",
       "/docs/components/number-input",
       "/docs/components/slider"
+    ],
+    "F4-8": [
+      "/docs/components/segmented-control",
+      "/docs/components/select"
     ]
   },
   "anchors": {
@@ -168,6 +172,16 @@
       "css-variables"
     ],
     "/docs/components/native-select": [
+      "density",
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/segmented-control": [
+      "density",
+      "customization",
+      "css-variables"
+    ],
+    "/docs/components/select": [
       "density",
       "customization",
       "css-variables"

@@ -1,0 +1,519 @@
+---
+title: Select
+description: A custom select with a positioned, styled list that has groups, a check on the chosen row, typeahead, outline and subtle trigger variants, size, radius and colorScheme axes, Field wiring and a hidden native select for form behavior.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Select/Select.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Select/Select.css.ts
+---
+
+```tsx
+import { Select } from '@panux-ui/react';
+// or, from its own entry point:
+import { Select } from '@panux-ui/react/select';
+```
+
+```tsx
+<Select.Root name="fruit" defaultValue="apple">
+  <Select.Trigger aria-label="Fruit">
+    <Select.Value placeholder="Pick a fruit" />
+    <Select.Icon />
+  </Select.Trigger>
+  <Select.Content>
+    <Select.Viewport>
+      <Select.Item value="apple">
+        <Select.ItemText>Apple</Select.ItemText>
+        <Select.ItemIndicator />
+      </Select.Item>
+    </Select.Viewport>
+  </Select.Content>
+</Select.Root>
+```
+
+## Usage
+
+`Select` is a compound component for one choice from a list that the page draws, not the browser. `Select.Root` holds the state (`value`, `defaultValue`, `onValueChange`, `open`, `defaultOpen`, `onOpenChange`, `name`, `form`, `autoComplete` and the state flags) and renders **no element of its own**. `Select.Trigger` is the button that shows the chosen value and opens the list (`role="combobox"`); `Select.Value` shows the chosen text or a placeholder; `Select.Icon` is the chevron. `Select.Content` is the positioned panel, `Select.Viewport` the scrolling `role="listbox"` inside it, and each choice is a `Select.Item` (`role="option"`) with a `Select.ItemText` and, optionally, a `Select.ItemIndicator` (the check). `Select.Group`, `Select.Label` and `Select.Separator` organize the rows.
+
+The value is a `string`. `''` means nothing is selected, which is why an item's value can never be `''`. The pattern is the APG select-only combobox: DOM focus stays on the trigger while the list is open, and `aria-activedescendant` names the highlighted row.
+
+<SelectUsageExample />
+
+**`Select.Root` is the one documented exception to the ref and DOM props rule.** Because it renders no element, there is nothing for a `ref` or a `className` to land on, so it takes neither and no DOM props. The look props (`variant`, `size`, `radius`, `colorScheme`) live on `Select.Trigger`, the element that draws the box, and the list follows them.
+
+**Select or Native Select.** Use [`NativeSelect`](/docs/components/native-select) for a plain choice, especially on a small screen: it is lighter and opens the platform picker. Use `Select` when the list needs more than a native option can draw (group labels, a check on the chosen row, a list that follows the design system's size and scheme). A choice among two to five short labels is better as a [`SegmentedControl`](/docs/components/segmented-control) or a [`Radio`](/docs/components/radio) group.
+
+**A hidden native select carries the value with the form.** `Select.Root` renders a visually hidden `<select>` (out of the tab order, `aria-hidden`) next to the trigger. The server renders it with the current value, so a form has it from first paint. After mount it mirrors every item, so `name`, `form`, `autoComplete`, `required`, `FormData`, `form.reset()`, native validity and a browser's autofill all work; an autofill that names an item selects it. Focus that lands on it (a blocked submit does this) moves to the trigger.
+
+**Name it.** The value the trigger shows is not a name. Name the trigger with `Field.Label`, a `<label htmlFor>` that points at the trigger's `id`, or `aria-label`. The listbox is named by the surrounding `Field.Label` too; outside a Field, give `Select.Viewport` an `aria-label` or `aria-labelledby`, as the examples on this page do.
+
+**What v1 does not have.** One value only: there is no `multiple`. There is no search field, no creating of options and no asynchronous loading state (those belong to a combobox, which is not built and needs its own scope decision), no virtualization (about 300 options is the most this page advises) and no scroll buttons. Items can load later: see [Items that load later](#items-that-load-later).
+
+## Examples
+
+The galleries below render the list through a small local `FruitList` component (a `Select.Content` with a `Select.Viewport` and four `Select.Item` parts) so the axis being shown stays visible. The Usage, Groups, Placement, Field, Composition and Styling examples write the whole tree out.
+
+### Sizes
+
+Use the `size` prop of `Select.Trigger` to change the control height, inline padding and type size. `md` is the default. The list follows the size: its rows, text and padding take the same step. The height reads the density-aware `--panux-control-height-*` token and never falls under the minimum target size (see [Density](#density)).
+
+<SelectSizesExample />
+
+### Variants
+
+Use the `variant` prop of `Select.Trigger` to change the surface. `outline` (default) is a transparent field with a border. `subtle` fills the field with the tint of its `colorScheme` and keeps the border: with the default `accent` scheme that is a faint teal. A disabled `subtle` trigger takes the neutral surface.
+
+<SelectVariantsExample />
+
+### Colors
+
+Use the `colorScheme` prop of `Select.Trigger` to change the color of the focus ring, of the hover and open edge, of the highlight mark on the highlighted row, and of the fills of the `subtle` variant and of the highlighted row: `accent` (default), `neutral`, `danger`, `success` and `warning`. It changes nothing else: an invalid select is always the danger color (its edge, its thicker edge and its focus ring) whatever the scheme. Use `danger` for a destructive or critical field, never to report an error: that is `invalid`. The matrix scrolls sideways on a narrow screen; open each select to see its highlight.
+
+<SelectColorsExample />
+
+### Radius
+
+Use the `radius` prop of `Select.Trigger` to change the corner radius, read from the radius tokens: `none`, `sm`, `md` (default), `lg` and `full`. The list follows the radius, except that a `full` trigger gives the list the `lg` step, because a pill-shaped list would clip its rows.
+
+<SelectRadiusExample />
+
+### Placeholder
+
+Use the `placeholder` prop of `Select.Value` for the text shown while nothing is selected. It is shown muted, and the trigger carries `data-placeholder` (the second select prints it). With a `defaultValue` the chosen text is shown instead. `Select.Value` reads the text from the mounted items, so it appears after hydration: the server HTML has no item to read. `children` of `Select.Value` replace the text, and they are the server-correct path: render the label you already know (the last select does) and the first paint is already right.
+
+<SelectPlaceholderExample />
+
+### Groups and separators
+
+`Select.Group` is a `role="group"` named by its `Select.Label`, and `Select.Separator` is a hairline rule between rows. Neither is a row: a label cannot be highlighted or chosen, and the separator is `aria-hidden`, because the `separator` role is not allowed inside a listbox. `disabled` on a `Select.Item` disables that row and `disabled` on a `Select.Group` disables every row in it; the keyboard skips disabled rows.
+
+<SelectGroupsExample />
+
+### Custom items
+
+An item's children are free. The text that typeahead matches, and that `Select.Value` shows, comes from the `Select.ItemText` (or from `textValue` when the children are richer than text), so keep one `Select.ItemText` per item. `Select.ItemIndicator` renders the check only while the row is selected, and passing children to it or to `Select.Icon` replaces the private glyph. The third item below puts a note inside its `Select.ItemText` and gives `textValue` the plain label; this list also uses `matchTriggerWidth` (see [Content width](#content-width)).
+
+<SelectCustomItemsExample />
+
+### Disabled
+
+Use the `disabled` prop on `Select.Root`. A disabled trigger fades its text, takes the default border color and a not-allowed cursor, leaves the tab order and does not open, and its value is not submitted. In the **contrast** theme the faded text is no cue (it maps the muted foreground to the default one), so a disabled trigger also gets a dashed border. Disabled rows and groups are in [Groups and separators](#groups-and-separators).
+
+<SelectDisabledExample />
+
+### Invalid and required
+
+`invalid` sets `aria-invalid="true"` and `data-invalid` on the trigger and draws a thicker danger-color edge, so it is not carried by color alone. `required` sets the native `required` constraint on the hidden select and `data-required` on the trigger: with nothing chosen the select is `valueMissing`, so submit the second form and the browser reports it and focuses the trigger. Inside a [`Field`](/docs/components/field) the Field's validation moves the select in and out of the invalid state (set `required` on the Field, not on the select). The `validating` state shows `data-validating` and a progress cursor while an asynchronous validator of the Field runs: the last cell is a real `Field` whose validator takes a fixed 3 seconds. Change the value and leave it, and it is in the validating state until the timer ends.
+
+<SelectInvalidRequiredExample />
+
+### Read-only
+
+`readOnly` keeps the list closed: a press, Enter, Space, the arrow keys and typing do not open it, the trigger sets `aria-readonly="true"` and `data-readonly`, and the value **still submits** with the form, unlike a disabled select. The first select below is read-only: click it and press the keys, and `aria-expanded` stays `false`. The form readout shows the value the form would submit for each select. A read-only select is not validated.
+
+<SelectReadOnlyExample />
+
+### Controlled and Uncontrolled
+
+Uncontrolled, `defaultValue` is the initial value and the select owns it afterwards. Controlled, pass `value` together with `onValueChange(value)` and keep the value in your own state, as the left select does (the buttons set Date and clear it from outside). The open state works the same way through `open`, `defaultOpen` and `onOpenChange(open)`: the left select is controlled for both. `onValueChange` runs when the user chooses an item (or the browser autofills the hidden select); it is not called for a form reset or a change of the `value` prop.
+
+<SelectControlledUncontrolledExample />
+
+### Inside a Field
+
+Inside a [`Field`](/docs/components/field), the trigger is the Field's control: `Field.Label` names it through `for` (a click on the label focuses the trigger without opening the list), `Field.Description` and `Field.Error` join its `aria-describedby`, the listbox is named by the label, and the Field's validation moves it in and out of the invalid state. `Select` merges the Field's state with its own (either one being invalid or read-only makes the select so). The first Field is validated on blur: open the select, leave it with nothing chosen and the error appears. The third is disabled by the Field and the fourth is read-only through the Field's `readOnly` prop. A form's blocked submit focuses the trigger.
+
+<SelectInsideFieldExample />
+
+### Form
+
+The value is carried by the hidden native select under `name`, so a plain `<form>` works: the readout is a `FormData` of the form. The second select is `required` and starts with nothing chosen, so Submit is blocked by the browser until a city is picked. A native reset restores `defaultValue` for an uncontrolled select (the first returns to Banana, the second to the placeholder). A controlled select follows its `value` prop instead, so a form reset does not change what a parent keeps in state. This select also uses `maxHeight` for a short list (see [Long lists](#long-lists)). A controlled `value` that is not in the list, browser autofill or a script can submit a value that is not an item, so validate the submitted value on the server.
+
+<SelectFormExample />
+
+### Long lists
+
+The list is as tall as its rows, up to a cap, and then the `Select.Viewport` scrolls (it is the only element that scrolls, and a wheel scroll does not chain to the page). By default the cap is eight and a half rows, so a half row hints that there is more; the available height between the trigger and the viewport edge caps it further. Use `maxHeight` on `Select.Content` to change it: a number is pixels and a string is a CSS length. An invalid string logs a development warning (`Select:max-height-invalid`) and the default stays. Open a list and press `End`, `PageDown` or type a letter: the highlighted row is brought into view by setting the viewport's `scrollTop`, never `scrollIntoView`, so the page does not scroll. The page advises about 300 options at most, because there is no virtualization.
+
+<SelectLongListExample />
+
+### Content width
+
+By default the list is at least as wide as the trigger and grows to fit its longest row, up to the room the viewport has. Set `matchTriggerWidth` on `Select.Content` for a list that is exactly as wide as the trigger, so a long label is truncated with an ellipsis. Both triggers below are 9rem wide.
+
+<SelectContentWidthExample />
+
+### Placement
+
+`Select.Content` opens under the trigger (`side="bottom"`) and flips to the other side when there is no room, and shifts along the edge to stay inside the viewport (`avoidCollisions`, `collisionPadding` 8 by default; `avoidCollisions={false}` turns both off). `side` is `bottom` or `top`, `align` is `start`, `center` or `end` and is logical (`start` follows the trigger's text direction), and `sideOffset` is the gap in pixels (4 by default). `data-side` and `data-align` report where the list ended up. Open each select below to see where its list lands. The list follows the trigger while the page scrolls and is hidden while the trigger is scrolled out of view.
+
+<SelectPlacementExample />
+
+### Items that load later
+
+Items register by their position in the DOM, so an item that mounts after the list is open takes its place in the keyboard order and in typeahead, and a list can grow after the first render. The select below starts with two cities; load more and the rest appear. A `value` that matches no mounted item shows no text and logs a development warning (`Select:value-not-found`): give the item that value, clear the value, or wait to set it until the items have loaded.
+
+<SelectLoadedLaterExample />
+
+### Density
+
+Density is a property of the surrounding `ThemeProvider`, not of `Select`. `density` scales every `--panux-control-height-*` token inside the provider (`compact` is 0.875x, `comfortable` 1x and `spacious` 1.125x), and the trigger reads its height from them, with a floor of the 24 CSS pixel minimum target size (`--panux-target-min`, which becomes `max(44px, 2.75rem)` under a coarse pointer, `@media (pointer: coarse)`). Rows keep the same floor. The readout is each trigger's measured height.
+
+Each pane below is a real nested `ThemeProvider` that follows the theme of this site, with its own `density`. The list is mounted in the trigger's nearest theme element, so it takes the density of its pane.
+
+<SelectDensityExample />
+
+### Right to left
+
+The chevron sits at the inline-end side of the trigger and the check at the inline-end side of a row, and the padding is logical. The list takes the text direction of its trigger, although it is mounted somewhere else in the document, and `align` is logical. The arrow keys are the same in a right-to-left page, because the list is vertical. Each pane below pins its own `dir`, so the preview direction toggle cannot flip the comparison. Open both selects to compare.
+
+<SelectRightToLeftExample />
+
+### As Child
+
+Use `asChild` to render the recipe, state attributes and ref onto a single element you configure yourself. On `Select.Trigger` the child must be a `<button>`: any other element logs a development warning (`Select:trigger-asChild-not-button`), because it is not focusable by default, is not activated by Enter and Space and is not a labelable control. The child's own `id` and `type` are honored and its children replace the default ones, so put `Select.Value` and `Select.Icon` inside it. Every other part takes `asChild` too.
+
+<SelectAsChildExample />
+
+### Server Rendering
+
+`Select` has no `'use client'` directive of its own, so a Server Component can render it, with `asChild` too. The state wiring lives in the headless parts it renders, client components of `@panux-ui/core`. This page's `FormsServerDemos.tsx` has no `'use client'` directive, imports `Select` from its subpath and renders three selects (a required one, a read-only subtle one and a disabled `asChild` one), and `next build` proves the import graph and the prerender; `serverDemos.test.ts` fails if a directive, a hook or a handler is added to it. Pass `children` to `Select.Value` there, since the text is otherwise read from the items after hydration. A handler such as `onValueChange` cannot cross from a Server Component.
+
+<SelectServerRenderedExample />
+
+### Ref
+
+`Select.Trigger` forwards its ref to the `button` (an `HTMLButtonElement`, or the child element with `asChild`), `Select.Content` and `Select.Viewport` to their `div`s, and every other part to its own element. `Select.Root` takes no ref (see [Usage](#usage)).
+
+```tsx
+const triggerRef = useRef<HTMLButtonElement>(null);
+<Select.Root defaultValue="apple">
+  <Select.Trigger ref={triggerRef} aria-label="Fruit">
+    <Select.Value />
+    <Select.Icon />
+  </Select.Trigger>
+  {/* ...Select.Content */}
+</Select.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase (see `.claude/context/architecture.md` §Execution Order). Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add select` command today.
+
+```bash
+npx panux add select
+```
+
+`Select.css.ts` holds the recipe of the trigger: four variant axes (`variant`, `size`, `radius`, `colorScheme`) built on the shared text-control fragment in `styles/control.ts`, five compound variants that tint the `subtle` variant per scheme, and `defaultVariants` written out as a literal. The same file styles the list parts (`Select.Content`, `Select.Viewport`, `Select.Item` and the rest), which have no variant axes of their own: the list follows the trigger through the reserved `data-panux-select-trigger` hook, which `Select.Trigger` writes and the portaled list copies, so the list takes the trigger's size, scheme and radius. The recipe seeds the twenty-one `--panux-select-*` variables, and each axis step reassigns the ones it owns at the same specificity, so the recipe's `variant`, `size`, `radius`, `colorScheme` order is the cascade order and the compound variants come after every axis. The public unions in `Select.tsx` are hand-declared, not derived from the recipe, so a new value is added in both places (`Select.css.test.ts` pins them to the recipe keys).
+
+### Adding a new variant
+
+A `filled` variant is a subtle trigger with no visible edge at rest. `controlVariant` builds the fill and its disabled fill; a new step overrides the border color variable on top of it:
+
+```ts
+// Select.css.ts
+variants: {
+  variant: {
+    outline: controlVariant(selectVars, 'outline'),
+    subtle: controlVariant(selectVars, 'subtle'),
+    filled: [
+      controlVariant(selectVars, 'subtle'),
+      { vars: { [selectVars.borderColor]: 'transparent' } },
+    ],
+  },
+  // ...existing size, radius and colorScheme axes
+},
+```
+
+```tsx
+// Select.tsx
+variant?: 'outline' | 'subtle' | 'filled';
+```
+
+```tsx
+{/* Illustrative: `filled` is not a shipped Select variant today. */}
+<Select.Trigger variant="filled" aria-label="Fruit">
+  {/* ...value and icon */}
+</Select.Trigger>
+```
+
+### Adding a new size
+
+A size is three variables on the trigger (the height, inline padding and font size) and a matching rule for the list. An `xl` step that scales the `lg` height, with the list rule beside the existing size hooks:
+
+```ts
+// Select.css.ts, in the trigger recipe
+size: {
+  // ...existing sm, md and lg steps
+  xl: {
+    vars: {
+      [selectVars.height]: `calc(${staticVars.control.height.lg} * 1.25)`,
+      [selectVars.paddingInline]: staticVars.space['5'],
+      [selectVars.fontSize]: staticVars.font.size.xl,
+    },
+  },
+},
+
+// Select.css.ts, next to the loop over SIZES that builds contentHooks
+contentHooks['&:where([data-panux-select-trigger~=xl])'] = {
+  vars: {
+    [selectVars.fontSize]: staticVars.font.size.xl,
+    [selectVars.itemHeight]: staticVars.control.height.lg,
+    [selectVars.itemPaddingInline]: staticVars.space['5'],
+  },
+};
+```
+
+```tsx
+// Select.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+The hook value is written from the recipe's own keys, so `xl` reaches the list without more code. The label geometry of a [`Field`](/docs/components/field) reads the three control sizes from `styles/controlSizes.ts`, shared with `Input`: add the step there too if you use the new size inside a Field.
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Select size today. */}
+<Select.Trigger size="xl" aria-label="Fruit">
+  {/* ...value and icon */}
+</Select.Trigger>
+```
+
+### Changing the default size
+
+Set the default in the recipe, never as a prop default in `Select.tsx`, or the recipe and the component drift out of sync. `Select.tsx` does not destructure a default for `size`, so changing the `defaultVariants` literal changes every bare `<Select.Trigger>`. Keep the exported `SELECT_DEFAULTS` in step with it: `Select.css.test.ts` fails when the two differ.
+
+```ts
+// Select.css.ts
+defaultVariants: { variant: 'outline', size: 'lg', radius: 'md', colorScheme: 'accent' }, // size was 'md'
+```
+
+```tsx
+<Select.Trigger aria-label="Fruit">{/* ...value and icon */}</Select.Trigger> {/* now renders at size lg */}
+```
+
+### Changing the default variant
+
+The same applies to `variant`. This makes every bare trigger a subtle one:
+
+```ts
+// Select.css.ts
+defaultVariants: { variant: 'subtle', size: 'md', radius: 'md', colorScheme: 'accent' }, // variant was 'outline'
+```
+
+```tsx
+<Select.Trigger aria-label="Fruit">{/* ...value and icon */}</Select.Trigger> {/* now renders as a subtle trigger */}
+```
+
+## Props
+
+Each part has its own table, generated from its named export. `Select.Root` renders no element and takes no DOM props. `Select.Trigger` also accepts every `<button>` prop except `type` and `role`, `Select.Value` every `<span>` prop except `placeholder` (which is replaced by the prop below), `Select.Content`, `Select.Viewport`, `Select.Group`, `Select.Label` and `Select.Separator` every `<div>` prop, `Select.Item` every `<div>` prop except `role`, and `Select.Icon`, `Select.ItemText` and `Select.ItemIndicator` every `<span>` prop.
+
+### Select.Root
+
+<PropsTable component="SelectRoot" />
+
+### Select.Trigger
+
+<PropsTable component="SelectTrigger" />
+
+### Select.Value
+
+<PropsTable component="SelectValue" />
+
+### Select.Icon
+
+<PropsTable component="SelectIcon" />
+
+### Select.Content
+
+<PropsTable component="SelectContent" />
+
+### Select.Viewport
+
+<PropsTable component="SelectViewport" />
+
+### Select.Item
+
+<PropsTable component="SelectItem" />
+
+### Select.ItemText
+
+<PropsTable component="SelectItemText" />
+
+### Select.ItemIndicator
+
+<PropsTable component="SelectItemIndicator" />
+
+### Select.Group
+
+<PropsTable component="SelectGroup" />
+
+### Select.Label
+
+<PropsTable component="SelectLabel" />
+
+### Select.Separator
+
+<PropsTable component="SelectSeparator" />
+
+`variant`, `size`, `radius` and `colorScheme` show a real default above because `Select.tsx` documents each with a `@default` JSDoc tag. The actual default of each lives in `Select.css.ts`'s `defaultVariants` (`SELECT_DEFAULTS`), never as a prop default in the component, and they are props of `Select.Trigger` only. The `Select` object (`Select.Root` and the other parts) is a plain namespace, not a component, so it has no table of its own. `maxHeight` has no default in the table because the default is the CSS variable `--panux-select-content-max-height` (eight and a half rows).
+
+## Data Attributes
+
+On `Select.Trigger`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-state` | `open`, `closed` | Always: `open` while the list is open. |
+| `data-placeholder` | `""` | Nothing is selected. |
+| `data-invalid` | `""` | The select is invalid, from its own `invalid` prop or from the surrounding `Field`. |
+| `data-validating` | `""` | An asynchronous validator of the surrounding `Field` is running. Never present outside a `Field`. |
+| `data-required` | `""` | The select is required. |
+| `data-disabled` | `""` | The select is disabled, from its own prop, the surrounding `Field` or a disabled `Fieldset`. |
+| `data-readonly` | `""` | The select is read-only. |
+
+On `Select.Value`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-placeholder` | `""` | Nothing is selected. |
+
+On `Select.Content`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-state` | `open`, `closed` | Always: `open` while the list is open. The list stays mounted while closed (hidden and inert). |
+| `data-side` | `bottom`, `top` | Always: the side of the trigger the list is on after any flip. |
+| `data-align` | `start`, `center`, `end` | Always: the alignment along the trigger edge. |
+
+On `Select.Item`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-highlighted` | `""` | The keyboard or the pointer is on the row. |
+| `data-selected` | `""` | The row is the selected one. |
+| `data-disabled` | `""` | The row is disabled, from its own prop, its group or the select. |
+
+On `Select.Group`:
+
+| Attribute | Values | Present when |
+|---|---|---|
+| `data-disabled` | `""` | The group is disabled, from its own prop or the select. |
+
+`Select.Root` renders no element, so it has no attribute. No attribute carries a lifecycle. The attributes are set by the component, not by you: a value you pass by hand is replaced. The trigger also carries `aria-expanded`, `aria-haspopup="listbox"`, `aria-controls` and `aria-activedescendant` (both written after mount), `aria-invalid` and `aria-readonly`, and an item `aria-selected` and `aria-disabled`. The trigger carries the reserved `data-panux-control` hook and the list the reserved `data-panux-select-trigger` copy of it, which are internal and not part of the contract. Style a state with `[data-state='open']`, `[data-highlighted]` or `[data-selected]`.
+
+## CSS Variables
+
+`Select` ships twenty-one component-tier tokens: ten on the trigger (the nine of [`Input`](/docs/components/input), with the placeholder color, and the color of the chevron), six on the list and five on its rows. Every default reads a semantic token, never a primitive, so a theme change moves the select with no edit.
+
+**The list is mounted elsewhere in the document**, so it does not inherit anything set on the trigger. Set the `content-*` and `item-*` tokens on `Select.Content` (an inline `style` or a class), or on the theme element the list is mounted in. `--panux-select-font-size` and `--panux-select-accent` are declared on the list too, from the trigger's size and scheme, so a custom accent is set on both the trigger and the list.
+
+The **Default** column shows the custom property each token resolves to in the base class, read from the real built `packages/react/dist/select.css`. The `variant`, `size`, `radius` and `colorScheme` classes (and, on the list, the hook copied from the trigger) then reassign some of them (for example `size="lg"` sets `--panux-select-height` to `var(--panux-control-height-lg)` and `--panux-select-item-height` to `var(--panux-control-height-md)`, `colorScheme="danger"` sets `--panux-select-accent` to `var(--panux-danger-solid)`, and a `subtle` trigger with the default `accent` scheme sets `--panux-select-bg` to `var(--panux-accent-bg)`). An inline `style` still wins over all of them.
+
+On `Select.Trigger`:
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-select-bg` | `transparent` | Background color of the trigger. |
+| `--panux-select-fg` | `var(--panux-fg-default)` | Text color. |
+| `--panux-select-placeholder` | `var(--panux-fg-muted)` | The color of the placeholder text. |
+| `--panux-select-border-color` | `var(--panux-border-control)` | The resting edge only. Hover and open use `--panux-select-accent`, an invalid select always draws `var(--panux-danger-solid)`, and a disabled select uses its own border color, so this variable changes none of those. |
+| `--panux-select-radius` | `var(--panux-radius-md)` | Corner radius of the trigger. |
+| `--panux-select-height` | `var(--panux-control-height-md)` | The trigger height. A floor of `--panux-target-min` always applies. |
+| `--panux-select-padding-inline` | `var(--panux-space-3)` | Inline padding of the trigger. |
+| `--panux-select-font-size` | `var(--panux-font-size-md)` | The text size (never under 16px on a coarse pointer). The list follows the trigger size through its own copy of this variable. |
+| `--panux-select-accent` | `var(--panux-focusring)` | The focus ring, hover edge, open edge and highlight mark color, set by `colorScheme`. The list has its own copy, set from the trigger scheme. Forced colors keep the system `Highlight`. |
+| `--panux-select-indicator-color` | `var(--panux-fg-muted)` | The color of the chevron. Under forced colors it is `FieldText` (`GrayText` when disabled). |
+
+On `Select.Content`:
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-select-content-bg` | `var(--panux-bg-canvas)` | The fill of the list. |
+| `--panux-select-content-border-color` | `var(--panux-border-control)` | The edge color of the list. |
+| `--panux-select-content-radius` | `var(--panux-radius-md)` | The corner radius of the list (follows the trigger radius; a `full` trigger gives the `lg` step). |
+| `--panux-select-content-shadow` | `var(--panux-shadow-md)` | The shadow of the list. |
+| `--panux-select-content-padding` | `var(--panux-space-1)` | The space between the list edge and its rows, which the scrollbar sits outside of. |
+| `--panux-select-content-max-height` | `calc(max(var(--panux-select-item-height), var(--panux-target-min)) * 8.5 + var(--panux-select-content-padding) * 2 + var(--panux-borderwidth-hairline) * 2)` | The tallest the list grows before it scrolls: eight and a half rows by default. The `maxHeight` prop writes it, and the available height still caps it. |
+
+On `Select.Item` (declared on the list and read by its rows):
+
+| Token | Default | Controls |
+|---|---|---|
+| `--panux-select-item-height` | `var(--panux-control-height-sm)` | The minimum height of a row (the minimum target size still applies). The `lg` trigger gives `var(--panux-control-height-md)`. |
+| `--panux-select-item-padding-inline` | `var(--panux-space-3)` | The inline padding of a row (follows the trigger size). |
+| `--panux-select-item-highlight-bg` | `var(--panux-accent-bg)` | The fill of the highlighted row (follows the trigger scheme). |
+| `--panux-select-item-highlight-fg` | `var(--panux-fg-default)` | The text color of the highlighted row. |
+| `--panux-select-item-indicator-color` | `var(--panux-focusring)` | The color of the check on the selected row (follows the trigger scheme). |
+
+Three more variables are written by the headless layer at runtime and only read by the recipe: `--panux-select-trigger-width` (the width of the trigger), `--panux-select-available-height` and `--panux-select-available-width` (the room between the trigger and the viewport edge or side). They are not part of the contract: do not set them.
+
+## Keyboard Interactions
+
+Focus stays on the trigger while the list is open. The arrows are the same in a right-to-left page, because the list is vertical.
+
+| Key | Behavior |
+|---|---|
+| `Enter` | Opens the list with the selected item highlighted; while open, selects the highlighted item and closes. |
+| `Space` | Same as Enter, except that it joins the search while a typeahead search is under way. |
+| `ArrowDown` | Opens the list; while open, highlights the next enabled item. |
+| `ArrowUp` | Opens the list; while open, highlights the previous enabled item. |
+| `Alt+ArrowDown` | Same as ArrowDown. |
+| `Alt+ArrowUp` | While open, selects the highlighted item and closes. |
+| `Home` | Opens the list on the first enabled item; while open, highlights it. |
+| `End` | Opens the list on the last enabled item; while open, highlights it. |
+| `PageDown` | While open, moves the highlight 10 enabled items down. |
+| `PageUp` | While open, moves the highlight 10 enabled items up. |
+| `Escape` | Closes the list without changing the value (the topmost layer only). |
+| `Tab` | Closes the list without choosing the highlighted item and moves focus on. |
+| `Shift+Tab` | Closes the list without choosing the highlighted item and moves focus to the previous focusable element. |
+| `Typeahead` | Typing a printable character opens the list on the first item whose text starts with what was typed; while open, it moves the highlight there. |
+
+This table matches the keyboard tests of `@panux-ui/core` (`Select.keyboard.test.tsx`) one to one; the rows cite: 'Enter opens with the first enabled item highlighted when nothing is selected', 'ArrowDown opens on the selected item, else the first', 'Alt+ArrowDown opens like ArrowDown', 'Alt+ArrowUp selects the highlighted item and closes', 'Home and End open on the first and last enabled item', 'PageDown and PageUp move 10 enabled items, or to the end', 'Escape closes without changing the value', 'Tab closes WITHOUT committing the highlighted item, and focus moves on', 'Shift+Tab closes without committing as well' and 'a printable character opens and highlights the match'. The styled `Select.test.tsx` runs the same path: 'opens with ArrowDown, moves the highlight, selects with Enter and returns focus to the trigger' and 'skips a disabled item, closes with Escape without changing the value, and finds items by typeahead'.
+
+Details that are not in the table. Arrow keys stop at the ends of the list (no wrap) and skip disabled items, and `PageUp` and `PageDown` do not count them. Typeahead resets after 500 ms, a repeated letter cycles through the items that start with it, the match is a prefix and ignores case and accents, and an IME composition is ignored. A `Ctrl` or `Meta` chord does nothing. A disabled or read-only select does not open on any key. `Tab` closing **without** committing is a deliberate difference from the APG example, which commits on Tab: the page does not choose a value for a user who is only leaving. With a mouse or a pen the list opens on press, and with a touch on tap.
+
+## Accessibility
+
+- **Pattern.** The WAI-ARIA select-only combobox. The trigger is a `<button role="combobox">` with `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls` and `aria-activedescendant`; the list is a `role="listbox"` of `role="option"` rows with `aria-selected` and, when disabled, `aria-disabled`; a group is a `role="group"` named by its label. `aria-controls` and `aria-activedescendant` are written after mount, so no id reference is in the server HTML.
+- **Name.** The trigger is named by a `Field.Label`, a `<label htmlFor>` or `aria-label`; the shown value is not a name. The listbox is named by the `Field.Label` when there is one, else by the `aria-label` or `aria-labelledby` you pass to `Select.Viewport`. A listbox with neither has no accessible name. An item is named by its `Select.ItemText`; an item with no text and no `textValue` logs a development warning (`Select:item-no-text`), because typeahead cannot match it.
+- **Focus.** DOM focus never leaves the trigger while the list is open, and the highlighted row is the active descendant. The highlighted row is drawn with the scheme tint **and** an inset ring in the scheme color, so it is visible without the tint (WCAG 2.4.11). There is no focus trap and no scroll lock: the list is not modal, and a press outside it closes it without changing the value (a touch waits for the click). Escape closes the topmost layer only, so a select inside a dialog closes first.
+- **Invalid is not color alone.** `invalid` sets `aria-invalid="true"` and `data-invalid`, draws the danger border and thickens it. An error message must still say what is wrong in text, tied by `aria-describedby`; inside a `Field` it lists the description, then the error.
+- **Native states.** `required` and `disabled` reach the hidden native select, so `FormData`, validity and the submit behave as for a native select. Read-only sets `aria-readonly="true"`, keeps the list closed and still submits.
+- **Submitted values.** A controlled value that is not in the list, autofill or a script can submit a value that is not an item, so validate the submitted value on the server.
+- **The hidden select.** It is `aria-hidden`, out of the tab order and visually hidden. Focusing it moves focus to the trigger, so a blocked submit lands on the visible control.
+- **Target size and zoom (WCAG 2.5.8).** The trigger and every row have a floor of `--panux-target-min`: 24 CSS pixels, and 44 under a coarse pointer. Under a coarse pointer the text is at least `1rem`, so mobile browsers do not zoom the page on focus.
+- **Forced colors.** Under `@media (forced-colors: active)` the list is drawn in `Canvas` with a `CanvasText` edge, the separator is a border (so it stays visible), and the trigger, its chevron and a disabled select use the system colors.
+- **Contrast theme.** A disabled trigger gets a dashed border in the default foreground color, a cue that does not rely on the faded text.
+- **Reduced motion.** The list appears with a short fade, and under `prefers-reduced-motion: reduce` it appears at once.
+- **Dark theme.** Under `[data-theme="dark"]` the viewport sets a local `color-scheme: dark`, so its scrollbar is drawn dark.
+- **Right to left.** The text, padding, chevron and check use logical properties, the list takes the trigger's direction and `align` is logical.
+- **Screen-reader behavior and real devices are unverified.** The tests check the roles, attributes, the keyboard behavior that jsdom can run and axe-core in jsdom. A manual NVDA, VoiceOver, touch (including the open-on-tap behavior) and Windows High Contrast pass has not been done, so this page does not claim a message is spoken in any particular screen reader or how a real phone handles the list.
+
+## Composition
+
+A sign-up step with two [`Field`](/docs/components/field)s, each holding a `Select`, and a submit [`Button`](/docs/components/button). The country Field is `required` (the state goes on the Field, not on the select) and the select asks the browser to autofill it with `autoComplete="country-name"`, so the empty value blocks the submit with the native message and the form reads both values with `FormData`. The listboxes are named by their `Field.Label`. The submit handler is the native one; [`Form`](/docs/components/form) is the component that owns the submit lifecycle when you want it.
+
+<SelectCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class, so yours is applied with the recipe's. Use it for a property the recipe never sets (here `font-family` and `letter-spacing`, on the trigger and on the list, which is mounted elsewhere and so needs its own class):
+
+<SelectClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`FormControlDemos.module.css`) via `className={styles.mono}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.mono {
+  font-family: var(--panux-font-family-mono);
+  letter-spacing: 0.04em;
+}
+```
+
+- **Extending the recipe**: for a change you want on every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add select` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the twenty-one tokens (see [CSS Variables](#css-variables)) with an inline `style`, no recipe ejection needed: the trigger tokens on `Select.Trigger`, the list and row tokens on `Select.Content`. The first select below changes the resting border color, the second its height and inline padding, and the third the highlight color and the edge of the list (open it):
+
+<SelectStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.
+
+[Source](https://github.com/guru-pandit/panux-ui/tree/master/packages/react/src/Select)

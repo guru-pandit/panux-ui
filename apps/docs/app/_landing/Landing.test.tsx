@@ -110,11 +110,11 @@ describe('landing page', () => {
     const sentence = screen.getByText(/Validity is data-invalid on /);
     for (const name of names) expect(sentence).toHaveTextContent(name);
     expect(sentence).toHaveTextContent(', and a Field owns it for its control.');
-    // Nothing from a later Forms family is named before it is built (landing rule): Checkbox, Radio, Switch, Native Select, Number Input and Slider are built, so they are named from the spec above.
-    // The F4 Select is not built: "Select" may appear only inside "Native Select".
+    // Nothing from a later Forms family is named before it is built (landing rule): F1 to F4 are built, so
+    // Checkbox, Radio, Switch, Native Select, Number Input, Slider, Segmented Control and Select are named
+    // from the spec above. A component of a later family (a Combobox) must not be named yet.
     const text = document.body.textContent ?? '';
-    expect(text.replace(/Native Select/g, ''), 'Select').not.toContain('Select');
-    expect(text, 'Segmented').not.toContain('Segmented');
+    expect(text, 'Combobox').not.toContain('Combobox');
   });
 
   it('shows a real Form.Submit following a forced pending Form, and makes no claim beyond the repo', async () => {
