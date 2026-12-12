@@ -1,0 +1,47 @@
+/*
+ * The version badge: package name, version and the release stage as one row of
+ * text. Colours are tokens only; fg-muted on the canvas and subtle surfaces
+ * meets 4.5:1 in every theme. The row has intrinsic height from its text, so
+ * nothing shifts when it renders.
+ */
+.badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--panux-space-1) var(--panux-space-2);
+  margin: 0;
+  padding-block: var(--panux-space-1);
+  font-family: var(--docs-font-mono, ui-monospace, monospace);
+  font-size: var(--panux-font-size-xs, 0.75rem);
+  line-height: 1.5;
+  color: var(--panux-fg-muted);
+}
+
+.name {
+  color: var(--panux-fg-default);
+}
+
+.version {
+  font-variant-numeric: tabular-nums;
+}
+
+.stage {
+  padding-inline: var(--panux-space-2);
+  border: 1px solid var(--panux-border-control, currentColor);
+  border-radius: var(--panux-radius-full, 999px);
+  color: var(--panux-fg-default);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.6875rem;
+}
+
+:global(.panux-ui-theme[data-theme='contrast']) .stage {
+  /* Heavier outline without changing the box size (no layout shift between themes). */
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+@media (forced-colors: active) {
+  .stage {
+    border-color: CanvasText;
+  }
+}

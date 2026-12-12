@@ -257,8 +257,8 @@ describe('verify-spec checkBodies', () => {
 
 describe('verify-spec script', () => {
   it('reads the prerendered bodies from .next/server/app/<route>.body', () => {
-    assert.match(scriptText, /join\(root, '\.next', 'server', 'app'\)/);
-    assert.match(scriptText, /`\$\{route\}\.body`/);
+    const libText = readFileSync(join(here, 'lib', 'next-output.mjs'), 'utf8');
+    assert.match(libText, /join\(root, '\.next', 'server', 'app', `\$\{route\}\.body`\)/);
     for (const route of ['panux.spec.json', 'panux.spec.schema.json', 'llms.txt']) {
       assert.ok(scriptText.includes(`'${route}'`), `${route} is not read`);
     }
@@ -279,7 +279,7 @@ describe('verify-spec script', () => {
       encoding: 'utf8',
     });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /does not exist; run `next build` first/);
+    assert.match(result.stderr, /does not exist .*run `next build` first/);
     // Repo-relative on purpose: a build log must not carry the checkout path.
     assert.match(result.stderr, /\.next\/server\/app\/panux\.spec\.json\.body does not exist/);
     assert.doesNotMatch(result.stderr, /[A-Za-z]:[\\/]|\/Users\/|\/tmp\//);

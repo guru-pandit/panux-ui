@@ -4,6 +4,7 @@ import { source } from '../../lib/source';
 import { PreviewDirectionToggle } from '../PreviewDirectionToggle';
 import { SectionTabs } from '../SectionTabs';
 import { ThemeSwitcher } from '../ThemeSwitcher';
+import { VersionBadge } from '../components/VersionBadge';
 import { WordmarkContent } from '../_landing/Wordmark';
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -49,6 +50,8 @@ export default function Layout({ children }: { children: ReactNode }) {
       // labelled <nav> over the same tabs), while the default 'auto' would
       // instead add a second tab switcher as a dropdown in the desktop sidebar.
       tabMode="top"
+      // The package version and release stage, read from packages/react at build time.
+      sidebar={{ footer: <VersionBadge /> }}
     >
       <SectionTabs />
       {children}

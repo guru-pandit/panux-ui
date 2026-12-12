@@ -7,7 +7,7 @@
 // the script's reads (`type`, `docs.docs`, each document's `type`/`url`/`content`).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -47,11 +47,14 @@ const GOOD_CSS =
   '[data-docs-search=list] [role=option][aria-selected=true] .text-fd-muted-foreground{color:red}' +
   '@media (forced-colors:active){[data-docs-search=list] [role=option][aria-selected=true]{outline:2px solid Highlight}}';
 
-function run({ body = bodyFor(goodDocs()), omitBody = false, meta, css = GOOD_CSS } = {}) {
+function run({ body = bodyFor(goodDocs()), omitBody = false, bodyAt, meta, css = GOOD_CSS, fakeNext } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'panux-verify-search-'));
   roots.push(root);
   mkdirSync(join(root, 'scripts'), { recursive: true });
   copyFileSync(scriptSource, join(root, 'scripts', 'verify-search-index.mjs'));
+  mkdirSync(join(root, 'scripts', 'lib'), { recursive: true });
+  for (const file of readdirSync(join(here, 'lib')))
+    copyFileSync(join(here, 'lib', file), join(root, 'scripts', 'lib', file));
   for (const file of FILES) {
     const target = join(root, 'content', 'docs', file);
     mkdirSync(dirname(target), { recursive: true });
@@ -62,7 +65,29 @@ function run({ body = bodyFor(goodDocs()), omitBody = false, meta, css = GOOD_CS
     JSON.stringify(meta ?? { pages: ['index', '---Typography---', 'text'] }),
   );
   mkdirSync(join(root, '.next', 'server', 'app', 'api'), { recursive: true });
-  if (!omitBody) writeFileSync(join(root, '.next', 'server', 'app', 'api', 'search.body'), body);
+  if (!omitBody) {
+    const target = join(root, ...(bodyAt ?? '.next/server/app/api/search.body').split('/'));
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, body);
+  }
+  if (fakeNext) {
+    // A stand-in for `next start -p <port>` that serves `fakeNext` for /api/search.
+    writeFileSync(join(root, '.next', 'BUILD_ID'), 'test');
+    writeFileSync(join(root, 'package.json'), '{"name":"fixture"}');
+    const bin = join(root, 'node_modules', 'next', 'dist', 'bin');
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(root, 'node_modules', 'next', 'package.json'), '{"name":"next","version":"0.0.0"}');
+    writeFileSync(
+      join(bin, 'next'),
+      `const http = require('node:http');
+const port = Number(process.argv[process.argv.indexOf('-p') + 1]);
+http.createServer((req, res) => {
+  if (req.url === '/api/search') { res.end(${JSON.stringify(fakeNext)}); return; }
+  res.statusCode = 404; res.end('no');
+}).listen(port, '127.0.0.1');
+`,
+    );
+  }
   if (css !== null) {
     mkdirSync(join(root, '.next', 'static', 'chunks'), { recursive: true });
     writeFileSync(join(root, '.next', 'static', 'chunks', 'app.css'), css);
@@ -80,10 +105,82 @@ after(() => {
 describe('verify-search-index', () => {
   it('reads the prerendered body from .next/server/app/api/search.body', () => {
     // Pinned from a real Next 16.4.3 `next build` of this app.
-    assert.match(scriptText, /join\(root, '\.next', 'server', 'app', 'api', 'search\.body'\)/);
+    const libText = readFileSync(join(here, 'lib', 'next-output.mjs'), 'utf8');
+    assert.match(scriptText, /const ROUTE = 'api\/search'/);
+    assert.match(libText, /join\(root, '\.next', 'server', 'app', `\$\{route\}\.body`\)/);
     const missing = run({ omitBody: true });
     assert.equal(missing.status, 1);
     assert.match(missing.output, /search\.body does not exist/);
+  });
+
+  describe('lookup locations', () => {
+    it('finds a body relocated under .next/server/app/api/search/', () => {
+      const wrong = run({ bodyAt: '.next/server/app/api/search/body' });
+      assert.equal(wrong.status, 1, 'a file named only "body" is not a route body');
+      assert.match(wrong.output, /does not exist/);
+      const ok = run({ bodyAt: '.next/server/app/api/search/index' });
+      assert.equal(ok.status, 0, ok.output);
+      assert.match(ok.output, /relocated build output/);
+    });
+
+    it('finds a body in the Vercel Build Output API static layout (.vercel/output/static/api/search)', () => {
+      const { status, output } = run({ bodyAt: '.vercel/output/static/api/search' });
+      assert.equal(status, 0, output);
+      assert.match(output, /\.vercel\/output\/static\/api\/search/);
+    });
+
+    it('finds a body saved as .vercel/output/static/api/search.json or search.prerender-fallback.body', () => {
+      for (const bodyAt of ['.vercel/output/static/api/search.json', '.vercel/output/functions/api/search.prerender-fallback.body']) {
+        const { status, output } = run({ bodyAt });
+        assert.equal(status, 0, `${bodyAt}: ${output}`);
+      }
+    });
+
+    it('finds a body relocated to a different folder under .next/server', () => {
+      const { status, output } = run({ bodyAt: '.next/server/prerender/api/search.body' });
+      assert.equal(status, 0, output);
+    });
+
+    it('does not accept a relocated file that is not an Orama export (an html 404 page)', () => {
+      const { status, output } = run({ bodyAt: '.vercel/output/static/api/search', body: '<!doctype html><title>404</title>' });
+      assert.equal(status, 1);
+      assert.match(output, /does not exist/);
+    });
+
+    it('still verifies the content of a relocated body (a malformed export fails)', () => {
+      const docs = goodDocs().filter((d) => d.url !== '/docs/components/text#sizes');
+      const { status, output } = run({ bodyAt: '.vercel/output/static/api/search', body: bodyFor(docs) });
+      assert.equal(status, 1);
+      assert.match(output, /known heading \/docs\/components\/text#sizes is not indexed/);
+    });
+
+    it('falls back to the response of `next start` when no file on disk has the body', () => {
+      const { status, output } = run({ omitBody: true, fakeNext: bodyFor(goodDocs()) });
+      assert.equal(status, 0, output);
+      assert.match(output, /fetched from `next start`/);
+    });
+
+    it('still fails on a `next start` response that is empty or oversize (never a silent pass)', () => {
+      const empty = run({ omitBody: true, fakeNext: '' });
+      assert.equal(empty.status, 1, empty.output);
+      assert.match(empty.output, /does not exist/);
+      const huge = run({ omitBody: true, fakeNext: bodyFor(goodDocs(), { pad: 'x'.repeat(2_600_000) }) });
+      assert.equal(huge.status, 1);
+      assert.match(huge.output, /raw size/);
+    });
+
+    it('fails loudly when the body is found nowhere', () => {
+      const { status, output } = run({ omitBody: true });
+      assert.equal(status, 1);
+      assert.match(output, /verify-search-index: FAIL: .*search\.body does not exist/);
+    });
+
+    it('reads the built CSS from the Vercel static layout too', () => {
+      // run() writes css under .next; an absent .next css with the .vercel copy must pass
+      const { status, output } = run({ css: null });
+      assert.equal(status, 1);
+      assert.match(output, /no prefers-reduced-motion rule/);
+    });
   });
 
   it('passes on a body that satisfies every expectation', () => {

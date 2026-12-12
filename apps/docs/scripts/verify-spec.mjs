@@ -6,8 +6,9 @@
 // `.next/server/app/<route>.body` (path confirmed against a real Next 16 build
 // and pinned by scripts/verify-spec.test.mjs, in the test titled:
 // "reads the prerendered bodies from .next/server/app/<route>.body").
-// If a Next upgrade moves them this script fails with a "format changed?"
-// message instead of passing.
+// Vercel's adapter relocates prerender output, so scripts/lib/next-output.mjs
+// also scans .next/server and .vercel/output and, last, fetches from `next start`.
+// If every lookup fails this script fails loudly instead of passing.
 //
 // What it proves about the bodies the site serves:
 //   1. panux.spec.json parses, matches the STRICT schema the generator validates
@@ -60,6 +61,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Buffer } from 'node:buffer';
 import { gzipSync } from 'node:zlib';
+import { fetchRoutesFromNextStart, findPrerenderedBody, plainBodyPath } from './lib/next-output.mjs';
 import { SITE_URL } from './lib/site.mjs';
 import {
   buildJsonSchema,
@@ -352,22 +354,34 @@ export function urlForFile(contentDir, file) {
   return ['/docs', ...parts].join('/');
 }
 
-function main() {
+async function main() {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const repoRoot = join(root, '..', '..');
-  const appDir = join(root, '.next', 'server', 'app');
   const bodies = {};
-  for (const route of ['panux.spec.json', 'panux.spec.schema.json', 'llms.txt']) {
-    const path = join(appDir, `${route}.body`);
-    if (!existsSync(path)) {
+  const routes = ['panux.spec.json', 'panux.spec.schema.json', 'llms.txt'];
+  // A relocated copy (Vercel adapter layout) must at least be non-empty text that is not an HTML page.
+  const looksLikeBody = (bytes) => bytes.length > 0 && bytes[0] !== 0x3c;
+  const missing = [];
+  for (const route of routes) {
+    const found = findPrerenderedBody(root, route, looksLikeBody);
+    if (found) bodies[route] = found.bytes.toString('utf8');
+    else missing.push(route);
+  }
+  if (missing.length > 0) {
+    const served = await fetchRoutesFromNextStart(root, missing);
+    for (const route of missing) {
+      if (served?.get(route)?.length) bodies[route] = served.get(route).toString('utf8');
+    }
+  }
+  for (const route of routes) {
+    if (bodies[route] === undefined) {
       // Repo-relative on purpose: build logs must not carry the checkout path.
-      const shown = relative(repoRoot, path).split(sep).join('/');
+      const shown = relative(repoRoot, plainBodyPath(root, route)).split(sep).join('/');
       console.error(
-        `verify-spec: FAIL: ${shown} does not exist; run \`next build\` first (Next prerender output path changed?)`,
+        `verify-spec: FAIL: ${shown} does not exist (nor a relocated copy under .next/server or .vercel/output, nor a \`next start\` response); run \`next build\` first (Next prerender output path changed?)`,
       );
       process.exit(1);
     }
-    bodies[route] = readFileSync(path, 'utf8');
   }
   const registry = JSON.parse(readFileSync(join(root, 'lib', 'component-registry.json'), 'utf8'));
   const contentDir = join(root, 'content', 'docs');
@@ -399,4 +413,4 @@ function main() {
   );
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) await main();

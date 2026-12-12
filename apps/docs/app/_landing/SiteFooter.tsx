@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { TAGLINE } from '../../scripts/lib/site.mjs';
+import { VersionBadge } from '../components/VersionBadge';
 import styles from './landing.module.css';
 
 /**
@@ -16,6 +17,7 @@ export function SiteFooter() {
           <p className={styles.footerName}>Panux UI</p>
           <p className={styles.footerTagline}>{TAGLINE}</p>
           <p className={styles.footerNote}>Pre-release: not on npm yet</p>
+          <VersionBadge />
         </div>
         <nav aria-label="Footer">
           <ul className={styles.footerList}>

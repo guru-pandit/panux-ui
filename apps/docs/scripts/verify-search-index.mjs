@@ -8,7 +8,9 @@
 // path was confirmed by inspecting a real build and is pinned by
 // scripts/verify-search-index.test.mjs, in the test titled:
 // "reads the prerendered body from .next/server/app/api/search.body"
-// If a Next upgrade moves it, this script fails with a "format changed?" message instead of passing.
+// Vercel's Next adapter relocates prerender output, so scripts/lib/next-output.mjs
+// also looks under .next/server and .vercel/output and, last, fetches the route
+// from `next start`. If every lookup fails this script fails loudly instead of passing.
 //
 // What it proves about the exported JSON (it is the contract the browser loads):
 //   1. it is an Orama "advanced" export;
@@ -39,11 +41,15 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { fetchRoutesFromNextStart, findPrerenderedBody } from './lib/next-output.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const bodyPath = join(root, '.next', 'server', 'app', 'api', 'search.body');
+const ROUTE = 'api/search';
 const contentDir = join(root, 'content', 'docs');
-const cssDir = join(root, '.next', 'static', 'chunks');
+const cssDirs = [
+  join(root, '.next', 'static', 'chunks'),
+  join(root, '.vercel', 'output', 'static', '_next', 'static', 'chunks'),
+];
 
 export const MAX_RAW_BYTES = 2_500_000;
 export const MAX_GZIP_BYTES = 400 * 1024;
@@ -76,14 +82,39 @@ function urlForFile(file) {
   return ['/docs', ...parts].join('/');
 }
 
-if (!existsSync(bodyPath)) {
+/** True for bytes that parse to an Orama export (used to pick a relocated body; the plain path is never filtered). */
+function looksLikeSearchExport(bytes) {
+  try {
+    const parsed = JSON.parse(bytes.toString('utf8'));
+    return typeof parsed === 'object' && parsed !== null && parsed.type === 'advanced';
+  } catch {
+    return false;
+  }
+}
+
+let raw;
+const found = findPrerenderedBody(root, ROUTE, looksLikeSearchExport);
+if (found) {
+  raw = found.bytes;
+  if (found.how !== 'plain Next output') {
+    process.stdout.write(`verify-search-index: body found in ${found.how}: ${relative(root, found.path).split(sep).join('/')}\n`);
+  }
+} else {
+  const served = await fetchRoutesFromNextStart(root, [ROUTE]);
+  if (served?.get(ROUTE)?.length) {
+    raw = served.get(ROUTE);
+    process.stdout.write('verify-search-index: body fetched from `next start` (no prerender file on disk)\n');
+  }
+}
+if (!raw) {
   console.error(
-    `verify-search-index: FAIL: ${bodyPath} does not exist; run \`next build\` first (Next prerender output path changed?)`,
+    'verify-search-index: FAIL: .next/server/app/api/search.body does not exist, and no relocated copy ' +
+      'under .next/server or .vercel/output and no `next start` response could be found; run `next build` first ' +
+      '(Next prerender output path changed?)',
   );
   process.exit(1);
 }
 
-const raw = readFileSync(bodyPath);
 let body;
 try {
   body = JSON.parse(raw.toString('utf8'));
@@ -164,12 +195,14 @@ for (const name of SAMPLE_PROPS.names) {
   }
 }
 
-const builtCss = existsSync(cssDir)
-  ? readdirSync(cssDir)
+const builtCss = cssDirs
+  .filter((dir) => existsSync(dir))
+  .flatMap((dir) =>
+    readdirSync(dir)
       .filter((file) => file.endsWith('.css'))
-      .map((file) => readFileSync(join(cssDir, file), 'utf8'))
-      .join('\n')
-  : '';
+      .map((file) => readFileSync(join(dir, file), 'utf8')),
+  )
+  .join('\n');
 if (!/prefers-reduced-motion:\s*reduce\)\s*\{\s*\[data-docs-search\]\s*\{[^}]*animation:\s*none/.test(builtCss)) {
   fail('built CSS has no prefers-reduced-motion rule for [data-docs-search] (app/fumadocs-theme.css)');
 }
