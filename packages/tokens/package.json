@@ -1,6 +1,6 @@
 {
   "name": "@panux-ui/tokens",
-  "version": "0.0.0",
+  "version": "0.1.0-alpha.0",
   "description": "Panux UI design tokens and theme contract.",
   "keywords": [
     "panux-ui",
