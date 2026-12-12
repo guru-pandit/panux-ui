@@ -240,7 +240,7 @@ describe('package.json exports <-> src/ subpath convention', () => {
   });
 
   it.each(subpathEntries)(
-    'exports[%s] resolves to a real source file and a types/import/require triple',
+    'exports[%s] resolves to a real source file and nested import/require conditions with their own types',
     (subpath, value) => {
       const dir = primitiveDirs.find((d) => `./${kebabCase(d)}` === subpath);
       if (!dir) throw new Error(`no src/ directory maps to ${subpath}`);
@@ -250,19 +250,18 @@ describe('package.json exports <-> src/ subpath convention', () => {
       expect(sourceFile, `src/${dir}/${dir}.ts(x) does not exist`).toBeDefined();
 
       const name = subpath.replace('./', '');
-      const entry = value as { types: string; import: string; require: string };
-      expect(Object.keys(entry)).toEqual(['types', 'import', 'require']);
-      expect(entry.types).toBe(`./dist/${name}.d.ts`);
-      expect(entry.import).toBe(`./dist/${name}.js`);
-      expect(entry.require).toBe(`./dist/${name}.cjs`);
+      expect(value).toEqual({
+        import: { types: `./dist/${name}.d.ts`, default: `./dist/${name}.js` },
+        require: { types: `./dist/${name}.d.cts`, default: `./dist/${name}.cjs` },
+      });
+      expect(Object.keys(value as object)).toEqual(['import', 'require']);
     },
   );
 
   it('keeps the barrel and the package.json entry in the documented shape', () => {
     expect(exportsMap['.']).toEqual({
-      types: './dist/index.d.ts',
-      import: './dist/index.js',
-      require: './dist/index.cjs',
+      import: { types: './dist/index.d.ts', default: './dist/index.js' },
+      require: { types: './dist/index.d.cts', default: './dist/index.cjs' },
     });
     expect(exportsMap['./package.json']).toBe('./package.json');
   });

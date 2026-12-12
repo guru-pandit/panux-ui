@@ -63,8 +63,8 @@ const probe = `
 
 describe('the built plugin entry', { timeout: 30_000 }, () => {
   it('has the files the package.json exports point at', () => {
-    expect(pkg.exports['.'].import).toBe('./dist/index.js');
-    expect(pkg.exports['.'].require).toBe('./dist/index.cjs');
+    expect(pkg.exports['.'].import).toEqual({ types: './dist/index.d.ts', default: './dist/index.js' });
+    expect(pkg.exports['.'].require).toEqual({ types: './dist/index.d.cts', default: './dist/index.cjs' });
     for (const file of ['index.js', 'index.cjs']) {
       const code = readFileSync(join(outDir, file), 'utf8');
       expect(code).toContain('blockquote-parts');

@@ -561,16 +561,25 @@ describe('@panux-ui/core real build output (G2)', () => {
 
   it('every import / require target in package.json exports is a file the real build emits', () => {
     const pkg = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as {
-      exports: Record<string, string | { import?: string; require?: string }>;
+      exports: Record<string, string | Record<'import' | 'require', { types?: string; default?: string }>>;
     };
     const emitted = new Set(readdirSync(outDir));
     const missing: string[] = [];
     for (const [subpath, value] of Object.entries(pkg.exports)) {
       if (typeof value === 'string') continue; // ./package.json
       for (const condition of ['import', 'require'] as const) {
-        const target = value[condition];
-        if (!target || !emitted.has(target.replace(/^\.\/dist\//, '')))
-          missing.push(`${subpath} ${condition} -> ${target}`);
+        // Each condition is nested: `default` is the JS file this build emits; `types` is the matching
+        // declaration file (`.d.ts` for import, `.d.cts` for require). This build runs with `dts: false`, so the
+        // declaration files are checked as the same path with the declaration extension (packed output is
+        // verified by `pnpm check:packages`).
+        const target = value[condition]?.default;
+        if (!target || !emitted.has(target.replace(/^\.\/dist\//, ''))) {
+          missing.push(`${subpath} ${condition}.default -> ${target}`);
+          continue;
+        }
+        const declaration = target.replace(/\.js$/, '.d.ts').replace(/\.cjs$/, '.d.cts');
+        if (value[condition]?.types !== declaration)
+          missing.push(`${subpath} ${condition}.types -> ${value[condition]?.types} (expected ${declaration})`);
       }
     }
     expect(missing).toEqual([]);

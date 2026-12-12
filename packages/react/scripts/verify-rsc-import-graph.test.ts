@@ -121,7 +121,7 @@ function specifiers(code: string, format: Format): string[] {
 
 const coreExports = (
   JSON.parse(readFileSync(join(coreRoot, 'package.json'), 'utf8')) as {
-    exports: Record<string, { import?: string; require?: string } | string>;
+    exports: Record<string, { import?: { default?: string }; require?: { default?: string } } | string>;
   }
 ).exports;
 
@@ -132,7 +132,7 @@ function resolveCoreSpecifier(specifier: string, format: Format): string {
   if (!target || typeof target === 'string') {
     throw new Error(`${specifier} is not in @panux-ui/core's package.json exports`);
   }
-  const relative = format === 'esm' ? target.import : target.require;
+  const relative = format === 'esm' ? target.import?.default : target.require?.default;
   if (!relative) throw new Error(`${specifier} has no ${format} condition`);
   const file = resolve(coreRoot, relative);
   if (!existsSync(file)) {

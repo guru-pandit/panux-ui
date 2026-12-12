@@ -41,6 +41,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # attw + publint over the packed tarball of every public package (needs the build above).
+      - name: Package checks
+        run: pnpm check:packages
+
       # Node 22 leg only: brotli output can differ between Node majors, so the
       # budgets in packages/react/size-budgets.json are measured on one version.
       - name: Bundle size

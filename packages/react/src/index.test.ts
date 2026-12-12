@@ -63,10 +63,14 @@ describe('package.json exports <-> src/ subpath convention', () => {
         : resolve(srcDir, dir, `${dir}.tsx`);
     expect(existsSync(sourceFile), `${sourceFile} does not exist`).toBe(true);
 
-    const entry = value as { types: string; import: string; require: string };
-    expect(entry.types).toBe(`./dist/${subpath.replace('./', '')}.d.ts`);
-    expect(entry.import).toBe(`./dist/${subpath.replace('./', '')}.js`);
-    expect(entry.require).toBe(`./dist/${subpath.replace('./', '')}.cjs`);
+    // Nested conditions, so a CJS consumer resolves `.d.cts` and an ESM consumer `.d.ts`
+    // (attw "Masquerading as ESM" otherwise); `scripts/check-packages.mjs` runs attw and publint.
+    const name = subpath.replace('./', '');
+    expect(value).toEqual({
+      import: { types: `./dist/${name}.d.ts`, default: `./dist/${name}.js` },
+      require: { types: `./dist/${name}.d.cts`, default: `./dist/${name}.cjs` },
+    });
+    expect(Object.keys(value as object)).toEqual(['import', 'require']);
   });
 });
 

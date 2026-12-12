@@ -7,12 +7,15 @@ import type { Options } from 'tsup';
 // tsup's own `esbuildPlugins` option instead of importing it from 'esbuild'.
 type Plugin = NonNullable<Options['esbuildPlugins']>[number];
 
-/** Normalised absolute path: forward slashes, lower-case Windows drive letter. */
+/**
+ * Normalised absolute path used as a map key and for every comparison: forward
+ * slashes, and lower-cased on win32 (a case-insensitive file system), so a path
+ * that differs only in case still matches instead of silently being treated as
+ * "not a client entry" (BQ8-3).
+ */
 function normalize(path: string): string {
-  return resolve(path)
-    .split(sep)
-    .join('/')
-    .replace(/^[A-Za-z]:/, (drive) => drive.toLowerCase());
+  const key = resolve(path).split(sep).join('/');
+  return process.platform === 'win32' ? key.toLowerCase() : key;
 }
 
 function declaresUseClient(file: string): boolean {

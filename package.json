@@ -14,6 +14,7 @@
     "dev": "turbo run dev",
     "test": "turbo run test",
     "size": "turbo run size --filter=@panux-ui/react",
+    "check:packages": "node scripts/check-packages.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -23,11 +24,13 @@
     "release": "turbo run build && changeset publish"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
     "@changesets/cli": "^2.31.1",
     "@eslint/js": "^9.39.5",
     "@types/node": "^22.10.5",
     "eslint": "^9.39.5",
     "prettier": "^3.9.6",
+    "publint": "0.3.25",
     "turbo": "^2.10.6",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.65.0",

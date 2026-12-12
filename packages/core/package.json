@@ -29,139 +29,274 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./action-button": {
-      "types": "./dist/action-button.d.ts",
-      "import": "./dist/action-button.js",
-      "require": "./dist/action-button.cjs"
+      "import": {
+        "types": "./dist/action-button.d.ts",
+        "default": "./dist/action-button.js"
+      },
+      "require": {
+        "types": "./dist/action-button.d.cts",
+        "default": "./dist/action-button.cjs"
+      }
     },
     "./announce": {
-      "types": "./dist/announce.d.ts",
-      "import": "./dist/announce.js",
-      "require": "./dist/announce.cjs"
+      "import": {
+        "types": "./dist/announce.d.ts",
+        "default": "./dist/announce.js"
+      },
+      "require": {
+        "types": "./dist/announce.d.cts",
+        "default": "./dist/announce.cjs"
+      }
     },
     "./checkbox": {
-      "types": "./dist/checkbox.d.ts",
-      "import": "./dist/checkbox.js",
-      "require": "./dist/checkbox.cjs"
+      "import": {
+        "types": "./dist/checkbox.d.ts",
+        "default": "./dist/checkbox.js"
+      },
+      "require": {
+        "types": "./dist/checkbox.d.cts",
+        "default": "./dist/checkbox.cjs"
+      }
     },
     "./field": {
-      "types": "./dist/field.d.ts",
-      "import": "./dist/field.js",
-      "require": "./dist/field.cjs"
+      "import": {
+        "types": "./dist/field.d.ts",
+        "default": "./dist/field.js"
+      },
+      "require": {
+        "types": "./dist/field.d.cts",
+        "default": "./dist/field.cjs"
+      }
     },
     "./field-state": {
-      "types": "./dist/field-state.d.ts",
-      "import": "./dist/field-state.js",
-      "require": "./dist/field-state.cjs"
+      "import": {
+        "types": "./dist/field-state.d.ts",
+        "default": "./dist/field-state.js"
+      },
+      "require": {
+        "types": "./dist/field-state.d.cts",
+        "default": "./dist/field-state.cjs"
+      }
     },
     "./form": {
-      "types": "./dist/form.d.ts",
-      "import": "./dist/form.js",
-      "require": "./dist/form.cjs"
+      "import": {
+        "types": "./dist/form.d.ts",
+        "default": "./dist/form.js"
+      },
+      "require": {
+        "types": "./dist/form.d.cts",
+        "default": "./dist/form.cjs"
+      }
     },
     "./number": {
-      "types": "./dist/number.d.ts",
-      "import": "./dist/number.js",
-      "require": "./dist/number.cjs"
+      "import": {
+        "types": "./dist/number.d.ts",
+        "default": "./dist/number.js"
+      },
+      "require": {
+        "types": "./dist/number.d.cts",
+        "default": "./dist/number.cjs"
+      }
     },
     "./number-input": {
-      "types": "./dist/number-input.d.ts",
-      "import": "./dist/number-input.js",
-      "require": "./dist/number-input.cjs"
+      "import": {
+        "types": "./dist/number-input.d.ts",
+        "default": "./dist/number-input.js"
+      },
+      "require": {
+        "types": "./dist/number-input.d.cts",
+        "default": "./dist/number-input.cjs"
+      }
     },
     "./radio-group": {
-      "types": "./dist/radio-group.d.ts",
-      "import": "./dist/radio-group.js",
-      "require": "./dist/radio-group.cjs"
+      "import": {
+        "types": "./dist/radio-group.d.ts",
+        "default": "./dist/radio-group.js"
+      },
+      "require": {
+        "types": "./dist/radio-group.d.cts",
+        "default": "./dist/radio-group.cjs"
+      }
     },
     "./segmented-control": {
-      "types": "./dist/segmented-control.d.ts",
-      "import": "./dist/segmented-control.js",
-      "require": "./dist/segmented-control.cjs"
+      "import": {
+        "types": "./dist/segmented-control.d.ts",
+        "default": "./dist/segmented-control.js"
+      },
+      "require": {
+        "types": "./dist/segmented-control.d.cts",
+        "default": "./dist/segmented-control.cjs"
+      }
     },
     "./select": {
-      "types": "./dist/select.d.ts",
-      "import": "./dist/select.js",
-      "require": "./dist/select.cjs"
+      "import": {
+        "types": "./dist/select.d.ts",
+        "default": "./dist/select.js"
+      },
+      "require": {
+        "types": "./dist/select.d.cts",
+        "default": "./dist/select.cjs"
+      }
     },
     "./slider": {
-      "types": "./dist/slider.d.ts",
-      "import": "./dist/slider.js",
-      "require": "./dist/slider.cjs"
+      "import": {
+        "types": "./dist/slider.d.ts",
+        "default": "./dist/slider.js"
+      },
+      "require": {
+        "types": "./dist/slider.d.cts",
+        "default": "./dist/slider.cjs"
+      }
     },
     "./switch": {
-      "types": "./dist/switch.d.ts",
-      "import": "./dist/switch.js",
-      "require": "./dist/switch.cjs"
+      "import": {
+        "types": "./dist/switch.d.ts",
+        "default": "./dist/switch.js"
+      },
+      "require": {
+        "types": "./dist/switch.d.cts",
+        "default": "./dist/switch.cjs"
+      }
     },
     "./slot": {
-      "types": "./dist/slot.d.ts",
-      "import": "./dist/slot.js",
-      "require": "./dist/slot.cjs"
+      "import": {
+        "types": "./dist/slot.d.ts",
+        "default": "./dist/slot.js"
+      },
+      "require": {
+        "types": "./dist/slot.d.cts",
+        "default": "./dist/slot.cjs"
+      }
     },
     "./portal": {
-      "types": "./dist/portal.d.ts",
-      "import": "./dist/portal.js",
-      "require": "./dist/portal.cjs"
+      "import": {
+        "types": "./dist/portal.d.ts",
+        "default": "./dist/portal.js"
+      },
+      "require": {
+        "types": "./dist/portal.d.cts",
+        "default": "./dist/portal.cjs"
+      }
     },
     "./visually-hidden": {
-      "types": "./dist/visually-hidden.d.ts",
-      "import": "./dist/visually-hidden.js",
-      "require": "./dist/visually-hidden.cjs"
+      "import": {
+        "types": "./dist/visually-hidden.d.ts",
+        "default": "./dist/visually-hidden.js"
+      },
+      "require": {
+        "types": "./dist/visually-hidden.d.cts",
+        "default": "./dist/visually-hidden.cjs"
+      }
     },
     "./button-state": {
-      "types": "./dist/button-state.d.ts",
-      "import": "./dist/button-state.js",
-      "require": "./dist/button-state.cjs"
+      "import": {
+        "types": "./dist/button-state.d.ts",
+        "default": "./dist/button-state.js"
+      },
+      "require": {
+        "types": "./dist/button-state.d.cts",
+        "default": "./dist/button-state.cjs"
+      }
     },
     "./layer-stack": {
-      "types": "./dist/layer-stack.d.ts",
-      "import": "./dist/layer-stack.js",
-      "require": "./dist/layer-stack.cjs"
+      "import": {
+        "types": "./dist/layer-stack.d.ts",
+        "default": "./dist/layer-stack.js"
+      },
+      "require": {
+        "types": "./dist/layer-stack.d.cts",
+        "default": "./dist/layer-stack.cjs"
+      }
     },
     "./use-action": {
-      "types": "./dist/use-action.d.ts",
-      "import": "./dist/use-action.js",
-      "require": "./dist/use-action.cjs"
+      "import": {
+        "types": "./dist/use-action.d.ts",
+        "default": "./dist/use-action.js"
+      },
+      "require": {
+        "types": "./dist/use-action.d.cts",
+        "default": "./dist/use-action.cjs"
+      }
     },
     "./use-controllable-state": {
-      "types": "./dist/use-controllable-state.d.ts",
-      "import": "./dist/use-controllable-state.js",
-      "require": "./dist/use-controllable-state.cjs"
+      "import": {
+        "types": "./dist/use-controllable-state.d.ts",
+        "default": "./dist/use-controllable-state.js"
+      },
+      "require": {
+        "types": "./dist/use-controllable-state.d.cts",
+        "default": "./dist/use-controllable-state.cjs"
+      }
     },
     "./use-dismissable": {
-      "types": "./dist/use-dismissable.d.ts",
-      "import": "./dist/use-dismissable.js",
-      "require": "./dist/use-dismissable.cjs"
+      "import": {
+        "types": "./dist/use-dismissable.d.ts",
+        "default": "./dist/use-dismissable.js"
+      },
+      "require": {
+        "types": "./dist/use-dismissable.d.cts",
+        "default": "./dist/use-dismissable.cjs"
+      }
     },
     "./use-focus-trap": {
-      "types": "./dist/use-focus-trap.d.ts",
-      "import": "./dist/use-focus-trap.js",
-      "require": "./dist/use-focus-trap.cjs"
+      "import": {
+        "types": "./dist/use-focus-trap.d.ts",
+        "default": "./dist/use-focus-trap.js"
+      },
+      "require": {
+        "types": "./dist/use-focus-trap.d.cts",
+        "default": "./dist/use-focus-trap.cjs"
+      }
     },
     "./use-merged-refs": {
-      "types": "./dist/use-merged-refs.d.ts",
-      "import": "./dist/use-merged-refs.js",
-      "require": "./dist/use-merged-refs.cjs"
+      "import": {
+        "types": "./dist/use-merged-refs.d.ts",
+        "default": "./dist/use-merged-refs.js"
+      },
+      "require": {
+        "types": "./dist/use-merged-refs.d.cts",
+        "default": "./dist/use-merged-refs.cjs"
+      }
     },
     "./use-scroll-lock": {
-      "types": "./dist/use-scroll-lock.d.ts",
-      "import": "./dist/use-scroll-lock.js",
-      "require": "./dist/use-scroll-lock.cjs"
+      "import": {
+        "types": "./dist/use-scroll-lock.d.ts",
+        "default": "./dist/use-scroll-lock.js"
+      },
+      "require": {
+        "types": "./dist/use-scroll-lock.d.cts",
+        "default": "./dist/use-scroll-lock.cjs"
+      }
     },
     "./validation": {
-      "types": "./dist/validation.d.ts",
-      "import": "./dist/validation.js",
-      "require": "./dist/validation.cjs"
+      "import": {
+        "types": "./dist/validation.d.ts",
+        "default": "./dist/validation.js"
+      },
+      "require": {
+        "types": "./dist/validation.d.cts",
+        "default": "./dist/validation.cjs"
+      }
     },
     "./warn": {
-      "types": "./dist/warn.d.ts",
-      "import": "./dist/warn.js",
-      "require": "./dist/warn.cjs"
+      "import": {
+        "types": "./dist/warn.d.ts",
+        "default": "./dist/warn.js"
+      },
+      "require": {
+        "types": "./dist/warn.d.cts",
+        "default": "./dist/warn.cjs"
+      }
     },
     "./package.json": "./package.json"
   },
