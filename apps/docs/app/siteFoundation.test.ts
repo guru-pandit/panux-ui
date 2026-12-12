@@ -18,7 +18,7 @@ describe('site constants', () => {
   it('holds the single-source copy and the pre-launch switches', () => {
     expect(TAGLINE).toBe('The container for your interface.');
     expect(SUBLINE).toBe('Components that own their state and expose a contract you can lint.');
-    expect(SITE_URL).toBe('https://panux-ui.design');
+    expect(SITE_URL).toBe('https://panux-ui.vercel.app');
     expect(REPO_PUBLIC).toBe(false);
     expect(ROBOTS_INDEXABLE).toBe(false);
   });

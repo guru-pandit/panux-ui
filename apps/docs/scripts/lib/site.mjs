@@ -10,7 +10,7 @@
 // deployed there), so every absolute URL in /llms.txt and /panux.spec.json
 // points at an address that does not resolve until the first deploy. The
 // constant, not each URL, is what changes if the origin ever differs.
-export const SITE_URL = 'https://panux-ui.design';
+export const SITE_URL = 'https://panux-ui.vercel.app';
 
 // The one source for the product line. Layout metadata, /llms.txt and the
 // landing page all read these; nothing else spells the tagline as code.

@@ -468,7 +468,7 @@ describe('verify-spec leak and value patterns', () => {
 
   it('does not flag legitimate content: the https $schema, token-driven, JSON newline escapes, a docs path with "home", regex patterns in the schema', () => {
     for (const fine of [
-      'https://panux-ui.design/docs/components/text',
+      'https://panux-ui.vercel.app/docs/components/text',
       'https://json-schema.org/draft/2020-12/schema',
       'a token-driven design system',
       'sets overflow:\nhidden',
@@ -532,7 +532,7 @@ describe('verify-spec structure checks', () => {
     const noSchemaLink = llmsText.replace('/panux.spec.schema.json)', '/elsewhere)');
     assert.match(
       check({ llmsText: noSchemaLink }).join('\n'),
-      /does not link https:\/\/panux-ui\.design\/panux\.spec\.schema\.json/,
+      /does not link https:\/\/panux-ui\.vercel\.app\/panux\.spec\.schema\.json/,
     );
     assert.match(
       check({ llmsText: llmsText.replace('undefined', 'x') + '\nundefined\n' }).join('\n'),
@@ -565,8 +565,8 @@ describe('verify-spec structure checks', () => {
   it('rejects a relative link, a link to a docs page that does not exist, and a link on another origin', () => {
     for (const target of [
       '/docs/components/text',
-      'http://panux-ui.design/docs',
-      'https://panux-ui.design.evil.example/docs',
+      'http://panux-ui.vercel.app/docs',
+      'https://panux-ui.vercel.app.evil.example/docs',
     ]) {
       const failures = check({ llmsText: withTextLine(` [y](${target})`) }).join('\n');
       assert.match(failures, /is not a docs page url or a spec url/, target);
@@ -605,7 +605,7 @@ describe('verify-spec: schema policy, urls and the independent CSS oracle', () =
     });
     assert.match(
       check({ specText: text }).join('\n'),
-      /docsUrl .* is not https:\/\/panux-ui\.design plus its docsPath/,
+      /docsUrl .* is not https:\/\/panux-ui\.vercel\.app plus its docsPath/,
     );
   });
 

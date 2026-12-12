@@ -778,7 +778,7 @@ describe('llms.txt', () => {
   });
 
   it("SITE_URL is the one origin: the eslint plugin's rule docs urls start with it", () => {
-    assert.equal(SITE_URL, 'https://panux-ui.design');
+    assert.equal(SITE_URL, 'https://panux-ui.vercel.app');
     assert.equal(SCHEMA_URL, `${SITE_URL}/panux.spec.schema.json`);
     const built = createRequire(import.meta.url)(
       join(repoRoot, 'packages', 'eslint-plugin', 'dist', 'index.cjs'),
@@ -1632,7 +1632,7 @@ describe('buildSpec on a fixture: registry join, extras, status', () => {
     );
     assert.match(
       llms,
-      /### Foundations\n\n- \[Gadget\]\(https:\/\/panux-ui\.design\/docs\/gadget\): A gadget page\. \(import: @panux-ui\/react\/gadget\)/,
+      /### Foundations\n\n- \[Gadget\]\(https:\/\/panux-ui\.vercel\.app\/docs\/gadget\): A gadget page\. \(import: @panux-ui\/react\/gadget\)/,
     );
     assert.deepEqual(
       spec.components.map((c) => c.slug),
@@ -2290,7 +2290,7 @@ describe('the strict generator schema, the permissive served schema, and the rou
       (s) => (s.components[0].slug = 'Has Space'),
       (s) => (s.components[0].docsUrl = 'https://example.com/x'),
       (s) => (s.components[0].docsUrl = '/docs/components/box'),
-      (s) => (s.components[0].docsPath = 'https://panux-ui.design/docs/components/box'),
+      (s) => (s.components[0].docsPath = 'https://panux-ui.vercel.app/docs/components/box'),
       (s) => (s.components[0].category = ''),
       (s) => (s.components[0].lintRules = ['blockquote-parts']),
       (s) =>
@@ -2346,7 +2346,7 @@ describe('the strict generator schema, the permissive served schema, and the rou
   it('the served schema keeps every required key and every format, only the object policy is open', () => {
     assert.equal(jsonSchema.$schema, 'https://json-schema.org/draft/2020-12/schema');
     assert.equal(jsonSchema.$id, SCHEMA_URL);
-    assert.equal(SCHEMA_URL, 'https://panux-ui.design/panux.spec.schema.json');
+    assert.equal(SCHEMA_URL, 'https://panux-ui.vercel.app/panux.spec.schema.json');
     const seen = [];
     const walkSchema = (node, path) => {
       if (!node || typeof node !== 'object') return;

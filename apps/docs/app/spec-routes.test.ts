@@ -86,7 +86,7 @@ describe('static spec routes: headers, staticness and failure mode', () => {
   it('serves the generated schema as JSON whose $schema names the dialect and whose $id is its own url', async () => {
     const body = JSON.parse(await schema.GET().text());
     expect(body.$schema).toBe('https://json-schema.org/draft/2020-12/schema');
-    expect(body.$id).toBe('https://panux-ui.design/panux.spec.schema.json');
+    expect(body.$id).toBe('https://panux-ui.vercel.app/panux.spec.schema.json');
   });
 
   it('serves a PERMISSIVE schema: unknown keys are allowed so an additive change keeps specVersion 1 valid', async () => {

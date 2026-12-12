@@ -514,7 +514,7 @@ describe('blockquote-parts: file types and configuration as a consumer sees them
     };
     expect(Object.keys(panux.rules).sort()).toEqual(Object.keys(messageIds).sort());
     for (const [name, rule] of Object.entries(panux.rules)) {
-      expect(rule.meta.docs?.url).toMatch(/^https:\/\/panux-ui\.design\/docs\/rules\//);
+      expect(rule.meta.docs?.url).toMatch(/^https:\/\/panux-ui\.vercel\.app\/docs\/rules\//);
       expect(Object.keys(rule.meta.messages).sort()).toEqual(messageIds[name]);
     }
   });
