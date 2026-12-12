@@ -1,6 +1,6 @@
 # @panux-ui/eslint-plugin
 
-Lint rules that catch misuse of `@panux-ui/react` components that the component itself cannot catch at run time.
+Lint rules that catch misuse of `@panux-ui/react` components that the component itself cannot catch at run time. Part of [Panux UI](https://github.com/guru-pandit/panux-ui). **Status: 0.1.0-alpha**; rule names and behavior can change between alphas.
 
 ## Policy: only provable misuse
 
@@ -51,7 +51,7 @@ The toggle checks cover `Checkbox` (with `Checkbox.Group`), `Radio` (`Radio.Grou
 
 The same two rules cover `NativeSelect`, `NumberInput` (`NumberInput.Root` and `NumberInput.Input`) and `Slider`, under the same policy. A range Slider (a literal value array that is not one number, several thumbs, or thumbs rendered by a `.map`) is not reported as unnamed, because its thumb count is a runtime value.
 
-Per-rule documentation, with incorrect and correct examples and the cases a rule does not report, is in the repository at `packages/eslint-plugin/docs/rules/<name>.md`. The documentation URL in each rule's metadata points at `https://panux-ui.design/docs/rules/<name>`. The docs site has no rules section yet, so that address does not resolve until one is added. Each rule also lists, in `meta.docs.components`, the slugs of the components it covers (`['blockquote']` for `blockquote-parts`, `['icon-button', 'close-button', 'button', 'form']` for `icon-button-label`, `['input', 'textarea', 'checkbox', 'radio', 'switch']` for `control-name`, `['field', 'fieldset', 'checkbox', 'radio', 'switch']` for `field-parts`); the docs site reads that from the built plugin to list the rule on each component's entry in its machine-readable spec.
+Per-rule documentation, with incorrect and correct examples and the cases a rule does not report, is in the repository at [`packages/eslint-plugin/docs/rules/<name>.md`](https://github.com/guru-pandit/panux-ui/tree/HEAD/packages/eslint-plugin/docs/rules). Each rule's metadata links to `https://panux-ui.design/docs/rules/<name>`; the documentation site has no rules section yet, so that address does not resolve. Each rule also lists, in `meta.docs.components`, the slugs of the components it covers.
 
 ## Imports the rules understand
 
@@ -64,3 +64,13 @@ The rules read only the syntax tree of the file being linted. They do not evalua
 ## Dependencies
 
 One runtime dependency, `@typescript-eslint/utils` (exact version), and peer dependencies on `eslint` `^9.0.0` and `typescript` `>=4.8.4 <6.1.0` (the range `@typescript-eslint/utils` requires).
+
+## Documentation
+
+See the [Panux UI documentation][docs].
+
+## Licence
+
+MIT. See the [LICENSE](./LICENSE) file.
+
+[docs]: https://panux-ui.vercel.app/
