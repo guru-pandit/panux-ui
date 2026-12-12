@@ -20,6 +20,7 @@ import {
   type RadioGroupProps,
   type RadioItemProps,
 } from '../RadioGroup/RadioGroup';
+import { resolveStreamedChild } from '../Slot/streamedChild';
 import { useMergedRefs } from '../useMergedRefs/useMergedRefs';
 import { warnOnce } from '../warn/warn';
 
@@ -159,7 +160,9 @@ export interface SegmentedControlRootProps extends RadioGroupProps {
  * radiogroup instead of the `<div>`, and the indicator is added inside it.
  */
 export const SegmentedControlRoot = forwardRef<HTMLDivElement, SegmentedControlRootProps>(
-  function SegmentedControlRoot({ orientation = 'horizontal', asChild, children, ...rest }, ref) {
+  function SegmentedControlRoot({ orientation = 'horizontal', asChild, children: given, ...rest }, ref) {
+    // A child that a Server Component is still streaming in (a client navigation) is waited for: read as "not an element" it would be wrapped in a Fragment, which then takes the radiogroup role and the ref.
+    const children = asChild ? resolveStreamedChild(given) : given;
     // With asChild the indicator goes INSIDE the child (the radiogroup element), so it still measures against its parent.
     // The cloneElement here and in Item, the technique of Slider.Root asChild: Slot only merges props and cannot add a child.
     const content =
@@ -203,9 +206,10 @@ export interface SegmentedControlItemProps extends Omit<RadioItemProps, 'childre
  */
 export const SegmentedControlItem = forwardRef<HTMLSpanElement, SegmentedControlItemProps>(
   function SegmentedControlItem(
-    { children, asChild, 'aria-label': ariaLabel, 'aria-labelledby': labelledBy, ...rest },
+    { children: given, asChild, 'aria-label': ariaLabel, 'aria-labelledby': labelledBy, ...rest },
     ref,
   ) {
+    const children = asChild ? resolveStreamedChild(given) : given;
     const inputRef = useRef<HTMLInputElement | null>(null);
     const labelRef = useRef<HTMLLabelElement | null>(null);
 

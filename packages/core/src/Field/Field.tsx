@@ -29,6 +29,7 @@ import {
   resolveFieldMessage,
 } from '../fieldState/fieldState';
 import { Slot } from '../Slot/Slot';
+import { resolveStreamedChild } from '../Slot/streamedChild';
 import { useMergedRefs } from '../useMergedRefs/useMergedRefs';
 import { warnOnce } from '../warn/warn';
 import {
@@ -567,7 +568,7 @@ export const FieldControl = forwardRef<ControlElement, FieldControlProps>(functi
   {
     as = 'input',
     asChild,
-    children,
+    children: given,
     invalid: invalidProp,
     disabled: disabledProp,
     required: requiredProp,
@@ -588,6 +589,8 @@ export const FieldControl = forwardRef<ControlElement, FieldControlProps>(functi
   const fieldset = useContext(FieldsetContext);
   const own = useRef<ControlElement | null>(null);
   const merged = useMergedRefs<ControlElement>(ref, own);
+  // A child that a Server Component is still streaming in (a client navigation) is waited for: read as "not an element" its `id` would not be lifted and a `select` child would not be recognised.
+  const children = asChild ? resolveStreamedChild(given) : given;
 
   const owned = asChild ? liftOwned(children, CONTROL_OWNED) : { children, lifted: {} };
   const lifted = owned.lifted;

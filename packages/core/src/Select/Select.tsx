@@ -49,6 +49,7 @@ import {
 } from '../listShared';
 import { Portal } from '../Portal/Portal';
 import { Slot } from '../Slot/Slot';
+import { resolveStreamedChild } from '../Slot/streamedChild';
 import { useControllableState } from '../useControllableState/useControllableState';
 import { useDismissable } from '../useDismissable/useDismissable';
 import { useMergedRefs } from '../useMergedRefs/useMergedRefs';
@@ -898,9 +899,11 @@ export interface SelectValueProps extends Omit<ComponentPropsWithoutRef<'span'>,
  * `data-placeholder` while nothing is selected.
  */
 export const SelectValue = forwardRef<HTMLSpanElement, SelectValueProps>(function SelectValue(
-  { placeholder, children, asChild, ...rest },
+  { placeholder, children: given, asChild, ...rest },
   ref,
 ) {
+  // A child that a Server Component is still streaming in (a client navigation) is waited for: `Children.only` throws for it.
+  const children = asChild ? resolveStreamedChild(given) : given;
   const context = useRequiredContext(SelectContext, 'Select.Value', 'Select.Root');
   const empty = context.value === '';
   let text: ReactNode;

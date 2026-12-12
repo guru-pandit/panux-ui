@@ -40,6 +40,7 @@ import {
   snapToStep,
 } from '../number/number';
 import { Slot } from '../Slot/Slot';
+import { resolveStreamedChild } from '../Slot/streamedChild';
 import { useControllableState } from '../useControllableState/useControllableState';
 import { useMergedRefs } from '../useMergedRefs/useMergedRefs';
 import { visuallyHiddenStyle } from '../VisuallyHidden/visuallyHiddenStyle';
@@ -931,7 +932,7 @@ export const SliderThumb = forwardRef<HTMLDivElement, SliderThumbProps>(function
     asChild,
     id: idProp,
     style,
-    children,
+    children: given,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
     'aria-describedby': describedByProp,
@@ -939,6 +940,8 @@ export const SliderThumb = forwardRef<HTMLDivElement, SliderThumbProps>(function
   },
   ref,
 ) {
+  // A child that a Server Component is still streaming in (a client navigation) is waited for: read as "not an element" it would count as a void child and the hidden input would be dropped.
+  const children = asChild ? resolveStreamedChild(given) : given;
   const context = useRequiredContext(SliderContext, 'Slider.Thumb', 'Slider.Root');
   const ownId = useId();
   // The index is the place in this Root render's tree order. A Thumb that renders alone (it remounted, or was added, inside a wrapper that rendered without the Root) finds a committed pass without its id: it gets a provisional index (written to no shared map) and asks the Root for a new pass before paint.

@@ -2,7 +2,6 @@ import {
   cloneElement,
   forwardRef,
   isValidElement,
-  use,
   type HTMLAttributes,
   type ReactElement,
   type ReactNode,
@@ -11,22 +10,10 @@ import {
 import { warnOnce } from '../warn/warn';
 import { composeRefs } from './composeRefs';
 import { mergeProps } from './mergeProps';
+import { resolveStreamedChild } from './streamedChild';
 
 export interface SlotProps extends HTMLAttributes<HTMLElement> {
   children?: ReactNode;
-}
-
-/**
- * An element that a Server Component streamed to a client component and that
- * has not arrived yet: React's Flight client hands it over as a lazy node
- * whose `_payload` is a thenable for the element, so `isValidElement` is false
- * until the payload resolves. It happens on a client navigation, where the
- * response streams in chunks, and not on a hard load, where the whole payload
- * is already parsed when the page hydrates.
- */
-function isStreamedElement(node: unknown): node is { _payload: PromiseLike<ReactNode> } {
-  const lazy = node as { $$typeof?: unknown; _payload?: { then?: unknown } } | null | undefined;
-  return lazy?.$$typeof === Symbol.for('react.lazy') && typeof lazy._payload?.then === 'function';
 }
 
 /**
@@ -54,7 +41,7 @@ function isStreamedElement(node: unknown): node is { _payload: PromiseLike<React
  * render, so a callback ref sees null then the node on each commit.
  */
 export const Slot = forwardRef<HTMLElement, SlotProps>(function Slot({ children: given, ...slotProps }, ref) {
-  const children = isStreamedElement(given) ? use(given._payload) : given;
+  const children = resolveStreamedChild(given);
   if (!isValidElement(children)) {
     if (process.env.NODE_ENV !== 'production' && children != null) {
       warnOnce(
