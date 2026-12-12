@@ -24,3 +24,16 @@ Thumbs.db
 # was untracked (it had accumulated broad wildcard grants, including
 # arbitrary-code-execution-shaped ones, that don't belong in the repo).
 .claude/settings.local.json
+
+# Internal project notes: kept private (backed up in the private repo guru-pandit/panux-ui-internal),
+# never part of the public repository or its history.
+/CLAUDE.md
+/AGENTS.md
+/.claude/
+/issues.md
+/docs/AUDIT.md
+/docs/DIFFERENTIATION.md
+/docs/FEATURES.md
+/docs/ROADMAP.md
+/docs/release/release-guide-0.1.0-alpha.pdf
+/apps/docs/AGENTS.md
