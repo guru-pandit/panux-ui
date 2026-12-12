@@ -79,6 +79,23 @@ export function findPrerenderedBody(root, route, accept = () => true) {
   return null;
 }
 
+/**
+ * Every `.css` file under the build output, wherever the host put it
+ * (`.next/static`, `.next/server`, `.vercel/output`; the build cache is skipped).
+ */
+export function findBuiltCssFiles(root) {
+  const files = [];
+  for (const dir of [join(root, '.next'), join(root, '.vercel', 'output')]) {
+    const found = [];
+    walk(dir, 0, found);
+    for (const file of found) {
+      const rel = relative(root, file).split(sep).join('/');
+      if (file.endsWith('.css') && !rel.startsWith('.next/cache/')) files.push(file);
+    }
+  }
+  return files;
+}
+
 function freePort() {
   return new Promise((resolvePort, reject) => {
     const server = createServer();
@@ -95,7 +112,29 @@ function freePort() {
  * Returns a Map route -> Buffer, or null when there is no finished build or the
  * server cannot be started (the caller then fails loudly).
  */
-export async function fetchRoutesFromNextStart(root, routes, { timeoutMs = 90_000 } = {}) {
+/**
+ * Last resort for CSS: `next start` serves the finished build, so fetch the
+ * landing page and every stylesheet it links. Returns the CSS text or null.
+ */
+export async function fetchStylesheetsFromNextStart(root, { timeoutMs = 90_000 } = {}) {
+  return fetchRoutesFromNextStart(root, [''], {
+    timeoutMs,
+    onReady: async (base, bodies) => {
+      const html = bodies.get('').toString('utf8');
+      const hrefs = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]*>/g)]
+        .map((tag) => /href="([^"]+)"/.exec(tag[0])?.[1])
+        .filter(Boolean);
+      const css = [];
+      for (const href of hrefs) {
+        const response = await globalThis.fetch(new globalThis.URL(href, base));
+        if (response.ok) css.push(await response.text());
+      }
+      return css.join('\n');
+    },
+  });
+}
+
+export async function fetchRoutesFromNextStart(root, routes, { timeoutMs = 90_000, onReady = null } = {}) {
   if (!existsSync(join(root, '.next', 'BUILD_ID'))) return null;
   let nextBin;
   try {
@@ -124,7 +163,7 @@ export async function fetchRoutesFromNextStart(root, routes, { timeoutMs = 90_00
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
           result.set(route, Buffer.from(await response.arrayBuffer()));
         }
-        return result;
+        return onReady ? await onReady(`http://127.0.0.1:${port}/`, result) : result;
       } catch {
         await delay(500);
       }

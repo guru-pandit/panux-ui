@@ -6,7 +6,7 @@ import { ESLintUtils } from '@typescript-eslint/utils';
  * rule documentation that does exist is `docs/rules/<name>.md` in this
  * package's source directory (the published tarball carries only `dist`).
  */
-const DOCS_BASE_URL = 'https://panux-ui.design/docs/rules';
+const DOCS_BASE_URL = 'https://panux-ui.vercel.app/docs/rules';
 
 /**
  * The extra `meta.docs` field every Panux rule declares: the slugs (kebab-case

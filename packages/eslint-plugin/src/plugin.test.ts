@@ -65,7 +65,7 @@ describe('plugin entry', () => {
 
   it('points each rule at a docs url under the docs site rules path', () => {
     for (const [name, rule] of Object.entries(rules)) {
-      expect(rule.meta.docs?.url).toBe(`https://panux-ui.design/docs/rules/${name}`);
+      expect(rule.meta.docs?.url).toBe(`https://panux-ui.vercel.app/docs/rules/${name}`);
     }
   });
 

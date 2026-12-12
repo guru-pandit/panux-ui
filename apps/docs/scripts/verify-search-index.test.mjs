@@ -47,7 +47,7 @@ const GOOD_CSS =
   '[data-docs-search=list] [role=option][aria-selected=true] .text-fd-muted-foreground{color:red}' +
   '@media (forced-colors:active){[data-docs-search=list] [role=option][aria-selected=true]{outline:2px solid Highlight}}';
 
-function run({ body = bodyFor(goodDocs()), omitBody = false, bodyAt, meta, css = GOOD_CSS, fakeNext } = {}) {
+function run({ body = bodyFor(goodDocs()), omitBody = false, bodyAt, meta, css = GOOD_CSS, cssAt, fakeNext } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'panux-verify-search-'));
   roots.push(root);
   mkdirSync(join(root, 'scripts'), { recursive: true });
@@ -89,8 +89,9 @@ http.createServer((req, res) => {
     );
   }
   if (css !== null) {
-    mkdirSync(join(root, '.next', 'static', 'chunks'), { recursive: true });
-    writeFileSync(join(root, '.next', 'static', 'chunks', 'app.css'), css);
+    const cssFile = join(root, ...(cssAt ?? '.next/static/chunks/app.css').split('/'));
+    mkdirSync(dirname(cssFile), { recursive: true });
+    writeFileSync(cssFile, css);
   }
   const result = spawnSync(process.execPath, [join(root, 'scripts', 'verify-search-index.mjs')], {
     encoding: 'utf8',
@@ -173,6 +174,23 @@ describe('verify-search-index', () => {
       const { status, output } = run({ omitBody: true });
       assert.equal(status, 1);
       assert.match(output, /verify-search-index: FAIL: .*search\.body does not exist/);
+    });
+
+    it('finds the built CSS wherever the host relocated it (the 2026-12 Vercel build)', () => {
+      for (const cssAt of [
+        '.vercel/output/static/_next/static/css/app.css',
+        '.next/server/app/relocated/app.css',
+        '.vercel/output/static/other/place/app.css',
+      ]) {
+        const { status, output } = run({ cssAt });
+        assert.equal(status, 0, `${cssAt}: ${output}`);
+      }
+    });
+
+    it('still fails when the CSS exists but lacks the rules', () => {
+      const { status, output } = run({ css: 'a{color:red}', cssAt: '.vercel/output/static/other/app.css' });
+      assert.equal(status, 1);
+      assert.match(output, /no prefers-reduced-motion rule/);
     });
 
     it('reads the built CSS from the Vercel static layout too', () => {

@@ -51,7 +51,7 @@ The toggle checks cover `Checkbox` (with `Checkbox.Group`), `Radio` (`Radio.Grou
 
 The same two rules cover `NativeSelect`, `NumberInput` (`NumberInput.Root` and `NumberInput.Input`) and `Slider`, under the same policy. A range Slider (a literal value array that is not one number, several thumbs, or thumbs rendered by a `.map`) is not reported as unnamed, because its thumb count is a runtime value.
 
-Per-rule documentation, with incorrect and correct examples and the cases a rule does not report, is in the repository at [`packages/eslint-plugin/docs/rules/<name>.md`](https://github.com/guru-pandit/panux-ui/tree/HEAD/packages/eslint-plugin/docs/rules). Each rule's metadata links to `https://panux-ui.design/docs/rules/<name>`; the documentation site has no rules section yet, so that address does not resolve. Each rule also lists, in `meta.docs.components`, the slugs of the components it covers.
+Per-rule documentation, with incorrect and correct examples and the cases a rule does not report, is in the repository at [`packages/eslint-plugin/docs/rules/<name>.md`](https://github.com/guru-pandit/panux-ui/tree/HEAD/packages/eslint-plugin/docs/rules). Each rule's metadata links to `/docs/rules/<name>` on the [documentation site][docs]; the site has no rules section yet, so that address does not resolve. Each rule also lists, in `meta.docs.components`, the slugs of the components it covers.
 
 ## Imports the rules understand
 

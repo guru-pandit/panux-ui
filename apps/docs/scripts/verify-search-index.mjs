@@ -41,7 +41,12 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { fetchRoutesFromNextStart, findPrerenderedBody } from './lib/next-output.mjs';
+import {
+  fetchRoutesFromNextStart,
+  fetchStylesheetsFromNextStart,
+  findBuiltCssFiles,
+  findPrerenderedBody,
+} from './lib/next-output.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ROUTE = 'api/search';
@@ -195,14 +200,31 @@ for (const name of SAMPLE_PROPS.names) {
   }
 }
 
-const builtCss = cssDirs
-  .filter((dir) => existsSync(dir))
-  .flatMap((dir) =>
-    readdirSync(dir)
-      .filter((file) => file.endsWith('.css'))
-      .map((file) => readFileSync(join(dir, file), 'utf8')),
-  )
-  .join('\n');
+const SEARCH_CSS_RULES = [
+  /prefers-reduced-motion:\s*reduce\)\s*\{\s*\[data-docs-search\]\s*\{[^}]*animation:\s*none/,
+  /\[data-docs-search=['"]?list['"]?\]\s*\[role=['"]?option['"]?\]\[aria-selected=['"]?true['"]?\]/,
+];
+const readCss = () =>
+  [...cssDirs
+    .filter((dir) => existsSync(dir))
+    .flatMap((dir) => readdirSync(dir).filter((file) => file.endsWith('.css')).map((file) => join(dir, file))),
+  ...findBuiltCssFiles(root)]
+    .filter((file, index, all) => all.indexOf(file) === index)
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
+let builtCss = readCss();
+// A host that moves or drops the CSS files (the Vercel adapter) still serves them: read
+// the stylesheets the finished build links from `next start` before calling them missing.
+if (!SEARCH_CSS_RULES.every((rule) => rule.test(builtCss))) {
+  const served = await fetchStylesheetsFromNextStart(root);
+  if (served) builtCss += '\n' + served;
+}
+if (!SEARCH_CSS_RULES.every((rule) => rule.test(builtCss))) {
+  const seen = findBuiltCssFiles(root).map((file) => relative(root, file).split(sep).join('/'));
+  console.error(
+    `verify-search-index: built CSS files seen (${seen.length}, ${builtCss.length} chars read): ${seen.slice(0, 12).join(', ') || 'none'}`,
+  );
+}
 if (!/prefers-reduced-motion:\s*reduce\)\s*\{\s*\[data-docs-search\]\s*\{[^}]*animation:\s*none/.test(builtCss)) {
   fail('built CSS has no prefers-reduced-motion rule for [data-docs-search] (app/fumadocs-theme.css)');
 }

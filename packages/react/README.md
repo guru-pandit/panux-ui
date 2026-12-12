@@ -39,6 +39,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 `@panux-ui/tokens/styles.css` defines the `--panux-*` variables for the `light`, `dark` and `contrast` themes. `@panux-ui/react/styles.css` holds the component styles; without it components render with class names and no styles. `ThemeProvider` renders the `.panux-ui-theme` root, sets `data-theme` and, with no stored choice, follows the operating system.
 
+`ThemeProvider` does not paint the page itself. In the dark and contrast themes, give your own page background and text the theme variables so the canvas does not stay white, for example `body { background: var(--panux-bg-canvas); color: var(--panux-fg-default); }`.
+
 ## Use a component
 
 Components with sub-parts are compound: a `Root` plus named parts.
