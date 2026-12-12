@@ -12,7 +12,7 @@ packages/
   cli/             @panux-ui/cli          — scaffolding + codemods (`panux` binary)
   eslint-plugin/   @panux-ui/eslint-plugin — misuse detection
 apps/
-  docs/            Next.js documentation site (panux-ui.design)
+  docs/            Next.js documentation site (panux-ui.vercel.app)
   storybook/       Visual regression surface for packages/react
   playground/      Vite dev sandbox
 docs/adr/          Architecture decision records

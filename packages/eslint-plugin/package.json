@@ -15,7 +15,7 @@
     "url": "git+https://github.com/guru-pandit/panux-ui.git",
     "directory": "packages/eslint-plugin"
   },
-  "homepage": "https://github.com/guru-pandit/panux-ui#readme",
+  "homepage": "https://panux-ui.vercel.app/",
   "bugs": {
     "url": "https://github.com/guru-pandit/panux-ui/issues"
   },

@@ -45,8 +45,7 @@
 //
 // ABSOLUTE URLS: llms.txt links and each component's `docsUrl` are absolute on
 // SITE_URL (lib/site.mjs); the site-relative `docsPath` is kept beside it. The
-// domain is not live yet (nothing is deployed there), so those URLs do not
-// resolve until the first deploy.
+// origin is the deployed docs address (Vercel).
 //
 // CORE EMISSION: a react file emits the `data-*` names of its own JSX PLUS those of
 // every `@panux-ui/core` export it renders as a JSX element (lib/core-emission.mjs:
