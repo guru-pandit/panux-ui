@@ -171,6 +171,8 @@ export function toggleRoot(v: ToggleVars, kind: ToggleKind): StyleRule {
     // when the pointer is coarse; the Input overlay fills all of it.
     minBlockSize: staticVars.target.min,
     minInlineSize: staticVars.target.min,
+    // The hit area is the control and its label, not the row: as a flex or grid item (inside a Field, a Fieldset or a group) the Root is blockified and would stretch across the container, and the Input overlay with it, so a click on the empty space beside the label would toggle the control.
+    inlineSize: 'fit-content',
     margin: 0,
     fontFamily: staticVars.font.family.ui,
     fontSize: v.fontSize,

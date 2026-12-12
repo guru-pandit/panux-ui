@@ -270,6 +270,10 @@ describe('styles/toggle (the Root and the hit area)', () => {
     expect(rootBody).toContain('cursor: pointer');
   });
 
+  it('the Root is as wide as its control and label (fit-content), so a stretched flex or grid parent does not widen the Input hit area', () => {
+    expect(body(css, '.root')).toContain('inline-size: fit-content');
+  });
+
   it('data-disabled and data-readonly set the cursor, and disabled mutes the text (GrayText under forced colors)', () => {
     expect(css).toMatch(/\.root\[data-readonly\] \{[^}]*cursor: default/);
     expect(css).toMatch(
