@@ -224,9 +224,9 @@ export const numberInputStepper = style({
   },
   '@media': {
     '(forced-colors: active)': {
-      // ButtonFace and ButtonText are the system pair of a button: the glyph never lands on a fill the OS did not choose.
+      // The glyph and divider take ButtonText. No ButtonFace fill: the stepper's square corner would paint over the input's rounded border at the inline end (the box looked clipped in Chromium), and the glyph already sits on the input's own forced Field background.
       color: 'ButtonText',
-      backgroundColor: 'ButtonFace',
+      backgroundColor: 'transparent',
       borderInlineStartColor: 'ButtonText',
       selectors: {
         '&:hover:not([data-disabled])': { color: 'Highlight' },

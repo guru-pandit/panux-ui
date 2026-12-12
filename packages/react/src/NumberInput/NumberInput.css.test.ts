@@ -156,10 +156,11 @@ describe('NumberInput recipe source rules (the exact written selectors)', () => 
     expect(source).toMatch(/'&\[data-invalid\]': \{\s*paddingInlineEnd/);
   });
 
-  it('draws the steppers in the button system pair under forced colours, the disabled one in GrayText', () => {
+  it('draws the steppers in ButtonText under forced colours with no fill (a ButtonFace corner clipped the rounded border), the disabled one in GrayText', () => {
     expect(source).toMatch(
-      /forced-colors: active[\s\S]*ButtonText[\s\S]*ButtonFace[\s\S]*GrayText/,
+      /forced-colors: active[\s\S]*ButtonText[\s\S]*backgroundColor: 'transparent'[\s\S]*GrayText/,
     );
+    expect(source).not.toContain('ButtonFace\'');
   });
 
   it('makes the input a block so the Root is exactly as tall as the input (no inline-block descender gap under it)', () => {
