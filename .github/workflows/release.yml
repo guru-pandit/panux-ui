@@ -1,0 +1,159 @@
+name: Release
+
+# Manual only. This workflow never runs on push or pull_request, never pushes a git tag and never merges.
+# Tags and merges to master are done by the developer, by hand, on an explicit decision.
+# Procedure: docs/release/RELEASE-RUNBOOK.md
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Dry run: verify and pack, publish nothing'
+        type: boolean
+        default: true
+      dist-tag:
+        description: 'npm dist-tag to publish under (alpha for 0.1.0-alpha.*)'
+        type: string
+        default: alpha
+
+# Read-only by default; the publish job adds id-token on its own.
+permissions:
+  contents: read
+
+# Never run two releases at once, never cancel one that is publishing.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify${{ inputs.dry-run && ' (dry run)' || '' }}
+    # Guard: only a release/* branch of the real repository can run this, whatever branch was picked in the UI.
+    if: github.repository == 'guru-pandit/panux-ui' && startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Validate inputs
+        env:
+          DIST_TAG: ${{ inputs.dist-tag }}
+        run: |
+          if ! printf '%s' "$DIST_TAG" | grep -Eq '^[a-z][a-z0-9.-]{0,31}$'; then
+            echo "dist-tag must be a short lowercase npm tag (for example alpha), got: $DIST_TAG" >&2
+            exit 1
+          fi
+          if [ "$DIST_TAG" = "latest" ]; then
+            echo "Refusing to publish a pre-release under the latest tag." >&2
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Bundle size
+        run: pnpm size
+
+      - name: Package checks
+        run: pnpm check:packages
+
+      - name: Workflow checks
+        run: pnpm check:workflows
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+
+      # A real publish needs `changeset version` to have run on this branch (versions out of 0.0.0).
+      - name: Check versions are bumped
+        if: ${{ !inputs.dry-run }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            let bad = 0;
+            for (const d of fs.readdirSync("packages")) {
+              const f = "packages/" + d + "/package.json";
+              if (!fs.existsSync(f)) continue;
+              const p = JSON.parse(fs.readFileSync(f, "utf8"));
+              if (p.private) continue;
+              if (p.version === "0.0.0") { console.error(p.name + " is still 0.0.0: run changeset version on this branch"); bad = 1; }
+              else console.log(p.name + "@" + p.version);
+            }
+            process.exit(bad);
+          '
+
+      # Dry run: pack and run `npm publish --dry-run` for every public package; nothing is published.
+      - name: Dry-run publish
+        if: ${{ inputs.dry-run }}
+        env:
+          DIST_TAG: ${{ inputs.dist-tag }}
+        run: pnpm -r publish --dry-run --no-git-checks --tag "$DIST_TAG"
+
+  publish:
+    name: Publish to npm
+    needs: verify
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The environment carries the required reviewer (developer adds it in the repo settings).
+    environment: npm-publish
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) and provenance; granted to this job only
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      # No package cache in a release build. Trusted publishing needs Node >= 22.14 and npm >= 11.5.1.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: ''
+
+      - name: Update npm (trusted publishing needs npm >= 11.5.1)
+        run: npm install --global npm@11 && npm --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Publish
+        env:
+          DIST_TAG: ${{ inputs.dist-tag }}
+          NPM_CONFIG_PROVENANCE: 'true'
+          # Fallback only: used when no trusted publisher is configured. Leave the secret unset to use OIDC.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NODE_AUTH_TOKEN" ]; then
+            printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > "$RUNNER_TEMP/npmrc"
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
+            echo "Publishing with the NPM_TOKEN fallback"
+          else
+            unset NODE_AUTH_TOKEN
+            echo "Publishing with npm trusted publishing (OIDC)"
+          fi
+          pnpm changeset publish --tag "$DIST_TAG" --no-git-tag

@@ -1,27 +1,40 @@
 name: CI
 
+# Triggers: pushes to the two long-lived branches and to release branches, and every pull request.
 on:
   push:
-    branches: [master]
+    branches: [develop, master, 'release/**']
   pull_request:
 
+# Least privilege: every job gets a read-only token. A job that needs more must say so itself.
+permissions:
+  contents: read
+
+# One run per ref. A new push to a PR cancels the superseded run; branch pushes are never cancelled
+# so a develop/master/release run always finishes and leaves a result for that commit.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
     name: Node ${{ matrix.node }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
         node: [20, 22]
     steps:
-      - uses: actions/checkout@v4
+      # Third-party actions are pinned by full commit SHA (the comment is the human-readable tag).
+      # scripts/check-workflows.mjs fails CI on an unpinned `uses:`.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
@@ -29,11 +42,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm lint
-
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
 
       - name: Test
         run: pnpm test
@@ -41,16 +54,48 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # attw + publint over the packed tarball of every public package (needs the build above).
-      - name: Package checks
-        run: pnpm check:packages
-
       # Node 22 leg only: brotli output can differ between Node majors, so the
       # budgets in packages/react/size-budgets.json are measured on one version.
       - name: Bundle size
         if: matrix.node == 22
         run: pnpm size
 
+      # attw + publint over the packed tarball of every public package (needs the build above).
+      - name: Package checks
+        run: pnpm check:packages
+
+      # Static checks of .github/workflows (release.yml triggers, permissions, SHA pins, no secret values).
+      - name: Workflow checks
+        run: pnpm check:workflows
+
+      # Every public package has a current README (name, install command, MIT, real imports).
+      - name: README checks
+        run: pnpm check:readmes
+
       # TODO(Phase 3+): wire Chromatic visual regression once a project token is
       # provisioned — that's an external Chromatic account/project, not something
       # creatable from CI config alone.
+
+  # Production dependencies only; fails on high or critical advisories. Accepted moderates
+  # (minimatch x2, css-what x3, see .claude/context/dependencies.md) do not fail this job.
+  audit:
+    name: Audit (prod, high+)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high

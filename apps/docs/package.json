@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "description": "Panux UI documentation website (panux-ui.design).",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "predev": "node scripts/generate-props-tables.mjs && node scripts/generate-spec.mjs && node scripts/generate-reference-data.mjs && node scripts/generate-warnings.mjs && node scripts/generate-docs-meta.mjs && node scripts/generate-demo-source.mjs",
     "dev": "next dev",
