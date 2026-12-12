@@ -160,6 +160,16 @@
       "import": "./dist/radio.js",
       "require": "./dist/radio.cjs"
     },
+    "./segmented-control": {
+      "types": "./dist/segmented-control.d.ts",
+      "import": "./dist/segmented-control.js",
+      "require": "./dist/segmented-control.cjs"
+    },
+    "./select": {
+      "types": "./dist/select.d.ts",
+      "import": "./dist/select.js",
+      "require": "./dist/select.cjs"
+    },
     "./simple-grid": {
       "types": "./dist/simple-grid.d.ts",
       "import": "./dist/simple-grid.js",

@@ -48,6 +48,17 @@ import { FieldRoot as ReactFieldRoot } from './Field/Field';
 import { FieldsetLegend, FieldsetRoot } from './Fieldset/Fieldset';
 import { FormRoot as ReactFormRoot } from './Form/Form';
 import { Input } from './Input/Input';
+import { SegmentedControl } from './SegmentedControl/SegmentedControl';
+import {
+  SelectContent,
+  SelectIcon,
+  SelectItem,
+  SelectItemText,
+  SelectRoot,
+  SelectTrigger,
+  SelectValue,
+  SelectViewport,
+} from './Select/Select';
 import { SliderRange, SliderRoot, SliderThumb, SliderTrack } from './Slider/Slider';
 import { NativeSelect } from './NativeSelect/NativeSelect';
 import {
@@ -1647,7 +1658,10 @@ interface GroupScenario {
 }
 
 const groupEl = () => screen.getByTestId('group');
-const groupItem = (value: string) => screen.getByTestId(`input-${value}`) as HTMLInputElement;
+// The Segmented Control builds its native radios itself (they take no test id), so they are found by value inside the group.
+const groupItem = (value: string) =>
+  (screen.queryByTestId(`input-${value}`) ??
+    screen.getByTestId('group').querySelector(`input[value="${value}"]`)!) as HTMLInputElement;
 
 const GROUP_SCENARIOS: Record<string, (subject: GroupSubject) => GroupScenario> = {
   // Group-level data-invalid and aria-describedby live on the group, the one control the Field registers.
@@ -2365,11 +2379,66 @@ const F4_PARITY_DIRS: Record<string, 'group' | 'composite'> = {
   Select: 'composite',
 };
 
-/** The Segmented Control subject (F4-5 adds the entry). */
-const f4GroupSubjects: Record<string, GroupSubject> = {};
+/** The Segmented Control subject: two items `a` and `b`, the Root is the group, each native radio carries `input-<value>`. */
+function reactSegmentedControl(props: GroupProps): ReactElement {
+  const { value, defaultValue, ...rest } = props;
+  return (
+    <SegmentedControl.Root
+      data-testid="group"
+      name="g"
+      value={value === undefined ? undefined : (value[0] ?? '')}
+      defaultValue={defaultValue === undefined ? undefined : (defaultValue[0] ?? '')}
+      {...rest}
+    >
+      {['a', 'b'].map((item) => (
+        <SegmentedControl.Item key={item} value={item} aria-label={item}>
+          {item}
+        </SegmentedControl.Item>
+      ))}
+    </SegmentedControl.Root>
+  );
+}
 
-/** The Select subject (F4-6 adds the entry). */
-const f4CompositeSubjects: Record<string, Subject> = {};
+/** The Segmented Control subject (the radio group matrix; the checked attribute set is the Radio's). */
+const f4GroupSubjects: Record<string, GroupSubject> = {
+  SegmentedControl: { kind: 'radio', render: reactSegmentedControl },
+};
+
+/**
+ * The Select subject. The flags and the value go on the Root (the state owner); the test id, the name for the
+ * accessibility tree and the Field wiring land on the Trigger, the element the matrix reads, as a Field's control
+ * is the Trigger button (`labelMode: 'for'`). The hidden native select carries the form name.
+ */
+const f4CompositeSubjects: Record<string, Subject> = {
+  Select: {
+    render: ({
+      'data-testid': testId,
+      'aria-label': ariaLabel,
+      name,
+      disabled,
+      required,
+      readOnly,
+      invalid,
+      value,
+      defaultValue,
+      onValueChange,
+    }) => (
+      <SelectRoot {...{ disabled, required, readOnly, invalid, value, defaultValue, onValueChange }} name={name}>
+        <SelectTrigger data-testid={testId} aria-label={ariaLabel}>
+          <SelectValue placeholder="Pick" />
+          <SelectIcon />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectViewport>
+            <SelectItem value="a">
+              <SelectItemText>A</SelectItemText>
+            </SelectItem>
+          </SelectViewport>
+        </SelectContent>
+      </SelectRoot>
+    ),
+  },
+};
 
 const executedF4Groups: string[] = [];
 const executedF4Composites: string[] = [];

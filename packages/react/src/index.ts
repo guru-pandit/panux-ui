@@ -108,6 +108,40 @@ export {
   type NumberInputStepperProps,
 } from './NumberInput/NumberInput';
 export { Prose, type ProseProps } from './Prose/Prose';
+export {
+  SegmentedControl,
+  SegmentedControlItem,
+  SegmentedControlRoot,
+  type SegmentedControlItemProps,
+  type SegmentedControlRootProps,
+} from './SegmentedControl/SegmentedControl';
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectIcon,
+  SelectItem,
+  SelectItemIndicator,
+  SelectItemText,
+  SelectLabel,
+  SelectRoot,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+  SelectViewport,
+  type SelectContentProps,
+  type SelectGroupProps,
+  type SelectIconProps,
+  type SelectItemIndicatorProps,
+  type SelectItemProps,
+  type SelectItemTextProps,
+  type SelectLabelProps,
+  type SelectRootProps,
+  type SelectSeparatorProps,
+  type SelectTriggerProps,
+  type SelectValueProps,
+  type SelectViewportProps,
+} from './Select/Select';
 export { SimpleGrid, type SimpleGridProps } from './SimpleGrid/SimpleGrid';
 export {
   Slider,

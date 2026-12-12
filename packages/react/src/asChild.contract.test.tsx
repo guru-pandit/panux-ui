@@ -87,6 +87,21 @@ import { Group } from './Group/Group';
 import { Heading } from './Heading/Heading';
 import { IconButton } from './IconButton/IconButton';
 import { Input } from './Input/Input';
+import { SegmentedControlItem, SegmentedControlRoot } from './SegmentedControl/SegmentedControl';
+import {
+  SelectContent,
+  SelectGroup,
+  SelectIcon,
+  SelectItem,
+  SelectItemIndicator,
+  SelectItemText,
+  SelectLabel,
+  SelectRoot,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+  SelectViewport,
+} from './Select/Select';
 import { SliderRange, SliderRoot, SliderThumb, SliderTrack } from './Slider/Slider';
 import { NativeSelect } from './NativeSelect/NativeSelect';
 import {
@@ -465,6 +480,72 @@ const table: Record<string, Row> = {
       </SliderRoot>
     ),
   },
+  // SegmentedControl is a compound over the core segmented-control parts (F4-5). The Root is the radiogroup and renders
+  // the internal indicator itself; the Item lives inside a Root and carries its aria-label on the native radio inside
+  // it, not on the element (`ariaLabel: null`). The indicator is internal and not a part.
+  'SegmentedControl (Root)': { C: SegmentedControlRoot as unknown as AnyComponent, props: {} },
+  'SegmentedControl (Item)': {
+    C: SegmentedControlItem as unknown as AnyComponent,
+    props: { value: 'a' },
+    ariaLabel: null,
+    wrap: (node) => <SegmentedControlRoot name="g">{node}</SegmentedControlRoot>,
+  },
+  // Select is a compound over the core select parts, one row per part (F4-6). `Select.Root` renders no element, so it has no
+  // asChild and no row: the F4 completeness guard names the eleven parts below and treats a `Select (Root)` row as stale by
+  // construction (see `f4RowProblems`). Every part but the Root only works inside it, so `wrap` supplies it; the Trigger's
+  // asChild child must be a button (any other element logs `Select:trigger-asChild-not-button`), so its row turns the matrix's
+  // span child into a button that carries the span's props and ref. The Content is portaled and always mounted (hidden while
+  // closed), which `getByTestId` finds on the body. The ItemIndicator renders only inside a selected Item, so its wrap selects it.
+  'Select (Trigger)': { C: selectTriggerRow(), props: {}, wrap: (node) => <SelectRoot>{node}</SelectRoot> },
+  'Select (Value)': { C: SelectValue as unknown as AnyComponent, props: {}, wrap: (node) => <SelectRoot>{node}</SelectRoot> },
+  'Select (Icon)': { C: SelectIcon as unknown as AnyComponent, props: {}, wrap: (node) => <SelectRoot>{node}</SelectRoot> },
+  'Select (Content)': { C: SelectContent as unknown as AnyComponent, props: {}, wrap: (node) => <SelectRoot>{node}</SelectRoot> },
+  'Select (Viewport)': {
+    C: SelectViewport as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <SelectRoot>{node}</SelectRoot>,
+  },
+  'Select (Item)': {
+    C: SelectItem as unknown as AnyComponent,
+    props: { value: 'a' },
+    wrap: (node) => <SelectRoot>{node}</SelectRoot>,
+  },
+  'Select (ItemText)': {
+    C: SelectItemText as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => (
+      <SelectRoot>
+        <SelectItem value="a">{node}</SelectItem>
+      </SelectRoot>
+    ),
+  },
+  'Select (ItemIndicator)': {
+    C: SelectItemIndicator as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => (
+      <SelectRoot defaultValue="a">
+        <SelectItem value="a">
+          <SelectItemText>A</SelectItemText>
+          {node}
+        </SelectItem>
+      </SelectRoot>
+    ),
+  },
+  'Select (Group)': { C: SelectGroup as unknown as AnyComponent, props: {}, wrap: (node) => <SelectRoot>{node}</SelectRoot> },
+  'Select (Label)': {
+    C: SelectLabel as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => (
+      <SelectRoot>
+        <SelectGroup>{node}</SelectGroup>
+      </SelectRoot>
+    ),
+  },
+  'Select (Separator)': {
+    C: SelectSeparator as unknown as AnyComponent,
+    props: {},
+    wrap: (node) => <SelectRoot>{node}</SelectRoot>,
+  },
 };
 
 /**
@@ -510,6 +591,24 @@ function nativeSelectRow(): AnyComponent {
         );
       }
       return <NativeSelect ref={ref} {...rest} />;
+    },
+  );
+  return Row as unknown as AnyComponent;
+}
+
+/** `Select.Trigger` with the matrix's span child swapped for a button that carries the span's props, ref included. */
+function selectTriggerRow(): AnyComponent {
+  const Row = forwardRef<HTMLButtonElement, { asChild?: boolean; children?: ReactElement | string }>(
+    function SelectTriggerRow({ asChild, children, ...rest }, ref) {
+      if (asChild && isValidElement(children)) {
+        const { children: text, ...childProps } = children.props as Record<string, unknown>;
+        return (
+          <SelectTrigger asChild ref={ref} {...rest}>
+            <button {...childProps}>{text as string}</button>
+          </SelectTrigger>
+        );
+      }
+      return <SelectTrigger ref={ref} {...rest}>{children}</SelectTrigger>;
     },
   );
   return Row as unknown as AnyComponent;
@@ -1100,7 +1199,13 @@ function realRequired(): { required: Map<string, number>; slotExports: Set<strin
   for (const dir of readdirSync(srcDir, { withFileTypes: true }).filter((e) => e.isDirectory())) {
     sources.set(dir.name, readSources(resolve(srcDir, dir.name), false));
   }
-  return { required: requiredRows(sources, slotExports), slotExports };
+  const required = requiredRows(sources, slotExports);
+  // The core Segmented Control parts delegate asChild to the radio-group parts (a cloneElement path that also adds
+  // the indicator or the native radio), so no `asChild ? Slot` text sits in their own declaration and the scan above
+  // cannot see them. The react directory still owes one row per part, which this count makes the guard demand.
+  if ((sources.get('SegmentedControl') ?? []).length > 0 && !required.has('SegmentedControl'))
+    required.set('SegmentedControl', F4_PARTS.SegmentedControl!.length);
+  return { required, slotExports };
 }
 
 describe('asChild contract matrix: completeness guard', () => {
@@ -1321,6 +1426,28 @@ describe('asChild contract matrix: the F4 rows (PENDING until F4-5 and F4-6 add 
       'Select (Root) has a row but Select.Root renders no element (it has no asChild)',
     ]);
   });
+
+  // Test-engineer gap: the F4 parts delegate asChild to core, where the scanner cannot see it, and the generic matrix
+  // compares class and data attributes with the plain render (equal when asChild is ignored too). The ref test would
+  // catch an ignored asChild, but only indirectly: this pins the observable fact, the child element IS the host.
+  it.each(Object.keys(table).filter((key) => /^(SegmentedControl|Select) \(/.test(key)))(
+    '%s: with asChild the child element is the host, not a wrapper around it',
+    (name) => {
+      const { C, props, wrap } = table[name]!;
+      const { getByTestId } = render(
+        place(
+          wrap,
+          <C {...props} asChild data-testid="host">
+            <span>x</span>
+          </C>,
+        ),
+      );
+      const host = getByTestId('host');
+      // The Trigger row swaps the span for a button (its documented child); every other row keeps the span.
+      expect(host.tagName).toBe(name === 'Select (Trigger)' ? 'BUTTON' : 'SPAN');
+      expect(host.querySelector('[data-testid="host"]')).toBeNull();
+    },
+  );
 });
 
 describe('asChild contract matrix: the `wrap` capability', () => {

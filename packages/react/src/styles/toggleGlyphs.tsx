@@ -7,6 +7,9 @@
  * rendered by the react `Indicator` as its children: not slots, not props, and
  * `@panux-ui/react` takes no dependency on `@panux-ui/icons`.
  *
+ * The Select adds a fourth, the chevron on its trigger (and reuses the check on its selected
+ * item); it shares the stroke, the caps and the grid.
+ *
  * The strokes are 1.75 wide with round caps and joins, the same weight and
  * ending as the Close button's X, and they fill the box through `width` and
  * `height` of 100% (the Indicator sets the box size from the recipe variable).
@@ -25,6 +28,8 @@ export const TOGGLE_GLYPHS = {
   dash: { viewBox: '0 0 16 16', d: 'M4 8H12' },
   /** A filled disc centred on the grid, half the grid wide. */
   dot: { viewBox: '0 0 16 16', cx: 8, cy: 8, r: 4 },
+  /** A downward chevron on two exact 45 degree strokes, centred on the grid (the Select trigger mark). */
+  chevron: { viewBox: '0 0 16 16', d: 'M4 6 8 10 12 6' },
 } as const;
 
 const common = {
@@ -77,6 +82,23 @@ export function ToggleDotGlyph() {
       stroke="none"
     >
       <circle cx={TOGGLE_GLYPHS.dot.cx} cy={TOGGLE_GLYPHS.dot.cy} r={TOGGLE_GLYPHS.dot.r} />
+    </svg>
+  );
+}
+
+export function ToggleChevronGlyph() {
+  return (
+    <svg
+      {...common}
+      data-panux-toggle-glyph="chevron"
+      viewBox={TOGGLE_GLYPHS.chevron.viewBox}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={TOGGLE_GLYPH_STROKE}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={TOGGLE_GLYPHS.chevron.d} />
     </svg>
   );
 }
