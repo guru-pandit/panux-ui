@@ -92,19 +92,21 @@ export function useFormReset(
   useLayoutEffect(() => {
     latest.current = { onReset, sync, getInput };
   });
+  // The pending sync lives in a ref, not in the listener effect: that effect re-runs after the re-render `onReset` causes, and clearing the timer in its cleanup would cancel the sync before it ran (the native select then stayed at what the browser reset it to).
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   // Re-attached every render: the input's form can change (the `form` attribute), and the cost of moving one listener is nil.
   useEffect(() => {
     const form = latest.current.getInput()?.form;
     if (!form) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const handleReset = () => {
       latest.current.onReset?.();
-      timer = setTimeout(() => latest.current.sync(), 0);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => latest.current.sync(), 0);
     };
     form.addEventListener('reset', handleReset);
     return () => {
       form.removeEventListener('reset', handleReset);
-      clearTimeout(timer);
     };
   });
 }

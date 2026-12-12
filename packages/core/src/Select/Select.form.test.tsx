@@ -235,6 +235,27 @@ describe('Select form reset', () => {
     expect(formData().get('fruit')).toBe('');
   });
 
+  it('writes the value back to the native select even when the reset re-renders before the browser resets it', async () => {
+    // In a browser the reset event's listener runs, React renders in the microtask that follows, and only then does the form's own reset algorithm put the native select back to its first option. The sync one task later must survive that re-render.
+    const user = userEvent.setup();
+    render(
+      <Form>
+        <SelectFixture name="fruit" defaultValue="apple" />
+      </Form>,
+    );
+    await user.click(trigger());
+    await user.click(item('date'));
+    const form = screen.getByTestId('form');
+    act(() => {
+      form.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }));
+    });
+    native().value = '';
+    await flush();
+    expect(screen.getByTestId('value')).toHaveTextContent('Apple');
+    expect(native().value).toBe('apple');
+    expect(formData().get('fruit')).toBe('apple');
+  });
+
   it('a controlled select is not reset, and the native select stays on the controlled value', async () => {
     const user = userEvent.setup();
     render(
