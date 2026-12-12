@@ -2,6 +2,29 @@
   "name": "@panux-ui/react",
   "version": "0.0.0",
   "description": "Panux UI — the container for your interface. Main styled component package.",
+  "keywords": [
+    "panux-ui",
+    "react",
+    "react-19",
+    "components",
+    "ui",
+    "design-system",
+    "accessible",
+    "a11y",
+    "themeable",
+    "rsc",
+    "zero-runtime",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guru-pandit/panux-ui.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://github.com/guru-pandit/panux-ui#readme",
+  "bugs": {
+    "url": "https://github.com/guru-pandit/panux-ui/issues"
+  },
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -242,7 +265,7 @@
   },
   "devDependencies": {
     "@size-limit/preset-small-lib": "12.1.0",
-    "@storybook/react-vite": "^10.5.3",
+    "@storybook/react-vite": "^10.6.10",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
@@ -260,7 +283,10 @@
     "size-limit": "12.1.0",
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
-    "vite": "^8.1.5",
-    "vitest": "^4.1.10"
+    "vite": "^8.4.2",
+    "vitest": "^4.1.12"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

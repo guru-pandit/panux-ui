@@ -2,6 +2,25 @@
   "name": "@panux-ui/core",
   "version": "0.0.0",
   "description": "Panux UI headless primitives, hooks, and context.",
+  "keywords": [
+    "panux-ui",
+    "react",
+    "headless",
+    "primitives",
+    "hooks",
+    "accessibility",
+    "a11y",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guru-pandit/panux-ui.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/guru-pandit/panux-ui#readme",
+  "bugs": {
+    "url": "https://github.com/guru-pandit/panux-ui/issues"
+  },
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -146,7 +165,9 @@
     },
     "./package.json": "./package.json"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
@@ -171,11 +192,14 @@
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "valibot": "^1.5.0",
-    "vitest": "^4.1.10",
+    "vitest": "^4.1.12",
     "yup": "^1.7.1",
     "zod": "^4.6.7"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

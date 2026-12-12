@@ -1,6 +1,7 @@
 {
   "name": "@panux-ui/icons",
   "version": "0.0.0",
+  "private": true,
   "description": "Panux UI tree-shakeable SVG icon set.",
   "license": "MIT",
   "type": "module",
@@ -16,7 +17,9 @@
     },
     "./package.json": "./package.json"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
@@ -26,6 +29,6 @@
   "devDependencies": {
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
   }
 }

@@ -10,6 +10,15 @@
     "react",
     "lint"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/guru-pandit/panux-ui.git",
+    "directory": "packages/eslint-plugin"
+  },
+  "homepage": "https://github.com/guru-pandit/panux-ui#readme",
+  "bugs": {
+    "url": "https://github.com/guru-pandit/panux-ui/issues"
+  },
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -45,6 +54,9 @@
     "tsup": "^8.5.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.65.0",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
