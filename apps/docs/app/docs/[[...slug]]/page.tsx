@@ -71,8 +71,14 @@ export default async function Page({ params }: PageProps) {
   const mdxComponents = { ...staticMdxComponents, pre: createDocsPre() };
   const { previous, next } = findNeighbour(source.pageTree, page.url);
 
+  // The components index has no headings, so the TOC rail would sit empty:
+  // `full` drops the rail and widens the article (Fumadocs max 1168px). The
+  // role="main" and popover wiring below stay as they are.
+  const isComponentsIndex = page.url === '/docs/components';
+
   return (
     <DocsPage
+      full={isComponentsIndex}
       toc={page.data.toc}
       footer={{ items: { previous, next } }}
       // Landmarks (docs-page-pattern.md §1): the article is the page's one
