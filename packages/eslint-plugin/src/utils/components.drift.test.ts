@@ -7,6 +7,7 @@ import {
   BUTTON_COMPONENT_NAMES,
   BUTTON_NAME_ATTRIBUTES,
   FORM_SUBMIT,
+  SEGMENTED_CONTROL_ITEM,
   iconButtonImportTable,
   type ButtonComponentName,
 } from './components';
@@ -207,5 +208,32 @@ describe('Form.Submit entry against packages/react', () => {
     expect(iconButtonImportTable.resolve(['Form', 'Root'])).toBeUndefined();
     expect(iconButtonImportTable.resolve(['Form', 'Submit', 'Extra'])).toBeUndefined();
     expect(iconButtonImportTable.resolve(['FormSubmit', 'Extra'])).toBeUndefined();
+  });
+});
+
+describe('SEGMENTED_CONTROL_ITEM against the real package', () => {
+  const source = readFileSync(`${reactRoot}src/SegmentedControl/SegmentedControl.tsx`, 'utf8');
+
+  it('exports the flat SegmentedControlItem and the SegmentedControl.Item part from the barrel and its own source', () => {
+    expect(barrel.split(/\W+/)).toContain(SEGMENTED_CONTROL_ITEM.flatExport);
+    expect(source).toContain(`export const ${SEGMENTED_CONTROL_ITEM.flatExport} = forwardRef`);
+    expect(source).toMatch(
+      new RegExp(
+        `export const ${SEGMENTED_CONTROL_ITEM.compound} = \\{[^}]*${SEGMENTED_CONTROL_ITEM.part}: ${SEGMENTED_CONTROL_ITEM.flatExport}`,
+      ),
+    );
+  });
+
+  it('has the ./segmented-control subpath in the package exports', () => {
+    expect(Object.keys(reactPkg.exports)).toContain(`./${SEGMENTED_CONTROL_ITEM.subpath}`);
+  });
+
+  it('resolves SegmentedControl.Item and the flat SegmentedControlItem, and nothing else of the compound', () => {
+    expect(iconButtonImportTable.resolve(['SegmentedControl', 'Item'])).toBe('SegmentedControl.Item');
+    expect(iconButtonImportTable.resolve(['SegmentedControlItem'])).toBe('SegmentedControl.Item');
+    expect(iconButtonImportTable.resolve(['SegmentedControl'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['SegmentedControl', 'Root'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['SegmentedControlRoot'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['SegmentedControl', 'Item', 'X'])).toBeUndefined();
   });
 });

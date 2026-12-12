@@ -12,6 +12,7 @@ import {
   BUTTON_COMPONENTS,
   BUTTON_NAME_ATTRIBUTES,
   FORM_SUBMIT,
+  SEGMENTED_CONTROL_ITEM,
   iconButtonImportTable,
   type IconButtonTargetId,
 } from '../utils/components';
@@ -19,7 +20,13 @@ import { createRule } from '../utils/createRule';
 import { intrinsicTag, meaningfulChildren } from '../utils/jsx';
 import { createPanuxImports } from '../utils/panuxImports';
 
-type MessageIds = 'missingLabel' | 'emptyLabel' | 'labelNotText' | 'iconOnlyButtonNoName' | 'iconOnlySubmitNoName';
+type MessageIds =
+  | 'missingLabel'
+  | 'emptyLabel'
+  | 'labelNotText'
+  | 'iconOnlyButtonNoName'
+  | 'iconOnlySubmitNoName'
+  | 'iconOnlySegmentNoName';
 
 /**
  * Elements whose content may give an svg (and so the button around it) an
@@ -145,6 +152,13 @@ function svgHasNoName(svg: TSESTree.JSXElement): boolean {
  * `asChild`, `children` attributes, one nameless `svg`) and differs only in its
  * message, which does not suggest `IconButton`.
  *
+ * `iconOnlySegmentNoName` is the same judgement for `SegmentedControl.Item` (and the flat
+ * `SegmentedControlItem`), which is not a button but a span holding a native radio: its name is its
+ * text or the `aria-label` or `aria-labelledby` that lands on the radio. A native `title` is not
+ * counted (it sits on the span, not the radio). It follows the rules of `iconOnlyButtonNoName`
+ * otherwise (spread, `asChild`, `children` attributes, one nameless `svg`) and its message asks
+ * for an `aria-label`.
+ *
  * Names are resolved through imports from `@panux-ui/react` and its subpaths
  * (named, aliased, namespace); a non-Panux `IconButton` is ignored.
  */
@@ -153,9 +167,9 @@ export const iconButtonLabel = createRule<[], MessageIds>({
   meta: {
     type: 'problem',
     docs: {
-      components: ['icon-button', 'close-button', 'button', 'form'],
+      components: ['icon-button', 'close-button', 'button', 'form', 'segmented-control'],
       description:
-        'Require an accessible name on icon-only buttons: a non-empty label on IconButton and CloseButton, and an aria-label or aria-labelledby on a Button or Form.Submit that holds only an icon.',
+        'Require an accessible name on icon-only buttons: a non-empty label on IconButton and CloseButton, and an aria-label or aria-labelledby on a Button, a Form.Submit or a SegmentedControl.Item that holds only an icon.',
     },
     messages: {
       missingLabel:
@@ -168,6 +182,8 @@ export const iconButtonLabel = createRule<[], MessageIds>({
         '{{name}} holds only an icon and has no accessible name. Add `aria-label` or `aria-labelledby`, put text in it, or use IconButton, which requires a `label`.',
       iconOnlySubmitNoName:
         '{{name}} holds only an icon and has no accessible name, because Form.Submit passes no pending, success or error label to the button. Add text, `aria-label` or `aria-labelledby`.',
+      iconOnlySegmentNoName:
+        '{{name}} holds only an icon and has no accessible name, so a screen reader announces an unnamed radio button. Add `aria-label` (it names the radio) or `aria-labelledby`, or put text in the segment.',
     },
     schema: [],
   },
@@ -209,12 +225,15 @@ export const iconButtonLabel = createRule<[], MessageIds>({
     function checkButton(
       element: TSESTree.JSXElement,
       name: string,
-      messageId: 'iconOnlyButtonNoName' | 'iconOnlySubmitNoName',
+      messageId: 'iconOnlyButtonNoName' | 'iconOnlySubmitNoName' | 'iconOnlySegmentNoName',
     ): void {
       if (hasSpread(element)) return;
       // With asChild the child is the button: its own name counts.
       if (asChildValue(element) !== false) return;
-      if (NAME_ATTRIBUTES.some((attribute) => hasNameAttribute(element, attribute))) return;
+      // A native `title` names a button, but on a segment it lands on the span, not on the radio.
+      const nameAttributes =
+        messageId === 'iconOnlySegmentNoName' ? BUTTON_NAME_ATTRIBUTES : NAME_ATTRIBUTES;
+      if (nameAttributes.some((attribute) => hasNameAttribute(element, attribute))) return;
       if (CONTENT_ATTRIBUTES.some((attribute) => findAttribute(element, attribute))) return;
       const children = meaningfulChildren(element).filter((child) => !isBlankChild(child));
       const [only] = children;
@@ -239,6 +258,10 @@ export const iconButtonLabel = createRule<[], MessageIds>({
         );
         if (!id) return;
         const name = sourceCode.getText(element.openingElement.name);
+        if (id === SEGMENTED_CONTROL_ITEM.id) {
+          checkButton(element, name, 'iconOnlySegmentNoName');
+          return;
+        }
         if (id === FORM_SUBMIT.id) {
           checkButton(element, name, 'iconOnlySubmitNoName');
           return;

@@ -1,12 +1,12 @@
 # panux/icon-button-label
 
-Reports icon-only buttons from `@panux-ui/react` that provably have no accessible name: an `IconButton` or `CloseButton` without a usable `label`, a `Button` that holds only an icon and is not named, and a `Form.Submit` that holds only an icon and is not named.
+Reports icon-only buttons from `@panux-ui/react` that provably have no accessible name: an `IconButton` or `CloseButton` without a usable `label`, a `Button` that holds only an icon and is not named, a `Form.Submit` that holds only an icon and is not named, and a `SegmentedControl.Item` that holds only an icon and has no `aria-label`.
 
 `IconButton` and `CloseButton` require a `label` in their types, and the component logs a development warning for an empty one, but neither can stop a call site that bypasses the types (JavaScript, a cast) from rendering a button a screen reader announces as just "button". A spread (`{...props}`) is not judged at all: the rule cannot see what it carries. A plain `Button` that holds only an svg has the same problem and no type to catch it. `Form.Submit` is a Button that passes no `pendingLabel`, `successLabel` or `errorLabel` to the button (the form announces them), so a submit with no text has no accessible name either. This rule is the static check for all four. It is enabled as an error by `panux.configs.recommended`.
 
 ## What it reports
 
-The rule reports only what it can prove from the one file being linted. It stays silent whenever the answer depends on code it cannot see (see [What it does not report](#what-it-does-not-report)). It has five message ids: `missingLabel`, `emptyLabel`, `labelNotText`, `iconOnlyButtonNoName` and `iconOnlySubmitNoName`.
+The rule reports only what it can prove from the one file being linted. It stays silent whenever the answer depends on code it cannot see (see [What it does not report](#what-it-does-not-report)). It has six message ids: `missingLabel`, `emptyLabel`, `labelNotText`, `iconOnlyButtonNoName`, `iconOnlySubmitNoName` and `iconOnlySegmentNoName`.
 
 ### `missingLabel`
 
@@ -216,12 +216,44 @@ import { Form } from '@panux-ui/react';
 <Form.Submit {...props} />;
 ```
 
+### `iconOnlySegmentNoName`
+
+A `SegmentedControl.Item` (or the flat export `SegmentedControlItem`) that has no accessible name the rule can see and holds only an icon. A segment is not a button: it is a span holding a native radio, and its name is its text or the `aria-label` or `aria-labelledby` that lands on the radio. The judgement is the one of [`iconOnlyButtonNoName`](#icononlybuttonnoname): no children, or exactly one intrinsic `svg` with no `title` with content, no `text`, no `use`, no text and no `aria-label` or `aria-labelledby`, and no `aria-label` or `aria-labelledby` with a value on the segment. A `title` is not counted: it sits on the span, not on the radio. A spread attribute, `asChild` that is on or unknown, a `children` or `dangerouslySetInnerHTML` attribute and any child the rule cannot see through stay silent. In development the segment also warns `SegmentedControl:item-no-name`.
+
+Incorrect:
+
+```tsx
+import { SegmentedControl } from '@panux-ui/react';
+
+<SegmentedControl.Root aria-label="View">
+  <SegmentedControl.Item value="grid">
+    <svg aria-hidden="true" />
+  </SegmentedControl.Item>
+</SegmentedControl.Root>;
+```
+
+Correct:
+
+```tsx
+import { SegmentedControl } from '@panux-ui/react';
+
+<SegmentedControl.Root aria-label="View">
+  <SegmentedControl.Item value="grid" aria-label="Grid">
+    <svg aria-hidden="true" />
+  </SegmentedControl.Item>
+  <SegmentedControl.Item value="list">
+    <svg aria-hidden="true" /> List
+  </SegmentedControl.Item>
+</SegmentedControl.Root>;
+```
+
 ## What it does not report
 
 The policy is to report only provable misuse and to produce no false positives where the code cannot be judged. The rule is silent when:
 
 - a spread attribute (`{...props}`) is on the element: it may carry the label, the `aria-label`, or anything else. For `emptyLabel` only a spread written after the `label` matters, because it may override it,
 - the `label` is a variable, a call, a conditional, a template literal with expressions or any other expression that might be a non-empty string (only a `label` that is certainly not text is `labelNotText`),
+- a `SegmentedControl.Item` has `asChild`, a spread, a `children` attribute, text, a component or an expression as a child, or an `svg` with a name: it is judged exactly as a `Button` is, except that `title` does not name it,
 - a `Button` or `Form.Submit` has `asChild` on or not provably off (`asChild`, `asChild={true}`, `asChild={flag}`): the child is the button and decides the name,
 - a `Button` or `Form.Submit` has an `aria-label`, `aria-labelledby` or `title` whose value the rule cannot read (a variable, a call), or a `children` or `dangerouslySetInnerHTML` attribute (the rule does not judge those values; only a provably empty or whitespace-only name attribute counts as absent),
 - a `Button`'s or `Form.Submit`'s children are anything other than nothing or exactly one plain `svg`: text, an expression (`{icon}`), a component (`<SaveIcon />`), a fragment, several children. The `svg` is not judged when it has a `title` with content, a `text`, a `foreignObject` or a `use` element, text, an expression other than a blank one, a component child, a spread attribute, or an `aria-label` or `aria-labelledby`,
@@ -239,6 +271,7 @@ import { CloseButton as Dismiss } from '@panux-ui/react/close-button';
 import { Button } from '@panux-ui/react/button';
 import * as P from '@panux-ui/react'; // P.IconButton, P.CloseButton, P.Button, P.Form.Submit
 import { Form, FormSubmit } from '@panux-ui/react/form'; // Form.Submit and the flat FormSubmit
+import { SegmentedControl, SegmentedControlItem } from '@panux-ui/react/segmented-control'; // SegmentedControl.Item and the flat SegmentedControlItem
 ```
 
 If a report is wrong for your code, disable it on that line with a comment that says why.

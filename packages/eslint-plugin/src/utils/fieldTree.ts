@@ -7,7 +7,7 @@ import {
   staticStringValue,
 } from './attributes';
 import { CONTROL_NAME_ATTRIBUTES, isFormControlName, type FormControlName } from './components';
-import type { FormsId, ToggleGroupId, ValueControlRootId } from './compounds';
+import type { FormsId, NamedPartRootId, ToggleGroupId } from './compounds';
 import { intrinsicTag } from './jsx';
 
 /** Resolves a JSX element to the Forms id its name imports, or undefined for anything else. */
@@ -15,10 +15,15 @@ export type FormsResolver = (element: TSESTree.JSXElement) => FormsId | undefine
 
 /**
  * The control ids a `Field.Root` can own: a single-part control (text control, native select),
- * a single toggle, a group of toggles, or the Root of a NumberInput or Slider.
+ * a single toggle, a group of toggles, or the Root of a NumberInput, Slider, Select or SegmentedControl.
  */
 export type FieldControlId =
-  FormControlName | 'Checkbox.Root' | 'Switch.Root' | ToggleGroupId | ValueControlRootId;
+  | FormControlName
+  | 'Checkbox.Root'
+  | 'Switch.Root'
+  | ToggleGroupId
+  | NamedPartRootId
+  | 'SegmentedControl.Root';
 
 const FIELD_ROOT_CONTROLS: readonly string[] = [
   'Checkbox.Root',
@@ -27,9 +32,11 @@ const FIELD_ROOT_CONTROLS: readonly string[] = [
   'Radio.Group',
   'NumberInput.Root',
   'Slider.Root',
+  'Select.Root',
+  'SegmentedControl.Root',
 ];
 
-/** True for a part that is a Field's control: a text control or native select, a single Checkbox or Switch, a toggle group, or the Root of a NumberInput or Slider. */
+/** True for a part that is a Field's control: a text control or native select, a single Checkbox or Switch, a toggle group, or the Root of a NumberInput, Slider, Select or SegmentedControl. */
 export function isFieldControlId(id: FormsId): id is FieldControlId {
   return isFormControlName(id) || FIELD_ROOT_CONTROLS.includes(id);
 }

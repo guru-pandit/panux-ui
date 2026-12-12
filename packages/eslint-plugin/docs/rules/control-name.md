@@ -1,6 +1,6 @@
 # panux/control-name
 
-Reports an `Input`, `Textarea`, `NativeSelect`, `NumberInput.Root`, a single-thumb `Slider.Root`, `Checkbox.Group` or `Radio.Group` from `@panux-ui/react` inside a `Field.Root` that provably gives it no accessible name, and a `Checkbox`, `Radio` item or `Switch` that provably has none.
+Reports an `Input`, `Textarea`, `NativeSelect`, `NumberInput.Root`, a single-thumb `Slider.Root`, `Select.Root`, `SegmentedControl.Root`, `Checkbox.Group` or `Radio.Group` from `@panux-ui/react` inside a `Field.Root` that provably gives it no accessible name, and a `Checkbox`, `Radio` item or `Switch` that provably has none.
 
 A control with no accessible name is invisible to a screen reader user, and a placeholder is not a name. Inside a Field the name normally comes from the `Field.Label`; this rule catches the Field that has none, or only an empty one. A toggle is named by its own `Label` part, by a `Field.Label` when it is the single control of a Field, or by an `aria-label` or `aria-labelledby` on its `Input`. It is enabled as an error by `panux.configs.recommended`.
 
@@ -10,7 +10,7 @@ The rule reports only what it can prove from the one file being linted. It stays
 
 ### `fieldWithoutLabel`
 
-The control's nearest enclosing `Field.Root` in the same file holds no `Field.Label` at all. The control is an `Input`, a `Textarea`, a `NativeSelect`, a `NumberInput.Root` (its `NumberInput.Input` is the control the label follows), a single-thumb `Slider.Root` (its one `Slider.Thumb`), a `Checkbox.Group` or a `Radio.Group`: a Field names a group with `aria-labelledby` pointing at its label.
+The control's nearest enclosing `Field.Root` in the same file holds no `Field.Label` at all. The control is an `Input`, a `Textarea`, a `NativeSelect`, a `NumberInput.Root` (its `NumberInput.Input` is the control the label follows), a single-thumb `Slider.Root` (its one `Slider.Thumb`), a `Select.Root` (its `Select.Trigger`; the Root renders no element, so only the Trigger can carry an `aria-label`, an `aria-labelledby` or an `id`), a `SegmentedControl.Root`, a `Checkbox.Group` or a `Radio.Group`: a Field names a group with `aria-labelledby` pointing at its label.
 
 Incorrect:
 
@@ -138,6 +138,78 @@ import { Field, Radio } from '@panux-ui/react';
       <Radio.Label>Small</Radio.Label>
     </Radio.Item>
   </Radio.Group>
+</Field.Root>;
+```
+
+A `Select` and a `SegmentedControl` are reported the same way:
+
+Incorrect:
+
+```tsx
+import { Field, Select, SegmentedControl } from '@panux-ui/react';
+
+<Field.Root>
+  <Select.Root>
+    <Select.Trigger>
+      <Select.Value placeholder="Pick a fruit" />
+    </Select.Trigger>
+    <Select.Content>
+      <Select.Viewport>
+        <Select.Item value="apple">
+          <Select.ItemText>Apple</Select.ItemText>
+        </Select.Item>
+      </Select.Viewport>
+    </Select.Content>
+  </Select.Root>
+</Field.Root>;
+
+<Field.Root>
+  <SegmentedControl.Root>
+    <SegmentedControl.Item value="grid">Grid</SegmentedControl.Item>
+    <SegmentedControl.Item value="list">List</SegmentedControl.Item>
+  </SegmentedControl.Root>
+</Field.Root>;
+```
+
+Correct:
+
+```tsx
+import { Field, Select, SegmentedControl } from '@panux-ui/react';
+
+<Field.Root>
+  <Field.Label>Fruit</Field.Label>
+  <Select.Root>
+    <Select.Trigger>
+      <Select.Value placeholder="Pick a fruit" />
+    </Select.Trigger>
+    <Select.Content>
+      <Select.Viewport>
+        <Select.Item value="apple">
+          <Select.ItemText>Apple</Select.ItemText>
+        </Select.Item>
+      </Select.Viewport>
+    </Select.Content>
+  </Select.Root>
+</Field.Root>;
+
+<Field.Root>
+  <Field.Label>View</Field.Label>
+  <SegmentedControl.Root>
+    <SegmentedControl.Item value="grid">Grid</SegmentedControl.Item>
+    <SegmentedControl.Item value="list">List</SegmentedControl.Item>
+  </SegmentedControl.Root>
+</Field.Root>;
+
+// A name on the Select's Trigger is enough.
+<Field.Root>
+  <Select.Root>
+    <Select.Trigger aria-label="Fruit" />
+    <Select.Content>
+      <Select.Viewport>
+        <Select.Item value="apple">Apple</Select.Item>
+      </Select.Viewport>
+    </Select.Content>
+  </Select.Root>
 </Field.Root>;
 ```
 
@@ -273,6 +345,7 @@ import { Checkbox } from '@panux-ui/react';
 
 The policy is to report only provable misuse and to produce no false positives where the code cannot be judged. The rule is silent when:
 
+- a `Select.Root` holds a component the rule does not know (it may render the Trigger), or its `Select.Trigger` has a spread, `asChild`, `id` or naming attribute, or is conditional; a `SegmentedControl.Root` has a spread, `asChild`, `id` or naming attribute,
 - a `NumberInput.Root` or `Slider.Root` has a spread, `asChild`, `id` or naming attribute, its `NumberInput.Input` or `Slider.Thumb` has one, it holds a component the rule does not know, or a Slider is a range (a literal `value` or `defaultValue` array that is not one number, two or more thumbs, or thumbs from a `.map` or a condition: the thumb count is a runtime value),
 - the control has a spread attribute (`{...props}`), an `asChild` that is not provably off, an `id` (a label elsewhere may point at it), or an `aria-label`, `aria-labelledby` or `title` that is not provably empty,
 - an intrinsic `<label>` element encloses the control between it and the Root (a wrapping native label names the control by implicit association),

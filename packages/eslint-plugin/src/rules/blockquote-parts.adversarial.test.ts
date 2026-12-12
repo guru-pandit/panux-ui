@@ -489,11 +489,15 @@ describe('blockquote-parts: file types and configuration as a consumer sees them
       'field-parts': [
         'asChildTagMismatch',
         'duplicateItemValue',
+        'itemOutsideRoot',
         'labelHtmlFor',
         'legendOutsideFieldset',
         'multipleControls',
         'nativeSelectAsChildNotSelect',
         'numberInputRootLookProp',
+        'selectRootLookProp',
+        'selectRootWithoutPart',
+        'selectTriggerAsChildNotButton',
         'toggleLabelHtmlFor',
         'toggleLabelTwice',
         'toggleWithoutInput',
@@ -502,6 +506,7 @@ describe('blockquote-parts: file types and configuration as a consumer sees them
       'icon-button-label': [
         'emptyLabel',
         'iconOnlyButtonNoName',
+        'iconOnlySegmentNoName',
         'iconOnlySubmitNoName',
         'labelNotText',
         'missingLabel',

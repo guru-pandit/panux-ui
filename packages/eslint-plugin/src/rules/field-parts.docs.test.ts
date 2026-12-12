@@ -75,6 +75,10 @@ describe('docs/rules/field-parts.md examples', () => {
       'toggleLabelTwice',
       'toggleLabelHtmlFor',
       'duplicateItemValue',
+      'selectRootWithoutPart',
+      'selectRootLookProp',
+      'selectTriggerAsChildNotButton',
+      'itemOutsideRoot',
     ]) {
       expect(
         all.some((e) => e.section === id && e.kind === 'Incorrect'),

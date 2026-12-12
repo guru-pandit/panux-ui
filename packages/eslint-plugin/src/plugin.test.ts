@@ -91,6 +91,8 @@ describe('plugin entry', () => {
       'native-select',
       'number-input',
       'slider',
+      'segmented-control',
+      'select',
     ]);
     expect(rules['field-parts'].meta.docs?.components).toEqual([
       'field',
@@ -101,12 +103,15 @@ describe('plugin entry', () => {
       'native-select',
       'number-input',
       'slider',
+      'segmented-control',
+      'select',
     ]);
     expect(rules['icon-button-label'].meta.docs?.components).toEqual([
       'icon-button',
       'close-button',
       'button',
       'form',
+      'segmented-control',
     ]);
   });
 });

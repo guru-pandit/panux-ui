@@ -1,6 +1,6 @@
 # panux/field-parts
 
-Reports provable misuse of the `Field`, `Fieldset`, `Checkbox`, `Radio`, `Switch`, `NativeSelect`, `NumberInput` and `Slider` parts from `@panux-ui/react`.
+Reports provable misuse of the `Field`, `Fieldset`, `Checkbox`, `Radio`, `Switch`, `NativeSelect`, `NumberInput`, `Slider`, `Select` and `SegmentedControl` parts from `@panux-ui/react`.
 
 It is enabled as an error by `panux.configs.recommended`.
 
@@ -431,6 +431,137 @@ import { NumberInput } from '@panux-ui/react';
 </NumberInput.Root>;
 ```
 
+### `selectRootWithoutPart`
+
+A `Select.Root` whose content is fully visible in this file and holds no `Select.Trigger`, `Select.Content`, `Select.Viewport` or `Select.Item`. The Trigger is the control, the Content is the popup, the Viewport is the listbox and the Items are the options; without one the Select cannot be used. Every missing part is named in one report. A part in a conditional or a `.map` counts as present.
+
+Incorrect:
+
+```tsx
+import { Select } from '@panux-ui/react';
+
+<Select.Root>
+  <Select.Trigger>
+    <Select.Value />
+  </Select.Trigger>
+</Select.Root>;
+```
+
+Correct:
+
+```tsx
+import { Select } from '@panux-ui/react';
+
+<Select.Root>
+  <Select.Trigger>
+    <Select.Value placeholder="Pick a fruit" />
+  </Select.Trigger>
+  <Select.Content>
+    <Select.Viewport>
+      <Select.Item value="apple">
+        <Select.ItemText>Apple</Select.ItemText>
+      </Select.Item>
+    </Select.Viewport>
+  </Select.Content>
+</Select.Root>;
+```
+
+### `selectRootLookProp`
+
+`variant`, `size`, `radius` and `colorScheme` on `Select.Root`. The Root renders no element and takes no look props: they belong to `Select.Trigger` (decision OQ-F4-16), which styles the field. The message names the prop to move.
+
+Incorrect:
+
+```tsx
+import { Select } from '@panux-ui/react';
+
+<Select.Root size="lg" variant="subtle">
+  <Select.Trigger aria-label="Fruit" />
+  <Select.Content>
+    <Select.Viewport>
+      <Select.Item value="apple">Apple</Select.Item>
+    </Select.Viewport>
+  </Select.Content>
+</Select.Root>;
+```
+
+Correct:
+
+```tsx
+import { Select } from '@panux-ui/react';
+
+<Select.Root>
+  <Select.Trigger size="lg" variant="subtle" aria-label="Fruit" />
+  <Select.Content>
+    <Select.Viewport>
+      <Select.Item value="apple">Apple</Select.Item>
+    </Select.Viewport>
+  </Select.Content>
+</Select.Root>;
+```
+
+### `selectTriggerAsChildNotButton`
+
+`Select.Trigger` with `asChild` and exactly one intrinsic child that is provably not a `button`. The Trigger sets `type="button"`, `role="combobox"` and the popup state on its child and relies on the native button's keyboard and click behavior, which a `div`, an `a` or an `input` does not provide. A component, a member expression or several children are unknown and silent.
+
+Incorrect:
+
+```tsx
+import { Select } from '@panux-ui/react';
+
+<Select.Root>
+  <Select.Trigger asChild>
+    <div>Pick</div>
+  </Select.Trigger>
+  <Select.Content>
+    <Select.Viewport>
+      <Select.Item value="apple">Apple</Select.Item>
+    </Select.Viewport>
+  </Select.Content>
+</Select.Root>;
+```
+
+Correct:
+
+```tsx
+import { Select } from '@panux-ui/react';
+
+<Select.Root>
+  <Select.Trigger asChild>
+    <button type="button">Pick</button>
+  </Select.Trigger>
+  <Select.Content>
+    <Select.Viewport>
+      <Select.Item value="apple">Apple</Select.Item>
+    </Select.Viewport>
+  </Select.Content>
+</Select.Root>;
+```
+
+### `itemOutsideRoot`
+
+A `Select.Item` inside a `SegmentedControl` part, or a `SegmentedControl.Item` inside a `Select` part, with only known parts and intrinsic elements between them. An Item reads its own Root's context and throws at run time under the other compound. An Item with no Root at all in the file is not reported: a caller may render it inside one.
+
+Incorrect:
+
+```tsx
+import { SegmentedControl, Select } from '@panux-ui/react';
+
+<SegmentedControl.Root aria-label="View">
+  <Select.Item value="grid">Grid</Select.Item>
+</SegmentedControl.Root>;
+```
+
+Correct:
+
+```tsx
+import { SegmentedControl } from '@panux-ui/react';
+
+<SegmentedControl.Root aria-label="View">
+  <SegmentedControl.Item value="grid">Grid</SegmentedControl.Item>
+</SegmentedControl.Root>;
+```
+
 ## What it does not report
 
 The policy is to report only provable misuse and to produce no false positives where the code cannot be judged. The rule is silent when:
@@ -444,6 +575,8 @@ The policy is to report only provable misuse and to produce no false positives w
 - two items of a group are not both certainly rendered, are in a `.map` or a nested group, or have a value the rule cannot read (a variable, a spread),
 - a toggle part (`Checkbox.Label`, `Radio.Input`, `Switch.Thumb`, a `Radio.Item` outside a `Radio.Group` and so on) is used outside its Root. It throws at run time, but one file can never prove it: a helper that renders the part may be rendered inside the Root by its caller. This is deliberately not linted, as for `Field.Label`,
 - a `NumberInput.Root` or `Slider.Root` holds a spread, a `children` attribute, a child expression or a component the rule does not know (it may render the Input or the Thumb), or a `NativeSelect` or `Slider.Thumb` `asChild` has a child that is a component, a fragment or several elements,
+- a `Select.Root` holds a spread, a `children` attribute, a child expression or a component the rule does not know (it may render the missing part), a `Select.Trigger` `asChild` has a child that is a component or several elements, or an Item has an unknown component between it and the other compound (it may render the right Root),
+- a `Select` or `SegmentedControl` Item is used with no Root in the file. It throws at run time, but one file can never prove it, as for the toggle parts,
 - the part is not imported from `@panux-ui/react` or one of its subpaths (a local `Field` is ignored; a type-only import is ignored).
 
 ## Import forms recognised

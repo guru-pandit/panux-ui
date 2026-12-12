@@ -5,6 +5,7 @@ import {
   formsImportTable,
   isFieldPartId,
   isFieldsetPartId,
+  isSegmentedControlPartId,
   isToggleGroupId,
   isToggleLabelId,
   isToggleRootId,
@@ -15,7 +16,11 @@ import {
   type ToggleRootId,
   type ValueControlRootId,
 } from '../utils/compounds';
-import { collectValueControlContent, VALUE_CONTROL_PART } from '../utils/controlTree';
+import {
+  collectSelectContent,
+  collectValueControlContent,
+  VALUE_CONTROL_PART,
+} from '../utils/controlTree';
 import { createRule } from '../utils/createRule';
 import { collectFieldRootContent } from '../utils/fieldTree';
 import { intrinsicTag, meaningfulChildren, walkJsxAncestors } from '../utils/jsx';
@@ -33,10 +38,28 @@ type MessageIds =
   | 'duplicateItemValue'
   | 'valueControlWithoutPart'
   | 'nativeSelectAsChildNotSelect'
-  | 'numberInputRootLookProp';
+  | 'numberInputRootLookProp'
+  | 'selectRootWithoutPart'
+  | 'selectRootLookProp'
+  | 'selectTriggerAsChildNotButton'
+  | 'itemOutsideRoot';
 
-/** The look props of NumberInput: they belong to `NumberInput.Input`, not to the Root. */
-const NUMBER_INPUT_LOOK_PROPS = new Set(['variant', 'size', 'radius', 'colorScheme']);
+/** The look props of NumberInput and Select: they belong to `NumberInput.Input` and `Select.Trigger`, not to the Root. */
+const ROOT_LOOK_PROPS = new Set(['variant', 'size', 'radius', 'colorScheme']);
+
+/** The parts a `Select.Root` needs to be usable: the control, the popup, the listbox and the options. */
+const SELECT_REQUIRED_PARTS = [
+  'Select.Trigger',
+  'Select.Content',
+  'Select.Viewport',
+  'Select.Item',
+] as const;
+
+/** `a`, `a and b`, `a, b and c`. */
+function joinList(items: readonly string[]): string {
+  if (items.length < 2) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
 
 /** The parts that hold content a screen reader reads, so an `asChild` child must be able to hold it. */
 const CONTENT_PARTS = new Set<FormsId>([
@@ -134,6 +157,22 @@ const VOID_TAGS = new Set([
  *   `htmlFor` on the `Field.Label` of a `NativeSelect`, `NumberInput` or `Slider` is
  *   reported as `labelHtmlFor`: the Field already points the label at the control.
  *
+ * - selectRootWithoutPart: a `Select.Root` whose content is fully visible in this file and holds no
+ *   `Select.Trigger`, `Select.Content`, `Select.Viewport` or `Select.Item`. The Trigger is the
+ *   control, the Content is the popup, the Viewport is the listbox and the Items are the options;
+ *   without one the Select cannot be used (development warns or throws). Every missing part is
+ *   named in one report.
+ * - selectRootLookProp: `variant`, `size`, `radius` or `colorScheme` on `Select.Root`. The Root
+ *   renders no element and takes no look props; they belong to `Select.Trigger` (decision OQ-F4-16).
+ * - selectTriggerAsChildNotButton: `Select.Trigger` with `asChild` and exactly one intrinsic child
+ *   that is provably not a `button`. The Trigger sets `type="button"`, `role="combobox"` and the
+ *   popup state on its child, and needs the native button's keyboard and click behavior. A
+ *   capitalised, hyphenated or member-expression child is unknown and silent.
+ * - itemOutsideRoot: a `Select.Item` inside a `SegmentedControl` part, or a `SegmentedControl.Item`
+ *   inside a `Select` part, with only known parts and intrinsic elements between them. The Item
+ *   reads its own Root's context and throws at run time under the other compound. An Item with no
+ *   Root at all in the file is not reported: a caller may render it inside one.
+ *
  * Toggle parts used outside their Root are not linted: a helper component that
  * renders one may be rendered inside the Root by its caller, as for `Field.Label`.
  *
@@ -155,9 +194,11 @@ export const fieldParts = createRule<[], MessageIds>({
         'native-select',
         'number-input',
         'slider',
+        'segmented-control',
+        'select',
       ],
       description:
-        "Disallow provable misuse of the Field, Fieldset, Checkbox, Radio, Switch, NativeSelect, NumberInput and Slider parts: several controls in one Field.Root, an asChild child that cannot hold the part's content or is not a select, a Fieldset.Legend outside a fieldset, htmlFor on a label, a toggle with no Input or two labels, duplicate item values in a group, a NumberInput.Root with no Input or a Slider.Root with no Thumb, and look props on NumberInput.Root.",
+        "Disallow provable misuse of the Field, Fieldset, Checkbox, Radio, Switch, NativeSelect, NumberInput, Slider, Select and SegmentedControl parts: several controls in one Field.Root, an asChild child that cannot hold the part's content, is not a select or is not a button, a Fieldset.Legend outside a fieldset, htmlFor on a label, a toggle with no Input or two labels, duplicate item values in a group, a NumberInput.Root with no Input, a Slider.Root with no Thumb, a Select.Root with no Trigger, Content, Viewport or Item, look props on NumberInput.Root or Select.Root, and a Select or SegmentedControl Item inside the other compound.",
     },
     messages: {
       multipleControls:
@@ -182,6 +223,14 @@ export const fieldParts = createRule<[], MessageIds>({
         '{{name}} with asChild renders onto its child, which must be a <select>: the select holds the options, the value and the read-only emulation. A <{{actual}}> cannot.',
       numberInputRootLookProp:
         '{{prop}} is not a prop of NumberInput.Root: the look props (variant, size, radius, colorScheme) belong to NumberInput.Input. Move {{prop}} to NumberInput.Input.',
+      selectRootWithoutPart:
+        '{{name}} holds no {{missing}}, so it cannot work: the Trigger is the control, the Content is the popup, the Viewport is the listbox and the Items are the options. Add {{missing}} inside it.',
+      selectRootLookProp:
+        '{{prop}} is not a prop of Select.Root, which renders no element: the look props (variant, size, radius, colorScheme) belong to Select.Trigger. Move {{prop}} to Select.Trigger.',
+      selectTriggerAsChildNotButton:
+        '{{name}} with asChild renders onto its child, which must be a <button>: the trigger sets type, role="combobox" and the popup state on it and relies on the native button keyboard and click behavior. A <{{actual}}> does not provide them.',
+      itemOutsideRoot:
+        '{{name}} is inside {{other}}, but it belongs to {{expected}} and throws at run time without it. Move it into {{expected}}, or use {{match}} here.',
     },
     schema: [],
   },
@@ -231,7 +280,7 @@ export const fieldParts = createRule<[], MessageIds>({
           if (
             attribute.type === AST_NODE_TYPES.JSXAttribute &&
             attribute.name.type === AST_NODE_TYPES.JSXIdentifier &&
-            NUMBER_INPUT_LOOK_PROPS.has(attribute.name.name)
+            ROOT_LOOK_PROPS.has(attribute.name.name)
           ) {
             context.report({
               node: attribute,
@@ -253,6 +302,78 @@ export const fieldParts = createRule<[], MessageIds>({
           what: id === 'Slider.Root' ? 'thumb to drag' : 'text field',
         },
       });
+    }
+
+    function checkSelectTriggerChild(element: TSESTree.JSXElement): void {
+      const only = onlyChild(element);
+      const actual = only ? intrinsicTag(only) : undefined;
+      if (!only || actual === undefined || actual === 'button') return;
+      context.report({
+        node: only.openingElement.name,
+        messageId: 'selectTriggerAsChildNotButton',
+        data: { name: nameOf(element), actual },
+      });
+    }
+
+    function checkSelectRoot(root: TSESTree.JSXElement): void {
+      for (const attribute of root.openingElement.attributes) {
+        if (
+          attribute.type === AST_NODE_TYPES.JSXAttribute &&
+          attribute.name.type === AST_NODE_TYPES.JSXIdentifier &&
+          ROOT_LOOK_PROPS.has(attribute.name.name)
+        ) {
+          context.report({
+            node: attribute,
+            messageId: 'selectRootLookProp',
+            data: { prop: attribute.name.name },
+          });
+        }
+      }
+      const content = collectSelectContent(root, resolve);
+      if (content.opaque) return;
+      const missing = SELECT_REQUIRED_PARTS.filter((part) => !content.parts.has(part));
+      if (missing.length === 0) return;
+      context.report({
+        node: root.openingElement.name,
+        messageId: 'selectRootWithoutPart',
+        data: { name: nameOf(root), missing: joinList(missing) },
+      });
+    }
+
+    /**
+     * Reports an Item that sits inside a part of the other compound, with only known parts and
+     * intrinsic elements in between. A component the rules do not know may render the right Root.
+     */
+    function checkItemRoot(
+      item: TSESTree.JSXElement,
+      id: 'Select.Item' | 'SegmentedControl.Item',
+    ): void {
+      const own = id === 'Select.Item' ? 'Select.' : 'SegmentedControl.';
+      for (const ancestor of walkJsxAncestors(item).ancestors) {
+        const ancestorId = resolve(ancestor);
+        if (ancestorId === undefined) {
+          if (intrinsicTag(ancestor) === undefined) return;
+          continue;
+        }
+        if (ancestorId.startsWith(own)) return;
+        if (
+          id === 'Select.Item'
+            ? isSegmentedControlPartId(ancestorId)
+            : ancestorId.startsWith('Select.')
+        ) {
+          context.report({
+            node: item.openingElement.name,
+            messageId: 'itemOutsideRoot',
+            data: {
+              name: nameOf(item),
+              other: nameOf(ancestor),
+              expected: id === 'Select.Item' ? 'Select.Root' : 'SegmentedControl.Root',
+              match: id === 'Select.Item' ? 'SegmentedControl.Item' : 'Select.Item',
+            },
+          });
+          return;
+        }
+      }
     }
 
     function checkHtmlFor(label: TSESTree.JSXElement, messageId: MessageIds): void {
@@ -395,6 +516,9 @@ export const fieldParts = createRule<[], MessageIds>({
         if (id === 'Field.Root') checkControls(element);
         if (id === 'NativeSelect') checkNativeSelectChild(element);
         if (isValueControlRootId(id)) checkValueControlRoot(element, id);
+        if (id === 'Select.Root') checkSelectRoot(element);
+        if (id === 'Select.Trigger') checkSelectTriggerChild(element);
+        if (id === 'Select.Item' || id === 'SegmentedControl.Item') checkItemRoot(element, id);
       },
     };
   },

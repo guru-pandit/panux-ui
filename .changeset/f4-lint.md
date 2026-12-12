@@ -1,0 +1,5 @@
+---
+"@panux-ui/eslint-plugin": minor
+---
+
+Extend `panux/control-name`, `panux/field-parts` and `panux/icon-button-label` to `Select` and `SegmentedControl`, with no new rule. `panux/control-name` reports a `Select.Root` (named through its `Select.Trigger`) or a `SegmentedControl.Root` inside a `Field.Root` that has no `Field.Label`, or only empty ones. `panux/field-parts` counts both as controls of a Field and adds `selectRootWithoutPart` (a `Select.Root` with no Trigger, Content, Viewport or Item), `selectRootLookProp` (`variant`, `size`, `radius` or `colorScheme` on `Select.Root`: they belong to `Select.Trigger`), `selectTriggerAsChildNotButton` (a `Select.Trigger` `asChild` child that is provably not a `button`) and `itemOutsideRoot` (a `Select.Item` inside a `SegmentedControl` part, or a `SegmentedControl.Item` inside a `Select` part). `panux/icon-button-label` adds `iconOnlySegmentNoName` (a `SegmentedControl.Item` that holds only an icon and has no `aria-label` or `aria-labelledby`). A repo that already enables `panux.configs.recommended` may see new reports on code it already had.

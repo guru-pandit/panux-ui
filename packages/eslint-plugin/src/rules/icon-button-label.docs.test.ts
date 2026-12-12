@@ -68,10 +68,11 @@ const IDS = [
   'labelNotText',
   'iconOnlyButtonNoName',
   'iconOnlySubmitNoName',
+  'iconOnlySegmentNoName',
 ];
 
 describe('docs/rules/icon-button-label.md examples', () => {
-  it('has incorrect and correct examples for each of the five message ids (the extractor is not vacuous)', () => {
+  it('has incorrect and correct examples for each of the six message ids (the extractor is not vacuous)', () => {
     for (const id of IDS) {
       expect(
         all.some((e) => e.section === id && e.kind === 'Incorrect'),

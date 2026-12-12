@@ -178,15 +178,94 @@ export function sliderFlatExportName(part: SliderPartName): string {
   return `${SLIDER_COMPOUND}${part}`;
 }
 
+/**
+ * The Select compound: for each part, the intrinsic element it renders when `asChild` is off.
+ * `Root` renders NO element (it is context plus the hidden native select), so it has none (`null`).
+ * Hand-maintained, so `forms.drift.test.ts` reads the headless source
+ * (`packages/core/src/Select/Select.tsx`) and the compound export of `@panux-ui/react`, and
+ * fails when they stop matching.
+ */
+export const SELECT_PARTS = {
+  Root: null,
+  Trigger: 'button',
+  Value: 'span',
+  Icon: 'span',
+  Content: 'div',
+  Viewport: 'div',
+  Item: 'div',
+  ItemText: 'span',
+  ItemIndicator: 'span',
+  Group: 'div',
+  Label: 'div',
+  Separator: 'div',
+} as const;
+
+/**
+ * The Segmented Control compound. The sliding indicator is internal and not a part. Hand-maintained
+ * and checked by `forms.drift.test.ts` like the others.
+ */
+export const SEGMENTED_CONTROL_PARTS = {
+  Root: 'div',
+  Item: 'span',
+} as const;
+
+export const SELECT_COMPOUND = 'Select';
+export const SEGMENTED_CONTROL_COMPOUND = 'SegmentedControl';
+
+export type SelectPartName = keyof typeof SELECT_PARTS;
+export type SegmentedControlPartName = keyof typeof SEGMENTED_CONTROL_PARTS;
+export type SelectPartId = `Select.${SelectPartName}`;
+export type SegmentedControlPartId = `SegmentedControl.${SegmentedControlPartName}`;
+
+export const SELECT_PART_NAMES = Object.keys(SELECT_PARTS) as SelectPartName[];
+export const SEGMENTED_CONTROL_PART_NAMES = Object.keys(
+  SEGMENTED_CONTROL_PARTS,
+) as SegmentedControlPartName[];
+
+/** The flat named export of a part: `SelectTrigger`, `SegmentedControlItem`. */
+export function selectFlatExportName(part: SelectPartName): string {
+  return `${SELECT_COMPOUND}${part}`;
+}
+
+export function segmentedControlFlatExportName(part: SegmentedControlPartName): string {
+  return `${SEGMENTED_CONTROL_COMPOUND}${part}`;
+}
+
 /** Everything the Forms rules resolve a JSX name to: a part, or a single-part control. */
 export type FormsId =
-  FieldPartId | FieldsetPartId | FormControlName | ToggleId | NumberInputPartId | SliderPartId;
+  | FieldPartId
+  | FieldsetPartId
+  | FormControlName
+  | ToggleId
+  | NumberInputPartId
+  | SliderPartId
+  | SelectPartId
+  | SegmentedControlPartId;
 
 /** The Roots of the two compounds whose control is a part inside them: `NumberInput.Root`, `Slider.Root`. */
 export type ValueControlRootId = 'NumberInput.Root' | 'Slider.Root';
 
 export function isValueControlRootId(id: FormsId): id is ValueControlRootId {
   return id === 'NumberInput.Root' || id === 'Slider.Root';
+}
+
+/**
+ * Every Root whose accessible name comes from one control part inside it: the value controls and
+ * `Select.Root` (its `Select.Trigger` is the control the Field label follows; the Root renders no
+ * element of its own).
+ */
+export type NamedPartRootId = ValueControlRootId | 'Select.Root';
+
+export function isNamedPartRootId(id: FormsId): id is NamedPartRootId {
+  return isValueControlRootId(id) || id === 'Select.Root';
+}
+
+export function isSelectPartId(id: FormsId): id is SelectPartId {
+  return id.startsWith(`${SELECT_COMPOUND}.`);
+}
+
+export function isSegmentedControlPartId(id: FormsId): id is SegmentedControlPartId {
+  return id.startsWith(`${SEGMENTED_CONTROL_COMPOUND}.`);
 }
 
 export function isNumberInputPartId(id: FormsId): id is NumberInputPartId {
@@ -298,6 +377,14 @@ function isSliderPartName(name: string): name is SliderPartName {
   return Object.prototype.hasOwnProperty.call(SLIDER_PARTS, name);
 }
 
+function isSelectPartName(name: string): name is SelectPartName {
+  return Object.prototype.hasOwnProperty.call(SELECT_PARTS, name);
+}
+
+function isSegmentedControlPartName(name: string): name is SegmentedControlPartName {
+  return Object.prototype.hasOwnProperty.call(SEGMENTED_CONTROL_PARTS, name);
+}
+
 function isFieldsetPartName(name: string): name is FieldsetPartName {
   return Object.prototype.hasOwnProperty.call(FIELDSET_PARTS, name);
 }
@@ -323,6 +410,15 @@ export function formsElementOf(id: FormsId): string | undefined {
   }
   if (isSliderPartId(id))
     return SLIDER_PARTS[id.slice(SLIDER_COMPOUND.length + 1) as SliderPartName];
+  // `Select.Root` renders no element, so its entry is null and the answer is undefined.
+  if (isSelectPartId(id)) {
+    return SELECT_PARTS[id.slice(SELECT_COMPOUND.length + 1) as SelectPartName] ?? undefined;
+  }
+  if (isSegmentedControlPartId(id)) {
+    return SEGMENTED_CONTROL_PARTS[
+      id.slice(SEGMENTED_CONTROL_COMPOUND.length + 1) as SegmentedControlPartName
+    ];
+  }
   return undefined;
 }
 
@@ -331,7 +427,9 @@ export function formsElementOf(id: FormsId): string | undefined {
  * `panux/field-parts`: `Field.Label` and the flat `FieldLabel`, the Fieldset and
  * toggle equivalents (`Checkbox.Label` and `CheckboxLabel`), and the plain
  * `Input`, `Textarea` and `NativeSelect`, and the NumberInput and Slider compounds
- * (`NumberInput.Input` and `NumberInputInput`, `Slider.Thumb` and `SliderThumb`) all resolve to their id;
+ * (`NumberInput.Input` and `NumberInputInput`, `Slider.Thumb` and `SliderThumb`) and the Select and
+ * SegmentedControl compounds (`Select.Trigger` and `SelectTrigger`, `SegmentedControl.Item` and
+ * `SegmentedControlItem`) all resolve to their id;
  * anything else (an unknown part, a deeper member path, another export) does not.
  */
 export const formsImportTable: ImportTable<FormsId> = {
@@ -354,8 +452,22 @@ export const formsImportTable: ImportTable<FormsId> = {
     if (exported === SLIDER_COMPOUND) {
       return part !== undefined && isSliderPartName(part) ? `Slider.${part}` : undefined;
     }
+    if (exported === SELECT_COMPOUND) {
+      return part !== undefined && isSelectPartName(part) ? `Select.${part}` : undefined;
+    }
+    if (exported === SEGMENTED_CONTROL_COMPOUND) {
+      return part !== undefined && isSegmentedControlPartName(part)
+        ? `SegmentedControl.${part}`
+        : undefined;
+    }
     if (part !== undefined) return undefined;
     if (isFormControlName(exported)) return exported;
+    const select = SELECT_PART_NAMES.find((name) => selectFlatExportName(name) === exported);
+    if (select) return `Select.${select}`;
+    const segmented = SEGMENTED_CONTROL_PART_NAMES.find(
+      (name) => segmentedControlFlatExportName(name) === exported,
+    );
+    if (segmented) return `SegmentedControl.${segmented}`;
     const numberInput = NUMBER_INPUT_PART_NAMES.find(
       (name) => numberInputFlatExportName(name) === exported,
     );

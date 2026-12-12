@@ -11,6 +11,14 @@ import {
   FIELD_PART_NAMES,
   NUMBER_INPUT_COMPOUND,
   NUMBER_INPUT_PARTS,
+  SEGMENTED_CONTROL_COMPOUND,
+  SEGMENTED_CONTROL_PARTS,
+  SEGMENTED_CONTROL_PART_NAMES,
+  SELECT_COMPOUND,
+  SELECT_PARTS,
+  SELECT_PART_NAMES,
+  segmentedControlFlatExportName,
+  selectFlatExportName,
   NUMBER_INPUT_PART_NAMES,
   SLIDER_COMPOUND,
   SLIDER_PARTS,
@@ -273,6 +281,71 @@ describe('NUMBER_INPUT_PARTS and SLIDER_PARTS against the headless sources and @
     [NUMBER_INPUT_COMPOUND, './number-input'],
     [SLIDER_COMPOUND, './slider'],
     ['NativeSelect', './native-select'],
+  ])('exports %s from the barrel and the %s subpath', (name, subpath) => {
+    expect(barrel.split(/\W+/)).toContain(name);
+    expect(Object.keys(reactPkg.exports)).toContain(subpath);
+  });
+});
+
+describe('SELECT_PARTS and SEGMENTED_CONTROL_PARTS against the headless sources and @panux-ui/react', () => {
+  const coreRoot = fileURLToPath(new URL('../../../core/src/', import.meta.url));
+  const coreSelect = readFileSync(`${coreRoot}Select/Select.tsx`, 'utf8');
+  const coreRadio = readFileSync(`${coreRoot}RadioGroup/RadioGroup.tsx`, 'utf8');
+  const coreSegmented = readFileSync(`${coreRoot}SegmentedControl/SegmentedControl.tsx`, 'utf8');
+  const reactSelect = readFileSync(`${reactRoot}src/Select/Select.tsx`, 'utf8');
+  const reactSegmented = readFileSync(
+    `${reactRoot}src/SegmentedControl/SegmentedControl.tsx`,
+    'utf8',
+  );
+
+  it.each(SELECT_PART_NAMES.filter((part) => part !== 'Root'))(
+    'renders Select.%s as the element in the table when asChild is off',
+    (part) => {
+      expect(renderedTag(coreSelect, selectFlatExportName(part))).toBe(SELECT_PARTS[part]);
+    },
+  );
+
+  it('keeps Select.Root a plain function with no element, no ref and no asChild, so the table has none', () => {
+    expect(SELECT_PARTS.Root).toBeNull();
+    expect(coreSelect).toContain('export function SelectRoot(');
+    expect(coreSelect).not.toContain('export const SelectRoot = forwardRef');
+  });
+
+  it('renders SegmentedControl.Root and .Item through RadioGroup and RadioItem, a div and a span when asChild is off', () => {
+    expect(coreSegmented).toContain('<RadioGroup ');
+    expect(renderedTag(coreRadio, 'RadioGroup')).toBe(SEGMENTED_CONTROL_PARTS.Root);
+    expect(renderedTag(coreRadio, 'RadioItem')).toBe(SEGMENTED_CONTROL_PARTS.Item);
+    expect(coreSegmented).toContain('export const SegmentedControlItem = forwardRef');
+  });
+
+  it('has exactly the parts of the Select namespace object, each keyed to its flat export', () => {
+    expect(namespaceObject(reactSelect, SELECT_COMPOUND)).toEqual(
+      SELECT_PART_NAMES.map((part) => ({ key: part, value: selectFlatExportName(part) })),
+    );
+  });
+
+  it('has exactly the parts of the SegmentedControl namespace object, each keyed to its flat export', () => {
+    expect(namespaceObject(reactSegmented, SEGMENTED_CONTROL_COMPOUND)).toEqual(
+      SEGMENTED_CONTROL_PART_NAMES.map((part) => ({
+        key: part,
+        value: segmentedControlFlatExportName(part),
+      })),
+    );
+  });
+
+  it.each([
+    ...SELECT_PART_NAMES.map(selectFlatExportName).map((n) => [n, reactSelect] as const),
+    ...SEGMENTED_CONTROL_PART_NAMES.map(segmentedControlFlatExportName).map(
+      (n) => [n, reactSegmented] as const,
+    ),
+  ])('exports %s from the barrel and from its source', (name, source) => {
+    expect(barrel.split(/\W+/)).toContain(name);
+    expect(source).toMatch(new RegExp(`export (const|function) ${name}\\b`));
+  });
+
+  it.each([
+    [SELECT_COMPOUND, './select'],
+    [SEGMENTED_CONTROL_COMPOUND, './segmented-control'],
   ])('exports %s from the barrel and the %s subpath', (name, subpath) => {
     expect(barrel.split(/\W+/)).toContain(name);
     expect(Object.keys(reactPkg.exports)).toContain(subpath);
