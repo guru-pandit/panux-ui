@@ -788,6 +788,9 @@ const REPEAT_DELAY = 400;
 const REPEAT_INTERVAL = 60;
 /** A click this soon after a pointer press on the same stepper is the press's own click, already handled on pointerdown. */
 const CLICK_ECHO_WINDOW = 500;
+/** Accessible names a stepper gets when the consumer passes neither `aria-label` nor `aria-labelledby`. */
+const DEFAULT_INCREMENT_NAME = 'Increase';
+const DEFAULT_DECREMENT_NAME = 'Decrease';
 
 interface StepperInternalProps extends NumberInputStepperProps {
   direction: 1 | -1;
@@ -809,6 +812,7 @@ const NumberInputStepper = forwardRef<HTMLButtonElement, StepperInternalProps>(
       onClick,
       onBlur,
       'aria-label': ariaLabel,
+      'aria-labelledby': ariaLabelledBy,
       ...rest
     },
     ref,
@@ -906,8 +910,14 @@ const NumberInputStepper = forwardRef<HTMLButtonElement, StepperInternalProps>(
         ref={merged}
         {...rest}
         type="button"
-        aria-label={ariaLabel}
-        aria-hidden={ariaLabel === undefined ? true : undefined}
+        aria-label={
+          ariaLabel === undefined && ariaLabelledBy === undefined
+            ? direction === 1
+              ? DEFAULT_INCREMENT_NAME
+              : DEFAULT_DECREMENT_NAME
+            : ariaLabel
+        }
+        aria-labelledby={ariaLabelledBy}
         tabIndex={-1}
         disabled={disabled}
         data-disabled={disabled ? '' : undefined}
@@ -928,9 +938,10 @@ const NumberInputStepper = forwardRef<HTMLButtonElement, StepperInternalProps>(
  * repeat after 400 ms and then every 60 ms. It must be rendered inside
  * `NumberInput.Root`, otherwise it throws. It is out of the tab order
  * (`tabIndex={-1}`, the keyboard uses the input's arrow keys), points at the
- * input with `aria-controls`, and is `aria-hidden` unless you pass an
- * `aria-label`, which makes it a named button for assistive technology. It is
- * natively disabled at `max`, while the input is disabled or read-only, and
+ * input with `aria-controls`, and is a named button for assistive technology,
+ * never hidden from it: the name defaults to "Increase" and `aria-label` or
+ * `aria-labelledby` replaces it. Visible text children need a matching
+ * `aria-label` (WCAG 2.5.3). It is natively disabled at `max`, while the input is disabled or read-only, and
  * carries `data-disabled` then. A mouse or pen press moves focus to the input;
  * a touch press does not, so the on-screen keyboard stays closed.
  */
@@ -943,7 +954,8 @@ export const NumberInputIncrement = forwardRef<HTMLButtonElement, NumberInputSte
 /**
  * The button that lowers the value by `step`; it behaves like
  * `NumberInput.Increment` (press to step, hold to repeat, out of the tab order,
- * `aria-hidden` unless labelled) and is natively disabled at `min`. It must be
+ * named "Decrease" by default, replaced by `aria-label` or `aria-labelledby`)
+ * and is natively disabled at `min`. It must be
  * rendered inside `NumberInput.Root`, otherwise it throws.
  */
 export const NumberInputDecrement = forwardRef<HTMLButtonElement, NumberInputStepperProps>(

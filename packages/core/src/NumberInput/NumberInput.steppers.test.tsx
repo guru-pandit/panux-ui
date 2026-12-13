@@ -31,14 +31,50 @@ describe('NumberInput steppers: attributes', () => {
     expect(input().id).not.toBe('');
   });
 
-  it('are aria-hidden unless the consumer passes an aria-label', () => {
-    const { rerender } = render(<NumberInputFixture />);
-    expect(inc()).toHaveAttribute('aria-hidden', 'true');
-    expect(dec()).toHaveAttribute('aria-hidden', 'true');
-    rerender(<NumberInputFixture labelSteppers />);
+  it('are never aria-hidden and are named Decrease and Increase by default', () => {
+    render(<NumberInputFixture />);
     expect(inc()).not.toHaveAttribute('aria-hidden');
+    expect(dec()).not.toHaveAttribute('aria-hidden');
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Decrease' })).toBe(dec());
+    expect(screen.getByRole('button', { name: 'Increase' })).toBe(inc());
+    expect(inc()).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('an aria-label replaces the default name', () => {
+    render(<NumberInputFixture labelSteppers />);
     expect(inc()).toHaveAttribute('aria-label', 'Increase quantity');
     expect(screen.getByRole('button', { name: 'Decrease quantity' })).toBe(dec());
+  });
+
+  it('aria-labelledby replaces the default name and no default aria-label is added', () => {
+    render(
+      <NumberInputRoot>
+        <NumberInputInput aria-label="Q" />
+        <span id="plus-name">Add one</span>
+        <NumberInputIncrement data-testid="increment" aria-labelledby="plus-name" />
+      </NumberInputRoot>,
+    );
+    expect(screen.getByTestId('increment')).not.toHaveAttribute('aria-label');
+    expect(screen.getByRole('button', { name: 'Add one' })).toBe(screen.getByTestId('increment'));
+  });
+
+  it('with asChild the child own aria-label and aria-labelledby win over the default', () => {
+    render(
+      <NumberInputRoot>
+        <NumberInputInput aria-label="Q" />
+        <span id="minus-name">Take one</span>
+        <NumberInputIncrement asChild data-testid="increment">
+          <button aria-label="Plus one">+</button>
+        </NumberInputIncrement>
+        <NumberInputDecrement asChild data-testid="decrement">
+          <button aria-labelledby="minus-name">-</button>
+        </NumberInputDecrement>
+      </NumberInputRoot>,
+    );
+    expect(screen.getByRole('button', { name: 'Plus one' })).toBe(screen.getByTestId('increment'));
+    expect(screen.getByRole('button', { name: 'Take one' })).toBe(screen.getByTestId('decrement'));
   });
 
   it('aria-controls follows a consumer id on the input', () => {

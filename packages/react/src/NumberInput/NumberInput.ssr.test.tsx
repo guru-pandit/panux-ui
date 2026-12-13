@@ -28,7 +28,11 @@ describe('NumberInput server render', () => {
     expect(markup).toContain('value="4"');
     expect(markup).toContain('<input type="hidden" name="qty" value="4"/>');
     expect((markup.match(/<button/g) ?? []).length).toBe(2);
-    expect(markup).toContain('aria-hidden="true"');
+    // Only the glyph svg is aria-hidden; the buttons are named and reachable.
+    expect(markup).not.toMatch(/<button[^>]*aria-hidden/);
+    expect(markup).toContain('aria-label="Decrease"');
+    expect(markup).toContain('aria-label="Increase"');
+    expect(markup).toMatch(/<svg[^>]*aria-hidden="true"/);
   });
 
   it('renders the internal hook, the single-space placeholder and the default glyphs', () => {

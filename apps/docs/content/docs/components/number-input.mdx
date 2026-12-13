@@ -130,7 +130,7 @@ The input reserves room on its inline-end side for the two steppers, so the layo
 
 ### As Child
 
-Use `asChild` on a part to render its recipe, state attributes and ref onto a single child element. The Root below is a `<section>`, and the two steppers are your own buttons: the child replaces the drawn glyph, and an `aria-label` makes a stepper a named button. The child of `NumberInput.Input` must be an input element: the component sets its value, role and state attributes on it.
+Use `asChild` on a part to render its recipe, state attributes and ref onto a single child element. The Root below is a `<section>`, and the two steppers are your own buttons: the child replaces the drawn glyph, and the child's own `aria-label` replaces the default name. The child of `NumberInput.Input` must be an input element: the component sets its value, role and state attributes on it.
 
 <NumberInputAsChildExample />
 
@@ -353,9 +353,9 @@ This table matches `NumberInput.test.tsx`: 'ArrowUp and ArrowDown step by step, 
 
 ## Accessibility
 
-- **Role and name.** `NumberInput.Input` is a text field with `role="spinbutton"` ('renders a spinbutton named by its aria-label, a div root and two aria-hidden buttons'), with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext` (the formatted text). It takes its name from a `<label>`, `aria-label` or `aria-labelledby`; a placeholder is not a name. Inside a `Field`, the `Field.Label` names it through `for`.
+- **Role and name.** `NumberInput.Input` is a text field with `role="spinbutton"` ('renders a spinbutton named by its aria-label, a div root and two named buttons'), with `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext` (the formatted text). It takes its name from a `<label>`, `aria-label` or `aria-labelledby`; a placeholder is not a name. Inside a `Field`, the `Field.Label` names it through `for`.
 - **Why a text field.** The input is `type="text"` with `inputmode="decimal"` (`numeric` for an integer step with a `min` of zero or more), so the number can carry a locale's separators, a percent sign or a currency symbol, and the on-screen keyboard is the numeric one. `autocomplete`, `autocorrect` and `spellcheck` are off.
-- **Steppers.** Each stepper is a button that is out of the tab order and `aria-hidden`, because the arrow, page, Home and End keys of the input do the same. Give a stepper an `aria-label` and it becomes a named button instead ('a stepper with an aria-label is a named button, not aria-hidden'). A stepper at its bound, or while the input is disabled or read-only, is disabled.
+- **Steppers.** Each stepper is a named button (Decrease and Increase by default) that is out of the tab order but never `aria-hidden`, so a screen reader or TalkBack can focus and tap it ('the default steppers are found by role and named Decrease and Increase'). An `aria-label` or `aria-labelledby` replaces the name; visible text needs a matching `aria-label`. A stepper at its bound, or while the input is disabled or read-only, is disabled.
 - **Invalid is not color alone.** `invalid` sets `aria-invalid="true"` and `data-invalid` and draws a thicker danger-colored edge, with the padding reduced by the difference so the text does not move. An error message must still say what is wrong in text, tied by `aria-describedby`.
 - **Native states.** A required empty input blocks a native submit. A read-only input stays focusable, sets `aria-readonly` and is submitted; a disabled one leaves the tab order and is not submitted.
 - **Text entry and IME.** Only number characters for the locale and format reach the field (letters are dropped as they are typed or pasted, and the caret stays put), so a screen reader never hears stray text read back as a value. Nothing is parsed, and nothing is filtered, while an IME composition is open: the composed text is filtered when it ends, and commits on blur or Enter.

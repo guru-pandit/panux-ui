@@ -219,10 +219,11 @@ function MinusGlyph() {
  * The button that raises the value by step, drawn as a plus glyph unless you pass
  * children. Press it to step once, hold it to repeat. It is as tall as the
  * control and sits on the inline-end edge, right of the decrement. It is out of
- * the tab order (the input's arrow keys are the keyboard way), hidden from
- * assistive technology unless you pass an aria-label, disabled at max and while
- * the input is disabled or read-only, and carries data-disabled then. It must be
- * inside NumberInput.Root.
+ * the tab order (the input's arrow keys are the keyboard way), a named button for
+ * assistive technology (Increase by default, replaced by aria-label or
+ * aria-labelledby; visible text children need a matching aria-label), disabled
+ * at max and while the input is disabled or read-only, and carries data-disabled
+ * then. It must be inside NumberInput.Root.
  *
  * @dataAttribute data-disabled Present, with an empty value, when the stepper cannot step: at the bound, or while the input is disabled or read-only.
  */
@@ -244,7 +245,8 @@ export const NumberInputIncrement = forwardRef<HTMLButtonElement, NumberInputSte
 /**
  * The button that lowers the value by step, drawn as a minus glyph unless you
  * pass children. It behaves like NumberInput.Increment, sits left of it (right of
- * the text), and is disabled at min. It must be inside NumberInput.Root.
+ * the text), is named Decrease by default, and is disabled at min. It must be inside
+ * NumberInput.Root.
  *
  * @dataAttribute data-disabled Present, with an empty value, when the stepper cannot step: at the bound, or while the input is disabled or read-only.
  */

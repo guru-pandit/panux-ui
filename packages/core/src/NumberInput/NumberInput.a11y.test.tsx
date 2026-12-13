@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { FieldDescription, FieldError, FieldLabel, FieldRoot } from '../Field/Field';
 import { axeViolations, settle } from '../Checkbox/toggleTestUtils';
+import { NumberInputDecrement, NumberInputIncrement, NumberInputInput, NumberInputRoot } from './NumberInput';
 import { NumberInputFixture } from './numberInputTestUtils';
 
 describe('NumberInput: zero axe violations in every documented state', () => {
@@ -54,9 +55,25 @@ describe('NumberInput: zero axe violations in every documented state', () => {
     expect((await axeViolations(container)).join()).toMatch(/label/);
   });
 
-  it('the steppers keep the input operable when they are aria-hidden (no aria-hidden-focus violation)', async () => {
+  it('the default steppers are named buttons, not aria-hidden, with no violation', async () => {
     const { container } = render(<NumberInputFixture defaultValue={1} />);
-    expect(screen.getByTestId('increment')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByTestId('increment')).not.toHaveAttribute('aria-hidden');
+    expect(screen.getByRole('button', { name: 'Increase' })).toBeVisible();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it('asChild steppers (default name and own aria-label)', async () => {
+    const { container } = render(
+      <NumberInputRoot defaultValue={2}>
+        <NumberInputInput aria-label="Quantity" />
+        <NumberInputDecrement asChild>
+          <button>-</button>
+        </NumberInputDecrement>
+        <NumberInputIncrement asChild>
+          <button aria-label="Add one">+</button>
+        </NumberInputIncrement>
+      </NumberInputRoot>,
+    );
     expect(await axeViolations(container)).toEqual([]);
   });
 });

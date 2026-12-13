@@ -79,6 +79,33 @@ describe('NumberInput a11y', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('has zero axe violations: default names, at min, at max and asChild steppers', async () => {
+    const { container } = render(
+      <>
+        <NumberInputRoot defaultValue={0} min={0} max={5}>
+          <NumberInputInput aria-label="At min" />
+          <NumberInputDecrement />
+          <NumberInputIncrement />
+        </NumberInputRoot>
+        <NumberInputRoot defaultValue={5} min={0} max={5}>
+          <NumberInputInput aria-label="At max" />
+          <NumberInputDecrement />
+          <NumberInputIncrement />
+        </NumberInputRoot>
+        <NumberInputRoot defaultValue={2}>
+          <NumberInputInput aria-label="As child" />
+          <NumberInputDecrement asChild>
+            <button aria-label="Fewer">-</button>
+          </NumberInputDecrement>
+          <NumberInputIncrement asChild>
+            <button>+</button>
+          </NumberInputIncrement>
+        </NumberInputRoot>
+      </>,
+    );
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it('has zero axe violations: disabled, read-only, required and invalid', async () => {
     const { container } = render(
       <>

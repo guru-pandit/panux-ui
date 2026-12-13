@@ -44,17 +44,24 @@ function Full({
 const input = () => screen.getByTestId('input') as HTMLInputElement;
 
 describe('NumberInput roles, names and exports', () => {
-  it('renders a spinbutton named by its aria-label, a div root and two aria-hidden buttons', () => {
+  it('renders a spinbutton named by its aria-label, a div root and two named buttons', () => {
     render(<Full />);
     expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toBe(input());
     expect(screen.getByTestId('root').tagName).toBe('DIV');
     for (const id of ['inc', 'dec']) {
       const button = screen.getByTestId(id);
       expect(button.tagName).toBe('BUTTON');
-      expect(button.getAttribute('aria-hidden')).toBe('true');
+      expect(button.hasAttribute('aria-hidden')).toBe(false);
       expect(button.getAttribute('tabindex')).toBe('-1');
       expect(button.getAttribute('aria-controls')).toBe(input().id);
     }
+  });
+
+  it('the default steppers are found by role and named Decrease and Increase', () => {
+    render(<Full />);
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Decrease' })).toBe(screen.getByTestId('dec'));
+    expect(screen.getByRole('button', { name: 'Increase' })).toBe(screen.getByTestId('inc'));
   });
 
   it('exports the parts and the namespace object, and the namespace holds the same parts', () => {
@@ -218,16 +225,23 @@ describe('NumberInput steppers', () => {
     expect(screen.getByTestId('dec').hasAttribute('data-disabled')).toBe(false);
   });
 
-  it('a stepper with an aria-label is a named button, not aria-hidden', () => {
+  it('an aria-label or aria-labelledby on a stepper, or on its asChild child, replaces the default name', () => {
     render(
       <NumberInputRoot>
         <NumberInputInput aria-label="Q" />
-        <NumberInputIncrement aria-label="Increase" />
+        <span id="n">Fewer</span>
+        <NumberInputDecrement aria-labelledby="n" data-testid="d" />
+        <NumberInputIncrement aria-label="More" data-testid="i" />
+        <NumberInputIncrement asChild>
+          <button aria-label="Child more" data-testid="c" />
+        </NumberInputIncrement>
       </NumberInputRoot>,
     );
-    expect(screen.getByRole('button', { name: 'Increase' }).hasAttribute('aria-hidden')).toBe(
-      false,
-    );
+    expect(screen.getByRole('button', { name: 'Fewer' })).toBe(screen.getByTestId('d'));
+    expect(screen.getByRole('button', { name: 'More' })).toBe(screen.getByTestId('i'));
+    expect(screen.getByRole('button', { name: 'Child more' })).toBe(screen.getByTestId('c'));
+    expect(screen.getByTestId('i').hasAttribute('aria-hidden')).toBe(false);
+    expect(screen.getByTestId('d').hasAttribute('aria-label')).toBe(false);
   });
 
   it('puts the stepper classes (shared, plus one placing class) on each stepper', () => {

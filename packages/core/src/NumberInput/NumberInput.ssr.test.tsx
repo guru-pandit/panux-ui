@@ -42,11 +42,12 @@ describe('NumberInput in the server HTML', () => {
     expect(renderToString(element)).toBe(renderToString(element));
   });
 
-  it('renders the steppers aria-hidden, out of the tab order and enabled', () => {
+  it('renders the steppers named and not aria-hidden, out of the tab order and enabled', () => {
     const dom = serverDom(<NumberInputFixture defaultValue={5} max={10} />);
     for (const id of ['increment', 'decrement']) {
       const button = dom.querySelector(`[data-testid="${id}"]`)!;
-      expect(button).toHaveAttribute('aria-hidden', 'true');
+      expect(button).not.toHaveAttribute('aria-hidden');
+      expect(button).toHaveAttribute('aria-label', id === 'increment' ? 'Increase' : 'Decrease');
       expect(button).toHaveAttribute('tabindex', '-1');
       expect(button).not.toHaveAttribute('disabled');
       // The Input's own id is only known after it mounts: the server writes no aria-controls rather than one that could dangle.
