@@ -38,6 +38,8 @@ Use the `variant` prop to change the surface. `outline` (default) is a transpare
 
 Use the `size` prop to change the control height, inline padding and type size. `md` is the default. The height reads the density-aware `--panux-control-height-*` token and never falls under the minimum target size (see [Density](#density)).
 
+On a touch screen (`@media (pointer: coarse)`) the minimum target size rises to 44px, so `sm` (32px) and `md` (40px) both render 44px tall and look the same there, while `lg` keeps its 48px height. With a mouse or trackpad the minimum is 24px and every size shows its own height.
+
 <InputSizesExample />
 
 ### Colors

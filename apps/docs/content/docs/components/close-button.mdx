@@ -34,6 +34,8 @@ Close Button is meant for the dismiss control of a Dialog, a Toast or a Tag, and
 
 Use the `size` prop to change the size of the square. It is `Button`'s `size`: `sm`, `md` (default) or `lg`. The X is drawn at seven eighths of the icon size, so it scales with the button.
 
+On a touch screen (`@media (pointer: coarse)`) the minimum target size rises to 44px, so `sm` (32px) and `md` (40px) both render 44px tall and look the same there, while `lg` keeps its 48px height. With a mouse or trackpad the minimum is 24px and every size shows its own height.
+
 <CloseButtonSizesExample />
 
 ### Variants

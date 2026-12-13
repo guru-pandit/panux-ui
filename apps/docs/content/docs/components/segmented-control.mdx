@@ -41,6 +41,8 @@ Every segment is a native radio, so the browser does the work: the group is one 
 
 Use the `size` prop of `SegmentedControl.Root` to change the strip height and the text size. `md` is the default. The height reads the density-aware `--panux-control-height-*` token and every segment keeps the minimum target size whatever the step (see [Density](#density)).
 
+On a touch screen (`@media (pointer: coarse)`) the minimum target size rises to 44px, so `sm` (32px) and `md` (40px) both render 44px tall and look the same there, while `lg` keeps its 48px height. With a mouse or trackpad the minimum is 24px and every size shows its own height.
+
 <SegmentedControlSizesExample />
 
 ### Variants

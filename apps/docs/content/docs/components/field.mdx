@@ -51,6 +51,8 @@ Use the `labelPlacement` prop of `Field.Root` to choose where the label sits. `s
 
 A floating label follows the size of its control. At rest it takes the control's font size and is centred vertically in the control (on its first line in a Textarea); floated it is `font.size.xs` at the top edge. Every size reserves the same label band above the text, so the control height is the larger of the size's own height and the band plus one text line. On a coarse pointer the resting label is at least `1rem`, like the control's text.
 
+The control inside a Field follows its own size. On a touch screen (`@media (pointer: coarse)`) the minimum target size is 44px, so `sm` and `md` controls both render 44px tall there; `lg` keeps 48px.
+
 <FieldFloatingSizesExample />
 
 ### Inline alignment

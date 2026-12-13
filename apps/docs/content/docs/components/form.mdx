@@ -62,6 +62,8 @@ export default function Page() {
 
 Use the `size` prop of `Form.Submit` to change its size. It is `Button`'s `size` axis, so the three values are the three control heights. Press any of them: all three follow the one form.
 
+On a touch screen (`@media (pointer: coarse)`) the minimum target size rises to 44px, so `sm` (32px) and `md` (40px) both render 44px tall and look the same there, while `lg` keeps its 48px height. With a mouse or trackpad the minimum is 24px and every size shows its own height.
+
 <FormSubmitSizesExample />
 
 ### Variants
