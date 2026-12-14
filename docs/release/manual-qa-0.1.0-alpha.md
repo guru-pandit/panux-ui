@@ -42,8 +42,23 @@ Announce was used on the same phone and Chrome on 2026-12-14 and passed.
   Checkbox, Radio, Switch, Native Select, Select, Number Input, Slider, Segmented Control and Announce.
   No problem was reported.
 
+## Run 3: Windows High Contrast
+
+- **Run by:** Guruprasad Pandit
+- **Date:** 2026-12-14
+- **System:** Windows 11 26H2 (OS build 26300.10248), contrast theme **Night sky**
+- **Browser:** Chrome 158.0.8127.108
+- **Site:** the local docs server on `release/0.1.0-alpha` at 25bf1ca
+- **Result:** every component passed. Screenshots of every component family were reviewed: Button, Icon Button and
+  Close Button (sizes, states, disabled); Input, Textarea and Field (labels, hints, invalid and disabled states);
+  Fieldset; Segmented Control (the selected label is readable); Switch, Checkbox and Radio (checked and unchecked
+  are clearly different); Select (open list, highlighted and selected rows); Native Select; Number Input;
+  Slider (track, fill and thumb); Form (error line with an icon and a message); Announce. The keyboard focus
+  ring is visible on every control family, disabled controls are shown in grey, and no state depends on colour alone.
+  No finding was raised. Light contrast themes (Aquatic, Desert) were not tried.
+
 ## Not yet run
 
-- Windows High Contrast
+- Windows High Contrast with a light contrast theme (only Night sky was run)
 - VoiceOver with Safari on macOS and on iOS (the maintainers have no Apple device)
 - Real Safari

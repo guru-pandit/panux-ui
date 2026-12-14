@@ -138,7 +138,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "icon-button": {
@@ -176,7 +182,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "close-button": {
@@ -214,7 +226,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "input": {
@@ -252,7 +270,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "textarea": {
@@ -290,7 +314,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "field": {
@@ -328,7 +358,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "fieldset": {
@@ -366,7 +402,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "form": {
@@ -404,7 +446,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "checkbox": {
@@ -442,7 +490,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "radio": {
@@ -480,7 +534,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "switch": {
@@ -518,7 +578,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "native-select": {
@@ -556,7 +622,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "number-input": {
@@ -594,7 +666,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "slider": {
@@ -632,7 +710,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "segmented-control": {
@@ -670,7 +754,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "select": {
@@ -708,7 +798,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     },
     "announce": {
@@ -746,7 +842,13 @@
         }
       },
       "windows-high-contrast": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-14",
+          "with": "Windows 11 26H2 (build 26300.10248), Night sky contrast theme, Chrome 158.0.8127.108, local docs server on release/0.1.0-alpha at 25bf1ca",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       }
     }
   }

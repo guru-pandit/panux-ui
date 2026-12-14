@@ -24,7 +24,7 @@ The matrix below shows what has been checked by hand and what has not: a cell re
 - **Screen readers.** TalkBack with Chrome on Android was run by hand on 2026-12-13 on every component in the matrix; the Number Input steppers failed it on 2026-12-13, were fixed, and passed on 2026-12-14. NVDA with Firefox on Windows was run by hand on 2026-12-14 and passed on every component. VoiceOver with Safari on macOS and on iOS has not been run. No page here claims that a message is read in a screen reader other than as the matrix records.
 - **Safari screen-reader testing.** VoiceOver has not been run on any component, on macOS or on iOS: the maintainers have no Apple device. If you have a Mac or an iPhone, you are invited to run it and record the result in `lib/manual-qa.json`, with who ran it, when, with what, and where the notes are. The two VoiceOver columns stay not run until someone does.
 - **A real touch device.** Run on 2026-12-13 on a Realme Narzo 70 Pro 5G with Android 16 and Chrome 155, on every component (Announce on 2026-12-14), with no touch problem reported. iOS touch has not been run.
-- **Windows High Contrast.** The forced-colors rules are in the component CSS and tested for their presence, not seen on a real system.
+- **Windows High Contrast.** Run by hand on Windows 11 with the Night sky contrast theme on 2026-12-14, on every component, with no problem found. The forced-colors rules are also in the component CSS and tested for their presence. Light contrast themes were not tried.
 - **Real Safari**, a deployed Server Action, browser autofill and IME composition during asynchronous validation.
 
 <ManualQaMatrix />

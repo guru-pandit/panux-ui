@@ -15,11 +15,11 @@ import { componentRegistry } from '../lib/component-registry';
 const clone = (): ManualQa => JSON.parse(JSON.stringify(manualQa)) as ManualQa;
 
 describe('lib/manual-qa.json', () => {
-  it('is sound: every recorded result carries evidence, and the VoiceOver and High Contrast cells are still not-run', () => {
+  it('is sound: every recorded result carries evidence, and the VoiceOver cells are still not-run', () => {
     expect(manualQaProblems(manualQa)).toEqual([]);
     const statuses = manualQa.surfaces.flatMap((s) => manualQa.checks.map((c) => manualQa.cells[s.slug]![c.id]!.status));
     expect(statuses.length).toBe(manualQa.surfaces.length * manualQa.checks.length);
-    const notRunOnly = new Set(['voiceover-safari', 'voiceover-ios', 'windows-high-contrast']);
+    const notRunOnly = new Set(['voiceover-safari', 'voiceover-ios']);
     for (const s of manualQa.surfaces) {
       for (const c of manualQa.checks.filter((c) => notRunOnly.has(c.id))) {
         expect(manualQa.cells[s.slug]![c.id]!.status, `${s.slug} / ${c.id}`).toBe('not-run');
@@ -27,11 +27,12 @@ describe('lib/manual-qa.json', () => {
     }
   });
 
-  it('records the Android run of 2026-12-13 and 2026-12-14: touch on every component (Announce on 2026-12-14), NVDA with Firefox on every component on 2026-12-14, TalkBack passed on every component (Number Input on 2026-12-14, after the stepper fix)', () => {
+  it('records the Android run of 2026-12-13 and 2026-12-14: touch on every component (Announce on 2026-12-14), NVDA with Firefox and Windows High Contrast (Night sky) on every component on 2026-12-14, TalkBack passed on every component (Number Input on 2026-12-14, after the stepper fix)', () => {
     const status = (slug: string, id: string) => manualQa.cells[slug]![id]!.status;
     for (const s of manualQa.surfaces) {
       expect(status(s.slug, 'touch-device'), s.slug).toBe('passed');
       expect(status(s.slug, 'nvda-firefox'), s.slug).toBe('passed');
+      expect(status(s.slug, 'windows-high-contrast'), s.slug).toBe('passed');
     }
     for (const s of manualQa.surfaces) expect(status(s.slug, 'talkback-chrome'), s.slug).toBe('passed');
     expect(status('number-input', 'talkback-chrome')).toBe('passed');
