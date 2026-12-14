@@ -348,7 +348,7 @@ This table matches `Checkbox.test.tsx`: 'is uncontrolled by default: Space and a
 - **Forced colors.** Under `@media (forced-colors: active)` the unchecked edge is `FieldText`, a checked box is `Highlight` with a `HighlightText` mark, and a disabled box is `GrayText`: a real border and a real mark, never a background color alone. These rules are in the compiled `checkbox.css`.
 - **Motion.** Transitions are dropped when the user asks for less motion (`prefers-reduced-motion: reduce`).
 - **Right to left.** The layout uses logical properties only, so the box sits on the inline start side in both directions.
-- **Screen-reader behavior is only partly verified.** The tests check the attributes, the keyboard behavior and axe-core in jsdom. By hand, TalkBack with Chrome on Android and a real touch device passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); NVDA, VoiceOver and Windows High Contrast have not been run, so this page does not claim a message is spoken in those screen readers.
+- **Screen-reader behavior is only partly verified.** The tests check the attributes, the keyboard behavior and axe-core in jsdom. By hand, TalkBack with Chrome on Android and a real touch device passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); NVDA with Firefox passed on 2026-12-14, and VoiceOver and Windows High Contrast have not been run, so this page does not claim a message is spoken in those screen readers.
 
 ## Composition
 

@@ -294,7 +294,7 @@ This table matches `Input.test.tsx`: 'Tab moves focus into the input and on to t
 - **Contrast theme.** A disabled input gets a dashed border in the default foreground color, a cue that does not rely on the faded text.
 - **Focus ring.** `:focus-visible` shows the shared focus ring, the same as every other control.
 - **Client-side validation is not a security boundary.** The `invalid` flag, `maxLength`, `required` and the `type` constraints are a convenience for the user, and anyone can bypass them. Validate every value again on the server.
-- **Screen-reader behavior is only partly verified.** The tests check the attributes, the focus behavior and axe-core in jsdom. By hand, TalkBack with Chrome on Android and a real touch device passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); NVDA, VoiceOver and Windows High Contrast have not been run, so this page does not claim a message is spoken in those screen readers.
+- **Screen-reader behavior is only partly verified.** The tests check the attributes, the focus behavior and axe-core in jsdom. By hand, TalkBack with Chrome on Android and a real touch device passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); NVDA with Firefox passed on 2026-12-14, and VoiceOver and Windows High Contrast have not been run, so this page does not claim a message is spoken in those screen readers.
 
 ## Composition
 

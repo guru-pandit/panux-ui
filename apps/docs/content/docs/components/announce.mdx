@@ -99,7 +99,7 @@ Not applicable. `Announce` renders no focusable or actionable element and implem
 - **Visually hidden, and it stays hidden.** The clip styles are inline. A `style` you pass is applied first and the hiding styles after it, so it cannot make the region visible ('keeps a consumer style but never lets it un-hide the region').
 - **Strict CSP.** The hiding styles are inline, so this is one of the components that uses inline styles (with `Grid.columns`, `AspectRatio.ratio` and `Text.lineClamp`). React writes them as a `style` attribute in server-rendered HTML, which a strict `style-src` policy blocks; after mount a layout effect applies the same values through the CSSOM, which the policy allows ('re-applies every hiding property through the CSSOM after mount'). Until then the region is empty, so it shows nothing even if the attribute is blocked.
 - **No built-in strings.** Pass translated text. `Announce` ships no English default.
-- **Screen-reader behaviour is only partly verified.** The tests check the attributes and the text lifecycle with axe-core and jsdom. By hand, TalkBack with Chrome on Android passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); NVDA and VoiceOver have not been run, so this page does not claim the message is spoken in those screen readers.
+- **Screen-reader behaviour is only partly verified.** The tests check the attributes and the text lifecycle with axe-core and jsdom. By hand, TalkBack with Chrome on Android passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); NVDA with Firefox passed on 2026-12-14, and VoiceOver has not been run, so this page does not claim the message is spoken in those screen readers.
 
 ## Composition
 

@@ -18,7 +18,7 @@ site. A result is recorded only with who ran it, when, with what and where these
 Every component page was used by touch. No touch problem was reported. The one finding was about size, not
 function: on a touch screen `sm` and `md` controls both render 44px tall (the coarse-pointer minimum target
 size), so they look the same on a phone. That is by design and is now explained under Sizes on the control pages.
-Announce has no touch surface and is not recorded.
+Announce was used on the same phone and Chrome on 2026-12-14 and passed.
 
 ### TalkBack with Chrome
 
@@ -32,9 +32,18 @@ Announce has no touch surface and is not recorded.
 | Number Input | **Failed on 2026-12-13, passed on 2026-12-14.** The Increase and Decrease steppers could not be focused or tapped, because they were `aria-hidden` when no `aria-label` was passed. Fixed in commit 7518c2f (named buttons, "Increase" and "Decrease"). Re-tested on the preview built from 7518c2f on 2026-12-14: the steppers work. |
 | Input, Textarea, Field, Fieldset, Segmented Control, Announce | Passed |
 
+## Run 2: NVDA with Firefox
+
+- **Run by:** Guruprasad Pandit
+- **Date:** 2026-12-14
+- **Screen reader and browser:** NVDA 2026.3.2 (2026.3.2.58707) with Firefox 162.0, Windows 11
+- **Site:** the local docs server on `release/0.1.0-alpha` at 53c7c54
+- **Result:** every component passed: Button, Icon Button, Close Button, Input, Textarea, Field, Fieldset, Form,
+  Checkbox, Radio, Switch, Native Select, Select, Number Input, Slider, Segmented Control and Announce.
+  No problem was reported.
+
 ## Not yet run
 
-- NVDA with Firefox on Windows
 - Windows High Contrast
 - VoiceOver with Safari on macOS and on iOS (the maintainers have no Apple device)
 - Real Safari
