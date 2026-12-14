@@ -27,15 +27,12 @@ describe('lib/manual-qa.json', () => {
     }
   });
 
-  it('records the Android run of 2026-12-13 and 2026-12-14: touch on every component but Announce, TalkBack passed on eleven (Number Input on 2026-12-14, after the stepper fix)', () => {
+  it('records the Android run of 2026-12-13 and 2026-12-14: touch on every component but Announce, TalkBack passed on every component (Number Input on 2026-12-14, after the stepper fix)', () => {
     const status = (slug: string, id: string) => manualQa.cells[slug]![id]!.status;
     for (const s of manualQa.surfaces) {
       expect(status(s.slug, 'touch-device'), s.slug).toBe(s.slug === 'announce' ? 'not-run' : 'passed');
     }
-    const passed = manualQa.surfaces.filter((s) => status(s.slug, 'talkback-chrome') === 'passed').map((s) => s.slug);
-    expect(passed.sort()).toEqual(
-      ['button', 'checkbox', 'close-button', 'form', 'icon-button', 'native-select', 'number-input', 'radio', 'select', 'slider', 'switch'],
-    );
+    for (const s of manualQa.surfaces) expect(status(s.slug, 'talkback-chrome'), s.slug).toBe('passed');
     expect(status('number-input', 'talkback-chrome')).toBe('passed');
     const e = manualQa.cells['number-input']!['talkback-chrome']!.evidence!;
     expect(e.date).toBe('2026-12-14');

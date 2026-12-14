@@ -219,7 +219,13 @@
         }
       },
       "talkback-chrome": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-13",
+          "with": "TalkBack 17.0.1, Chrome 155.0.8059.84, Realme Narzo 70 Pro 5G, Android 16",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       },
       "windows-high-contrast": {
         "status": "not-run"
@@ -245,7 +251,13 @@
         }
       },
       "talkback-chrome": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-13",
+          "with": "TalkBack 17.0.1, Chrome 155.0.8059.84, Realme Narzo 70 Pro 5G, Android 16",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       },
       "windows-high-contrast": {
         "status": "not-run"
@@ -271,7 +283,13 @@
         }
       },
       "talkback-chrome": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-13",
+          "with": "TalkBack 17.0.1, Chrome 155.0.8059.84, Realme Narzo 70 Pro 5G, Android 16",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       },
       "windows-high-contrast": {
         "status": "not-run"
@@ -297,7 +315,13 @@
         }
       },
       "talkback-chrome": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-13",
+          "with": "TalkBack 17.0.1, Chrome 155.0.8059.84, Realme Narzo 70 Pro 5G, Android 16",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       },
       "windows-high-contrast": {
         "status": "not-run"
@@ -547,7 +571,13 @@
         }
       },
       "talkback-chrome": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-13",
+          "with": "TalkBack 17.0.1, Chrome 155.0.8059.84, Realme Narzo 70 Pro 5G, Android 16",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       },
       "windows-high-contrast": {
         "status": "not-run"
@@ -599,7 +629,13 @@
         "status": "not-run"
       },
       "talkback-chrome": {
-        "status": "not-run"
+        "status": "passed",
+        "evidence": {
+          "by": "Guruprasad Pandit",
+          "date": "2026-12-13",
+          "with": "TalkBack 17.0.1, Chrome 155.0.8059.84, Realme Narzo 70 Pro 5G, Android 16",
+          "notes": "docs/release/manual-qa-0.1.0-alpha.md"
+        }
       },
       "windows-high-contrast": {
         "status": "not-run"

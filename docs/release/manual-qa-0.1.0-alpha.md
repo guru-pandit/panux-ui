@@ -30,7 +30,7 @@ Announce has no touch surface and is not recorded.
 | Select, Native Select | Passed |
 | Form | Passed |
 | Number Input | **Failed on 2026-12-13, passed on 2026-12-14.** The Increase and Decrease steppers could not be focused or tapped, because they were `aria-hidden` when no `aria-label` was passed. Fixed in commit 7518c2f (named buttons, "Increase" and "Decrease"). Re-tested on the preview built from 7518c2f on 2026-12-14: the steppers work. |
-| Input, Textarea, Field, Fieldset, Segmented Control, Announce | Not run |
+| Input, Textarea, Field, Fieldset, Segmented Control, Announce | Passed |
 
 ## Not yet run
 

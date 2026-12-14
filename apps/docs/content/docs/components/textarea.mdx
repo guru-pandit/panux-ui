@@ -318,7 +318,7 @@ This table matches `Textarea.test.tsx`: 'Enter inserts a line break and never su
 - **Focus ring.** `:focus-visible` shows the shared focus ring, the same as every other control.
 - **Resize handle.** The native handle is a pointer affordance and has no keyboard equivalent in the browser. A keyboard user is not blocked by it (the textarea scrolls), and `autoGrow` removes the need for it.
 - **Client-side validation is not a security boundary.** The `invalid` flag, `maxLength`, `required` and the Field's validator are a convenience for the user, and anyone can bypass them. Validate every value again on the server.
-- **Screen-reader behavior is only partly verified.** The tests check the attributes, the focus behavior and axe-core in jsdom, and the layout was checked in Chromium, Firefox and the Playwright WebKit port. By hand, a real touch device passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); TalkBack, NVDA, VoiceOver and Windows High Contrast have not been run, so this page does not claim a message is spoken in those screen readers.
+- **Screen-reader behavior is only partly verified.** The tests check the attributes, the focus behavior and axe-core in jsdom, and the layout was checked in Chromium, Firefox and the Playwright WebKit port. By hand, TalkBack with Chrome on Android and a real touch device passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); NVDA, VoiceOver and Windows High Contrast have not been run, so this page does not claim a message is spoken in those screen readers.
 
 ## Composition
 
