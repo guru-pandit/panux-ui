@@ -19,11 +19,11 @@ This page serves two pillars: a contract that tools can check (the checks below 
 
 axe-core finds what a program can decide: a missing name, a bad role, a failing ratio. It does not tell you whether a screen reader reads a message in a sensible order, whether a focus move is surprising, or whether a control is comfortable on a touch screen.
 
-These have **not been checked** on any component, and the matrix below shows each cell as not yet run:
+The matrix below shows what has been checked by hand and what has not: a cell reads "Not yet run" until a result is recorded with evidence. The notes of the runs so far are in [`docs/release/manual-qa-0.1.0-alpha.md`](https://github.com/guru-pandit/panux-ui/blob/master/docs/release/manual-qa-0.1.0-alpha.md). Status by kind of check:
 
-- **Screen readers.** NVDA with Firefox on Windows, and VoiceOver with Safari on macOS and on iOS. No page here claims that a message is read in a particular screen reader.
+- **Screen readers.** TalkBack with Chrome on Android was run by hand on 2026-12-13 on eleven components; the Number Input steppers failed it on 2026-12-13, were fixed, and passed on 2026-12-14. NVDA with Firefox on Windows and VoiceOver with Safari on macOS and on iOS have not been run. No page here claims that a message is read in a screen reader other than as the matrix records.
 - **Safari screen-reader testing.** VoiceOver has not been run on any component, on macOS or on iOS: the maintainers have no Apple device. If you have a Mac or an iPhone, you are invited to run it and record the result in `lib/manual-qa.json`, with who ran it, when, with what, and where the notes are. The two VoiceOver columns stay not run until someone does.
-- **A real touch device.** The coarse-pointer target sizes are measured in a browser with a simulated pointer.
+- **A real touch device.** Run on 2026-12-13 on a Realme Narzo 70 Pro 5G with Android 16 and Chrome 155, on every component except Announce, with no touch problem reported. iOS touch has not been run.
 - **Windows High Contrast.** The forced-colors rules are in the component CSS and tested for their presence, not seen on a real system.
 - **Real Safari**, a deployed Server Action, browser autofill and IME composition during asynchronous validation.
 

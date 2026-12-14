@@ -15,11 +15,31 @@ import { componentRegistry } from '../lib/component-registry';
 const clone = (): ManualQa => JSON.parse(JSON.stringify(manualQa)) as ManualQa;
 
 describe('lib/manual-qa.json', () => {
-  it('is sound and every cell is still not-run (no result is recorded without evidence)', () => {
+  it('is sound: every recorded result carries evidence, and the NVDA, VoiceOver and High Contrast cells are still not-run', () => {
     expect(manualQaProblems(manualQa)).toEqual([]);
     const statuses = manualQa.surfaces.flatMap((s) => manualQa.checks.map((c) => manualQa.cells[s.slug]![c.id]!.status));
     expect(statuses.length).toBe(manualQa.surfaces.length * manualQa.checks.length);
-    expect(new Set(statuses)).toEqual(new Set(['not-run']));
+    const notRunOnly = new Set(['nvda-firefox', 'voiceover-safari', 'voiceover-ios', 'windows-high-contrast']);
+    for (const s of manualQa.surfaces) {
+      for (const c of manualQa.checks.filter((c) => notRunOnly.has(c.id))) {
+        expect(manualQa.cells[s.slug]![c.id]!.status, `${s.slug} / ${c.id}`).toBe('not-run');
+      }
+    }
+  });
+
+  it('records the Android run of 2026-12-13 and 2026-12-14: touch on every component but Announce, TalkBack passed on eleven (Number Input on 2026-12-14, after the stepper fix)', () => {
+    const status = (slug: string, id: string) => manualQa.cells[slug]![id]!.status;
+    for (const s of manualQa.surfaces) {
+      expect(status(s.slug, 'touch-device'), s.slug).toBe(s.slug === 'announce' ? 'not-run' : 'passed');
+    }
+    const passed = manualQa.surfaces.filter((s) => status(s.slug, 'talkback-chrome') === 'passed').map((s) => s.slug);
+    expect(passed.sort()).toEqual(
+      ['button', 'checkbox', 'close-button', 'form', 'icon-button', 'native-select', 'number-input', 'radio', 'select', 'slider', 'switch'],
+    );
+    expect(status('number-input', 'talkback-chrome')).toBe('passed');
+    const e = manualQa.cells['number-input']!['talkback-chrome']!.evidence!;
+    expect(e.date).toBe('2026-12-14');
+    expect(e.with).toContain('TalkBack 17.0.1');
   });
 
   it('names only components of the registry, once each', () => {

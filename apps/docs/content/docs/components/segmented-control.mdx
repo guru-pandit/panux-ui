@@ -347,7 +347,7 @@ In a right-to-left group the horizontal arrows are the engine's choice: measured
 - **Contrast theme.** A disabled group gets a dashed edge in the default foreground color, a cue that does not rely on the faded text.
 - **Reduced motion.** Under `prefers-reduced-motion: reduce` the block jumps and the text color does not transition.
 - **Right to left.** The block offset and the padding are logical. The way a browser maps the horizontal arrow keys of a native radio group in right-to-left is its own, and this page makes no claim about it.
-- **Screen-reader behavior and real devices are unverified.** The tests check the roles, attributes, the keyboard behavior that jsdom can run and axe-core in jsdom. A manual NVDA, VoiceOver, touch and Windows High Contrast pass has not been done, so this page does not claim a message is spoken in any particular screen reader or how a real browser handles the arrow keys in right-to-left.
+- **Screen-reader behavior is only partly verified.** The tests check the roles, attributes, the keyboard behavior that jsdom can run and axe-core in jsdom. By hand, a real touch device passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); TalkBack, NVDA, VoiceOver and Windows High Contrast have not been run, so this page does not claim a message is spoken in those screen readers or how a real browser handles the arrow keys in right-to-left.
 
 ## Composition
 

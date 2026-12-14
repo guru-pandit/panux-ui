@@ -326,7 +326,7 @@ This table matches `Switch.test.tsx`: 'is uncontrolled by default: Space and a l
 - **Forced colors.** Under `@media (forced-colors: active)` the off edge is `FieldText`, an on track is `Highlight` with a `HighlightText` thumb, an error track keeps the thicker edge, and a disabled switch is `GrayText`. These rules are in the compiled `switch.css`.
 - **Motion.** The thumb transition and the pending pulse are dropped when the user asks for less motion (`prefers-reduced-motion: reduce`); a pending thumb stays dimmed.
 - **Right to left.** The layout uses logical properties only, and the thumb travels along the inline axis, so it mirrors in both directions.
-- **Screen-reader behavior is unverified.** The tests check the attributes, the keyboard behavior, the announcer text and axe-core in jsdom. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader.
+- **Screen-reader behavior is only partly verified.** The tests check the attributes, the keyboard behavior, the announcer text and axe-core in jsdom. By hand, TalkBack with Chrome on Android and a real touch device passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); NVDA, VoiceOver and Windows High Contrast have not been run, so this page does not claim a message is spoken in those screen readers.
 
 ## Composition
 

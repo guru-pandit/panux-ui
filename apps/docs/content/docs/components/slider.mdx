@@ -356,7 +356,7 @@ This table matches `Slider.test.tsx`: 'ArrowRight and ArrowUp add the step, Arro
 - **Forced colors.** Under `@media (forced-colors: active)` the range is `Highlight`, the thumb is `ButtonFace` with a `ButtonText` edge, the track edge is `FieldText`, the focus ring is `Highlight`, and a disabled slider is `GrayText`. These rules are in the compiled `slider.css`.
 - **Motion.** The range and the thumb follow the pointer at once and never animate their position.
 - **Right to left.** The layout uses logical properties, a horizontal slider grows from the inline start, and the arrow keys follow the visual direction.
-- **Screen-reader behavior and touch are unverified.** The tests check the attributes, the keyboard behavior, a stubbed pointer geometry and axe-core in jsdom. A manual NVDA, VoiceOver, touch and Windows High Contrast pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader, and the drag has not been tried on a real touch screen.
+- **Screen-reader behavior is only partly verified.** The tests check the attributes, the keyboard behavior, a stubbed pointer geometry and axe-core in jsdom. By hand, the drag, TalkBack with Chrome on Android and a real touch device passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); NVDA, VoiceOver and Windows High Contrast have not been run, so this page does not claim a message is spoken in those screen readers.
 
 ## Composition
 

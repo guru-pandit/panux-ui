@@ -322,7 +322,7 @@ This table matches `Button.test.tsx`'s 'activates with Enter (keydown) and Space
 - **Forced colors.** Under `@media (forced-colors: active)` the border is `ButtonText` (`Highlight` on hover) and a disabled button is `GrayText`. These rules are in the compiled `button.css`.
 - **Reduced motion.** Under `prefers-reduced-motion: reduce` the pending ring stops spinning and stays as a static open ring.
 - **Focus ring.** `:focus-visible` shows the shared focus ring, the same as every other control.
-- **Screen-reader behavior is unverified.** The tests check the attributes, the focus behavior and the announcer text with axe-core and jsdom. A manual NVDA and VoiceOver pass has not been done yet, so this page does not claim a message is spoken in any particular screen reader.
+- **Screen-reader behavior is only partly verified.** The tests check the attributes, the focus behavior and the announcer text with axe-core and jsdom. By hand, TalkBack with Chrome on Android and a real touch device passed on 2026-12-13 ([manual matrix](/docs/accessibility#what-these-checks-cannot-see)); NVDA, VoiceOver and Windows High Contrast have not been run, so this page does not claim a message is spoken in those screen readers.
 
 ## Composition
 

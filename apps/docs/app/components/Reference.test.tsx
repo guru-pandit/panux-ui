@@ -384,16 +384,19 @@ describe('ClientEntries', () => {
 });
 
 describe('ManualQaMatrix', () => {
-  it('shows every cell as Not yet run today', () => {
+  it('shows each cell as the word its recorded status gives, one cell per component and check', () => {
     render(<ManualQaMatrix />);
     const cells = screen.getAllByRole('cell');
     expect(cells).toHaveLength(manualQa.surfaces.length * manualQa.checks.length);
-    expect(new Set(cells.map((c) => c.textContent))).toEqual(new Set(['Not yet run']));
+    const word = { 'not-run': 'Not yet run', passed: 'Passed', failed: 'Failed' } as const;
+    const expected = manualQa.surfaces.flatMap((s) => manualQa.checks.map((c) => word[manualQa.cells[s.slug]![c.id]!.status]));
+    expect(cells.map((c) => c.textContent)).toEqual(expected);
     expect(screen.getAllByRole('rowheader').map((h) => h.textContent)).toEqual(manualQa.surfaces.map((s) => s.label));
   });
 
   it('shows a recorded result as its own word (the seam), so a pass cannot read as not run', () => {
     const data = JSON.parse(JSON.stringify(manualQa)) as typeof manualQa;
+    for (const s of data.surfaces) for (const c of data.checks) data.cells[s.slug]![c.id] = { status: 'not-run' };
     data.cells.button!['nvda-firefox'] = { status: 'passed', evidence: { by: 'A', date: '2027-01-02', with: 'x', notes: 'y' } };
     render(<ManualQaMatrix data={data} />);
     expect(screen.getAllByText('Passed')).toHaveLength(1);
