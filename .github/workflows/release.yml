@@ -65,8 +65,10 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # One task at a time: several core tests are timing-sensitive and fail when turbo runs
+      # the package test suites in parallel on a small runner (seen 2026-12-15).
       - name: Test
-        run: pnpm test
+        run: pnpm turbo run test --concurrency=1
 
       - name: Build
         run: pnpm build
