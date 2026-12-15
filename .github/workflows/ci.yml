@@ -20,6 +20,10 @@ jobs:
   ci:
     name: Node ${{ matrix.node }}
     runs-on: ubuntu-latest
+    # The core build's type-declaration worker ran out of memory on a shared runner (2026-12-15,
+    # ERR_WORKER_OUT_OF_MEMORY): more heap, and fewer turbo tasks at once (see the steps below).
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -43,7 +47,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
-        run: pnpm typecheck
+        run: pnpm turbo run typecheck --concurrency=2
 
       - name: Lint
         run: pnpm lint
@@ -54,7 +58,7 @@ jobs:
         run: pnpm turbo run test --concurrency=1
 
       - name: Build
-        run: pnpm build
+        run: pnpm turbo run build --concurrency=2
 
       # Node 22 leg only: brotli output can differ between Node majors, so the
       # budgets in packages/react/size-budgets.json are measured on one version.

@@ -30,6 +30,10 @@ jobs:
     # Guard: only a release/* branch of the real repository can run this, whatever branch was picked in the UI.
     if: github.repository == 'guru-pandit/panux-ui' && startsWith(github.ref, 'refs/heads/release/')
     runs-on: ubuntu-latest
+    # The core build's type-declaration worker ran out of memory on a shared runner (2026-12-15,
+    # ERR_WORKER_OUT_OF_MEMORY): more heap, and fewer turbo tasks at once (see the steps below).
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -60,7 +64,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
-        run: pnpm typecheck
+        run: pnpm turbo run typecheck --concurrency=2
 
       - name: Lint
         run: pnpm lint
@@ -71,7 +75,7 @@ jobs:
         run: pnpm turbo run test --concurrency=1
 
       - name: Build
-        run: pnpm build
+        run: pnpm turbo run build --concurrency=2
 
       - name: Bundle size
         run: pnpm size
@@ -115,6 +119,10 @@ jobs:
     needs: verify
     if: ${{ !inputs.dry-run }}
     runs-on: ubuntu-latest
+    # The core build's type-declaration worker ran out of memory on a shared runner (2026-12-15,
+    # ERR_WORKER_OUT_OF_MEMORY): more heap, and fewer turbo tasks at once (see the steps below).
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
     timeout-minutes: 30
     # The environment carries the required reviewer (developer adds it in the repo settings).
     environment: npm-publish
@@ -141,7 +149,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build
-        run: pnpm build
+        run: pnpm turbo run build --concurrency=2
 
       - name: Publish
         env:
