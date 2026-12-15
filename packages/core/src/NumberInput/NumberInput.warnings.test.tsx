@@ -36,8 +36,18 @@ describe('NumberInput development warnings', () => {
   });
 
   it('a step below 1e-100 widens the digits to at most 100 and does not warn about format options', () => {
+    // Node 20 (V8 11.3) rejects more than 20 fraction digits; Node 22 accepts 100. There the
+    // component's documented fallback applies: one warning, and the text is a plain number.
+    const supportsHundredDigits = (() => {
+      try {
+        new Intl.NumberFormat('en', { maximumFractionDigits: 100 });
+        return true;
+      } catch {
+        return false;
+      }
+    })();
     render(<NumberInputFixture step={1e-120} defaultValue={0.5} />);
-    expect(messages().filter((m) => m.includes('formatOptions'))).toHaveLength(0);
+    expect(messages().filter((m) => m.includes('formatOptions'))).toHaveLength(supportsHundredDigits ? 0 : 1);
     expect((screen.getByTestId('input') as HTMLInputElement).value).toBe('0.5');
   });
 
