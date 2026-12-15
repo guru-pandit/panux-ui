@@ -16,7 +16,7 @@ An accessible, themeable React 19 component library with zero-runtime CSS. It wo
 ## Install
 
 ```sh
-npm install @panux-ui/react @panux-ui/tokens
+npm install @panux-ui/react@alpha @panux-ui/tokens@alpha
 ```
 
 Requires React 19 (`react` and `react-dom` `^19.0.0`) and Node 20.19 or newer (below 23) for tooling. React 18 is not supported.
@@ -95,7 +95,7 @@ Project structure, versioning and the full command list are in [docs/PROJECT-STR
 
 - Public APIs can change between alphas.
 - `@panux-ui/icons` and `@panux-ui/cli` are not published, so `npx panux add <component>` does not exist yet.
-- Install the alpha with the `alpha` dist-tag if your package manager does not pick up prereleases: `npm install @panux-ui/react@alpha`.
+- Every package is published under the `alpha` dist-tag, so install with `@alpha` (for example `npm install @panux-ui/react@alpha`).
 - Some manual checks (real screen readers, Safari, Windows High Contrast) are recorded as pending in the repository's progress notes.
 
 ## Licence

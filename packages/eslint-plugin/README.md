@@ -9,7 +9,7 @@ A rule here reports a problem only when it can prove it from the one file being 
 ## Install
 
 ```sh
-pnpm add -D @panux-ui/eslint-plugin eslint typescript
+pnpm add -D @panux-ui/eslint-plugin@alpha eslint typescript
 ```
 
 ESLint 9, flat config only. ESLint 10 is untested, so it is not claimed. `typescript` (`>=4.8.4 <6.1.0`) is a required peer dependency, also in a JavaScript-only project: the plugin's one runtime dependency, `@typescript-eslint/utils`, declares it as a required peer, so the plugin declares the same range instead of hiding it. The rules read JSX, so your config must parse it: use `typescript-eslint` for `.ts` and `.tsx`, or set `languageOptions.parserOptions.ecmaFeatures.jsx` for `.jsx`.

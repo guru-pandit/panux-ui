@@ -5,7 +5,7 @@ Design tokens and the theme contract for [Panux UI](https://github.com/guru-pand
 ## Install
 
 ```sh
-npm install @panux-ui/tokens
+npm install @panux-ui/tokens@alpha
 ```
 
 You get it automatically with `@panux-ui/react`. Install it directly to read the tokens from your own CSS or TypeScript, or to build a theme.

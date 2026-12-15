@@ -7,7 +7,7 @@ Styled, accessible React 19 components with zero-runtime CSS. Part of [Panux UI]
 ## Install
 
 ```sh
-npm install @panux-ui/react @panux-ui/tokens
+npm install @panux-ui/react@alpha @panux-ui/tokens@alpha
 ```
 
 `@panux-ui/tokens` is a dependency of this package; install it explicitly because you import its stylesheet.

@@ -10,7 +10,7 @@ Headless primitives, hooks and context behind [Panux UI](https://github.com/guru
 ## Install
 
 ```sh
-npm install @panux-ui/core
+npm install @panux-ui/core@alpha
 ```
 
 Peer dependencies: `react` and `react-dom` `^19.0.0`. Node 20.19 or newer (below 23) for build tooling.
