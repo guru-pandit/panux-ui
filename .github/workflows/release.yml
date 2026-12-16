@@ -166,4 +166,16 @@ jobs:
             unset NODE_AUTH_TOKEN
             echo "Publishing with npm trusted publishing (OIDC)"
           fi
-          pnpm changeset publish --tag "$DIST_TAG" --no-git-tag
+          # In changesets pre mode the tool publishes under the pre tag from .changeset/pre.json by
+          # itself and refuses --tag ("Releasing under custom tag is not allowed in pre mode", seen on
+          # release run 3, 2026-12-15, before anything was published). Require the input to match it.
+          if [ -f .changeset/pre.json ]; then
+            PRE_TAG=$(node -p "require('./.changeset/pre.json').tag")
+            if [ "$PRE_TAG" != "$DIST_TAG" ]; then
+              echo "dist-tag '$DIST_TAG' does not match the pre-release tag '$PRE_TAG' in .changeset/pre.json" >&2
+              exit 1
+            fi
+            pnpm changeset publish --no-git-tag
+          else
+            pnpm changeset publish --tag "$DIST_TAG" --no-git-tag
+          fi
