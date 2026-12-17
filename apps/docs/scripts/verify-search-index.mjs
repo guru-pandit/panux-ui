@@ -32,8 +32,8 @@
 // headroom catches runaway growth. The index is slimmed in lib/search-index.ts
 // (see PROGRESS, "Docs search index slimming"): the build of 2026-11-28 measured
 // 1,098,602 B raw and 208,147 B gzip for 31 pages (it was 2,293,015 B and 407,725 B
-// before the slimming), so the gzip ceiling (400 KiB, 409,600 B) leaves about
-// 200 KB and the raw ceiling (2.5 MB) about 1.4 MB.
+// before the slimming), so the gzip ceiling then left about
+// 200 KB and the raw ceiling about 1.4 MB. Both were raised on 2026-12-17 (see the constants).
 //
 // Run after `next build` (the docs `build` script does). Exits non-zero with a
 // message naming every failed expectation.
@@ -56,8 +56,10 @@ const cssDirs = [
   join(root, '.vercel', 'output', 'static', '_next', 'static', 'chunks'),
 ];
 
-export const MAX_RAW_BYTES = 2_500_000;
-export const MAX_GZIP_BYTES = 400 * 1024;
+// Raised 2026-12-17 (developer decision, before Data Display): the index reached 405,365 B gzip
+// against 409,600 B, and the remaining phases add about 25 pages. Revisit at the v1 gate.
+export const MAX_RAW_BYTES = 3_500_000;
+export const MAX_GZIP_BYTES = 640_000;
 
 const KNOWN_HEADINGS = ['/docs/components/text#sizes', '/docs/components/text#props'];
 const SAMPLE_PROPS = { url: '/docs/components/text#props', names: ['lineClamp', 'colorScheme'] };

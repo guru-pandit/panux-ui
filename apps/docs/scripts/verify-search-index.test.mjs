@@ -165,7 +165,7 @@ describe('verify-search-index', () => {
       const empty = run({ omitBody: true, fakeNext: '' });
       assert.equal(empty.status, 1, empty.output);
       assert.match(empty.output, /does not exist/);
-      const huge = run({ omitBody: true, fakeNext: bodyFor(goodDocs(), { pad: 'x'.repeat(2_600_000) }) });
+      const huge = run({ omitBody: true, fakeNext: bodyFor(goodDocs(), { pad: 'x'.repeat(3_600_000) }) });
       assert.equal(huge.status, 1);
       assert.match(huge.output, /raw size/);
     });
@@ -251,13 +251,13 @@ describe('verify-search-index', () => {
   });
 
   it('fails when the raw body exceeds the raw ceiling', () => {
-    const { status, output } = run({ body: bodyFor(goodDocs(), { pad: 'x'.repeat(2_600_000) }) });
+    const { status, output } = run({ body: bodyFor(goodDocs(), { pad: 'x'.repeat(3_600_000) }) });
     assert.equal(status, 1);
-    assert.match(output, /raw size \d+ B exceeds 2500000 B/);
+    assert.match(output, /raw size \d+ B exceeds 3500000 B/);
   });
 
-  it('accepts a raw body above the old 2.0 MB ceiling and under the raised 2.5 MB one (the raise is real)', () => {
-    for (const size of [2_100_000, 2_450_000]) {
+  it('accepts a raw body above the old 2.5 MB ceiling and under the raised 3.5 MB one (the raise is real)', () => {
+    for (const size of [2_600_000, 3_450_000]) {
       const { status, output } = run({ body: bodyFor(goodDocs(), { pad: 'x'.repeat(size) }) });
       assert.equal(status, 0, output);
       assert.doesNotMatch(output, /raw size/);
@@ -265,16 +265,16 @@ describe('verify-search-index', () => {
   });
 
   it('fails when the gzipped body exceeds the gzip ceiling', () => {
-    // Pseudo-random base-36 text gzips to well over 400 KB at this length.
+    // Pseudo-random base-36 text gzips to well over 640 KB at this length.
     let pad = '';
     let seed = 1;
-    while (pad.length < 1_900_000) {
+    while (pad.length < 3_000_000) {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
       pad += seed.toString(36);
     }
     const { status, output } = run({ body: bodyFor(goodDocs(), { pad }) });
     assert.equal(status, 1);
-    assert.match(output, /gzip size \d+ B exceeds 409600 B/);
+    assert.match(output, /gzip size \d+ B exceeds 640000 B/);
   });
 
   it('fails when the body is not JSON, or JSON that is not an object', () => {
