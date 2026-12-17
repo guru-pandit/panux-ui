@@ -882,7 +882,7 @@ function lintLines(spec) {
   const owners = spec.components.filter((c) => c.lintRules.length > 0);
   return owners.map((c) => {
     const rules = c.lintRules.map((rule) => '`' + rule + '`').join(', ');
-    return `- \`@panux-ui/eslint-plugin\` (not yet released to npm) provides ${rules} for ${oneLine(c.name)}.`;
+    return `- \`@panux-ui/eslint-plugin\` (alpha release on npm) provides ${rules} for ${oneLine(c.name)}.`;
   });
 }
 

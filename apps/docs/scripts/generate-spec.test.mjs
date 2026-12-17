@@ -769,11 +769,11 @@ describe('llms.txt', () => {
     assert.match(text, new RegExp(`Links are absolute URLs on ${SITE_URL.replace(/\./g, '\\.')}`));
   });
 
-  it('says the plugin is not yet released instead of claiming it ships a rule', () => {
+  it('says the plugin is an alpha release on npm', () => {
     assert.doesNotMatch(text, /ships/);
     assert.match(
       text,
-      /\(not yet released to npm\) provides `panux\/blockquote-parts` for Blockquote/,
+      /\(alpha release on npm\) provides `panux\/blockquote-parts` for Blockquote/,
     );
   });
 

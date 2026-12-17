@@ -11,8 +11,8 @@ A `Field` runs a `validate` function and shows what it returns. This page shows 
 
 `schemaValidator` from `@panux-ui/react/validation` turns such a schema into a Field `validate` function. It should work with any Standard Schema v1 library (the ones run in tests are listed under What is tested), and it imports none of them: you install the library you already use.
 
-<Callout type="warning" title="Pre-release: not on npm yet">
-  The Panux UI packages are built in the repository and have not been published, so `@panux-ui/react/validation` does not resolve from npm until the first release. Install your schema library as you normally would, for example `npm install zod`.
+<Callout type="warning" title="Alpha release: the API may change">
+  `@panux-ui/react/validation` ships in the alpha release of `@panux-ui/react`, so its API can still change before 1.0. Install your schema library as you normally would, for example `npm install zod`.
 </Callout>
 
 ```tsx

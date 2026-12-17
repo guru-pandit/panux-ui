@@ -161,7 +161,7 @@ export default async function HomePage() {
       title: 'Contract',
       claim:
         'Props, parts, data attributes, CSS variables and keyboard maps are generated into one machine-readable spec that tools can read.',
-      evidence: `panux.spec.json and llms.txt are generated at build: ${facts.specEntryCount} entries. The ESLint plugin (${lintRules}) ships in the repo, not yet published.`,
+      evidence: `panux.spec.json and llms.txt are generated at build: ${facts.specEntryCount} entries. The ESLint plugin (${lintRules}) is published to npm as an alpha.`,
       visual: <ContractVisual entryCount={facts.specEntryCount} />,
     },
     {
@@ -295,11 +295,10 @@ export default async function HomePage() {
                 <Heading level={2} id="install-title" className={styles.installTitle}>
                   Install and render a button
                 </Heading>
-                <p className={styles.preRelease}>Pre-release: not on npm yet</p>
+                <p className={styles.preRelease}>Alpha release: the API may change</p>
                 <p className={styles.installText}>
-                  The packages are built in the repository and have not been published, so the
-                  install command below does not resolve yet. Load both stylesheets, then import a
-                  component from its own subpath.
+                  The packages are published to npm as an alpha, so the API can still change before
+                  1.0. Load both stylesheets, then import a component from its own subpath.
                 </p>
                 <p className={styles.installText}>
                   <Link className={styles.installLink} href="/docs/get-started">

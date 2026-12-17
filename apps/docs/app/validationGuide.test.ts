@@ -43,7 +43,7 @@ describe('the Validation guide: voice and honesty', () => {
   });
 
   it('states the pre-release status next to the install note', () => {
-    expect(guide).toMatch(/Pre-release: not on npm yet/);
+    expect(guide).toMatch(/Alpha release: the API may change/);
   });
 
   it('says "should work with any Standard Schema v1 library" and never "works with all|any"', () => {

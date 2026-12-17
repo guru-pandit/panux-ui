@@ -131,7 +131,7 @@ describe('the page list', () => {
 describe('install snippets', () => {
   it('get-started carries the pre-release note next to the install command', () => {
     const source = read('get-started/index.mdx');
-    const note = source.indexOf('Pre-release: not on npm yet');
+    const note = source.indexOf('Alpha release: the API may change');
     const fence = source.indexOf('```npm');
     expect(note).toBeGreaterThan(-1);
     expect(fence).toBeGreaterThan(note);
@@ -142,7 +142,7 @@ describe('install snippets', () => {
     for (const page of PAGES) {
       const source = read(page);
       if (/(npm|pnpm|yarn) (install|add) @panux-ui/.test(source)) {
-        expect(source, page).toMatch(/Pre-release: not on npm yet/);
+        expect(source, page).toMatch(/Alpha release: the API may change/);
       }
     }
   });

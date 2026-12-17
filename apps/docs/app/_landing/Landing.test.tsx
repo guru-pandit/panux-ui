@@ -142,7 +142,7 @@ describe('landing page', () => {
 
   it('labels every install command pre-release and links no repository or licence', async () => {
     await renderLanding();
-    expect(screen.getAllByText('Pre-release: not on npm yet').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Alpha release: the API may change').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('pnpm add @panux-ui/react @panux-ui/tokens')).toBeInTheDocument();
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
     expect(hrefs.some((href) => /github\.com/i.test(href ?? ''))).toBe(false);

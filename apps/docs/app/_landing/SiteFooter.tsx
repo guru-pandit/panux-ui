@@ -16,7 +16,7 @@ export function SiteFooter() {
         <div>
           <p className={styles.footerName}>Panux UI</p>
           <p className={styles.footerTagline}>{TAGLINE}</p>
-          <p className={styles.footerNote}>Pre-release: not on npm yet</p>
+          <p className={styles.footerNote}>Alpha release: the API may change</p>
           <VersionBadge />
         </div>
         <nav aria-label="Footer">
