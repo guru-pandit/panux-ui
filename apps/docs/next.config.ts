@@ -11,6 +11,8 @@ const withMDX = createMDX();
 // `eslint.config.js` (pnpm lint) regardless.
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // `next dev` would otherwise write an untracked apps/docs/AGENTS.md (ISSUE-T4).
+  agentRules: false,
   // Production only: `next dev` needs eval for React's debugging features, which
   // the policy (scripts/lib/security-headers.mjs) deliberately never allows.
   async headers() {
