@@ -5105,6 +5105,267 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
   });
 
   /**
+   * G-P11 (D1 pairs) — the same cascade-subset rule as the test above, for the D1
+   * Data Display components, whose shared fragments live in `styles/kbd.ts`, `list.ts`,
+   * `descriptionList.ts` and `table.ts` (Prose calls them with today's token values).
+   * Each row has two halves:
+   *
+   * 1. The PROSE half runs now: the properties Prose declares for the target (per
+   *    state, media condition and `::marker`) are pinned exactly, so a property added
+   *    to a fragment turns the row red until it is a conscious edit that is mirrored in
+   *    the component (the foundation-time mutation proof: adding `word-break` to
+   *    `kbdRule` fails the kbd row with the new property named).
+   * 2. The COMPONENT half is PENDING (the row is skipped) until the component's CSS file
+   *    exists in the real build (`kbd.css`, `list.css`, `data-list.css`, `card.css`;
+   *    `table.css` stays pending until D3). From then on every Prose property must be
+   *    declared by the part's base class (a shorthand covers its longhands). The part's
+   *    class is read from the built `<name>.js`, from the recipe named in `recipe`
+   *    (`<component><Part>Recipe`, the Blockquote convention); a missing recipe is a named
+   *    error, and the implementer renames the row, not the guard.
+   *
+   * Shorthand rule (the reason the kbd factory emits `border`): a declared shorthand
+   * covers its longhands but not the reverse.
+   */
+  type D1Pair = {
+    name: string;
+    /** The component source directory under `src/`; the component half runs once `src/<dir>/<dir>.tsx` exists. */
+    dir: string;
+    targets: string[];
+    css: string;
+    recipe: string;
+    /** The exact `state|media|property` keys Prose declares for the targets. */
+    pinned: string[];
+  };
+  const D1_PAIRS: D1Pair[] = [
+    {
+      name: 'kbd -> Kbd',
+      targets: ['kbd'],
+      dir: 'Kbd',
+      css: 'kbd.css',
+      recipe: 'kbdRecipe',
+      pinned: [
+        '||background-color',
+        '||border',
+        '||border-block-end-width',
+        '||border-radius',
+        '||color',
+        '||font-family',
+        '||padding-inline',
+      ],
+    },
+    {
+      name: 'ul, ol / ul / ol:not([type]) -> List.Root',
+      targets: ['ul, ol', 'ul', 'ol:not([type])'],
+      dir: 'List',
+      css: 'list.css',
+      recipe: 'listRootRecipe',
+      pinned: ['||list-style-type', '||margin', '||padding-inline-start'],
+    },
+    {
+      name: 'li -> List.Item',
+      targets: ['li'],
+      dir: 'List',
+      css: 'list.css',
+      recipe: 'listItemRecipe',
+      pinned: ['||margin'],
+    },
+    {
+      name: 'li::marker -> List.Item',
+      targets: ['li::marker'],
+      dir: 'List',
+      css: 'list.css',
+      recipe: 'listItemRecipe',
+      pinned: ['::marker||color'],
+    },
+    {
+      name: 'dl -> DataList.Root',
+      targets: ['dl'],
+      dir: 'DataList',
+      css: 'data-list.css',
+      recipe: 'dataListRootRecipe',
+      pinned: ['||margin'],
+    },
+    {
+      name: 'dt -> DataList.Label',
+      targets: ['dt'],
+      dir: 'DataList',
+      css: 'data-list.css',
+      recipe: 'dataListLabelRecipe',
+      pinned: ['||font-weight'],
+    },
+    {
+      name: 'dd -> DataList.Value',
+      targets: ['dd'],
+      dir: 'DataList',
+      css: 'data-list.css',
+      recipe: 'dataListValueRecipe',
+      pinned: ['||margin', '||padding-inline-start'],
+    },
+    {
+      name: 'h1-h6 -> Card.Title',
+      targets: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
+      dir: 'Card',
+      css: 'card.css',
+      recipe: 'cardTitleRecipe',
+      pinned: ['||font-size', '||font-weight', '||letter-spacing', '||line-height', '||margin'],
+    },
+    {
+      name: 'p -> Card.Description',
+      targets: ['p'],
+      dir: 'Card',
+      css: 'card.css',
+      recipe: 'cardDescriptionRecipe',
+      pinned: ['||margin'],
+    },
+    // Pending until D3 (the Table family): the Prose half is pinned now.
+    {
+      name: 'table -> Table.Root (pending until D3)',
+      targets: ['table'],
+      dir: 'Table',
+      css: 'table.css',
+      recipe: 'tableRootRecipe',
+      pinned: ['||border-collapse', '||inline-size'],
+    },
+    {
+      name: 'th, td -> Table.Cell (pending until D3)',
+      targets: ['th, td'],
+      dir: 'Table',
+      css: 'table.css',
+      recipe: 'tableCellRecipe',
+      pinned: [
+        '||border-block-end',
+        '||padding-block',
+        '||padding-inline',
+        '||text-align',
+        '||vertical-align',
+      ],
+    },
+    {
+      name: 'th -> Table.Header (pending until D3)',
+      targets: ['th'],
+      dir: 'Table',
+      css: 'table.css',
+      recipe: 'tableHeaderRecipe',
+      pinned: ['||font-weight'],
+    },
+    {
+      name: 'caption -> Table.Caption (pending until D3)',
+      targets: ['caption'],
+      dir: 'Table',
+      css: 'table.css',
+      recipe: 'tableCaptionRecipe',
+      pinned: [
+        '||caption-side',
+        '||color',
+        '||font-size',
+        '||padding-block-start',
+        '||text-align',
+      ],
+    },
+  ];
+
+  /**
+   * Whether a declared property set covers a Prose key: the same state and media, and the same property or a
+   * shorthand of it. `border` resets width, style, colour and image but NOT `border-radius`, `border-collapse`
+   * or `border-spacing`, so a prefix match alone would let a component that declares only `border` pass for
+   * Prose's `border-radius` (a wrong pass the guard exists to prevent).
+   */
+  const NOT_COVERED_BY_BORDER = /^border-(?:radius|collapse|spacing)$/;
+  const d1Covers = (component: Set<string>, key: string): boolean => {
+    const [state = '', media = '', prop = ''] = key.split('|');
+    return [...component].some((candidate) => {
+      const [s, m, p = ''] = candidate.split('|');
+      if (s !== state || m !== media) return false;
+      if (p === prop) return true;
+      if (p === 'border' && NOT_COVERED_BY_BORDER.test(prop)) return false;
+      return prop.startsWith(`${p}-`);
+    });
+  };
+
+  it('the D1 shorthand cover rule: a shorthand covers its longhands, never the reverse, and `border` does not cover border-radius (G-P11 guard proof)', () => {
+    expect(d1Covers(new Set(['||border']), '||border-block-end-width')).toBe(true);
+    expect(d1Covers(new Set(['||border']), '||border-radius')).toBe(false);
+    expect(d1Covers(new Set(['||border']), '||border-collapse')).toBe(false);
+    expect(d1Covers(new Set(['||border-radius']), '||border-radius')).toBe(true);
+    expect(d1Covers(new Set(['||border-block-end-width']), '||border')).toBe(false);
+    expect(d1Covers(new Set(['||padding-inline']), '||padding-inline-start')).toBe(true);
+    expect(d1Covers(new Set(['||padding-inline-start']), '||padding-inline')).toBe(false);
+    expect(d1Covers(new Set(['||font']), '||font-family')).toBe(true);
+    expect(d1Covers(new Set(['||margin']), '::marker||margin')).toBe(false);
+    expect(d1Covers(new Set(['||margin']), '|(min-width: 1px)|margin')).toBe(false);
+    expect(d1Covers(new Set(), '||margin')).toBe(false);
+  });
+
+  // A state is a trailing pseudo-class or `::marker`; `:not([type])` is a selection, not a state.
+  const d1StateOf = (target: string): string => {
+    const m = /((?::{1,2}[a-z-]+)+)$/.exec(
+      target.replace(/:not\([^)]*\)/g, '').replace(/\([^)]*\)/g, ''),
+    );
+    return m?.[1] ?? '';
+  };
+  const d1KeyOf = (state: string, conditions: string[], prop: string): string =>
+    `${state}|${conditions.join(' ')}|${prop}`;
+  const d1ProseKeys = (pair: D1Pair): Set<string> => {
+    const { base: root } = proseBuiltRecipe();
+    const prose = new Set<string>();
+    for (const rule of proseRules().filter((r) => isTypographic(r, root))) {
+      const marker = rule.selector.endsWith('::marker') ? '::marker' : '';
+      const target = typographicTarget(rule, root) + marker;
+      if (!pair.targets.includes(target)) continue;
+      for (const [prop] of rule.declarations) {
+        if (prop.startsWith('--')) continue;
+        prose.add(d1KeyOf(d1StateOf(target), rule.conditions, prop));
+      }
+    }
+    return prose;
+  };
+
+  for (const pair of D1_PAIRS) {
+    // The Prose half always runs.
+    it(`Prose declares exactly the pinned properties for ${pair.name} (G-P11, D1, Prose half)`, () => {
+      expect([...d1ProseKeys(pair)].sort(), `${pair.name}: properties Prose declares`).toEqual(
+        [...pair.pinned].sort(),
+      );
+    });
+
+    // The component half is PENDING (skipped) until `src/<dir>/<dir>.tsx` exists; from then on a missing
+    // built CSS file is a named hard error, not a skip.
+    it.skipIf(!existsSync(join(packageRoot, 'src', pair.dir, `${pair.dir}.tsx`)))(
+      `the ${pair.dir} component declares every property Prose declares for ${pair.name} (G-P11, D1, component half; PENDING until src/${pair.dir} exists)`,
+      () => {
+        if (!existsSync(join(outDir, pair.css))) {
+          throw new Error(`src/${pair.dir}/${pair.dir}.tsx exists but the build has no ${pair.css}`);
+        }
+        const prose = d1ProseKeys(pair);
+        const js = readFileSync(join(outDir, pair.css.replace(/\.css$/, '.js')), 'utf-8');
+        const head = new RegExp(
+          String.raw`var ${pair.recipe}\d*\s*=\s*\w+\(\{\s*defaultClassName:\s*"([^"]+)"`,
+        ).exec(js);
+        if (!head) throw new Error(`${pair.css} has no ${pair.recipe} createRuntimeFn call`);
+        const base = (head[1] ?? '').split(' ')[0] ?? '';
+
+        const component = new Set<string>();
+        for (const rule of parseCssRules(readFileSync(join(outDir, pair.css), 'utf-8'))) {
+          const own = splitTopLevel(rule.selector, ',').filter((part) =>
+            new RegExp(String.raw`^\.${base}(?![\w-])`).test(part),
+          );
+          for (const part of own) {
+            const target = part.replace(/^\.[\w-]+/, '');
+            for (const [prop] of rule.declarations) {
+              if (prop.startsWith('--')) continue;
+              component.add(d1KeyOf(d1StateOf(`x${target}`), rule.conditions, prop));
+            }
+          }
+        }
+        expect(
+          [...prose].filter((key) => !d1Covers(component, key)),
+          `${pair.name}: properties Prose declares that the component does not`,
+        ).toEqual([]);
+      },
+    );
+  }
+
+  /**
    * G-P12 — preflight independence. Every property a browser stylesheet or a
    * Tailwind preflight would otherwise decide is declared by Prose itself for
    * the element that needs it, so the rendering never depends on a preflight

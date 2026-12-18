@@ -506,6 +506,51 @@ describe('styles/typography.css — Prose reads', () => {
     );
   });
 
+  it('Prose.css.ts imports exactly the D1 style factories it is documented to read from styles/kbd, list, descriptionList and table', () => {
+    const importsOf = (module: string): string[] => {
+      const match = new RegExp(`import \\{([^}]*)\\} from '\\.\\./styles/${module}';`).exec(
+        proseSource,
+      );
+      expect(match, `no import from ../styles/${module}`).not.toBeNull();
+      return (match?.[1] ?? '')
+        .split(',')
+        .map((name) => name.trim())
+        .filter(Boolean)
+        .sort();
+    };
+    expect(importsOf('kbd')).toEqual(['kbdRule']);
+    expect(importsOf('list')).toEqual(['listItem', 'listMarker', 'listMarkerType', 'listRoot']);
+    expect(importsOf('descriptionList')).toEqual([
+      'descriptionDetails',
+      'descriptionList',
+      'descriptionTerm',
+    ]);
+    expect(importsOf('table')).toEqual([
+      'tableCaption',
+      'tableCell',
+      'tableHeaderCell',
+      'tableRoot',
+    ]);
+  });
+
+  it('Prose.css.ts calls each D1 factory with today\'s token values: kbd, list, dl, dt, dd and table rules', () => {
+    expect(proseSource).toMatch(/kbdRule\(\{\s*fontFamily: staticVars\.font\.family\.mono,/);
+    expect(proseSource).toMatch(/borderBlockEndWidth: staticVars\.borderWidth\.thin,/);
+    expect(proseSource).toMatch(
+      /typo\('ul, ol', listRoot\(\{ margin: 0, paddingInlineStart: proseVars\.listIndent \}\)\)/,
+    );
+    expect(proseSource).toMatch(/typo\('ul', listMarkerType\('disc'\)\)/);
+    expect(proseSource).toMatch(/typo\('ol:not\(\[type\]\)', listMarkerType\('decimal'\)\)/);
+    expect(proseSource).toMatch(
+      /typo\('li', listMarker\(\{ color: colorVars\.fg\.muted \}\), '::marker'\)/,
+    );
+    expect(proseSource).toMatch(/typo\('dl', descriptionList\(\{ margin: 0 \}\)\)/);
+    expect(proseSource).toMatch(/typo\('dt', descriptionTerm\(/);
+    expect(proseSource).toMatch(/typo\('dd', descriptionDetails\(/);
+    expect(proseSource).toMatch(/typo\('table', tableRoot\(\{ borderCollapse: 'collapse'/);
+    expect(proseSource).toMatch(/tableCaption\(\{[\s\S]*captionSide: 'bottom'/);
+  });
+
   it('Prose.css.ts passes link, focusRingStyle, blockquote, mark and em through whole, and drops only fontSize and lineHeight from inlineCode', () => {
     expect(proseSource).toMatch(/typoShared\('a\[href\]', \[link, focusRingStyle\]\)/);
     expect(proseSource).toMatch(/typoShared\('em', em\)/);

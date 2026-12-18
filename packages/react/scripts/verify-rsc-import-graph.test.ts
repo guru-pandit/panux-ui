@@ -270,6 +270,62 @@ const presentF4 = Object.entries(F4_ENTRIES).filter(([, { dir }]) =>
   existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
 );
 
+/**
+ * The D1 policy (D1-0c, built D1-1..D1-4; api-conventions.md "D1 Family Decisions"): Kbd, List, Data List and
+ * Card are presentational compounds in `@panux-ui/react` only. No core entry, no hook, no context, no
+ * directive: each is a server entry whose ONLY core import is `@panux-ui/core/slot` (Kbd also
+ * `@panux-ui/core/visually-hidden`, for its `label`), so the client list stays `announce`, `form`,
+ * `theme-provider`. Rows are skipped until the component directory exists (PENDING marker);
+ * `d1EntryProblems` is a pure function over built text and is proven on fixtures below. Each entry also owes
+ * an SSR harness file (`<Dir>.ssr.test.tsx`), checked by `d1SsrProblems`.
+ */
+const D1_ENTRIES: Record<string, { dir: string; core: string[] }> = {
+  kbd: { dir: 'Kbd', core: ['@panux-ui/core/slot', '@panux-ui/core/visually-hidden'] },
+  list: { dir: 'List', core: ['@panux-ui/core/slot'] },
+  'data-list': { dir: 'DataList', core: ['@panux-ui/core/slot'] },
+  card: { dir: 'Card', core: ['@panux-ui/core/slot'] },
+};
+
+function d1EntryProblems(name: string, code: string, format: Format, allowedCore: string[]): string[] {
+  const problems: string[] = [];
+  if (hasDirective(code)) problems.push(`${name} has a "use client" directive`);
+  const all = specifiers(code, format);
+  const own = all.filter((specifier) => specifier.startsWith('.'));
+  if (own.length > 0) problems.push(`${name} imports its own outputs: ${own.join(', ')}`);
+  const core = all.filter((specifier) => specifier.startsWith('@panux-ui/core'));
+  if (core.includes('@panux-ui/core')) problems.push(`${name} imports the bare @panux-ui/core barrel`);
+  for (const specifier of core) {
+    if (!allowedCore.includes(specifier)) problems.push(`${name} imports ${specifier}`);
+  }
+  for (const specifier of allowedCore) {
+    if (!core.includes(specifier)) problems.push(`${name} does not import ${specifier}`);
+  }
+  return problems;
+}
+
+/** Whether an SSR harness file really renders on the server (renderToString or renderToReadableStream). */
+const SSR_RENDER_CALL = /\brenderTo(?:String|ReadableStream)\s*\(/;
+
+/**
+ * What is wrong between the D1 directories that exist and their SSR harness files; silent while none exists.
+ * The harness must exist AND call `renderToString` or `renderToReadableStream`, so an empty file fails.
+ */
+function d1SsrProblems(exists: (path: string) => boolean, read: (path: string) => string = (path) => readFileSync(path, 'utf8')): string[] {
+  const problems: string[] = [];
+  for (const { dir } of Object.values(D1_ENTRIES)) {
+    if (!exists(join(packageRoot, 'src', dir, `${dir}.tsx`))) continue;
+    const harness = join(packageRoot, 'src', dir, `${dir}.ssr.test.tsx`);
+    if (!exists(harness)) problems.push(`${dir} has a component file but no ${dir}.ssr.test.tsx SSR harness`);
+    else if (!SSR_RENDER_CALL.test(read(harness)))
+      problems.push(`${dir}.ssr.test.tsx never calls renderToString or renderToReadableStream`);
+  }
+  return problems;
+}
+
+const presentD1 = Object.entries(D1_ENTRIES).filter(([, { dir }]) =>
+  existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
+);
+
 /** The non-test source files under a directory, recursively. */
 function sourceFiles(root: string): string[] {
   const out: string[] = [];
@@ -820,6 +876,84 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
 
   it('every F4 component directory that exists became a built entry (the guard above is not silently skipped)', () => {
     for (const [name] of presentF4) expect(entries, name).toContain(name);
+  });
+
+  // D1-0c: the four Data Display entries, skipped until present (PENDING marker, then ESM and CJS).
+  it('the D1 components add no client entry: the client list stays announce, form and theme-provider (the client entries are asserted exactly above; this pins the D1 names)', () => {
+    for (const format of ['esm', 'cjs'] as const) {
+      for (const name of Object.keys(D1_ENTRIES)) {
+        if (!entries.includes(name)) continue;
+        expect(
+          hasDirective(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8')),
+          `${name}.${EXT[format]}`,
+        ).toBe(false);
+      }
+    }
+    for (const format of ['esm', 'cjs'] as const) {
+      const clientEntries = entries.filter((name) =>
+        hasDirective(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8')),
+      );
+      expect(clientEntries.filter((name) => name in D1_ENTRIES), `${format} D1 client entries`).toEqual([]);
+    }
+  });
+
+  for (const [name, { dir, core }] of Object.entries(D1_ENTRIES)) {
+    const present = presentD1.some(([key]) => key === name);
+    it.skipIf(!present)(
+      `${name} is server-importable (PENDING until src/${dir} exists): no "use client", and its only core imports are ${core.join(' and ')}, never the barrel`,
+      () => {
+        expect(entries).toContain(name);
+        for (const format of ['esm', 'cjs'] as const) {
+          const code = readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8');
+          expect(d1EntryProblems(name, code, format, core), `${format} problems`).toEqual([]);
+        }
+      },
+    );
+  }
+
+  it('every D1 component directory that exists became a built entry (the guard above is not silently skipped)', () => {
+    for (const [name] of presentD1) expect(entries, name).toContain(name);
+  });
+
+  it('every D1 component directory that exists has its SSR harness file (PENDING until the component exists)', () => {
+    expect(d1SsrProblems(existsSync)).toEqual([]);
+  });
+
+  it('the D1 guards go red on fixtures: a directive, an own-output import, the barrel, a stray core entry, a missing slot, a missing SSR harness, an SSR harness that never renders', () => {
+    const LF = '\n';
+    const esm = (...imports: string[]) => imports.map((spec) => `import { x } from "${spec}";`).join(LF) + LF;
+    const slot = '@panux-ui/core/slot';
+    expect(d1EntryProblems('card', esm(slot), 'esm', [slot])).toEqual([]);
+    expect(d1EntryProblems('kbd', esm(slot, '@panux-ui/core/visually-hidden'), 'esm', [slot, '@panux-ui/core/visually-hidden'])).toEqual([]);
+    expect(d1EntryProblems('card', `"use client";${LF}${esm(slot)}`, 'esm', [slot])).toEqual([
+      'card has a "use client" directive',
+    ]);
+    expect(d1EntryProblems('card', esm(slot, './list.js'), 'esm', [slot])).toEqual([
+      'card imports its own outputs: ./list.js',
+    ]);
+    expect(d1EntryProblems('card', esm(slot, '@panux-ui/core'), 'esm', [slot])).toEqual([
+      'card imports the bare @panux-ui/core barrel',
+      'card imports @panux-ui/core',
+    ]);
+    expect(d1EntryProblems('card', esm(slot, '@panux-ui/core/use-controllable-state'), 'esm', [slot])).toEqual([
+      'card imports @panux-ui/core/use-controllable-state',
+    ]);
+    expect(d1EntryProblems('card', esm('react'), 'esm', [slot])).toEqual([
+      `card does not import ${slot}`,
+    ]);
+    expect(d1EntryProblems('kbd', esm(slot), 'esm', [slot, '@panux-ui/core/visually-hidden'])).toEqual([
+      'kbd does not import @panux-ui/core/visually-hidden',
+    ]);
+    const tsx = join(packageRoot, 'src', 'Card', 'Card.tsx');
+    expect(d1SsrProblems((path) => path === tsx)).toEqual([
+      'Card has a component file but no Card.ssr.test.tsx SSR harness',
+    ]);
+    expect(d1SsrProblems(() => false)).toEqual([]);
+    expect(d1SsrProblems(() => true, () => '')).toEqual(
+      Object.values(D1_ENTRIES).map(({ dir }) => `${dir}.ssr.test.tsx never calls renderToString or renderToReadableStream`),
+    );
+    expect(d1SsrProblems(() => true, () => 'const html = renderToString(<Card />);')).toEqual([]);
+    expect(d1SsrProblems(() => true, () => 'await renderToReadableStream(<Card />);')).toEqual([]);
   });
 
   it('@floating-ui/dom is core\'s alone: no built react entry (esm or cjs) imports it, no react source names it, and react\'s package.json lists no @floating-ui package', () => {

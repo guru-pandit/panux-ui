@@ -283,7 +283,7 @@ describe('the reference components', () => {
 });
 
 describe('the reference-page helpers (the guards above can fail)', () => {
-  const categories = { dataAttributes: ['Buttons', 'Forms'], cssVariables: ['Buttons'], keyboard: ['Buttons'] };
+  const categories = { dataAttributes: ['Buttons', 'Forms', 'Data Display'], cssVariables: ['Buttons'], keyboard: ['Buttons'] };
 
   it('detects reference components, ignoring prose mentions and lookalike names', () => {
     expect(referenceComponentsUsed('<DataAttributesReference />\n\n<TokensReference>x</TokensReference>')).toEqual(['DataAttributesReference', 'TokensReference']);
@@ -291,9 +291,12 @@ describe('the reference-page helpers (the guards above can fail)', () => {
   });
 
   it('accepts matching category headings and flags a missing, extra or reordered one', () => {
-    const ok = '## Buttons\n\n<DataAttributesReference category="Buttons" />\n\n## Forms\n\n<DataAttributesReference category="Forms" />\n';
+    const ok = '## Buttons\n\n<DataAttributesReference category="Buttons" />\n\n## Forms\n\n<DataAttributesReference category="Forms" />\n\n## Data Display\n\n<DataAttributesReference category="Data Display" />\n';
     expect(referenceHeadingProblems(ok, categories)).toEqual([]);
     expect(referenceHeadingProblems('## Buttons\n\n<DataAttributesReference />', categories)).toHaveLength(1);
+    // Data Display sits after Forms: a missing or a misplaced heading is flagged.
+    expect(referenceHeadingProblems('## Buttons\n## Forms\n<DataAttributesReference />', categories)).toHaveLength(1);
+    expect(referenceHeadingProblems('## Buttons\n## Data Display\n## Forms\n<DataAttributesReference />', categories)).toHaveLength(1);
     expect(referenceHeadingProblems('## Forms\n## Buttons\n<DataAttributesReference />', categories)).toHaveLength(1);
     expect(referenceHeadingProblems('## Buttons\n## Forms\n## Layout\n<DataAttributesReference />', categories)).toHaveLength(1);
     expect(referenceHeadingProblems('<TokensReference />', categories)).toEqual([]);

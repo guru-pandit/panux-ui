@@ -1453,6 +1453,8 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'styles/toggle.ts data-readonly',
       'styles/toggle.ts data-state',
       'styles/toggle.ts data-theme',
+      // the shared container surface (styles/surface.ts, D1): the elevated variant's dark and contrast theme ancestor READS data-theme
+      'styles/surface.ts data-theme',
       // the F3 recipes (NativeSelect, NumberInput, Slider) and the toggle recipes (Checkbox, Radio, Switch):
       // rules that READ the state attributes the core parts set on their own parts (the Field state hooks,
       // the Slider data-orientation and data-dragging, the group's layout hook), and the dark and contrast
@@ -2323,13 +2325,13 @@ describe('the strict generator schema, the permissive served schema, and the rou
     copy.components[0].category = 'Overlays';
     validateSpec(copy);
     assert.throws(
-      () => validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Utilities'] }),
+      () => validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Utilities'] }),
       /components\.0\.category: "Overlays" is not a registry category/,
     );
-    validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Utilities', 'Overlays'] });
+    validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Utilities', 'Overlays'] });
     const nullCategory = clone(spec);
     nullCategory.components[0].category = null;
-    validateSpec(nullCategory, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Utilities'] });
+    validateSpec(nullCategory, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Utilities'] });
   });
 
   it("the generator's own check is strict but the SERVED schema permits unknown keys at every level (additive policy)", () => {

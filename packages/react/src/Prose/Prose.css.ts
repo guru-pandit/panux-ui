@@ -7,7 +7,11 @@ import {
 } from '@vanilla-extract/css';
 import { recipe } from '@vanilla-extract/recipes';
 import { focusRingStyle } from '../styles/focusRing.css';
+import { descriptionDetails, descriptionList, descriptionTerm } from '../styles/descriptionList';
+import { kbdRule } from '../styles/kbd';
+import { listItem, listMarker, listMarkerType, listRoot } from '../styles/list';
 import { splitStyleRule } from '../styles/splitStyleRule';
+import { tableCaption, tableCell, tableHeaderCell, tableRoot } from '../styles/table';
 import {
   blockquote,
   bodyMetrics,
@@ -372,18 +376,18 @@ typo('figcaption', { color: colorVars.fg.muted, fontSize: fontSize.sm });
 // reset (Tailwind preflight, normalize) an untyped `ol` is right and a typed one
 // stays `none` because the presentational hint loses to the reset, so set
 // `list-style-type` yourself on a typed `ol` there (documented).
-typo('ul, ol', { margin: 0, paddingInlineStart: proseVars.listIndent });
-typo('ul', { listStyleType: 'disc' });
-typo('ul ul', { listStyleType: 'circle' });
-typo('ul ul ul', { listStyleType: 'square' });
-typo('ol:not([type])', { listStyleType: 'decimal' });
-typo('li', { margin: 0 });
-typo('li', { color: colorVars.fg.muted }, '::marker');
+typo('ul, ol', listRoot({ margin: 0, paddingInlineStart: proseVars.listIndent }));
+typo('ul', listMarkerType('disc'));
+typo('ul ul', listMarkerType('circle'));
+typo('ul ul ul', listMarkerType('square'));
+typo('ol:not([type])', listMarkerType('decimal'));
+typo('li', listItem({ margin: 0 }));
+typo('li', listMarker({ color: colorVars.fg.muted }), '::marker');
 
 // Description lists.
-typo('dl', { margin: 0 });
-typo('dt', { fontWeight: staticVars.font.weight.semibold });
-typo('dd', { margin: 0, paddingInlineStart: proseVars.listIndent });
+typo('dl', descriptionList({ margin: 0 }));
+typo('dt', descriptionTerm({ fontWeight: staticVars.font.weight.semibold }));
+typo('dd', descriptionDetails({ margin: 0, paddingInlineStart: proseVars.listIndent }));
 
 typo('hr', {
   border: 0,
@@ -413,34 +417,43 @@ typo('sub, sup', {
 typo('sup', { insetBlockStart: '-0.5em' });
 typo('sub', { insetBlockEnd: '-0.25em' });
 
-typo('kbd', {
-  fontFamily: staticVars.font.family.mono,
-  paddingInline: space['1'],
-  border: `${staticVars.borderWidth.hairline} solid ${colorVars.border.default}`,
-  borderBlockEndWidth: staticVars.borderWidth.thin,
-  borderRadius: staticVars.radius.sm,
-  backgroundColor: colorVars.bg.subtle,
-  color: colorVars.fg.default,
-});
+typo(
+  'kbd',
+  kbdRule({
+    fontFamily: staticVars.font.family.mono,
+    paddingInline: space['1'],
+    border: `${staticVars.borderWidth.hairline} solid ${colorVars.border.default}`,
+    borderBlockEndWidth: staticVars.borderWidth.thin,
+    borderRadius: staticVars.radius.sm,
+    backgroundColor: colorVars.bg.subtle,
+    color: colorVars.fg.default,
+  }),
+);
 
 // Tables, minimal: collapsed borders, a bottom rule under every cell, no zebra
 // and no overflow or display on the table itself.
-typo('table', { borderCollapse: 'collapse', inlineSize: '100%' });
-typo('th, td', {
-  paddingBlock: space['2'],
-  paddingInline: space['3'],
-  borderBlockEnd: `${staticVars.borderWidth.hairline} solid ${colorVars.border.default}`,
-  textAlign: 'start',
-  verticalAlign: 'top',
-});
-typo('th', { fontWeight: staticVars.font.weight.semibold });
-typo('caption', {
-  color: colorVars.fg.muted,
-  fontSize: fontSize.sm,
-  captionSide: 'bottom',
-  textAlign: 'start',
-  paddingBlockStart: space['2'],
-});
+typo('table', tableRoot({ borderCollapse: 'collapse', inlineSize: '100%' }));
+typo(
+  'th, td',
+  tableCell({
+    paddingBlock: space['2'],
+    paddingInline: space['3'],
+    borderBlockEnd: `${staticVars.borderWidth.hairline} solid ${colorVars.border.default}`,
+    textAlign: 'start',
+    verticalAlign: 'top',
+  }),
+);
+typo('th', tableHeaderCell({ fontWeight: staticVars.font.weight.semibold }));
+typo(
+  'caption',
+  tableCaption({
+    color: colorVars.fg.muted,
+    fontSize: fontSize.sm,
+    captionSide: 'bottom',
+    textAlign: 'start',
+    paddingBlockStart: space['2'],
+  }),
+);
 
 // ---------------------------------------------------------------------------
 // Rhythm inside containers: zero specificity, and AFTER the margin resets above

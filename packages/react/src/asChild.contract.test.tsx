@@ -817,6 +817,33 @@ function f4RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
   }
   return problems;
 }
+/**
+ * The D1 components (Kbd, List, Data List, Card; D1-0c completeness guard, built D1-1..D1-4). Same mechanism as
+ * F3 and F4: the react parts do not exist yet, so no row imports them; the moment a directory exists it owes one
+ * row per entry here, in `table`, keyed `<Dir> (<Part>)` (Kbd is one element and is keyed by its directory name).
+ * Every D1 part is a presentational element with `asChild` through the shared `Slot`. PENDING until then:
+ * `d1RowProblems` is silent for a directory that does not exist and red for a stale row.
+ */
+const D1_PARTS: Record<string, string[]> = {
+  Kbd: [],
+  List: ['Root', 'Item', 'Indicator'],
+  DataList: ['Root', 'Item', 'Label', 'Value'],
+  Card: ['Root', 'Header', 'Title', 'Description', 'Body', 'Footer'],
+};
+
+/** What is wrong between the D1 directories that exist and the row keys; silent while no D1 directory exists. */
+function d1RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
+  const problems: string[] = [];
+  for (const [dir, parts] of Object.entries(D1_PARTS)) {
+    const exists = existingDirs.includes(dir);
+    for (const key of f3RowKeys(dir, parts)) {
+      const has = rowKeys.includes(key);
+      if (exists && !has) problems.push(`${dir} exists but has no asChild row "${key}"`);
+      if (!exists && has) problems.push(`${key} has a row but src/${dir} does not exist`);
+    }
+  }
+  return problems;
+}
 const probeStyle = { '--probe': '1' } as CSSProperties;
 
 function dataAttributes(el: Element): Record<string, string> {
@@ -1458,5 +1485,40 @@ describe('asChild contract matrix: the `wrap` capability', () => {
     spy.mockRestore();
     const { getByTestId } = render(place(row.wrap, <row.C data-testid="x" />));
     expect(getByTestId('x')).toHaveAttribute('data-state', 'open');
+  });
+});
+
+describe('asChild contract matrix: the D1 rows (PENDING until D1-1..D1-4 add the components)', () => {
+  const rowKeys = Object.keys(table);
+  const dirs = () =>
+    readdirSync(resolve(__dirname), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+
+  it('every existing Kbd, List, DataList or Card directory has a row for itself or each of its parts, and no row outlives its directory', () => {
+    expect(d1RowProblems(dirs(), rowKeys)).toEqual([]);
+  });
+
+  it('names the D1 parts: Kbd is one element, List has three parts, Data List four and Card six', () => {
+    expect(Object.entries(D1_PARTS).map(([dir, parts]) => f3RowKeys(dir, parts).length)).toEqual([
+      1, 3, 4, 6,
+    ]);
+  });
+
+  it('goes red on fixtures: a part without a row, a missing single-element row, a stale row, and green when complete', () => {
+    const card = f3RowKeys('Card', D1_PARTS.Card!);
+    expect(d1RowProblems(['Card'], card)).toEqual([]);
+    expect(
+      d1RowProblems(
+        ['Card'],
+        card.filter((key) => key !== 'Card (Footer)'),
+      ),
+    ).toEqual(['Card exists but has no asChild row "Card (Footer)"']);
+    expect(d1RowProblems(['Kbd'], [])).toEqual(['Kbd exists but has no asChild row "Kbd"']);
+    expect(d1RowProblems(['Kbd'], ['Kbd'])).toEqual([]);
+    expect(d1RowProblems([], ['DataList (Value)'])).toEqual([
+      'DataList (Value) has a row but src/DataList does not exist',
+    ]);
+    expect(d1RowProblems(['List'], [])).toHaveLength(3);
   });
 });
