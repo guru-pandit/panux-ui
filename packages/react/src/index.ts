@@ -122,6 +122,15 @@ export {
   SelectIcon,
 export { Kbd, type KbdProps } from './Kbd/Kbd';
   SelectItem,
+export {
+  List,
+  ListIndicator,
+  ListItem,
+  ListRoot,
+  type ListIndicatorProps,
+  type ListItemProps,
+  type ListRootProps,
+} from './List/List';
   SelectItemIndicator,
   SelectItemText,
   SelectLabel,

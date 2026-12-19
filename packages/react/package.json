@@ -316,6 +316,16 @@
         "default": "./dist/native-select.cjs"
       }
     },
+    "./list": {
+      "import": {
+        "types": "./dist/list.d.ts",
+        "default": "./dist/list.js"
+      },
+      "require": {
+        "types": "./dist/list.d.cts",
+        "default": "./dist/list.cjs"
+      }
+    },
     "./number-input": {
       "import": {
         "types": "./dist/number-input.d.ts",
