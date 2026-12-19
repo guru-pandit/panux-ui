@@ -1,0 +1,322 @@
+---
+title: Card
+description: A compound container with outline, subtle and elevated surfaces, size and radius axes, a header, title, description, body and footer band, and an interactive mode that makes the whole card one link.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Card/Card.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Card/Card.css.ts
+---
+
+```tsx
+import { Card } from '@panux-ui/react';
+// or, from its own entry point:
+import { Card } from '@panux-ui/react/card';
+```
+
+Each part is also a named export (`CardRoot`, `CardHeader`, `CardTitle`, `CardDescription`, `CardBody`, `CardFooter`), and the whole component has its own subpath, `@panux-ui/react/card`.
+
+## Usage
+
+`Card` is a compound component with six parts. `Card.Root` renders a `<div>` and owns every style axis. `Card.Header` stacks the title and the description. `Card.Title` renders an `<h3>`. `Card.Description` renders a muted `<p>`. `Card.Body` holds the main content. `Card.Footer` is a band at the end, on a subtle fill with a hairline above it, for actions or metadata. Every part except the Root is optional.
+
+```tsx
+<Card.Root>
+  <Card.Header>
+    <Card.Title>Project settings</Card.Title>
+    <Card.Description>Names, visibility and who can edit.</Card.Description>
+  </Card.Header>
+  <Card.Body>Content</Card.Body>
+  <Card.Footer>Actions</Card.Footer>
+</Card.Root>
+```
+
+`Card` is presentational: it has no context and no state, so no part needs a client directive. It imports only the hook-free `@panux-ui/core/slot` subpath, so `@panux-ui/react/card` can be imported into a Server Component and rendered there, `asChild` included (refs are not available in a Server Component, which is a React rule). This page's demos are a server module (`CardDemos.tsx`), so the Next build of this page proves it. The consequence of having no context is that misuse is silent: a part rendered outside a `Root` keeps the default look and does not throw (`Card.test.tsx`: "parts outside a Root still render with their recipe class and do not throw").
+
+<CardUsageExample />
+
+## Examples
+
+### Variants
+
+Use the `variant` prop on `Card.Root` to choose the surface. `outline` (the default) is the canvas color with a hairline border. `subtle` is a filled surface with an invisible border; its footer band steps one token darker (`bg.overlay`) so it still reads against the fill. `elevated` is the canvas color with a shadow, and gains a hairline in the dark and contrast themes, where a shadow alone does not separate a surface. Every variant keeps its border box, so switching `variant` never moves the layout, and every variant keeps a visible edge under forced colors.
+
+<CardVariantsExample />
+
+### Sizes
+
+Use the `size` prop on `Card.Root` to change the inset of every part, the space between the parts and the title size together. `md` is the default.
+
+<CardSizesExample />
+
+### Radius
+
+Use the `radius` prop on `Card.Root` to change the corner radius of the Card and of the footer band inside it. `lg` is the default. The footer carries the Root radius on its lower corners, less the hairline, so the curve stays concentric.
+
+<CardRadiusExample />
+
+### Parts
+
+Only `Card.Root` is required. The three cards below hold a body only, a header and a body, and all six parts. In an equal-height grid cell the footer sits at the bottom, so the footers of cards in one row line up.
+
+<CardPartsExample />
+
+### With Footer
+
+`Card.Footer` is a flex row that wraps, with a gap, on a subtle fill and a hairline above it. It must be the last part of `Card.Root`: it bleeds to the Card edges through a negative end margin. Put actions or metadata in it.
+
+<CardWithFooterExample />
+
+### Interactive
+
+Use the `interactive` prop to make the whole Card one hit area. Put a link or a button inside `Card.Title`: it is stretched over the Card, so a click anywhere on the Card follows it, and the focus ring is drawn on the Card. The link is a child of `Card.Title`, not the other way round, so the heading keeps its role and the link text names the Card (`Card.test.tsx`: "keeps the heading role with the link inside it").
+
+Other links, buttons and inputs inside the Card stay independently clickable above the stretched area, as the Pin button does in the second card. An interactive Card reaches the minimum target size, marks itself with `data-interactive` and gets a stronger border and a title underline on hover. Keep to one link or button in the Title, and do not nest a link inside the Title link. A static Card, the last one below, has no stretched area and no `data-interactive`, even with a link in its title (`Card.test.tsx`: "a static Card renders no data-interactive even with a link in the Title").
+
+<CardInteractiveExample />
+
+### Right-to-Left
+
+`Card`'s layout is logical (`padding-inline`, `min-inline-size`, `border-end-start-radius` on the footer), so it flips when the text direction does. Both cards pin their own direction with an explicit `dir` on the card itself, so this demo reads the same whichever way the page's **RTL** preview toggle is set.
+
+<CardRightToLeftExample />
+
+### As Another Element
+
+Use `asChild` on any part to render its styling onto a single child instead of its own element (`Card.test.tsx`: "every part renders onto its child, keeping classes, props and the ref"). On `Card.Title`, use it only to choose another heading level or element: the link or button of an interactive Card goes inside the Title, never through `asChild`.
+
+`Card` has no `as` prop, and it does not check which tag the child is. Keep the semantics: pick a heading level that fits the page outline for the title.
+
+<CardAsAnotherElementExample />
+
+### Ref
+
+Each part forwards its ref to its DOM node: `HTMLDivElement` for `Card.Root`, `Card.Header`, `Card.Body` and `Card.Footer`, `HTMLHeadingElement` for `Card.Title` and `HTMLParagraphElement` for `Card.Description`, or whatever element `asChild` renders.
+
+```tsx
+const rootRef = useRef<HTMLDivElement>(null);
+const titleRef = useRef<HTMLHeadingElement>(null);
+
+<Card.Root ref={rootRef}>
+  <Card.Header>
+    <Card.Title ref={titleRef}>Title</Card.Title>
+  </Card.Header>
+</Card.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add card` command today.
+
+```bash
+npx panux add card
+```
+
+`Card.css.ts` exports six recipes: `cardRootRecipe` (three axes: `variant`, `size` and `radius`), and one axis-free recipe for each other part. `defaultVariants` come from the exported `CARD_DEFAULTS`. The `variant` steps come from a shared factory (`styles/surface.ts`, `surfaceVariants`) that only reassigns the three surface variables; `size` and `radius` only reassign variables too. The public unions in `Card.tsx` are hand-declared, not derived from the recipe, so a new step is added in both places.
+
+### Adding a new variant
+
+A new step is a new key under `variants.variant`. Spread the shared steps and add your own. This `flat` variant has no border and no shadow, on the subtle fill:
+
+```ts
+// Card.css.ts
+variants: {
+  variant: {
+    ...surfaceVariants(surface),
+    flat: {
+      vars: {
+        [cardVars.bg]: colorVars.bg.subtle,
+        [cardVars.borderColor]: 'transparent',
+        [cardVars.shadow]: 'none',
+      },
+    },
+  },
+  // ...existing size and radius axes
+},
+```
+
+Then extend the union by hand:
+
+```tsx
+// Card.tsx
+variant?: 'outline' | 'subtle' | 'elevated' | 'flat';
+```
+
+```tsx
+{/* Illustrative: `flat` is not a shipped Card variant today. */}
+<Card.Root variant="flat">
+  <Card.Body>Content</Card.Body>
+</Card.Root>
+```
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. It sets the inset, the gap and the title size:
+
+```ts
+// Card.css.ts
+size: {
+  // ...existing sm/md/lg steps
+  xl: {
+    vars: {
+      [cardVars.padding]: staticVars.space['8'],
+      [cardVars.gap]: staticVars.space['5'],
+      [cardVars.titleSize]: staticVars.font.size['2xl'],
+    },
+  },
+},
+```
+
+```tsx
+// Card.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Card size today. */}
+<Card.Root size="xl">
+  <Card.Body>Content</Card.Body>
+</Card.Root>
+```
+
+### Changing the default size
+
+Set `CARD_DEFAULTS.size` in the recipe file, never a prop default in `Card.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// Card.css.ts
+export const CARD_DEFAULTS = {
+  variant: 'outline',
+  size: 'lg', // was 'md'
+  radius: 'lg',
+} as const;
+```
+
+```tsx
+<Card.Root>{/* now renders at size="lg" by default */}</Card.Root>
+```
+
+The props table reads each axis's default from the `@default` JSDoc tag in `Card.tsx`, so update that tag (`@default 'lg'`) by hand too.
+
+### Changing the default variant
+
+Same mechanism, through `CARD_DEFAULTS.variant`:
+
+```ts
+// Card.css.ts
+export const CARD_DEFAULTS = {
+  variant: 'elevated', // was 'outline'
+  size: 'md',
+  radius: 'lg',
+} as const;
+```
+
+```tsx
+<Card.Root>{/* now renders the elevated surface by default */}</Card.Root>
+```
+
+Update the matching `@default` JSDoc tag in `Card.tsx` as well.
+
+## Props
+
+Each part has its own table, generated from its named export. Every part also accepts the props of the element it renders: `<div>` for `Card.Root`, `Card.Header`, `Card.Body` and `Card.Footer`, `<h3>` for `Card.Title` and `<p>` for `Card.Description`.
+
+### Card.Root
+
+<PropsTable component="CardRoot" />
+
+### Card.Header
+
+<PropsTable component="CardHeader" />
+
+### Card.Title
+
+<PropsTable component="CardTitle" />
+
+### Card.Description
+
+<PropsTable component="CardDescription" />
+
+### Card.Body
+
+<PropsTable component="CardBody" />
+
+### Card.Footer
+
+<PropsTable component="CardFooter" />
+
+`variant`, `size` and `radius` show a real default above because `Card.tsx` documents each with a `@default` JSDoc tag. The actual default lives in `Card.css.ts`'s `defaultVariants` (`CARD_DEFAULTS`), never a prop default in the component itself (see [Customization](#customization) above). `interactive` and `asChild` have no default: absent means a static Card.
+
+`Card` has no `colorScheme` prop and no `as` prop. Only `Card.Root` takes axis props: every visual choice is made there.
+
+## Data Attributes
+
+| Attribute | Values | When present |
+|---|---|---|
+| `data-interactive` | Empty value | On `Card.Root`, when `interactive` is set. Absent for `interactive={false}` and when the prop is not set (`Card.test.tsx`: "interactive sets an empty data-interactive attribute, and false or absent sets none"). The stretched-link, hover and focus-ring rules key off it. |
+
+`Card` emits no `data-state` and no other attribute of its own (`Card.test.tsx`: "has no data attribute by default and no data-state"). Any `data-*` attribute you pass is forwarded to the element as given.
+
+## CSS Variables
+
+`Card` ships eight component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below). `Card.Root` seeds all eight in its own base rule, so a nested `Card.Root` always resets every one of them. The other parts never declare one; they only read them, with a fallback equal to the value `Root` seeds, so a part rendered outside a `Root` renders the default look instead of breaking.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the built `packages/react/dist/card.css`.
+
+| Token | Default | Read by | Reassigned by |
+|---|---|---|---|
+| `--panux-card-bg` | `var(--panux-bg-canvas)` | `Root`, as `background-color` | `variant="subtle"` (`var(--panux-bg-subtle)`) |
+| `--panux-card-border-color` | `var(--panux-border-default)` | `Root`, as the hairline border color | `variant="subtle"` and `"elevated"` (`transparent`; `elevated` is `var(--panux-border-subtle)` under the dark and contrast themes); an interactive Card on hover (`var(--panux-border-control)`) |
+| `--panux-card-shadow` | `none` | `Root`, as `box-shadow` | `variant="elevated"` (`var(--panux-shadow-md)`) |
+| `--panux-card-radius` | `var(--panux-radius-lg)` | `Root`, as `border-radius`; `Footer`, for its lower corners | `radius` (`none`, `sm`, `md`, `lg`, `full` map to the `--panux-radius-*` steps) |
+| `--panux-card-padding` | `var(--panux-space-4)` | `Root`, as the block padding; `Header`, `Body` and `Footer`, as the inline padding; `Footer`, for its block padding and negative end margin | `size="sm"` (`var(--panux-space-3)`), `size="lg"` (`var(--panux-space-6)`) |
+| `--panux-card-gap` | `var(--panux-space-3)` | `Root`, as the flex `gap` between the parts | `size="sm"` (`var(--panux-space-2)`), `size="lg"` (`var(--panux-space-4)`) |
+| `--panux-card-title-size` | `var(--panux-font-size-lg)` | `Title`, as `font-size` | `size="sm"` (`var(--panux-font-size-md)`), `size="lg"` (`var(--panux-font-size-xl)`) |
+| `--panux-card-footer-bg` | `var(--panux-bg-subtle)` | `Footer`, as `background-color` | `variant="subtle"` (`var(--panux-bg-overlay)`) |
+
+## Keyboard Interactions
+
+A static Card has no keys. An interactive Card adds none of its own: the stretched link or button is a native element in the Title, and everything inside the Card keeps its native behavior.
+
+| Key | Behavior |
+|---|---|
+| `Tab` | Moves focus to the link or button in the Title first, then to any other control inside the Card, in source order. The Card itself is not a tab stop. |
+| `Enter` | Activates the focused link, or the button in the Title. |
+| `Space` | Activates the focused button, as for the nested button in the test. A link is not activated by `Space`, which is native behavior. |
+
+## Accessibility
+
+- **Roles and name.** `Card.Root` renders a plain `<div>` with no role. `Card.Title` is an `<h3>`. For an interactive Card, the link or button sits inside the heading, so the heading keeps its role in the outline and the link text names the Card. Nothing sets `role="link"` on the Card, and the stretched area is a CSS overlay (`::after`), so there is one link in the accessibility tree. Pick a heading level that fits the page: use `asChild` on the Title to change it. `Card.a11y.test.tsx` asserts zero axe violations for every `variant` by `size` combination, every `radius`, an interactive Card with a link in the Title, an interactive Card with a button in the Title and another in the Footer, `asChild` parts and a right-to-left context.
+- **One link per Card.** Keep one link or button in the Title. Extra controls in the Body, Description or Footer stay independently clickable, and each is its own tab stop after the Title link. No runtime warning is issued for a link nested inside the Title link: avoid it.
+- **Focus ring.** The ring is drawn on the whole Card through `:has()` when the stretched Title link or button is focus-visible. A control in the Body or Footer draws only its own ring, so the Card ring never doubles up behind it. In browsers without `:has()`, a fallback draws the ring on the stretched overlay for both a Title link and a Title button. It is `focusRing` on `bg.canvas` and `bg.subtle`, a gated pairing (3:1) in `@panux-ui/tokens`. Under forced colors the ring is `Highlight`.
+- **Target size.** An interactive Card is at least `--panux-target-min` tall (24px by default, 44px for a coarse pointer).
+- **Contrast.** The description is `fg.muted`, a gated pairing (4.5:1) on `bg.canvas` and `bg.subtle`, and muted text in the subtle footer is `fg.muted` on `bg.overlay`. The outline and the footer hairline are decorative edges: the information they carry is also carried by layout and text, so they are recorded in the token tests but not gated.
+- **Forced colors.** Under `forced-colors: active` the border becomes `CanvasText`, the shadow is dropped and the footer hairline is `CanvasText`, so every variant keeps a visible edge.
+- **Reduced motion.** The border-color transition of an interactive Card is removed under `prefers-reduced-motion: reduce`; the color change itself stays.
+- **Right-to-left.** The layout is logical, so a Card flips when the text direction is right to left.
+- **Misuse is silent.** `Card` has no context, so a part rendered outside a `Card.Root` does not throw.
+
+## Composition
+
+A profile card: an `elevated` card with a [Data List](/docs/components/data-list) in the Body and actions in the Footer, then a row of interactive cards, each a small link to another page. Combine `interactive` with `size="sm"` for a dense grid.
+
+<CardCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class. A class sets a property the recipe never declares (here `text-align` on the Root) directly; to change a property the recipe does set, use a CSS variable, because a class and the recipe have equal specificity and the cascade order decides.
+
+<CardClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`DataDisplayClassNameDemo.module.css`) via `className={dataDisplayStyles.centeredCard}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.centeredCard {
+  text-align: center;
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add card` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the eight tokens (see [CSS Variables](#css-variables) above) through a React `style` object on a single `Card.Root`, no recipe ejection needed. The variables are inherited, so every part reads the values set on the root. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<CardStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

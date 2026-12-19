@@ -45,6 +45,11 @@
     "select",
     "number-input",
     "slider",
+    "---Data Display---",
+    "card",
+    "data-list",
+    "kbd",
+    "list",
     "---Utilities---",
     "announce"
   ]

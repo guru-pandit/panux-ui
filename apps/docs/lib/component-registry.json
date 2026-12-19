@@ -222,6 +222,30 @@
     "description": "A control that picks a number, or a range of two, by dragging a thumb or by keyboard, with size, radius and colorScheme axes, horizontal and vertical orientation, value text and native form behavior."
   },
   {
+    "slug": "card",
+    "name": "Card",
+    "category": "Data Display",
+    "description": "A compound container with outline, subtle and elevated surfaces, size and radius axes, a header, title, description, body and footer band, and an interactive mode that makes the whole card one link."
+  },
+  {
+    "slug": "data-list",
+    "name": "Data List",
+    "category": "Data Display",
+    "description": "A description list of labels and values, vertical or horizontal, with plain and divided variants, size steps and opt-in stacking below a container width."
+  },
+  {
+    "slug": "kbd",
+    "name": "Kbd",
+    "category": "Data Display",
+    "description": "A keyboard key rendered as a kbd element, with raised, outline and subtle variants, size steps that follow the surrounding text and an optional spoken label for symbol keys."
+  },
+  {
+    "slug": "list",
+    "name": "List",
+    "category": "Data Display",
+    "description": "A bulleted, numbered or marker-free list with plain and divided variants, size steps and decorative indicators."
+  },
+  {
     "slug": "announce",
     "name": "Announce",
     "category": "Utilities",

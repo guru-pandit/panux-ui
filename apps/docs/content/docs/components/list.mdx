@@ -1,0 +1,305 @@
+---
+title: List
+description: A bulleted, numbered or marker-free list with plain and divided variants, size steps and decorative indicators.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/List/List.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/List/List.css.ts
+---
+
+```tsx
+import { List } from '@panux-ui/react';
+// or, from its own entry point:
+import { List } from '@panux-ui/react/list';
+```
+
+Each part is also a named export (`ListRoot`, `ListItem`, `ListIndicator`), and the whole component has its own subpath, `@panux-ui/react/list`.
+
+## Usage
+
+`List` is a compound component with three parts. `List.Root` renders a `<ul>` (an `<ol>` when `ordered`) and owns every style axis. `List.Item` renders an `<li>`. `List.Indicator` renders a decorative leading glyph, such as a check or a step number, inside an item.
+
+```tsx
+<List.Root>
+  <List.Item>First item</List.Item>
+  <List.Item>
+    Second item
+    <List.Root size="sm">
+      <List.Item>A nested item</List.Item>
+    </List.Root>
+  </List.Item>
+</List.Root>
+```
+
+`List` is presentational: it has no context and no state, so no part needs a client directive and none reaches the built output. It imports only the hook-free `@panux-ui/core/slot` subpath, so `@panux-ui/react/list` can be imported into a Server Component and rendered there, `asChild` included (refs are not available in a Server Component, which is a React rule). This page's demos are a server module (`ListDemos.tsx`), so the Next build of this page proves it. The consequence of having no context is that misuse is silent: an `Item` rendered outside a `Root` still renders with the default look (`List.test.tsx`: "Item and Indicator outside a Root still render with the recipe class"), and an `<li>` outside a list is invalid HTML.
+
+<ListUsageExample />
+
+## Examples
+
+### Sizes
+
+Use the `size` prop on `List.Root` to change the font size and the space between the items together. `md` is the default. A nested list does not inherit the size: set it on each `Root`.
+
+<ListSizesExample />
+
+### Variants
+
+Use the `variant` prop on `List.Root` to choose how the items are separated. `plain` (the default) separates them by space alone. `divided` draws a hairline between neighbouring items and moves the item gap inside the items, half above and half below, so a divider sits halfway between two rows. The dividers are borders, so they stay visible under forced colors.
+
+<ListVariantsExample />
+
+### Ordered
+
+Use the `ordered` prop to render an `<ol>` with decimal markers instead of a `<ul>` with bullets. `start` and `reversed` are passed to the `<ol>` and are not written to a `<ul>` (`List.test.tsx`: "start and reversed pass through to the ol and are not written to a ul"). A `type` attribute is passed through too, but the decimal marker set by `ordered` wins over it; set `list-style-type` yourself for another numbering style.
+
+<ListOrderedExample />
+
+### Markers
+
+Use the `marker` prop to show or remove the markers. `default` shows bullets, or numbers when `ordered`. `none` removes the markers and the indent, and adds `role="list"` to the element, because Safari with VoiceOver drops the list semantics of a list whose markers are removed (`List.test.tsx`: "role=\"list\" only when marker is none, and an explicit role wins"). Use `marker="none"` together with `List.Indicator` parts.
+
+<ListMarkersExample />
+
+### With Indicators
+
+`List.Indicator` is a decorative leading glyph for an item: put it as the first direct child of `List.Item`, with `marker="none"` on the `Root`. An item that holds an `Indicator` as a direct child becomes a two-column row, so the glyph stays on the first line of a multi-line item and the text lines up. The indicator has no icon of its own: pass the glyph (an SVG, a character, a number) as children. It is `aria-hidden` by default and takes the marker color.
+
+The two-column row is built with `:has()`, a progressive enhancement: in a browser without it, the item keeps its native marker and the indicator sits inline, so always pair indicators with `marker="none"`. An `Indicator` outside an `Item` has nothing to align with and renders as an inline flex span.
+
+<ListWithIndicatorsExample />
+
+### Nested
+
+Put a `List.Root` inside a `List.Item` to nest. The inner list is its own `<ul>` or `<ol>` (`List.test.tsx`: "nested lists render nested ul and ol elements"), and its variables are seeded fresh, so it never inherits an outer override. The size is not inherited either: the inner lists below are `sm`.
+
+<ListNestedExample />
+
+### Right-to-Left
+
+`List`'s indent is `padding-inline-start` and its dividers are `border-block-start`, so the markers and the indent follow `dir`. Both lists pin their own direction (`dir="ltr"` and `dir="rtl"` on the lists themselves), so this demo reads the same whichever way the page's **RTL** preview toggle is set.
+
+<ListRightToLeftExample />
+
+### As Another Element
+
+Use `asChild` on any part to render its styling onto a single child instead of its own element. The part's recipe class, ref and props merge with the child's own (`List.test.tsx`: "Root renders onto the child, with the recipe class, ref and props", and the same for `Item` and `Indicator`; an indicator stays `aria-hidden`). Here the child supplies its own `id`.
+
+`List` has no `as` prop, and it does not check which tag the child is. Keep the semantics: a `<ul>` or `<ol>` for the root, an `<li>` for an item. With `asChild` the `ordered` prop no longer chooses the element: the child does.
+
+<ListAsAnotherElementExample />
+
+### Ref
+
+`List.Root` forwards its ref to an `HTMLElement` (the `<ul>` or `<ol>`, or whatever `asChild` renders), `List.Item` to an `HTMLLIElement`, and `List.Indicator` to an `HTMLSpanElement`.
+
+```tsx
+const rootRef = useRef<HTMLElement>(null);
+const itemRef = useRef<HTMLLIElement>(null);
+const indicatorRef = useRef<HTMLSpanElement>(null);
+
+<List.Root ref={rootRef} marker="none">
+  <List.Item ref={itemRef}>
+    <List.Indicator ref={indicatorRef}>1</List.Indicator>
+    First
+  </List.Item>
+</List.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add list` command today.
+
+```bash
+npx panux add list
+```
+
+`List.css.ts` exports three recipes: `listRootRecipe` (four axes: `ordered`, `variant`, `size` and `marker`), and `listItemRecipe` and `listIndicatorRecipe` (no axes). `defaultVariants` come from the exported `LIST_DEFAULTS`. The `size` steps only reassign `--panux-list-*` variables; the properties that read them are declared once, in the base rules. The public unions in `List.tsx` are hand-declared, not derived from the recipe, so a new step is added in both places.
+
+### Adding a new variant
+
+A new step is a new key under `variants.variant`. A step that needs a property no variable controls is a class made with `style()`, as `divided` is. This `boxed` variant draws a hairline border around the list and insets the items:
+
+```ts
+// List.css.ts
+const boxedClass = style({
+  padding: staticVars.space['3'],
+  border: `${staticVars.borderWidth.hairline} solid ${read.dividerColor}`,
+  borderRadius: staticVars.radius.md,
+});
+
+// in listRootRecipe
+variants: {
+  // ...existing ordered axis
+  variant: {
+    plain: {},
+    divided: dividedClass,
+    boxed: boxedClass,
+  },
+  // ...existing size and marker axes
+},
+```
+
+Then extend the union by hand:
+
+```tsx
+// List.tsx
+variant?: 'plain' | 'divided' | 'boxed';
+```
+
+```tsx
+{/* Illustrative: `boxed` is not a shipped List variant today. */}
+<List.Root variant="boxed">
+  <List.Item>An item</List.Item>
+</List.Root>
+```
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. It sets the font size and the space between the items:
+
+```ts
+// List.css.ts
+size: {
+  // ...existing sm/md/lg steps
+  xl: {
+    vars: {
+      [listVars.fontSize]: staticVars.font.size.xl,
+      [listVars.gap]: staticVars.space['4'],
+    },
+  },
+},
+```
+
+```tsx
+// List.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped List size today. */}
+<List.Root size="xl">
+  <List.Item>An item</List.Item>
+</List.Root>
+```
+
+### Changing the default size
+
+Set `LIST_DEFAULTS.size` in the recipe file, never a prop default in `List.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// List.css.ts
+export const LIST_DEFAULTS = {
+  ordered: false,
+  variant: 'plain',
+  size: 'lg', // was 'md'
+  marker: 'default',
+} as const;
+```
+
+```tsx
+<List.Root>{/* now renders at size="lg" by default */}</List.Root>
+```
+
+The props table reads each axis's default from the `@default` JSDoc tag in `List.tsx`, so update that tag (`@default 'lg'`) by hand too.
+
+### Changing the default variant
+
+Same mechanism, through `LIST_DEFAULTS.variant`:
+
+```ts
+// List.css.ts
+export const LIST_DEFAULTS = {
+  ordered: false,
+  variant: 'divided', // was 'plain'
+  size: 'md',
+  marker: 'default',
+} as const;
+```
+
+```tsx
+<List.Root>{/* now draws dividers by default */}</List.Root>
+```
+
+Update the matching `@default` JSDoc tag in `List.tsx` as well.
+
+## Props
+
+Each part has its own table, generated from its named export. `List.Root` also accepts every `<ul>` prop, `List.Item` every `<li>` prop and `List.Indicator` every `<span>` prop.
+
+### List.Root
+
+<PropsTable component="ListRoot" />
+
+### List.Item
+
+<PropsTable component="ListItem" />
+
+### List.Indicator
+
+<PropsTable component="ListIndicator" />
+
+`variant`, `size`, `marker` and `ordered` show a real default above because `List.tsx` documents each with a `@default` JSDoc tag. The actual default lives in `List.css.ts`'s `defaultVariants` (`LIST_DEFAULTS`), never a prop default in the component itself (see [Customization](#customization) above; `List.test.tsx`: "with no props the class equals the recipe default call (defaults live in the recipe)"). `asChild` has no default.
+
+`List` has no `colorScheme` or `radius` prop (set `--panux-list-marker-color` instead), no `as` prop, and no data attribute. `List.Item` and `List.Indicator` take no axis props: every visual choice is made on `List.Root`.
+
+## Data Attributes
+
+None. `List` emits no `data-*` attribute on any part (`List.test.tsx`: "emits no data attribute of its own on any part"). It has no state to express: every visual choice is a recipe class. Any `data-*` attribute you pass is forwarded to the element as given.
+
+## CSS Variables
+
+`List` ships seven component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below). `List.Root` seeds all seven in its own base rule, so a nested `List.Root` always resets every one of them and never inherits its parent's override. `List.Item` and `List.Indicator` never declare one; they only read them, with a fallback equal to the value `Root` seeds, so a part rendered outside a `Root` renders the default look instead of breaking.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the built `packages/react/dist/list.css`.
+
+| Token | Default | Read by | Reassigned by |
+|---|---|---|---|
+| `--panux-list-gap` | `var(--panux-space-2)` | `Root`, as the flex `gap` between items; with `divided`, half of it is the padding above and below each item | `size="sm"` (`var(--panux-space-1)`), `size="lg"` (`var(--panux-space-3)`) |
+| `--panux-list-indent` | `var(--panux-space-6)` | `Root`, as `padding-inline-start`, which holds the markers | No axis (`marker="none"` sets the padding to `0` directly) |
+| `--panux-list-marker-color` | `var(--panux-fg-muted)` | `Item`, as the `::marker` color; `Indicator`, as its `color` | No axis |
+| `--panux-list-divider-color` | `var(--panux-border-default)` | `Root`, as the divider border color with `variant="divided"` | No axis |
+| `--panux-list-indicator-gap` | `var(--panux-space-2)` | `Item`, as the `column-gap` between an `Indicator` and the content | No axis |
+| `--panux-list-font-size` | `var(--panux-font-size-md)` | `Root`, as `font-size` | `size="sm"` (`var(--panux-font-size-sm)`), `size="lg"` (`var(--panux-font-size-lg)`) |
+| `--panux-list-line-height` | `var(--panux-font-lineheight-normal)` | `Root`, as `line-height` | No axis |
+
+## Keyboard Interactions
+
+N/A. `List` renders no focusable or interactive element of its own, so it has no keys; any link or control you place in an item keeps its native behavior.
+
+## Accessibility
+
+- **Roles.** `List.Root` renders a `<ul>` or `<ol>` (implicit `list` role), `List.Item` an `<li>` (`listitem`). `List.a11y.test.tsx` asserts zero axe violations for every `variant` by `size` combination, every `marker`, indicators, nested lists, `asChild` parts and a right-to-left context.
+- **`marker="none"` adds `role="list"`.** Safari with VoiceOver stops announcing a list whose markers are removed with `list-style: none`. The component adds `role="list"` when `marker` is `none`, so the list keeps its semantics and its item count. An explicit `role` prop wins.
+- **The indicator is decorative.** `List.Indicator` is `aria-hidden` by default. If the glyph carries meaning, override `aria-hidden` and give it a text alternative, or state the meaning in the item text. Do not rely on a check mark or a color alone to convey status.
+- **Ordered lists.** `ordered` renders a real `<ol>`, so the numbering is native and read by assistive technology. With `marker="none"` the numbers are no longer drawn; use a visible step number in an `Indicator` if the order matters, and keep the `<ol>` (the `ordered` prop) so the markup still says the order is meaningful.
+- **Contrast.** The markers and indicators use `fg.muted`, a gated pairing in `@panux-ui/tokens` (4.5:1) on `bg.canvas` and `bg.subtle`. The divider is a decorative edge: it is recorded in the token tests but not gated.
+- **Forced colors.** The dividers are borders and take `CanvasText` under `forced-colors: active`, so they stay visible.
+- **Right-to-left.** The indent and the dividers are logical properties, so a list flips under `dir="rtl"`.
+- **Misuse is silent.** `List` has no context, so a part rendered outside a `List.Root` does not throw.
+
+## Composition
+
+A plan card: the feature list is a `marker="none"` list with check indicators inside the `Body` of a `Card`, and the action sits in the `Footer`. See [Card](/docs/components/card).
+
+<ListCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class. A class sets a property the recipe never declares (here `font-weight` on an item) directly; to change a property the recipe does set, use a CSS variable, because a class and the recipe have equal specificity and the cascade order decides.
+
+<ListClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`DataDisplayClassNameDemo.module.css`) via `className={dataDisplayStyles.strongItem}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.strongItem {
+  font-weight: var(--panux-font-weight-semibold);
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add list` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the seven tokens (see [CSS Variables](#css-variables) above) through a React `style` object on a single `List.Root`, no recipe ejection needed. The variables are inherited, so `List.Item` and `List.Indicator` read the values set on the root. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<ListStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

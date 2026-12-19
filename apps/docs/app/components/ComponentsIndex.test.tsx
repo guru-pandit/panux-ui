@@ -342,4 +342,30 @@ describe('ComponentsIndex', () => {
       }
     }
   });
+
+  it('renders the four Data Display thumbnails from the real components, in a not-prose wrapper, with no link or control inside (R5)', () => {
+    render(<ComponentsIndex />);
+    const expected: Record<string, string> = {
+      card: 'h3',
+      'data-list': 'dl',
+      kbd: 'kbd',
+      list: 'ul',
+    };
+    for (const [slug, selector] of Object.entries(expected)) {
+      const card = screen
+        .getAllByRole('link')
+        .find((el) => el.getAttribute('href') === `/docs/components/${slug}`);
+      expect(card, slug).toBeTruthy();
+      const preview = card?.querySelector('[aria-hidden="true"]');
+      expect(preview?.querySelector(selector), slug).not.toBeNull();
+      expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose'), slug).not.toBeNull();
+      expect(
+        preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]'),
+        slug,
+      ).toHaveLength(0);
+    }
+    // The Card thumbnail is a static Card: no interactive marker either.
+    const cardLink = screen.getAllByRole('link').find((el) => el.getAttribute('href') === '/docs/components/card');
+    expect(cardLink?.querySelector('[data-interactive]')).toBeNull();
+  });
 });

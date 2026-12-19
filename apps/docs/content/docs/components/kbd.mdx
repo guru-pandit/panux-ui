@@ -1,0 +1,260 @@
+---
+title: Kbd
+description: A keyboard key rendered as a kbd element, with raised, outline and subtle variants, size steps that follow the surrounding text and an optional spoken label for symbol keys.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Kbd/Kbd.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Kbd/Kbd.css.ts
+---
+
+```tsx
+import { Kbd } from '@panux-ui/react';
+// or, from its own entry point:
+import { Kbd } from '@panux-ui/react/kbd';
+```
+
+```tsx
+<Kbd>Esc</Kbd>
+```
+
+## Usage
+
+`Kbd` renders one keyboard key as a `<kbd>` element. It is inline, and its font size is relative to the text around it, so one key fits inside any `Text` size. It has three axes: `variant` (`raised`, `outline`, `subtle`), `size` (`sm`, `md`, `lg`) and the optional `label` that gives a symbol key a spoken name. There is no `colorScheme` and no `radius` prop; set `--panux-kbd-color`, `--panux-kbd-background` or `--panux-kbd-radius` on the key instead (see [Styling](#styling)).
+
+`Kbd` is presentational: it has no context, no state and no data attribute, so the built `kbd.js` needs no `"use client"` directive. It imports only the hook-free `@panux-ui/core/slot` and `@panux-ui/core/visually-hidden` subpaths, so `@panux-ui/react/kbd` can be imported into a Server Component and rendered there, `asChild` and `label` included (refs are not available in a Server Component, which is a React rule). This page's demos are a server module (`KbdDemos.tsx`), so the Next build of this page proves it.
+
+<KbdUsageExample />
+
+## Examples
+
+### Sizes
+
+Use the `size` prop to change the size of the key. It sets the font size relative to the text around the key, about 0.75, 0.875 and 1 em for `sm`, `md` (the default) and `lg`, so the key follows whatever text size it sits in. The padding and the border widths do not change with the size.
+
+<KbdSizesExample />
+
+### Variants
+
+Use the `variant` prop to change how the key is drawn. `raised` (the default) is a filled key with a thicker block-end edge, the look of a physical key. `outline` is a transparent surface with an even border, so it reads on any background. `subtle` is a filled surface with an invisible border. Every variant keeps its border box, so switching `variant` never reflows the text around it. The second row sits on an accent surface, where `outline` and `subtle` read differently from `raised`.
+
+<KbdVariantsExample />
+
+### With Label
+
+Use the `label` prop for a key whose children are a symbol. The symbol is wrapped in an `aria-hidden` span and the label follows as visually hidden text, so the accessible text of the key is exactly the label (`Kbd.test.tsx`: "the accessible text is exactly the label (aria-hidden content is not read)"). `label` is deliberately not an `aria-label`: it is found by text search and survives translation tools (`Kbd.test.tsx`: "never sets aria-label"). Leave it unset when the children are already words, as with `Esc` or `Ctrl` (`Kbd.test.tsx`: "without a label the children render as-is, with no wrapper").
+
+<KbdWithLabelExample />
+
+### Key Combinations
+
+There is no combination prop in this version, and no platform-aware key naming. Compose a combination yourself the way the HTML specification describes it: an outer `<kbd>` element around the keys, with the separator as plain text between them. The outer element is a plain element, not a `Kbd`, so a combination is one `kbd` in the document and each key inside it is drawn as a key. Choose the keys for each platform in your own code.
+
+<KbdCombinationExample />
+
+### In Text
+
+The font size of a key is a fraction of the text around it, so a key stays in proportion at every `Text` size. Each paragraph below uses the default `size="md"` key.
+
+<KbdInTextExample />
+
+### Inside Prose
+
+`Prose` styles a bare `<kbd>` as a key too, with the same box as the `raised` variant of `Kbd`; the two share that box through one factory in the library. A `Kbd` placed inside `Prose` keeps its own recipe: `Prose`'s rules have zero specificity, so the component's class wins. The two differ in one property: `Kbd` sets a font size (`0.875em` for the default `md`), a bare `<kbd>` inherits the text size. A combination written with an outer `<kbd>` inside `Prose` would draw the outer element as a key as well, so put `data-prose-ignore` on the outer element, which opts it and everything inside it out of the `Prose` rules (the inner `Kbd` keys keep their own class).
+
+<KbdInsideProseExample />
+
+### Right-to-Left
+
+`Kbd` declares no physical property: the padding is `padding-inline` and the thick edge is `border-block-end-width`, so the box follows `dir`. A symbol is never mirrored, and the order of the keys in a combination is the order you write. Both paragraphs pin their own direction (`dir="ltr"` and `dir="rtl"` on the paragraphs themselves), so this demo reads the same whichever way the page's **RTL** preview toggle is set.
+
+<KbdRightToLeftExample />
+
+### As Another Element
+
+Use `asChild` to render the key's recipe class, ref and props onto a single child instead of its own `<kbd>`. With a `label`, the same expansion wraps the child's own children, so the symbol inside the child is still hidden and the label still follows (`Kbd.test.tsx`: "wraps the child own children when a label is given"). A child that is not an element is passed on unchanged (`Kbd.test.tsx`: "passes a non-element child through unchanged when a label is given"). `Kbd` has no `as` prop, and it does not check which tag the child is; keep it a `<kbd>`.
+
+<KbdAsAnotherElementExample />
+
+### Ref
+
+`Kbd` forwards its ref to the DOM node it renders: an `HTMLElement`, the `<kbd>` (or whatever element `asChild` renders).
+
+```tsx
+const ref = useRef<HTMLElement>(null);
+
+<Kbd ref={ref}>Esc</Kbd>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add kbd` command today.
+
+```bash
+npx panux add kbd
+```
+
+`Kbd.css.ts` exports `kbdRecipe` with two axes (`variant` and `size`) and `defaultVariants` read from the exported `KBD_DEFAULTS`. The base rule seeds all eight `--panux-kbd-*` variables and reads each one through a fallback; the box properties come from a shared factory (`styles/kbd.ts`) that `Prose` also calls with its own values. Every variant and size step only reassigns variables, and none declares a property. The public unions in `Kbd.tsx` are hand-declared, not derived from the recipe, so a new step is added in both places.
+
+### Adding a new variant
+
+A new step is a new key under `variants.variant`. This `ghost` variant has no fill and no border at all:
+
+```ts
+// Kbd.css.ts
+variants: {
+  variant: {
+    // ...existing raised/outline/subtle steps
+    ghost: {
+      vars: {
+        [kbdVars.background]: 'transparent',
+        [kbdVars.borderColor]: 'transparent',
+        [kbdVars.edgeWidth]: kbdVars.borderWidth,
+      },
+    },
+  },
+  // ...existing size axis
+},
+```
+
+Then extend the union by hand:
+
+```tsx
+// Kbd.tsx
+variant?: 'raised' | 'outline' | 'subtle' | 'ghost';
+```
+
+```tsx
+{/* Illustrative: `ghost` is not a shipped Kbd variant today. */}
+<Kbd variant="ghost">Esc</Kbd>
+```
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. It only sets the font size:
+
+```ts
+// Kbd.css.ts
+size: {
+  // ...existing sm/md/lg steps
+  xl: { vars: { [kbdVars.fontSize]: '1.125em' } },
+},
+```
+
+```tsx
+// Kbd.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Kbd size today. */}
+<Kbd size="xl">Esc</Kbd>
+```
+
+### Changing the default size
+
+Set `KBD_DEFAULTS.size` in the recipe file, never a prop default in `Kbd.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// Kbd.css.ts
+export const KBD_DEFAULTS = {
+  variant: 'raised',
+  size: 'lg', // was 'md'
+} as const;
+```
+
+```tsx
+<Kbd>Esc</Kbd>{/* now renders at size="lg" by default */}
+```
+
+The props table reads each axis's default from the `@default` JSDoc tag in `Kbd.tsx`, so update that tag (`@default 'lg'`) by hand too.
+
+### Changing the default variant
+
+Same mechanism, through `KBD_DEFAULTS.variant`:
+
+```ts
+// Kbd.css.ts
+export const KBD_DEFAULTS = {
+  variant: 'outline', // was 'raised'
+  size: 'md',
+} as const;
+```
+
+```tsx
+<Kbd>Esc</Kbd>{/* now renders the outline key by default */}
+```
+
+Update the matching `@default` JSDoc tag in `Kbd.tsx` as well.
+
+## Props
+
+`Kbd` is one component, with one table, generated from its export. It also accepts every `<kbd>` prop.
+
+### Kbd
+
+<PropsTable component="Kbd" />
+
+`variant` and `size` show a real default above because `Kbd.tsx` documents each with a `@default` JSDoc tag. The actual default lives in `Kbd.css.ts`'s `defaultVariants` (`KBD_DEFAULTS`), never a prop default in the component itself (see [Customization](#customization) above; `Kbd.test.tsx`: "with no props the class equals the recipe default call (defaults live in the recipe)"). `label` and `asChild` have no default.
+
+`Kbd` has no `colorScheme` or `radius` prop (set `--panux-kbd-color`, `--panux-kbd-background` or `--panux-kbd-radius` instead), no `as` prop, and no platform-aware `combo` prop in this version.
+
+## Data Attributes
+
+None. `Kbd` emits no `data-*` attribute (`Kbd.test.tsx`: "emits no data attribute of its own"). It has no state to express: every visual choice is a recipe class. Any `data-*` attribute you pass is forwarded to the element as given.
+
+## CSS Variables
+
+`Kbd` ships eight component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below). Every `Kbd` seeds all eight in its own base rule, so each key resets them: a variable set on a parent element does not reach a key, and the override goes on the key itself.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the built `packages/react/dist/kbd.css`.
+
+| Token | Default | Controls | Reassigned by |
+|---|---|---|---|
+| `--panux-kbd-color` | `var(--panux-fg-default)` | The key's text color | No axis |
+| `--panux-kbd-background` | `var(--panux-bg-subtle)` | The key's fill | `variant="outline"` (`transparent`) |
+| `--panux-kbd-border-color` | `var(--panux-border-default)` | The border color | `variant="subtle"` (`transparent`) |
+| `--panux-kbd-border-width` | `var(--panux-borderwidth-hairline)` (`1px`) | The border width on the three even edges | No axis |
+| `--panux-kbd-edge-width` | `var(--panux-borderwidth-thin)` (`2px`) | The block-end edge, thicker so a key reads as raised | `variant="outline"` and `variant="subtle"` (`var(--panux-kbd-border-width)`) |
+| `--panux-kbd-radius` | `var(--panux-radius-sm)` | The corner radius | No axis: there is no `radius` prop, this variable is the escape hatch |
+| `--panux-kbd-padding-inline` | `var(--panux-space-1)` | The inline padding | No axis |
+| `--panux-kbd-font-size` | `0.875em` | The font size, relative to the surrounding text | `size="sm"` (`0.75em`), `size="lg"` (`1em`) |
+
+## Keyboard Interactions
+
+N/A. `Kbd` renders no focusable or interactive element: it documents keys, it does not handle them.
+
+## Accessibility
+
+- **Role and name.** `Kbd` renders a `<kbd>` element, which has no implicit ARIA role of its own; it is read as text. `Kbd.a11y.test.tsx` asserts zero axe violations for every variant and size, a nested combination, `asChild` with a `label`, and a right-to-left context.
+- **Symbols need a `label`.** Many screen readers read a glyph such as a command sign badly or skip it. With `label`, the symbol is `aria-hidden` and the label is visually hidden text that follows it, so the accessible text of the key is exactly the label. Leave `label` unset when the children are already words.
+- **A combination is one `<kbd>` around several.** The outer element is yours, and the separator is plain text, so the combination reads as text, in the order you write the keys.
+- **Not interactive.** A `Kbd` takes no focus and handles no key. Do not use it as a button.
+- **Contrast.** The key text is `fg.default` on the `bg.subtle` fill, a gated pairing in `@panux-ui/tokens` (4.5:1) for the `raised` and `subtle` variants. The `outline` variant has no fill of its own, so its text is `fg.default` on whatever surface it sits on. The edge is decorative (the key name is its text), so it is recorded in the token tests but not gated.
+- **Forced colors.** Under `forced-colors: active` the key takes the system `Canvas` and `CanvasText` pair and keeps its edge, because the border widths are not touched.
+- **Right-to-left.** The box is logical (`padding-inline`, `border-block-end-width`) and a symbol is never mirrored.
+
+## Composition
+
+A shortcut reference: a horizontal `DataList` whose values are keys. A combination is an outer `<kbd>` around the keys; a single key and a pair of arrow keys sit directly in the value. The symbol keys carry a `label`, so the reference reads in full to a screen reader.
+
+<KbdCompositionExample />
+
+## Styling
+
+- **`className`**: `Kbd` spreads `className` after its own resolved recipe class. A class sets a property the recipe never declares (here `letter-spacing`) directly; to change a property the recipe does set, use the CSS variable below, because a class and the recipe have equal specificity and the cascade order decides.
+
+<KbdClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`DataDisplayClassNameDemo.module.css`) via `className={dataDisplayStyles.keyCap}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.keyCap {
+  letter-spacing: 0.04em;
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add kbd` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the eight tokens (see [CSS Variables](#css-variables) above) through a React `style` object on a single `Kbd`, no recipe ejection needed. Put them on the key itself, not on a parent: each `Kbd` seeds its own. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<KbdStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

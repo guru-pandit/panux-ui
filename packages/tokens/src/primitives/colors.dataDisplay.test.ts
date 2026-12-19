@@ -149,6 +149,15 @@ describe('Data Display contrast, gated (real resolved semantic tokens)', () => {
     expect(ratio(mode, 'fg.muted', surface)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
   });
 
+  // The `subtle` Card footer band sits on `bg.overlay` (the band must differ from the `bg.subtle`
+  // fill behind it), so the footer text pairs with that step too.
+  it.each(MODES)('%s subtle Card footer: fg.default on bg.overlay >= 4.5:1', (mode) => {
+    expect(ratio(mode, 'fg.default', 'bg.overlay')).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+  it.each(MODES)('%s subtle Card footer: fg.muted on bg.overlay >= 4.5:1', (mode) => {
+    expect(ratio(mode, 'fg.muted', 'bg.overlay')).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
   // The interactive Card draws its ring on the Root, over the canvas (outline, elevated) or
   // the subtle fill.
   it.each(modeBySurface)(

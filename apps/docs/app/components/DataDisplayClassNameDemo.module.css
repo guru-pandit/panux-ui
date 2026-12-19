@@ -1,0 +1,28 @@
+/*
+ * Backing stylesheet for the `*ClassNameStylingExample` demos of the Data Display family
+ * (KbdDemos.tsx, ListDemos.tsx, DataListDemos.tsx, CardDemos.tsx): real consumer
+ * stylesheets applying a `className` override, matching the Blockquote/Text/Em/Code
+ * pattern.
+ *
+ * Every property below is one the matching recipe never sets, so the override lands
+ * directly and out-specificity-ing nothing the recipe declares (Kbd sets no
+ * letter-spacing, List.Item no font-weight, DataList.Label no text-transform, Card no
+ * text-align). To change a property the recipe does set, change the --panux-<component>-*
+ * variable instead.
+ */
+.keyCap {
+  letter-spacing: 0.04em;
+}
+
+.strongItem {
+  font-weight: var(--panux-font-weight-semibold);
+}
+
+.upperLabel {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.centeredCard {
+  text-align: center;
+}

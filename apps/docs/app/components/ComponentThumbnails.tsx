@@ -7,11 +7,13 @@ import {
   Blockquote,
   Box,
   Button,
+  Card,
   Center,
   Checkbox,
   CloseButton,
   Code,
   Container,
+  DataList,
   Em,
   Flex,
   Field,
@@ -24,7 +26,9 @@ import {
   Highlight,
   IconButton,
   Input,
+  Kbd,
   Link,
+  List,
   Mark,
   NativeSelect,
   NumberInput,
@@ -891,6 +895,84 @@ function CloseButtonThumbnail() {
   );
 }
 
+function CardThumbnail() {
+  // A static Card (no `interactive`, no link): the index card is already one anchor, so the
+  // preview must hold none. The `not-prose` wrapper keeps the MDX page's prose typography
+  // (it styles the h3 and p) off the real component, as `Example` does.
+  return (
+    <div className="not-prose" style={wrapperStyle}>
+      <Card.Root size="sm" variant="elevated" style={{ width: '78%' }}>
+        <Card.Header>
+          <Card.Title>Project settings</Card.Title>
+          <Card.Description>Names and visibility</Card.Description>
+        </Card.Header>
+        <Card.Footer>
+          <span style={{ fontSize: 12, color: 'var(--panux-fg-muted)' }}>Updated today</span>
+        </Card.Footer>
+      </Card.Root>
+    </div>
+  );
+}
+
+function DataListThumbnail() {
+  return (
+    <div className="not-prose" style={wrapperStyle}>
+      <DataList.Root
+        orientation="horizontal"
+        variant="divided"
+        size="sm"
+        style={{ width: '86%', ['--panux-data-list-label-width' as string]: '3.5rem' }}
+      >
+        <DataList.Item>
+          <DataList.Label>Name</DataList.Label>
+          <DataList.Value>Ada</DataList.Value>
+        </DataList.Item>
+        <DataList.Item>
+          <DataList.Label>Role</DataList.Label>
+          <DataList.Value>Lead</DataList.Value>
+        </DataList.Item>
+        <DataList.Item>
+          <DataList.Label>Status</DataList.Label>
+          <DataList.Value>Active</DataList.Value>
+        </DataList.Item>
+      </DataList.Root>
+    </div>
+  );
+}
+
+function KbdThumbnail() {
+  return (
+    <div className="not-prose" style={{ ...wrapperStyle, flexDirection: 'column', gap: 12, fontSize: 18 }}>
+      <span>
+        <Kbd size="lg">Ctrl</Kbd> + <Kbd size="lg">K</Kbd>
+      </span>
+      <span style={{ display: 'flex', gap: 8 }}>
+        <Kbd variant="outline" size="lg">Esc</Kbd>
+        <Kbd variant="subtle" size="lg">Enter</Kbd>
+      </span>
+    </div>
+  );
+}
+
+function ListThumbnail() {
+  return (
+    <div className="not-prose" style={wrapperStyle}>
+      <List.Root marker="none" size="sm" style={{ width: '70%' }}>
+        {['Zero runtime styles', 'Server ready', 'Light, dark, contrast'].map((text) => (
+          <List.Item key={text}>
+            <List.Indicator>
+              <svg width="1em" height="1em" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" focusable="false">
+                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+              </svg>
+            </List.Indicator>
+            {text}
+          </List.Item>
+        ))}
+      </List.Root>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -929,6 +1011,10 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   select: SelectThumbnail,
   'number-input': NumberInputThumbnail,
   slider: SliderThumbnail,
+  card: CardThumbnail,
+  'data-list': DataListThumbnail,
+  kbd: KbdThumbnail,
+  list: ListThumbnail,
   announce: AnnounceThumbnail,
 };
 

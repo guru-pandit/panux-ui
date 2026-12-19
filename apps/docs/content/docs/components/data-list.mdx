@@ -1,0 +1,310 @@
+---
+title: Data List
+description: A description list of labels and values, vertical or horizontal, with plain and divided variants, size steps and opt-in stacking below a container width.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/DataList/DataList.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/DataList/DataList.css.ts
+---
+
+```tsx
+import { DataList } from '@panux-ui/react';
+// or, from its own entry point:
+import { DataList } from '@panux-ui/react/data-list';
+```
+
+Each part is also a named export (`DataListRoot`, `DataListItem`, `DataListLabel`, `DataListValue`), and the whole component has its own subpath, `@panux-ui/react/data-list`.
+
+## Usage
+
+`DataList` is a compound component for a set of labelled values, such as the details of an order or a profile. `DataList.Root` renders a `<dl>` and owns every style axis. `DataList.Item` renders a `<div>`, the grouping HTML allows directly inside a `<dl>`, that keeps one label and its value together. `DataList.Label` renders the `<dt>` (muted and semibold) and `DataList.Value` renders the `<dd>`.
+
+```tsx
+<DataList.Root>
+  <DataList.Item>
+    <DataList.Label>Name</DataList.Label>
+    <DataList.Value>Ada Example</DataList.Value>
+  </DataList.Item>
+</DataList.Root>
+```
+
+`DataList` is presentational: it has no context and no state, so no part needs a client directive. It imports only the hook-free `@panux-ui/core/slot` subpath, so `@panux-ui/react/data-list` can be imported into a Server Component and rendered there, `asChild` included (refs are not available in a Server Component, which is a React rule). This page's demos are a server module (`DataListDemos.tsx`), so the Next build of this page proves it. The consequence of having no context is that misuse is silent: a part rendered outside a `Root` keeps the default look and does not throw, and a `<dt>` or `<dd>` outside a `<dl>` is invalid HTML.
+
+<DataListUsageExample />
+
+## Examples
+
+### Orientation
+
+Use the `orientation` prop on `DataList.Root` to choose where a label sits. `vertical` (the default) puts the label above its value. `horizontal` puts them side by side in two columns that line up across every item: the label column is as wide as the widest label, and never narrower than `--panux-data-list-label-width` (8rem by default). The Root is one grid and each `Item` is a subgrid of it, so the layout is applied to the direct children of the Root: in a horizontal list, wrap each label and its value in a `DataList.Item`.
+
+<DataListOrientationExample />
+
+### Sizes
+
+Use the `size` prop on `DataList.Root` to change the font size and the space between the items together. `md` is the default.
+
+<DataListSizesExample />
+
+### Variants
+
+Use the `variant` prop on `DataList.Root` to choose how the items are separated. `plain` (the default) separates them by space alone. `divided` draws a hairline between neighbouring items and moves the item gap inside the items, half above and half below, so a divider sits halfway between two rows. The dividers are borders, so they stay visible under forced colors.
+
+<DataListVariantsExample />
+
+### Multiple Values
+
+An item can hold one `DataList.Label` followed by several `DataList.Value` parts, as with the two email addresses below. In a vertical list the values stack under the label.
+
+In a horizontal list the label sits in the first column and every value in the second, one under another, so the values line up with the first value.
+
+<DataListMultipleValuesExample />
+
+### Stacking
+
+Use the `stackBelow` prop to opt a horizontal list into stacking. When it is set on a horizontal list, the Root becomes a size container, and every item drops to a single column (the label above its value) once the Root is narrower than 30rem (`sm`) or 40rem (`md`). It measures the Root, not the viewport, so the same list stacks in a narrow sidebar and stays in two columns in a wide main area. There is no default: with `stackBelow` absent, the list never stacks and is not a container. A container query cannot read a variable, so the two breakpoints are fixed values.
+
+Because the Root is a size container, it needs a width from its parent: in a shrink-to-fit context (a flex item with no width, an inline-block) a size container collapses to nothing. Use the prop on a Root that fills a block parent, and only on a horizontal list: on a vertical list there is nothing to stack, so the prop has no effect and the Root does not become a container. Each box below pins its own width, `35rem` and `25rem` (reduced to the preview width when that is narrower), so the three values are visible together: at `35rem` only `md` stacks, and at `25rem` both `sm` and `md` stack.
+
+<DataListStackBelowExample />
+
+### Rich Values
+
+A `DataList.Value` takes any content. It sets `overflow-wrap: anywhere`, so a long unbroken string wraps inside its column instead of widening it. Its direct children get no block margins, so the rhythm of a surrounding `Prose` does not push them around (see [Composition](#composition)); lay out rich content yourself, as with the paragraphs in the last item.
+
+<DataListRichValuesExample />
+
+### Right-to-Left
+
+`DataList`'s layout is logical (`padding-inline-start`, `border-block-start`, the label column is the inline-start column), so a horizontal list flips under `dir="rtl"`. Both lists pin their own direction (`dir="ltr"` and `dir="rtl"` on the lists themselves), so this demo reads the same whichever way the page's **RTL** preview toggle is set.
+
+<DataListRightToLeftExample />
+
+### As Another Element
+
+Use `asChild` on any part to render its styling onto a single child instead of its own element. The part's recipe class, ref and props merge with the child's own. Here every child supplies its own `id`.
+
+`DataList` has no `as` prop, and it does not check which tag the child is. Keep the semantics: a `<dl>` for the root, a `<dt>` for the label, a `<dd>` for the value, and a `<div>` for an item.
+
+<DataListAsAnotherElementExample />
+
+### Ref
+
+`DataList.Root` forwards its ref to an `HTMLDListElement`, `DataList.Item` to an `HTMLDivElement`, and `DataList.Label` and `DataList.Value` to an `HTMLElement` (the `<dt>` and the `<dd>`, or whatever `asChild` renders).
+
+```tsx
+const rootRef = useRef<HTMLDListElement>(null);
+const itemRef = useRef<HTMLDivElement>(null);
+const labelRef = useRef<HTMLElement>(null);
+const valueRef = useRef<HTMLElement>(null);
+
+<DataList.Root ref={rootRef}>
+  <DataList.Item ref={itemRef}>
+    <DataList.Label ref={labelRef}>Name</DataList.Label>
+    <DataList.Value ref={valueRef}>Ada Example</DataList.Value>
+  </DataList.Item>
+</DataList.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add data-list` command today.
+
+```bash
+npx panux add data-list
+```
+
+`DataList.css.ts` exports four recipes: `dataListRootRecipe` (three axes: `orientation`, `variant` and `size`), and `dataListItemRecipe`, `dataListLabelRecipe` and `dataListValueRecipe` (no axes). `defaultVariants` come from the exported `DATA_LIST_DEFAULTS`. The `size` steps only reassign `--panux-data-list-*` variables; the properties that read them are declared once, in the base rules. The public unions in `DataList.tsx` are hand-declared, not derived from the recipe, so a new step is added in both places.
+
+### Adding a new variant
+
+A new step is a new key under `variants.variant`. A step that needs a property no variable controls is a class made with `style()`, as `divided` is. This `boxed` variant draws a hairline border around the list and insets the items:
+
+```ts
+// DataList.css.ts
+const boxedClass = style({
+  padding: staticVars.space['3'],
+  border: `${staticVars.borderWidth.hairline} solid ${read.rule}`,
+  borderRadius: staticVars.radius.md,
+});
+
+// in dataListRootRecipe
+variant: {
+  plain: {},
+  divided: dividedClass,
+  boxed: boxedClass,
+},
+```
+
+Then extend the union by hand:
+
+```tsx
+// DataList.tsx
+variant?: 'plain' | 'divided' | 'boxed';
+```
+
+```tsx
+{/* Illustrative: `boxed` is not a shipped DataList variant today. */}
+<DataList.Root variant="boxed">
+  <DataList.Item>
+    <DataList.Label>Name</DataList.Label>
+    <DataList.Value>Ada Example</DataList.Value>
+  </DataList.Item>
+</DataList.Root>
+```
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. It sets the font size and the space between the items:
+
+```ts
+// DataList.css.ts
+size: {
+  // ...existing sm/md/lg steps
+  xl: {
+    vars: {
+      [dataListVars.fontSize]: staticVars.font.size.xl,
+      [dataListVars.gap]: staticVars.space['5'],
+    },
+  },
+},
+```
+
+```tsx
+// DataList.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped DataList size today. */}
+<DataList.Root size="xl">{/* items */}</DataList.Root>
+```
+
+### Changing the default size
+
+Set `DATA_LIST_DEFAULTS.size` in the recipe file, never a prop default in `DataList.tsx`, or the recipe and the component drift out of sync:
+
+```ts
+// DataList.css.ts
+export const DATA_LIST_DEFAULTS = {
+  orientation: 'vertical',
+  variant: 'plain',
+  size: 'lg', // was 'md'
+} as const;
+```
+
+```tsx
+<DataList.Root>{/* now renders at size="lg" by default */}</DataList.Root>
+```
+
+The props table reads each axis's default from the `@default` JSDoc tag in `DataList.tsx`, so update that tag (`@default 'lg'`) by hand too.
+
+### Changing the default variant
+
+Same mechanism, through `DATA_LIST_DEFAULTS.variant`:
+
+```ts
+// DataList.css.ts
+export const DATA_LIST_DEFAULTS = {
+  orientation: 'vertical',
+  variant: 'divided', // was 'plain'
+  size: 'md',
+} as const;
+```
+
+```tsx
+<DataList.Root>{/* now draws dividers by default */}</DataList.Root>
+```
+
+Update the matching `@default` JSDoc tag in `DataList.tsx` as well. `DataList.tsx` also writes `data-orientation` from `DATA_LIST_DEFAULTS.orientation`, so `orientation` follows the same rule.
+
+## Props
+
+Each part has its own table, generated from its named export. `DataList.Root` also accepts every `<dl>` prop, `DataList.Item` every `<div>` prop, `DataList.Label` every `<dt>` prop and `DataList.Value` every `<dd>` prop.
+
+### DataList.Root
+
+<PropsTable component="DataListRoot" />
+
+### DataList.Item
+
+<PropsTable component="DataListItem" />
+
+### DataList.Label
+
+<PropsTable component="DataListLabel" />
+
+### DataList.Value
+
+<PropsTable component="DataListValue" />
+
+`orientation`, `variant` and `size` show a real default above because `DataList.tsx` documents each with a `@default` JSDoc tag. The actual default lives in `DataList.css.ts`'s `defaultVariants` (`DATA_LIST_DEFAULTS`), never a prop default in the component itself (see [Customization](#customization) above). `stackBelow` and `asChild` have no default: absent means no stacking and no container.
+
+`DataList` has no `colorScheme` or `radius` prop (set `--panux-data-list-label-color` instead) and no `as` prop. `DataList.Item`, `DataList.Label` and `DataList.Value` take no axis props: every visual choice is made on `DataList.Root`.
+
+## Data Attributes
+
+`DataList.Root` emits two attributes, both on the Root only. Nothing else is emitted, and there is no `data-state`. Anything you pass as `data-*` is forwarded as given.
+
+| Attribute | Values | When present |
+|---|---|---|
+| `data-orientation` | `vertical`, `horizontal` | Always, on `DataList.Root`: the `orientation` prop, `vertical` when it is not set. A `data-orientation` you pass wins over the computed one, so do not set it by hand. |
+| `data-stack-below` | `sm`, `md` | On `DataList.Root`, only when `stackBelow` is set. The container and the stacking rules key off it. |
+
+## CSS Variables
+
+`DataList` ships seven component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below). `DataList.Root` seeds all seven in its own base rule, so a nested `DataList.Root` always resets every one of them. `DataList.Item`, `DataList.Label` and `DataList.Value` never declare one; they only read them, with a fallback equal to the value `Root` seeds, so a part rendered outside a `Root` renders the default look instead of breaking.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the built `packages/react/dist/data-list.css`.
+
+| Token | Default | Read by | Reassigned by |
+|---|---|---|---|
+| `--panux-data-list-gap` | `var(--panux-space-3)` | `Root`, as the `row-gap` between items; with `divided`, half of it is the padding above and below each item | `size="sm"` (`var(--panux-space-2)`), `size="lg"` (`var(--panux-space-4)`) |
+| `--panux-data-list-column-gap` | `var(--panux-space-4)` | `Root`, as the `column-gap` between the label column and the value column (horizontal only) | No axis |
+| `--panux-data-list-rule` | `var(--panux-border-default)` | `Root`, as the divider border color with `variant="divided"` | No axis |
+| `--panux-data-list-label-width` | `8rem` | `Root`, as the minimum width of the label column (horizontal only) | No axis |
+| `--panux-data-list-label-color` | `var(--panux-fg-muted)` | `Label`, as `color` | No axis |
+| `--panux-data-list-font-size` | `var(--panux-font-size-md)` | `Root`, as `font-size` | `size="sm"` (`var(--panux-font-size-sm)`), `size="lg"` (`var(--panux-font-size-lg)`) |
+| `--panux-data-list-line-height` | `var(--panux-font-lineheight-normal)` | `Root`, as `line-height` | No axis |
+
+## Keyboard Interactions
+
+N/A. `DataList` renders no focusable or interactive element of its own, so it has no keys; any link or control you place in a value keeps its native behavior.
+
+## Accessibility
+
+- **Roles.** `DataList.Root` renders a `<dl>`, `DataList.Label` a `<dt>` (the term) and `DataList.Value` a `<dd>` (the details). `DataList.Item` renders a `<div>` directly inside the `<dl>`, which HTML allows to group a term with its details; it adds no role. `DataList.a11y.test.tsx` asserts zero axe violations for every orientation, variant and size combination, `stackBelow` at both steps, several values per label with no `Item` wrapper, `asChild` parts and a right-to-left context.
+- **Terms and details only.** A `<dl>` may hold only `dt`, `dd` and `div` groups. Put anything else inside a `Value`. A `<dt>` or `<dd>` outside a `<dl>` is invalid HTML.
+- **Visual layout is not the structure.** The columns, the dividers and the stacking are CSS only, so the reading order is always label, then value, in source order, in both orientations and after stacking.
+- **Contrast.** The label color is `fg.muted`, a gated pairing in `@panux-ui/tokens` (4.5:1) on `bg.canvas` and `bg.subtle`. The divider is a decorative edge: it is recorded in the token tests but not gated.
+- **Forced colors.** The dividers are borders and take `CanvasText` under `forced-colors: active`, so they stay visible.
+- **Right-to-left.** The layout is built from logical properties, so a list flips under `dir="rtl"`.
+- **Stacking measures the Root.** `stackBelow` reacts to the width of the list, not the width of the viewport, so a list in a narrow column stacks while the same list in a wide column does not.
+- **Misuse is silent.** `DataList` has no context, so a part rendered outside a `DataList.Root` does not throw.
+
+## Composition
+
+A summary card: a horizontal, divided, small `DataList` inside the `Body` of a [Card](/docs/components/card), the way an order or a profile is shown. A second list inside [Prose](/docs/components/prose) shows that the page rhythm does not push the paragraphs in a value apart: a `DataList.Value` resets the block margins of its direct children (`DataList.css.ts` guards `Prose`'s zero-specificity rule for `dd`).
+
+<DataListCompositionExample />
+
+## Styling
+
+- **`className`**: every part spreads `className` after its own resolved recipe class. A class sets a property the recipe never declares (here `text-transform` on a label) directly; to change a property the recipe does set, use a CSS variable, because a class and the recipe have equal specificity and the cascade order decides.
+
+<DataListClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`DataDisplayClassNameDemo.module.css`) via `className={dataDisplayStyles.upperLabel}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.upperLabel {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add data-list` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the seven tokens (see [CSS Variables](#css-variables) above) through a React `style` object on a single `DataList.Root`, no recipe ejection needed. The variables are inherited, so every part below the root reads the values set on it. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<DataListStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

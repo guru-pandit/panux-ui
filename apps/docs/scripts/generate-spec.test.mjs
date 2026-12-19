@@ -795,6 +795,7 @@ describe('llms.txt', () => {
       '### Typography',
       '### Buttons',
       '### Forms',
+      '### Data Display',
       '### Utilities',
       '### Foundations',
     ]);
@@ -1497,6 +1498,10 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'ThemeProvider/ThemeProvider.tsx data-density',
       // the inline script sets data-theme on the root; documented on ThemeProvider
       'ThemeProvider/ThemeScript.tsx data-theme',
+      // D1 recipes read their own Root hooks (the attribute is emitted by the part, read by the recipe)
+      'Card/Card.css.ts data-interactive',
+      'DataList/DataList.css.ts data-orientation',
+      'DataList/DataList.css.ts data-stack-below',
     ]);
     const srcDir = join(repoRoot, 'packages', 'react', 'src');
     const found = new Set();
@@ -1523,7 +1528,7 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
               node.kind === ts.SyntaxKind.TemplateMiddle ||
               node.kind === ts.SyntaxKind.TemplateTail;
             if (isText) {
-              for (const m of node.text.matchAll(/data-(?!panux-)[a-z][a-z0-9-]*/g))
+              for (const m of node.text.matchAll(/(?<![\w-])data-(?!panux-)[a-z][a-z0-9-]*/g))
                 found.add(`${rel} ${m[0]}`);
             }
             ts.forEachChild(node, visit);
@@ -2181,18 +2186,22 @@ describe('what the spec really contains today (claims in README, identity.md and
     assert.equal(by('announce').status, 'beta');
   });
 
-  it("CSS variables are listed only for the Typography components that declare their own; Highlight lists none (it composes Mark's); Layout lists none", () => {
+  it("CSS variables are listed only for the components that declare their own; Highlight lists none (it composes Mark's); Layout lists none", () => {
     const withVars = spec.components.filter((c) => c.cssVariables.length > 0).map((c) => c.slug);
     assert.deepEqual(withVars.sort(), [
       'blockquote',
       'button',
+      'card',
       'checkbox',
       'code',
+      'data-list',
       'field',
       'fieldset',
       'heading',
       'input',
+      'kbd',
       'link',
+      'list',
       'mark',
       'native-select',
       'number-input',

@@ -219,20 +219,43 @@ function dataDisplayCssProblems(rawCss: string, name: DdName): string[] {
       problems.push(
         'lift: nested controls are not lifted above the overlay (position: relative with a z-index)',
       );
-    const hasRing = rules.some(
-      (rule) =>
-        rule.selectors.some(
+    // The ring is raised by the Title control only (`<title> a|button:focus-visible`): a bare
+    // :has(:focus-visible), or one scoped to anything else, also fires for a Body or Footer control (double ring).
+    const ringSelectors = rules.flatMap((rule) =>
+      rule.selectors
+        .filter(
           (selector) =>
             selector.includes('[data-interactive') &&
             selector.includes(':has(') &&
             selector.includes(':focus-visible'),
-        ) && /(?<![-a-z])outline:/.test(rule.body),
+        )
+        .map((selector) => ({ selector, outlined: /(?<![-a-z])outline:/.test(rule.body) })),
     );
-    if (!hasRing)
-      problems.push('ring: no :has(:focus-visible) outline on the [data-interactive] Root');
+    const titleScoped = /:has\(\S+ (a|button):focus-visible\)$/;
+    const stray = ringSelectors.filter(({ selector }) => !titleScoped.test(selector));
+    if (stray.length > 0)
+      problems.push(
+        `ring: a [data-interactive] :has() ring rule is not scoped to the Title link or button (${stray.map((s) => s.selector).join(' | ')})`,
+      );
+    for (const control of ['a', 'button']) {
+      if (
+        !ringSelectors.some(
+          ({ selector, outlined }) => outlined && selector.endsWith(` ${control}:focus-visible)`),
+        )
+      )
+        problems.push(
+          `ring: no outline on the [data-interactive] Root through :has() on the Title ${control}`,
+        );
+    }
     const fallback = atRuleBodies(css, '@supports not selector(:has(*))').join('\n');
-    if (!/:focus-visible/.test(fallback) || !/(?<![-a-z])outline:/.test(fallback))
-      problems.push('ring: no @supports not selector(:has(*)) fallback focus ring on the link');
+    if (
+      !/ a:focus-visible::after/.test(fallback) ||
+      !/ button:focus-visible::after/.test(fallback) ||
+      !/(?<![-a-z])outline:/.test(fallback)
+    )
+      problems.push(
+        'ring: no @supports not selector(:has(*)) fallback focus ring on the Title link and button',
+      );
   }
 
   // 6. A container (the Data List `stackBelow`) is opt-in: never declared on the bare Root class, where it
@@ -385,12 +408,16 @@ const CARD_REFERENCE = `
   position: relative;
   z-index: 1;
 }
-.card[data-interactive]:has(:focus-visible) {
+.card[data-interactive]:has(.title a:focus-visible),
+.card[data-interactive]:has(.title button:focus-visible) {
   outline: var(--panux-focusring-width) solid var(--panux-focusring);
   outline-offset: var(--panux-focusring-offset);
 }
 @supports not selector(:has(*)) {
   .card[data-interactive] .title a:focus-visible::after {
+    outline: var(--panux-focusring-width) solid var(--panux-focusring);
+  }
+  .card[data-interactive] .title button:focus-visible::after {
     outline: var(--panux-focusring-width) solid var(--panux-focusring);
   }
 }
@@ -399,7 +426,8 @@ const CARD_REFERENCE = `
     border-color: CanvasText;
     box-shadow: none;
   }
-  .card[data-interactive]:has(:focus-visible) {
+  .card[data-interactive]:has(.title a:focus-visible),
+  .card[data-interactive]:has(.title button:focus-visible) {
     outline-color: Highlight;
   }
 }
@@ -537,8 +565,53 @@ describe('D1 CSS: every rule goes red on a mutated stylesheet (each rule bites)'
         'ring',
         (css) =>
           css.replace(
-            '.card[data-interactive]:has(:focus-visible) {\n  outline:',
+            '.card[data-interactive]:has(.title a:focus-visible),\n.card[data-interactive]:has(.title button:focus-visible) {\n  outline:',
             '.card[data-interactive]:focus {\n  outline:',
+          ),
+      ],
+      [
+        'raises the ring for any focus-visible descendant (double ring behind a footer control)',
+        'ring',
+        (css) =>
+          css.replace(
+            '.card[data-interactive]:has(.title a:focus-visible),\n.card[data-interactive]:has(.title button:focus-visible) {\n  outline:',
+            '.card[data-interactive]:has(:focus-visible) {\n  outline:',
+          ),
+      ],
+      [
+        'keeps a bare :has(:focus-visible) ring beside the Title-scoped ones',
+        'ring',
+        (css) =>
+          css.replace(
+            '@supports not selector(:has(*))',
+            '.card[data-interactive]:has(:focus-visible) {\n  outline: 2px solid red;\n}\n@supports not selector(:has(*))',
+          ),
+      ],
+      [
+        'scopes a :has ring to something other than the Title',
+        'ring',
+        (css) =>
+          css.replace(
+            '.card[data-interactive]:has(.title a:focus-visible),',
+            '.card[data-interactive]:has(.body > a:focus-visible),',
+          ),
+      ],
+      [
+        'loses the Title button :has ring',
+        'ring',
+        (css) =>
+          css.replace(
+            '.card[data-interactive]:has(.title button:focus-visible) {\n  outline:',
+            '.card[data-interactive]:has(.title button:hover) {\n  outline:',
+          ),
+      ],
+      [
+        'the @supports fallback covers only the link',
+        'ring',
+        (css) =>
+          css.replace(
+            '  .card[data-interactive] .title button:focus-visible::after {\n    outline: var(--panux-focusring-width) solid var(--panux-focusring);\n  }\n',
+            '',
           ),
       ],
       [
@@ -617,11 +690,14 @@ describe('D1 CSS: every rule goes red on a mutated stylesheet (each rule bites)'
     const hasReset = (css: string) =>
       flatRulesOf(withoutMedia(stripComments(css))).some(
         (rule) =>
-          rule.selectors.some((selector) => /^\.[\w-]+(?:\[[^\]]+\])*\s*>\s*\*$/.test(selector)) &&
-          /(?<![-a-z])margin-block(?:-start)?:\s*0\s*;/.test(rule.body),
+          rule.selectors.some((selector) =>
+            /^\.[\w-]+(?:\[[^\]]+\]|:has\([^)]*\))*\s*>\s*\*$/.test(selector),
+          ) && /(?<![-a-z])margin-block(?:-start)?:\s*0\s*;/.test(rule.body),
       );
     expect(hasReset('.item > * { margin-block: 0; }')).toBe(true);
     expect(hasReset('.list[data-indicator] > * { margin-block-start: 0; }')).toBe(true);
+    expect(hasReset('.item:has(> .ind) > * { margin-block: 0; }')).toBe(true);
+    expect(hasReset('.item:hover > * { margin-block: 0; }')).toBe(false);
     expect(hasReset('.item > * { margin-block: 1px; }')).toBe(false);
     expect(hasReset('.item > p { margin-block: 0; }')).toBe(false);
     expect(hasReset('.item * { margin-block: 0; }')).toBe(false);
@@ -703,13 +779,305 @@ describe('D1 CSS: the real recipes (pending until present, completeness red when
         const resets = flatRulesOf(withoutMedia(css)).filter(
           (rule) =>
             rule.selectors.some((selector) =>
-              /^\.[\w-]+(?:\[[^\]]+\])*\s*>\s*\*$/.test(selector),
+              /^\.[\w-]+(?:\[[^\]]+\]|:has\([^)]*\))*\s*>\s*\*$/.test(selector),
             ) && /(?<![-a-z])margin-block(?:-start)?:\s*0\s*;/.test(rule.body),
         );
         expect(resets.length, 'no `.<class> > * { margin-block: 0 }` reset').toBeGreaterThan(0);
       },
     );
   }
+
+  // Structural pins on the REAL built CSS (class names are hashed, so every row finds rules by their declarations).
+  // They pin what the recipes do today; a change to one has to change its row on purpose.
+  const builtCss = (name: DdName) =>
+    stripComments(readFileSync(join(realDir, `${name}.css`), 'utf8'));
+  const allRules = (css: string) => flatRulesOf(css);
+  /** Rules with the whole selector prelude kept as one string (a comma inside :is() must not split it). */
+  const rawRules = (css: string) =>
+    Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
+      prelude: (m[1] ?? '').trim(),
+      body: m[2] ?? '',
+    }));
+  const ruleWith = (css: string, selector: RegExp, body: RegExp) =>
+    allRules(css).find(
+      (rule) => rule.selectors.some((s) => selector.test(s)) && body.test(rule.body),
+    );
+  /** The class (without the dot) of the single rule whose body matches. */
+  const classOfRuleWith = (css: string, body: RegExp): string => {
+    const rule = allRules(css).find(
+      (r) => r.selectors.length === 1 && /^\.[\w-]+$/.test(r.selectors[0] ?? '') && body.test(r.body),
+    );
+    expect(rule, `no single-class rule with ${String(body)}`).toBeDefined();
+    return (rule?.selectors[0] ?? '').slice(1);
+  };
+
+  it('R3 matcher limit: a :has() with nested parentheses is not accepted as a reset (fails safe, never a false pass)', () => {
+    const accepts = (css: string) =>
+      flatRulesOf(withoutMedia(stripComments(css))).some((rule) =>
+        rule.selectors.some((selector) =>
+          /^\.[\w-]+(?:\[[^\]]+\]|:has\([^)]*\))*\s*>\s*\*$/.test(selector),
+        ),
+      );
+    expect(accepts('.item:has(> .ind) > * { margin-block: 0; }')).toBe(true);
+    expect(accepts('.item:has(> :is(a, b)) > * { margin-block: 0; }')).toBe(false);
+    expect(accepts('.item:has(> .a):has(> .b) > * { margin-block: 0; }')).toBe(true);
+  });
+
+  it.skipIf(!existsSync(recipePath({ dir: 'List', name: 'list' })))(
+    'List: the Prose reset sits under the SAME :has(> Indicator) condition that switches the Item to a grid',
+    () => {
+      const css = builtCss('list');
+      const indicator = classOfRuleWith(css, /min-block-size:\s*1lh/);
+      const grid = ruleWith(
+        css,
+        new RegExp(String.raw`:has\(> \.${indicator}\)$`),
+        /display:\s*grid/,
+      );
+      expect(grid, 'the indicator-mode grid rule').toBeDefined();
+      const reset = ruleWith(
+        css,
+        new RegExp(String.raw`:has\(> \.${indicator}\) > \*$`),
+        /(?<![-a-z])margin-block:\s*0\s*;/,
+      );
+      expect(reset, 'the reset under the same condition').toBeDefined();
+      // Only indicator mode resets: a plain Item keeps Prose's rhythm untouched.
+      const unconditional = allRules(withoutMedia(css)).filter(
+        (rule) =>
+          rule.selectors.some((s) => /^\.[\w-]+\s*>\s*\*$/.test(s)) &&
+          /margin-block/.test(rule.body),
+      );
+      expect(unconditional).toEqual([]);
+      expect(grid?.body).toMatch(/list-style-type:\s*none/);
+    },
+  );
+
+  it.skipIf(!existsSync(recipePath({ dir: 'DataList', name: 'data-list' })))(
+    'Data List: Value resets block margins of its OWN direct children only, on the Value class',
+    () => {
+      const css = builtCss('data-list');
+      const value = classOfRuleWith(css, /overflow-wrap:\s*anywhere/);
+      expect(
+        ruleWith(css, new RegExp(String.raw`^\.${value} > \*$`), /(?<![-a-z])margin-block:\s*0\s*;/),
+      ).toBeDefined();
+      // Not the Label or Item, and not a descendant combinator that would reach nested content.
+      expect(
+        allRules(css).filter(
+          (r) =>
+            r.selectors.some((s) => new RegExp(String.raw`^\.${value}\s+\*`).test(s)) &&
+            /margin-block/.test(r.body),
+        ),
+      ).toEqual([]);
+      expect(ruleWith(css, new RegExp(String.raw`^\.${value}$`), /margin:\s*0/)).toBeDefined();
+    },
+  );
+
+  it.skipIf(!existsSync(recipePath({ dir: 'DataList', name: 'data-list' })))(
+    'Data List: horizontal is one grid on the Root with a subgrid per Item; stackBelow is an attribute-gated container with the 30rem and 40rem queries',
+    () => {
+      const css = builtCss('data-list');
+      expect(
+        ruleWith(
+          css,
+          /^\.[\w-]+$/,
+          /grid-template-columns:\s*minmax\(var\(--panux-data-list-label-width, 8rem\), max-content\) minmax\(0, 1fr\)/,
+        ),
+        'the two-column Root grid',
+      ).toBeDefined();
+      expect(
+        ruleWith(css, /^\.[\w-]+ > \*$/, /grid-template-columns:\s*subgrid/)?.body,
+      ).toMatch(/grid-column:\s*1 \/ -1/);
+      const container = allRules(withoutMedia(css)).filter((r) =>
+        /(?<![-a-z])container-type:\s*inline-size/.test(r.body),
+      );
+      expect(container.map((r) => r.selectors)).toEqual([
+        [expect.stringMatching(/\[data-stack-below\]\[data-orientation=horizontal\]$/)],
+      ]);
+      for (const [step, rem] of [
+        ['sm', '30rem'],
+        ['md', '40rem'],
+      ] as const) {
+        const bodies = atRuleBodies(css, `@container (max-inline-size: ${rem})`);
+        // One query block holds both rules: the Item collapses to one column, the Value resets to auto placement.
+        expect(bodies, `${step} query`).toHaveLength(1);
+        const joined = bodies.join('\n');
+        expect(joined).toContain(`[data-stack-below=${step}][data-orientation=horizontal] > *`);
+        expect(joined).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\)/);
+      }
+    },
+  );
+
+  it.skipIf(!existsSync(recipePath({ dir: 'DataList', name: 'data-list' })))(
+    'Data List DL-1: a horizontal Value is placed in column 2, and resets to auto placement inside the stacked container query',
+    () => {
+      const css = builtCss('data-list');
+      const value = classOfRuleWith(css, /overflow-wrap:\s*anywhere/);
+      const placed = ruleWith(
+        withoutMedia(css),
+        new RegExp(String.raw`^\.[\w-]+ > \* > \.${value}$`),
+        /grid-column:\s*2\s*;?\s*$/,
+      );
+      expect(placed, 'the column-2 rule for the Value').toBeDefined();
+      for (const [step, rem] of [
+        ['sm', '30rem'],
+        ['md', '40rem'],
+      ] as const) {
+        const bodies = atRuleBodies(css, `@container (max-inline-size: ${rem})`);
+        expect(bodies.join('\n'), `${step} query`).toMatch(
+          new RegExp(String.raw`\[data-stack-below=${step}\]\[data-orientation=horizontal\] > \* > \.${value}\s*\{[^}]*grid-column:\s*auto`),
+        );
+      }
+    },
+  );
+
+  it.skipIf(!existsSync(recipePath({ dir: 'DataList', name: 'data-list' })))(
+    'Data List DL-2: the container is declared only for a horizontal list, so stackBelow on a vertical list makes no size container',
+    () => {
+      const css = builtCss('data-list');
+      const rule = ruleWith(withoutMedia(css), /\[data-stack-below\]/, /container-type:\s*inline-size/);
+      expect(rule?.selectors.join(',')).toContain('[data-orientation=horizontal]');
+    },
+  );
+
+  it.skipIf(!existsSync(recipePath({ dir: 'DataList', name: 'data-list' })))(
+    'Data List M1: the stacked Item keeps grid-column 1 / -1 and only collapses its own columns, so each Item takes its own row',
+    () => {
+      const css = builtCss('data-list');
+      for (const rem of ['30rem', '40rem']) {
+        const body = atRuleBodies(css, `@container (max-inline-size: ${rem})`).join('\n');
+        expect(body).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\)/);
+        const itemRule = body.match(/> \*\s*\{[^}]*\}/)?.[0] ?? '';
+        expect(itemRule, `${rem} item rule`).not.toMatch(/grid-column/);
+      }
+    },
+  );
+
+  it.skipIf(!existsSync(recipePath({ dir: 'Card', name: 'card' })))(
+    'Card: the Footer band bleeds through the Root end padding and its lower corners carry the Root radius minus the hairline',
+    () => {
+      const css = builtCss('card');
+      const footer = allRules(css).find(
+        (r) => r.selectors.length === 1 && /margin-block-end:\s*calc\(.*\* -1\)/.test(r.body),
+      );
+      expect(footer, 'the footer rule').toBeDefined();
+      const body = footer?.body ?? '';
+      expect(body).toMatch(/margin-block-end:\s*calc\(var\(--panux-card-padding, .*\) \* -1\)/);
+      expect(body).toMatch(/padding-inline:\s*var\(--panux-card-padding/);
+      expect(body).toMatch(/background-color:\s*var\(--panux-card-footer-bg/);
+      expect(body).toMatch(/border-block-start:\s*var\(--panux-borderwidth-hairline\) solid/);
+      for (const corner of ['border-end-start-radius', 'border-end-end-radius']) {
+        expect(body).toMatch(
+          new RegExp(
+            String.raw`${corner}:\s*calc\(var\(--panux-card-radius, .*\) - var\(--panux-borderwidth-hairline\)\)`,
+          ),
+        );
+      }
+      // The bleed only works because the Root pads the block axis alone; the parts own the inline inset.
+      const root = ruleWith(css, /^\.[\w-]+$/, /--panux-card-bg:/);
+      expect(root?.body).toMatch(/padding-block:/);
+      expect(root?.body).not.toMatch(/padding-inline|(?<![-a-z])padding:/);
+    },
+  );
+
+  it.skipIf(!existsSync(recipePath({ dir: 'Card', name: 'card' })))(
+    'Card CD-1: the Footer is pinned to the bottom with an auto block-start margin, so in an equal-height grid cell the band sits at the bottom',
+    () => {
+      const css = builtCss('card');
+      const footer = allRules(css).find((r) => /margin-block-end:\s*calc\(.*\* -1\)/.test(r.body));
+      expect(footer?.body).toMatch(/margin-block-start:\s*auto/);
+    },
+  );
+
+  it.skipIf(!existsSync(recipePath({ dir: 'Card', name: 'card' })))(
+    'Card: the stretched overlay, the nested-control lift and the Title anchor un-lift are ordered so the anchor wins',
+    () => {
+      const css = builtCss('card');
+      const rules = allRules(css);
+      const overlayAt = rules.findIndex(
+        (r) =>
+          r.selectors.some((s) => /\[data-interactive\] \.[\w-]+ a::after$/.test(s)) &&
+          r.selectors.some((s) => /button::after$/.test(s)),
+      );
+      const overlay = rules[overlayAt];
+      expect(overlay?.body).toMatch(/content:\s*""/);
+      expect(overlay?.body).toMatch(/position:\s*absolute/);
+      expect(overlay?.body).toMatch(/inset:\s*0/);
+      expect(overlay?.body).toMatch(/border-radius:\s*inherit/);
+
+      const liftAt = rules.findIndex(
+        (r) =>
+          /(?<![-a-z])z-index:\s*1\s*;/.test(r.body) &&
+          r.selectors.some((s) => /\[data-interactive\] button$/.test(s)),
+      );
+      const lift = rules[liftAt];
+      for (const target of ['button', 'input', 'select', 'textarea', '[tabindex]']) {
+        expect(lift?.selectors.some((s) => s.endsWith(` ${target}`)), target).toBe(true);
+      }
+      // Links in the Body, Description and Footer are lifted, the Title's own link is not (it is the anchor).
+      expect(lift?.selectors.filter((s) => /\.[\w-]+ a$/.test(s))).toHaveLength(3);
+      expect(lift?.body).toMatch(/position:\s*relative/);
+
+      const raw = rawRules(css);
+      const unliftAt = raw.findIndex(
+        (r) =>
+          /\[data-interactive\] \.[\w-]+ :is\(a, button\)$/.test(r.prelude) &&
+          /position:\s*static/.test(r.body),
+      );
+      expect(unliftAt, 'the anchor un-lift rule').toBeGreaterThan(-1);
+      expect(raw[unliftAt]?.body).toMatch(/z-index:\s*auto/);
+      const liftRawAt = raw.findIndex(
+        (r) => /z-index:\s*1\s*;/.test(r.body) && /\[data-interactive\] button,/.test(r.prelude),
+      );
+      expect(liftRawAt).toBeGreaterThan(-1);
+      expect(unliftAt, 'the un-lift must come after the lift').toBeGreaterThan(liftRawAt);
+      expect(overlayAt).toBeGreaterThan(-1);
+    },
+  );
+
+  it.skipIf(!existsSync(recipePath({ dir: 'Card', name: 'card' })))(
+    'Card: the ring is drawn on the Root through :has(), the anchor outline is removed, reduced motion drops the transition, a static Root is not positioned',
+    () => {
+      const css = builtCss('card');
+      const rules = allRules(css);
+      // The Title link AND the Title button each raise the ring; no bare (or other-scoped) :has(:focus-visible) rule exists.
+      for (const control of ['a', 'button']) {
+        expect(
+          rules.find((r) =>
+            r.selectors.some((s) =>
+              new RegExp(`\\[data-interactive\\]:has\\(\\S+ ${control}:focus-visible\\)$`).test(s),
+            ),
+          )?.body,
+          `${control}`,
+        ).toMatch(/outline:.*solid.*var\(--panux-focusring\)/);
+      }
+      const hasRules = rules.flatMap((r) =>
+        r.selectors.filter((s) => /\[data-interactive\]:has\(/.test(s)),
+      );
+      expect(hasRules.length).toBeGreaterThan(0);
+      for (const selector of hasRules)
+        expect(selector, 'every [data-interactive]:has() rule is scoped to the Title a or button').toMatch(
+          /:has\(\S+ (a|button):focus-visible\)$/,
+        );
+      expect(hasRules.some((s) => /:has\(:focus-visible\)/.test(s))).toBe(false);
+      // The subtle variant steps the footer band to bg.overlay (the band would vanish on the bg.subtle fill).
+      expect(
+        rules.find((r) => /--panux-card-bg:\s*var\(--panux-bg-subtle\)/.test(r.body))?.body,
+        'variant subtle footer band',
+      ).toMatch(/--panux-card-footer-bg:\s*var\(--panux-bg-overlay\)/);
+      expect(
+        rawRules(css).find((r) => /:is\(a, button\):focus-visible$/.test(r.prelude))?.body,
+      ).toMatch(/outline:\s*none/);
+      const reduced = atRuleBodies(css, '@media (prefers-reduced-motion: reduce)').join('\n');
+      expect(reduced).toMatch(/\[data-interactive\]/);
+      expect(reduced).toMatch(/transition:\s*none/);
+      // The unconditional Root rule (the one that seeds the variables) never positions or floors the Card.
+      const root = rules.find((r) => /--panux-card-bg:/.test(r.body));
+      expect(root?.body).not.toMatch(/position:|min-block-size:/);
+      // Hover only changes the border variable and underlines the Title anchor; no layout property.
+      const hover = rules.find((r) => r.selectors.some((s) => /\[data-interactive\]:hover$/.test(s)));
+      expect(hover?.body).toMatch(/--panux-card-border-color:/);
+      expect(hover?.body).not.toMatch(/padding|margin|border-width|size/);
+    },
+  );
 
   it('every Kbd, List, DataList or Card component has a recipe whose built CSS the D1 rules ran against, and no recipe is orphaned', () => {
     expect(ddRecipeProblems(DD_RECIPES, existsSync, ran)).toEqual([]);

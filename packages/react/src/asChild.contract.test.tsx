@@ -111,7 +111,18 @@ import {
   NumberInputRoot,
 } from './NumberInput/NumberInput';
 import { Textarea } from './Textarea/Textarea';
+import {
+  CardBody,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardRoot,
+  CardTitle,
+} from './Card/Card';
+import { DataListItem, DataListLabel, DataListRoot, DataListValue } from './DataList/DataList';
+import { Kbd } from './Kbd/Kbd';
 import { Link } from './Link/Link';
+import { ListIndicator, ListItem, ListRoot } from './List/List';
 import { Mark } from './Mark/Mark';
 import { Prose } from './Prose/Prose';
 import { proseRecipe } from './Prose/Prose.css';
@@ -219,7 +230,24 @@ const table: Record<string, Row> = {
   Em: { C: Em as unknown as AnyComponent, props: {} },
   Mark: { C: Mark as unknown as AnyComponent, props: {} },
   Code: { C: Code as unknown as AnyComponent, props: {} },
+  Kbd: { C: Kbd as unknown as AnyComponent, props: {} },
   Link: { C: Link as unknown as AnyComponent, props: { href: '/x', external: true } },
+  // List is a compound: one row per part, each with its own `asChild ? Slot` occurrence.
+  'List (Root)': { C: ListRoot as unknown as AnyComponent, props: {} },
+  'List (Item)': { C: ListItem as unknown as AnyComponent, props: {} },
+  'List (Indicator)': { C: ListIndicator as unknown as AnyComponent, props: {} },
+  // Card is a compound: one row per part.
+  'Card (Root)': { C: CardRoot as unknown as AnyComponent, props: {} },
+  'Card (Header)': { C: CardHeader as unknown as AnyComponent, props: {} },
+  'Card (Title)': { C: CardTitle as unknown as AnyComponent, props: {} },
+  'Card (Description)': { C: CardDescription as unknown as AnyComponent, props: {} },
+  'Card (Body)': { C: CardBody as unknown as AnyComponent, props: {} },
+  'Card (Footer)': { C: CardFooter as unknown as AnyComponent, props: {} },
+  // DataList is a compound: one row per part.
+  'DataList (Root)': { C: DataListRoot as unknown as AnyComponent, props: {} },
+  'DataList (Item)': { C: DataListItem as unknown as AnyComponent, props: {} },
+  'DataList (Label)': { C: DataListLabel as unknown as AnyComponent, props: {} },
+  'DataList (Value)': { C: DataListValue as unknown as AnyComponent, props: {} },
   // Button renders its own Slot on the plain path; with `onAction` it renders ActionButton
   // (core), which has its own asChild tests, so the lifecycle path gets a row too.
   Button: { C: Button as unknown as AnyComponent, props: {} },
