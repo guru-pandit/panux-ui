@@ -166,6 +166,16 @@
         "default": "./dist/em.cjs"
       }
     },
+    "./data-list": {
+      "import": {
+        "types": "./dist/data-list.d.ts",
+        "default": "./dist/data-list.js"
+      },
+      "require": {
+        "types": "./dist/data-list.d.cts",
+        "default": "./dist/data-list.cjs"
+      }
+    },
     "./field": {
       "import": {
         "types": "./dist/field.d.ts",

@@ -79,6 +79,17 @@ export {
   type FieldRootProps,
 } from './Field/Field';
 export {
+  DataList,
+  DataListItem,
+  DataListLabel,
+  DataListRoot,
+  DataListValue,
+  type DataListItemProps,
+  type DataListLabelProps,
+  type DataListRootProps,
+  type DataListValueProps,
+} from './DataList/DataList';
+export {
   Fieldset,
   FieldsetDescription,
   FieldsetError,
