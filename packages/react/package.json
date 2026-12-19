@@ -296,6 +296,16 @@
         "default": "./dist/mark.cjs"
       }
     },
+    "./kbd": {
+      "import": {
+        "types": "./dist/kbd.d.ts",
+        "default": "./dist/kbd.js"
+      },
+      "require": {
+        "types": "./dist/kbd.d.cts",
+        "default": "./dist/kbd.cjs"
+      }
+    },
     "./native-select": {
       "import": {
         "types": "./dist/native-select.d.ts",

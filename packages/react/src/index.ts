@@ -120,6 +120,7 @@ export {
   SelectContent,
   SelectGroup,
   SelectIcon,
+export { Kbd, type KbdProps } from './Kbd/Kbd';
   SelectItem,
   SelectItemIndicator,
   SelectItemText,
