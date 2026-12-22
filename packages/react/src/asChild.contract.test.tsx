@@ -903,6 +903,42 @@ function d2RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
   }
   return problems;
 }
+
+/**
+ * The D3 component (Table; D3-0 completeness guard, built D3-1). Same mechanism as D1 and D2: the moment
+ * `src/Table` exists it owes one row per part here, in `table`, keyed `Table (<Part>)`. PENDING until then.
+ */
+const D3_PARTS: Record<string, string[]> = {
+  Table: [
+    'Root',
+    'Caption',
+    'Header',
+    'Body',
+    'Footer',
+    'Row',
+    'HeaderCell',
+    'Cell',
+    'ScrollArea',
+    'SortButton',
+    'Loading',
+    'Empty',
+    'Error',
+  ],
+};
+
+/** What is wrong between the D3 directories that exist and the row keys; silent while no D3 directory exists. */
+function d3RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
+  const problems: string[] = [];
+  for (const [dir, parts] of Object.entries(D3_PARTS)) {
+    const exists = existingDirs.includes(dir);
+    for (const key of f3RowKeys(dir, parts)) {
+      const has = rowKeys.includes(key);
+      if (exists && !has) problems.push(`${dir} exists but has no asChild row "${key}"`);
+      if (!exists && has) problems.push(`${key} has a row but src/${dir} does not exist`);
+    }
+  }
+  return problems;
+}
 const probeStyle = { '--probe': '1' } as CSSProperties;
 
 function dataAttributes(el: Element): Record<string, string> {
@@ -1612,5 +1648,37 @@ describe('asChild contract matrix: the D2 rows (PENDING until D2-1 and D2-2 add 
       'Tag (Label) has a row but src/Tag does not exist',
     ]);
     expect(d2RowProblems(['Tag'], [])).toHaveLength(4);
+  });
+});
+
+describe('asChild contract matrix: the D3 rows (PENDING until D3-1 adds the component)', () => {
+  const rowKeys = Object.keys(table);
+  const dirs = () =>
+    readdirSync(resolve(__dirname), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+
+  it('an existing Table directory has a row for each of its 13 parts, and no row outlives it', () => {
+    expect(d3RowProblems(dirs(), rowKeys)).toEqual([]);
+  });
+
+  it('names the 13 Table parts', () => {
+    expect(D3_PARTS.Table).toHaveLength(13);
+    expect(f3RowKeys('Table', D3_PARTS.Table!)).toHaveLength(13);
+  });
+
+  it('goes red on fixtures: a part without a row, a stale row, and green when complete', () => {
+    const all = f3RowKeys('Table', D3_PARTS.Table!);
+    expect(d3RowProblems(['Table'], all)).toEqual([]);
+    expect(
+      d3RowProblems(
+        ['Table'],
+        all.filter((key) => key !== 'Table (SortButton)'),
+      ),
+    ).toEqual(['Table exists but has no asChild row "Table (SortButton)"']);
+    expect(d3RowProblems([], ['Table (Cell)'])).toEqual([
+      'Table (Cell) has a row but src/Table does not exist',
+    ]);
+    expect(d3RowProblems(['Table'], [])).toHaveLength(13);
   });
 });

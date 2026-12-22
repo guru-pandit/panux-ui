@@ -1548,6 +1548,8 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       // D2 Tag: the recipe reads the remove button's data-disabled, and the group's focus move skips a data-disabled neighbour (the attribute itself is a JSX name and a documented @dataAttribute)
       'Tag/Tag.css.ts data-disabled',
       'Tag/Tag.tsx data-disabled',
+      // the shared collection-status helper builds the data-status attribute object a Root spreads
+      'styles/collectionStatus.ts data-status',
     ]);
     const srcDir = join(repoRoot, 'packages', 'react', 'src');
     const found = new Set();

@@ -2010,18 +2010,26 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     // so a dashed edge is not demanded, but when there is one it must be the single contrast-scoped rule.
     ...(componentDirs.includes('Select') ? ['select'] : []),
     ...(existsSync(join(srcDir, 'SegmentedControl', 'SegmentedControl.css.ts')) &&
-    /dashed/.test(readFileSync(join(srcDir, 'SegmentedControl', 'SegmentedControl.css.ts'), 'utf-8'))
+    /dashed/.test(
+      readFileSync(join(srcDir, 'SegmentedControl', 'SegmentedControl.css.ts'), 'utf-8'),
+    )
       ? ['segmented-control']
       : []),
   ];
 
   it("Button's built CSS gives a disabled button a dashed visible edge in fg.default in the contrast theme only, present in button.css, icon-button.css, close-button.css and index.css (B-G15)", () => {
     for (const control of DASHED_TEXT_CONTROLS) {
-      const own = readFileSync(join(outDir, `${control}.css`), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const own = readFileSync(join(outDir, `${control}.css`), 'utf-8').replace(
+        /\/\*[\s\S]*?\*\//g,
+        '',
+      );
       expect(own.match(/border-style:\s*dashed/g) ?? [], `${control}.css`).toHaveLength(1);
     }
     for (const name of ['button', 'icon-button', 'close-button', 'index']) {
-      const css = readFileSync(join(outDir, `${name}.css`), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const css = readFileSync(join(outDir, `${name}.css`), 'utf-8').replace(
+        /\/\*[\s\S]*?\*\//g,
+        '',
+      );
       const root = buttonRootClass(css);
       // The mode scoping is an ancestor `data-theme=contrast` at zero specificity
       // (`:where`), the doubled root class beats every variant's disabled vars.
@@ -2038,13 +2046,19 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
       // The barrel also carries NativeSelect's local `color-scheme: dark` rule (F3-6, the native picker
       // under the dark theme), the one other data-theme selector in the package; it sets no border.
       expect(new Set(themed), `${name}.css`).toEqual(
-        new Set(name === 'index' ? ['[data-theme=contrast]', '[data-theme=dark]'] : ['[data-theme=contrast]']),
+        new Set(
+          name === 'index'
+            ? ['[data-theme=contrast]', '[data-theme=dark]']
+            : ['[data-theme=contrast]'],
+        ),
       );
       // The barrel also carries every other text control's own contrast-scoped dashed disabled
       // edge (Input I-G7, Textarea T-G7), so the stylesheet that bundles every component has
       // Button's plus one per control in DASHED_TEXT_CONTROLS, each inside a contrast-scoped rule.
       const dashed = css.match(/border-style:\s*dashed/g) ?? [];
-      expect(dashed, `${name}.css`).toHaveLength(name === 'index' ? 1 + DASHED_TEXT_CONTROLS.length : 1);
+      expect(dashed, `${name}.css`).toHaveLength(
+        name === 'index' ? 1 + DASHED_TEXT_CONTROLS.length : 1,
+      );
       const scopedDashed =
         css.match(/^:where\(\[data-theme=contrast\]\)[^{]*\{[^}]*border-style:\s*dashed/gm) ?? [];
       expect(scopedDashed, `${name}.css dashed rules are all contrast-scoped`).toHaveLength(
@@ -2093,7 +2107,9 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
 
   /** Every declared property that is a physical edge, size or margin/padding side (never a custom property). */
   function physicalProperties(css: string): string[] {
-    const properties = Array.from(css.matchAll(/(?:^|[\s{;])([a-z-]+)\s*:/gm)).map((m) => m[1] ?? '');
+    const properties = Array.from(css.matchAll(/(?:^|[\s{;])([a-z-]+)\s*:/gm)).map(
+      (m) => m[1] ?? '',
+    );
     return properties.filter(
       (name) =>
         !name.startsWith('--') &&
@@ -2114,13 +2130,16 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   it.each(TEXT_CONTROL_STATE_ROWS)(
     "%s's built CSS never styles the browser's own validity (:invalid, :user-invalid, :-moz-ui-invalid) and expresses every state through a data attribute, in %s and index.css (%s)",
     (name, file) => {
-      const read = (f: string): string => readFileSync(join(outDir, f), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
+      const read = (f: string): string =>
+        readFileSync(join(outDir, f), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
       for (const f of [file, 'index.css']) {
         expect(read(f), f).not.toMatch(/:(user-invalid|-moz-ui-invalid|invalid)\b/);
       }
       const css = read(file);
       for (const state of ['invalid', 'disabled', 'readonly', 'validating']) {
-        expect(css, `${name} [data-${state}]`).toMatch(new RegExp(String.raw`\.[\w-]+\[data-${state}\]\s*\{`));
+        expect(css, `${name} [data-${state}]`).toMatch(
+          new RegExp(String.raw`\.[\w-]+\[data-${state}\]\s*\{`),
+        );
       }
       // box-shadow: none neutralises Firefox's native invalid glow without a pseudo-class.
       const root = name === 'Input' ? inputRoot(css) : textareaRoot(css);
@@ -2182,7 +2201,8 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
   function f4ScopingProblems(rawCss: string, kebab: string): string[] {
     const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
     const problems: string[] = [];
-    if (css.length <= 500) problems.push(`${kebab}: emits almost no CSS (${css.length} characters)`);
+    if (css.length <= 500)
+      problems.push(`${kebab}: emits almost no CSS (${css.length} characters)`);
     const prefix = `panux-${kebab}-`;
     const rules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
       selectors: (m[1] ?? '').split(',').map((part) => part.trim()),
@@ -2193,21 +2213,28 @@ describe('CSS class-name scoping across components (build-output guard)', () => 
     for (const rule of rules) {
       for (const selector of rule.selectors) {
         if (/^(?:from|to|\d+(?:\.\d+)?%)$/.test(selector)) continue;
-        const classes = Array.from(selector.matchAll(/(?<![\w-])\.([A-Za-z_][\w-]*)/g), (m) => m[1] ?? '');
+        const classes = Array.from(
+          selector.matchAll(/(?<![\w-])\.([A-Za-z_][\w-]*)/g),
+          (m) => m[1] ?? '',
+        );
         for (const name of classes) {
           if (!name.startsWith(prefix) && !F4_FOREIGN_CLASSES.has(name)) foreign.add(`.${name}`);
         }
         if (!classes.some((name) => name.startsWith(prefix))) leaks.add(selector);
       }
     }
-    if (foreign.size > 0) problems.push(`${kebab}: classes outside ${prefix}: ${[...foreign].join(', ')}`);
+    if (foreign.size > 0)
+      problems.push(`${kebab}: classes outside ${prefix}: ${[...foreign].join(', ')}`);
     if (leaks.size > 0)
-      problems.push(`${kebab}: selectors not anchored on a ${prefix} class (a global leak): ${[...leaks].join(' | ')}`);
+      problems.push(
+        `${kebab}: selectors not anchored on a ${prefix} class (a global leak): ${[...leaks].join(' | ')}`,
+      );
     const declared = new Set(
       Array.from(css.matchAll(/(?:^|[\s{;])(--[a-zA-Z0-9-]+)\s*:/gm), (m) => m[1] ?? ''),
     );
     const outside = [...declared].filter((name) => !name.startsWith(`--panux-${kebab}-`));
-    if (outside.length > 0) problems.push(`${kebab}: custom properties outside --panux-${kebab}-: ${outside.join(', ')}`);
+    if (outside.length > 0)
+      problems.push(`${kebab}: custom properties outside --panux-${kebab}-: ${outside.join(', ')}`);
     if (/@(?:import|font-face|property|layer)\b/.test(css))
       problems.push(`${kebab}: a global at-rule (@import, @font-face, @property or @layer)`);
     return problems;
@@ -2239,9 +2266,15 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
       'custom properties outside --panux-select-',
     );
     expect(bad('@font-face { font-family: x; }').join(' ')).toContain('a global at-rule');
-    expect(bad('@layer base { .panux-select-x-a1 { color: red; } }').join(' ')).toContain('a global at-rule');
-    expect(f4ScopingProblems('.panux-select-a-a1 { color: red; }', 'select').join(' ')).toContain('emits almost no CSS');
-    expect(f4ScopingProblems(F4_GOOD, 'segmented-control').join(' ')).toContain('classes outside panux-segmented-control-');
+    expect(bad('@layer base { .panux-select-x-a1 { color: red; } }').join(' ')).toContain(
+      'a global at-rule',
+    );
+    expect(f4ScopingProblems('.panux-select-a-a1 { color: red; }', 'select').join(' ')).toContain(
+      'emits almost no CSS',
+    );
+    expect(f4ScopingProblems(F4_GOOD, 'segmented-control').join(' ')).toContain(
+      'classes outside panux-segmented-control-',
+    );
   });
 
   for (const dir of F4_SCOPED) {
@@ -2257,7 +2290,8 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
           Array.from(own.matchAll(/\.(panux-[a-zA-Z0-9-]+)/g), (m) => m[1] ?? ''),
         );
         expect(ownClasses.size, `${kebab}.css names classes`).toBeGreaterThan(3);
-        for (const name of ownClasses) expect(barrel, `index.css carries .${name}`).toContain(`.${name}`);
+        for (const name of ownClasses)
+          expect(barrel, `index.css carries .${name}`).toContain(`.${name}`);
       },
     );
   }
@@ -2265,10 +2299,18 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
   it.skipIf(F4_DIRS.length < 2)(
     'SegmentedControl and Select share no class name and no custom property (F4, PENDING until both exist)',
     () => {
-      const read = (dir: string) => readFileSync(join(outDir, `${kebabCase(dir)}.css`), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '');
-      const names = (css: string, pattern: RegExp) => new Set(Array.from(css.matchAll(pattern), (m) => m[1] ?? ''));
+      const read = (dir: string) =>
+        readFileSync(join(outDir, `${kebabCase(dir)}.css`), 'utf-8').replace(
+          /\/\*[\s\S]*?\*\//g,
+          '',
+        );
+      const names = (css: string, pattern: RegExp) =>
+        new Set(Array.from(css.matchAll(pattern), (m) => m[1] ?? ''));
       const [a, b] = ['SegmentedControl', 'Select'].map(read) as [string, string];
-      for (const pattern of [/\.(panux-[a-zA-Z0-9-]+)/g, /(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm]) {
+      for (const pattern of [
+        /\.(panux-[a-zA-Z0-9-]+)/g,
+        /(?:^|[\s{;])(--panux-[a-zA-Z0-9-]+)\s*:/gm,
+      ]) {
         const left = names(a, pattern);
         const shared = [...names(b, pattern)].filter((name) => left.has(name));
         expect(shared).toEqual([]);
@@ -2284,7 +2326,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
   /** The root rule: the only one that sizes the box with `block-size: max(var(--panux-input-height), ...)`. */
   function inputRoot(css: string): { className: string; body: string } {
     const match =
-      /\.([\w-]+)\s*\{([^}]*(?<![-a-z])block-size:\s*max\(var\(--panux-input-height\)[^}]*)\}/.exec(css);
+      /\.([\w-]+)\s*\{([^}]*(?<![-a-z])block-size:\s*max\(var\(--panux-input-height\)[^}]*)\}/.exec(
+        css,
+      );
     if (!match?.[1] || match[2] === undefined) throw new Error('no root rule in input.css');
     return { className: match[1], body: match[2] };
   }
@@ -2483,7 +2527,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
       // the rest), which are read bare and are not part of the slot. (F1 Step 7 narrowed this from
       // every --panux-field-* name now that index.css includes the Field recipe.)
       const reads = Array.from(
-        css.matchAll(/var\(--panux-field-(?:control-padding-block-(?:start|end)|placeholder-opacity)(.)/g),
+        css.matchAll(
+          /var\(--panux-field-(?:control-padding-block-(?:start|end)|placeholder-opacity)(.)/g,
+        ),
       );
       expect(reads.length, file).toBeGreaterThanOrEqual(1);
       for (const read of reads) expect(read[1], `${file}: ${read[0]}`).toBe(',');
@@ -2499,7 +2545,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     expect(body).toContain(
       'padding-block-start: var(--panux-field-control-padding-block-start, 0rem);',
     );
-    expect(body).toContain('padding-block-end: var(--panux-field-control-padding-block-end, 0rem);');
+    expect(body).toContain(
+      'padding-block-end: var(--panux-field-control-padding-block-end, 0rem);',
+    );
     expect(body).toMatch(
       /block-size:\s*max\(var\(--panux-input-height\), calc\(var\(--panux-field-control-padding-block-start, 0rem\) \+ var\(--panux-field-control-padding-block-end, 0rem\) \+ var\(--panux-input-font-size\) \* var\(--panux-font-lineheight-tight\) \+ 2 \* var\(--panux-borderwidth-hairline\)\)\)/,
     );
@@ -2559,7 +2607,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
   it("Textarea's built CSS declares exactly the eleven --panux-textarea-* custom properties, hash-free, reads each in a real declaration, and has no fixed height (T-G1)", () => {
     const css = textareaCss();
     const declared = new Set(
-      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-textarea-[a-zA-Z0-9-]+)\s*:/gm)).map((m) => m[1]),
+      Array.from(css.matchAll(/(?:^|[\s{;])(--panux-textarea-[a-zA-Z0-9-]+)\s*:/gm)).map(
+        (m) => m[1],
+      ),
     );
     expect(Array.from(declared).sort()).toEqual([...TEXTAREA_VARS].sort());
     for (const name of TEXTAREA_VARS) {
@@ -2616,7 +2666,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     expect(order).toEqual([...order].sort((a, b) => a - b));
     // Sizes assign padding and type, never a height.
     for (const size of ['sm', 'md', 'lg']) {
-      const rule = new RegExp(String.raw`\.panux-textarea-size-${size}-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1] ?? '';
+      const rule =
+        new RegExp(String.raw`\.panux-textarea-size-${size}-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1] ??
+        '';
       expect(rule, size).toContain('--panux-textarea-padding-inline:');
       expect(rule, size).toContain('--panux-textarea-padding-block:');
       expect(rule, size).toContain('--panux-textarea-font-size:');
@@ -2634,7 +2686,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     expect(forced).toMatch(/border-color:\s*FieldText/);
     expect(forced).toMatch(/:focus-visible\s*\{[^}]*Highlight/);
     expect(forced).toMatch(/\[data-invalid\]\s*\{[^}]*border-color:\s*FieldText[^}]*border-width:/);
-    expect(forced).toMatch(/\[data-disabled\]\s*\{[^}]*color:\s*GrayText[^}]*border-color:\s*GrayText/);
+    expect(forced).toMatch(
+      /\[data-disabled\]\s*\{[^}]*color:\s*GrayText[^}]*border-color:\s*GrayText/,
+    );
     expect(forced).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
   });
 
@@ -2667,7 +2721,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     expect(coarse).not.toContain('block-size');
     for (const file of ['textarea.css', 'index.css']) {
       const text = textareaCss(file);
-      const rule = /:where\(\[data-theme=contrast\]\) \.[\w-]+\[data-disabled\]\s*\{([^}]*)\}/.exec(text)?.[1];
+      const rule = /:where\(\[data-theme=contrast\]\) \.[\w-]+\[data-disabled\]\s*\{([^}]*)\}/.exec(
+        text,
+      )?.[1];
       expect(rule, file).toBeDefined();
       expect(rule, file).toContain('border-style: dashed');
       expect(rule, file).toContain('border-color: var(--panux-fg-default)');
@@ -2687,7 +2743,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
       warning: 'var(--panux-warning-text)',
     };
     for (const [scheme, token] of Object.entries(accent)) {
-      const rule = new RegExp(String.raw`\.panux-textarea-colorscheme-${scheme}-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1];
+      const rule = new RegExp(
+        String.raw`\.panux-textarea-colorscheme-${scheme}-[\w-]+\s*\{([^}]*)\}`,
+      ).exec(css)?.[1];
       expect(rule?.trim(), scheme).toBe(`--panux-textarea-accent: ${token};`);
     }
     const tints = [
@@ -2698,7 +2756,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
       'var(--panux-warning-bg)',
     ];
     tints.forEach((tint, index) => {
-      const rule = new RegExp(String.raw`\.panux-textarea-compound-${index}-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1];
+      const rule = new RegExp(
+        String.raw`\.panux-textarea-compound-${index}-[\w-]+\s*\{([^}]*)\}`,
+      ).exec(css)?.[1];
       expect(rule?.trim(), `compound ${index}`).toBe(`--panux-textarea-bg: ${tint};`);
     });
     const { className, body } = textareaRoot(css);
@@ -2720,7 +2780,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     expect(plain).toMatch(
       /:hover:not\(\[data-disabled\]\):not\(\[data-readonly\]\):not\(\[data-invalid\]\)\s*\{\s*border-color:\s*var\(--panux-textarea-accent\)/,
     );
-    for (const match of css.matchAll(/\.panux-textarea-(?:colorscheme|compound)-[\w-]+([^{]*)\{/g)) {
+    for (const match of css.matchAll(
+      /\.panux-textarea-(?:colorscheme|compound)-[\w-]+([^{]*)\{/g,
+    )) {
       expect(match[1]?.trim(), match[0]).toBe('');
     }
   });
@@ -2729,7 +2791,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     for (const file of ['textarea.css', 'index.css']) {
       const css = textareaCss(file);
       const reads = Array.from(
-        css.matchAll(/var\(--panux-field-(?:control-padding-block-(?:start|end)|placeholder-opacity)(.)/g),
+        css.matchAll(
+          /var\(--panux-field-(?:control-padding-block-(?:start|end)|placeholder-opacity)(.)/g,
+        ),
       );
       expect(reads.length, file).toBeGreaterThanOrEqual(1);
       for (const read of reads) expect(read[1], `${file}: ${read[0]}`).toBe(',');
@@ -2745,7 +2809,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     expect(body).toContain(
       'padding-block-end: var(--panux-field-control-padding-block-end, var(--panux-textarea-padding-block));',
     );
-    expect(css).toMatch(/::placeholder\s*\{[^}]*opacity:\s*var\(--panux-field-placeholder-opacity, 1\)/);
+    expect(css).toMatch(
+      /::placeholder\s*\{[^}]*opacity:\s*var\(--panux-field-placeholder-opacity, 1\)/,
+    );
     // No block size floor from the slot: a textarea's height is its rows.
     expect(body).not.toMatch(/(?<![-a-z])block-size:/);
   });
@@ -2753,9 +2819,10 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
   it("Textarea's built CSS emits autoGrow only inside @supports (field-sizing: content), and nowhere else mentions field-sizing, so a browser without it keeps its rows and its resize axis (T-G10)", () => {
     const css = textareaCss();
     expect(Array.from(css.matchAll(/field-sizing/g))).toHaveLength(2);
-    const supports = /@supports \(field-sizing: content\)\s*\{\s*\.panux-textarea-autogrow-true-[\w-]+\s*\{([^}]*)\}\s*\}/.exec(
-      css,
-    );
+    const supports =
+      /@supports \(field-sizing: content\)\s*\{\s*\.panux-textarea-autogrow-true-[\w-]+\s*\{([^}]*)\}\s*\}/.exec(
+        css,
+      );
     expect(supports?.[1]).toBeDefined();
     expect(supports?.[1]).toContain('field-sizing: content;');
     // The drag handle goes with the growing, only where it grows.
@@ -2772,7 +2839,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     const values = ['none', 'vertical', 'horizontal', 'both'];
     const indices: number[] = [];
     for (const value of values) {
-      const match = new RegExp(String.raw`\.panux-textarea-resize-${value}-[\w-]+\s*\{([^}]*)\}`).exec(css);
+      const match = new RegExp(
+        String.raw`\.panux-textarea-resize-${value}-[\w-]+\s*\{([^}]*)\}`,
+      ).exec(css);
       expect(match?.[1]?.trim(), value).toBe(`resize: ${value};`);
       indices.push(match?.index ?? -1);
     }
@@ -2783,11 +2852,20 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
 
   it("Textarea's radius full step is the capped multi-line radius (1.5 x the large radius), never the 9999px pill token, so a Field's label band can follow it (T-G12)", () => {
     const css = textareaCss();
-    const full = new RegExp(String.raw`\.panux-textarea-radius-full-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1]?.trim();
+    const full = new RegExp(String.raw`\.panux-textarea-radius-full-[\w-]+\s*\{([^}]*)\}`)
+      .exec(css)?.[1]
+      ?.trim();
     expect(full).toBe('--panux-textarea-radius: calc(var(--panux-radius-lg) * 1.5);');
     expect(css).not.toContain('var(--panux-radius-full)');
-    for (const [step, token] of [['none', 'none'], ['sm', 'sm'], ['md', 'md'], ['lg', 'lg']]) {
-      const rule = new RegExp(String.raw`\.panux-textarea-radius-${step}-[\w-]+\s*\{([^}]*)\}`).exec(css)?.[1]?.trim();
+    for (const [step, token] of [
+      ['none', 'none'],
+      ['sm', 'sm'],
+      ['md', 'md'],
+      ['lg', 'lg'],
+    ]) {
+      const rule = new RegExp(String.raw`\.panux-textarea-radius-${step}-[\w-]+\s*\{([^}]*)\}`)
+        .exec(css)?.[1]
+        ?.trim();
       expect(rule, step).toBe(`--panux-textarea-radius: var(--panux-radius-${token});`);
     }
   });
@@ -2916,7 +2994,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
 
   it("Field's built CSS animates only font-size and inset-block-start on the duration and easing tokens, never a transform, scale or literal time, and drops the transition under reduced motion (F-G5)", () => {
     const css = fieldCss();
-    const transitions = fieldBlocks(css).filter((b) => /(?:^|[\s;])transition[a-z-]*\s*:/.test(b.body));
+    const transitions = fieldBlocks(css).filter((b) =>
+      /(?:^|[\s;])transition[a-z-]*\s*:/.test(b.body),
+    );
     // One rule animates (the floating label), one removes it (reduced motion).
     expect(transitions).toHaveLength(2);
     const animating = transitions.find((b) => b.body.includes('transition-property'));
@@ -2925,7 +3005,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     expect(animating.body).toContain('transition-duration: var(--panux-duration-fast);');
     expect(animating.body).toContain('transition-timing-function: var(--panux-easing-standard);');
     expect(css).not.toMatch(/transform|scale\(|translate/);
-    expect(css).not.toMatch(/(?:^|[\s;])(?:animation|transition)[a-z-]*\s*:[^;{}]*\b\d+(?:\.\d+)?m?s\b/m);
+    expect(css).not.toMatch(
+      /(?:^|[\s;])(?:animation|transition)[a-z-]*\s*:[^;{}]*\b\d+(?:\.\d+)?m?s\b/m,
+    );
     const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\n\})/.exec(css);
     expect(reduced?.[1]).toMatch(/transition:\s*none/);
   });
@@ -2946,9 +3028,7 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     const firstFloated = Math.min(...floated.map((b) => b.at));
     // Every :placeholder-shown is inside :has( and carries both :not()s.
     for (const block of blocks.filter((b) => b.selector.includes(':placeholder-shown'))) {
-      expect(block.selector, block.selector).toContain(
-        `:has([data-panux-control`,
-      );
+      expect(block.selector, block.selector).toContain(`:has([data-panux-control`);
       expect(block.selector, block.selector).toContain(`${FIELD_NOT_RESTING}${FIELD_REST})`);
     }
     // No :placeholder-shown without both :not()s, and none without the native-type exclusion.
@@ -2959,7 +3039,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     const resting = (sel: string) =>
       blocks.filter(
         (b) =>
-          b.selector.includes(`:has([data-panux-control${sel}]${FIELD_NOT_RESTING}${FIELD_REST})`) &&
+          b.selector.includes(
+            `:has([data-panux-control${sel}]${FIELD_NOT_RESTING}${FIELD_REST})`,
+          ) &&
           b.body.includes('font-size:') &&
           b.body.includes('inset-block-start:'),
       );
@@ -2972,9 +3054,15 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     }
     expect(order).toEqual([...order].sort((a, b) => a - b));
     // The resting font sizes follow the control sizes.
-    for (const [size, font] of [['sm', 'sm'], ['', 'md'], ['lg', 'lg']] as const) {
+    for (const [size, font] of [
+      ['sm', 'sm'],
+      ['', 'md'],
+      ['lg', 'lg'],
+    ] as const) {
       const rule = resting(size && `~=${size}`).find((b) => !b.selector.includes('textarea'));
-      expect(rule?.body, size || 'md (generic)').toContain(`font-size: var(--panux-font-size-${font});`);
+      expect(rule?.body, size || 'md (generic)').toContain(
+        `font-size: var(--panux-font-size-${font});`,
+      );
     }
     expect(resting('~=md')).toEqual([]);
     // A resting label over a Textarea takes the textarea's snug line height (the label's own line is
@@ -3012,7 +3100,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     // Both the label and the other children span every column in the narrow container.
     expect(container?.[1]?.match(/grid-column: 1 \/ -1;/g)).toHaveLength(2);
     // Wide: the label is column 1 and aligned to the first baseline; the others are column 2.
-    expect(css).toMatch(/> \.[\w-]+ \{\s*grid-column: 1;\s*grid-row: 1;\s*align-self: first baseline;/);
+    expect(css).toMatch(
+      /> \.[\w-]+ \{\s*grid-column: 1;\s*grid-row: 1;\s*align-self: first baseline;/,
+    );
     expect(css).toMatch(/> :where\(:not\(\.[\w-]+\)\) \{\s*grid-column: 2;/);
   });
 
@@ -3030,7 +3120,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     expect(css).toMatch(/\[data-required\] > \.[\w-]+ \{\s*display: inline;/);
     // The Textarea band.
     const band = blocks.filter(
-      (b) => b.selector.includes('[data-panux-control~=textarea])') && b.body.includes('background-color'),
+      (b) =>
+        b.selector.includes('[data-panux-control~=textarea])') &&
+        b.body.includes('background-color'),
     );
     expect(band.length).toBeGreaterThanOrEqual(2);
     expect(css).toContain('background-color: var(--panux-field-label-bg);');
@@ -3039,7 +3131,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
   it("Field's built CSS rounds the Textarea label band by the textarea's radius minus the border width, one rule per radius step named in the control's hook, on the start corners only, with the capped multi-line radius for full and a square band for none (F-G12)", () => {
     const css = fieldCss();
     const blocks = fieldBlocks(css);
-    const bandBlocks = blocks.filter((b) => b.body.includes('background-color: var(--panux-field-label-bg)'));
+    const bandBlocks = blocks.filter((b) =>
+      b.body.includes('background-color: var(--panux-field-label-bg)'),
+    );
     expect(bandBlocks.length).toBeGreaterThanOrEqual(2);
     const lastBand = Math.max(...bandBlocks.map((b) => b.at));
     const expected: Record<string, string> = {
@@ -3058,7 +3152,10 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
         corner.replace('--panux-borderwidth-hairline', '--panux-borderwidth-thin'),
       ]),
     );
-    for (const [invalid, table] of [[false, expected], [true, invalidExpected]] as const) {
+    for (const [invalid, table] of [
+      [false, expected],
+      [true, invalidExpected],
+    ] as const) {
       for (const [step, corner] of Object.entries(table)) {
         const rules = blocks.filter(
           (b) =>
@@ -3097,19 +3194,27 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     // The description and the error message (text and glyph) sit on the page too.
     expect(forced.match(/(?<![-\w])color: CanvasText;/g)).toHaveLength(2);
     expect(forced).not.toMatch(/(?<![-\w])color: FieldText/);
-    expect(forced).toMatch(/::before \{\s*forced-color-adjust: none;\s*background-color: CanvasText;/);
+    expect(forced).toMatch(
+      /::before \{\s*forced-color-adjust: none;\s*background-color: CanvasText;/,
+    );
     // The placeholder-hiding rule is a variable on the Root, not a colour, so forced colors keep it.
     expect(forced).not.toContain('placeholder-opacity');
     // iOS: the resting label follows the control's 16px floor.
     const coarse = /@media \(pointer: coarse\)\s*\{([\s\S]*?\n\})/.exec(css)?.[1] ?? '';
-    expect(coarse.match(/font-size: max\(1rem, var\(--panux-font-size-(?:sm|md|lg)\)\);/g)).toHaveLength(3);
+    expect(
+      coarse.match(/font-size: max\(1rem, var\(--panux-font-size-(?:sm|md|lg)\)\);/g),
+    ).toHaveLength(3);
   });
 
   it("Field's built CSS draws the error glyph as an empty-content shape on ::before and never inserts text through content (F-G10)", () => {
     const css = fieldCss();
-    const contents = Array.from(css.matchAll(/(?:^|[\s{;])content\s*:\s*([^;}]+)/gm)).map((m) => m[1]?.trim());
+    const contents = Array.from(css.matchAll(/(?:^|[\s{;])content\s*:\s*([^;}]+)/gm)).map((m) =>
+      m[1]?.trim(),
+    );
     expect(contents).toEqual(['""']);
-    const glyph = fieldBlocks(css).find((b) => /::before$/.test(b.selector) && b.body.includes('content'));
+    const glyph = fieldBlocks(css).find(
+      (b) => /::before$/.test(b.selector) && b.body.includes('content'),
+    );
     expect(glyph?.body).toContain('clip-path: polygon(');
     expect(glyph?.body).toContain('background-color: currentColor;');
   });
@@ -3134,7 +3239,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     // Narrow container: the label has its own row, so the control goes back to auto.
     const container = /@container \(max-inline-size: 28rem\)\s*\{([\s\S]*?\n\})/g;
     const narrow = Array.from(css.matchAll(container)).map((m) => m[1] ?? '');
-    expect(narrow.some((body) => /\[data-panux-control\] \{\s*align-self: auto;/.test(body))).toBe(true);
+    expect(narrow.some((body) => /\[data-panux-control\] \{\s*align-self: auto;/.test(body))).toBe(
+      true,
+    );
     // The rule is scoped to the inline Root: its selector starts at a Field class, never the bare hook.
     expect(css).not.toMatch(/(?:^|\n)\[data-panux-control\]\s*\{/);
   });
@@ -3142,7 +3249,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
   it("Field's built CSS aligns the Number Input wrapper of an inline Field to the first baseline through one additive :has selector, and back to auto below the container width (F-G13b)", () => {
     const css = fieldCss();
     // The wrapper is the grid item and the hook is on the input inside it: one selector, scoped to the inline Root.
-    expect(css).toMatch(/> :has\(> \[data-panux-control~=number-input\]\) \{\s*align-self: first baseline;\s*\}/);
+    expect(css).toMatch(
+      /> :has\(> \[data-panux-control~=number-input\]\) \{\s*align-self: first baseline;\s*\}/,
+    );
     expect(css.match(/:has\(> \[data-panux-control~=number-input\]\)/g)?.length).toBe(2);
     const container = /@container \(max-inline-size: 28rem\)\s*\{([\s\S]*?\n\})/g;
     const narrow = Array.from(css.matchAll(container)).map((m) => m[1] ?? '');
@@ -3158,7 +3267,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     const root = fieldRoot(css);
     // The seed: the canvas, which is the band for an outline textarea (it paints no fill).
     expect(root.body).toContain('--panux-field-label-bg: var(--panux-bg-canvas);');
-    const derived = blocks.filter((b) => /--panux-field-label-bg\s*:/.test(b.body) && b.at !== root.at);
+    const derived = blocks.filter(
+      (b) => /--panux-field-label-bg\s*:/.test(b.body) && b.at !== root.at,
+    );
     const tints: Record<string, string> = {
       accent: '--panux-accent-bg',
       neutral: '--panux-bg-subtle',
@@ -3182,10 +3293,14 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     }
     expect(classesSeen.size).toBe(2);
     for (const [scheme, token] of Object.entries(tints)) {
-      const rules = derived.filter((b) => b.selector.includes(`${base}[data-panux-control~=${scheme}]`));
+      const rules = derived.filter((b) =>
+        b.selector.includes(`${base}[data-panux-control~=${scheme}]`),
+      );
       expect(rules, scheme).toHaveLength(2);
       for (const rule of rules) {
-        expect(rule.body.replace(/\s+/g, ' ').trim(), scheme).toBe(`--panux-field-label-bg: var(${token});`);
+        expect(rule.body.replace(/\s+/g, ' ').trim(), scheme).toBe(
+          `--panux-field-label-bg: var(${token});`,
+        );
       }
     }
     // Disabled: the control's own attribute, the neutral fill the control paints, AFTER every scheme.
@@ -3193,8 +3308,12 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     expect(disabled).toHaveLength(2);
     const lastScheme = Math.max(...derived.filter((b) => !disabled.includes(b)).map((b) => b.at));
     for (const rule of disabled) {
-      expect(rule.body.replace(/\s+/g, ' ').trim()).toBe('--panux-field-label-bg: var(--panux-neutral-bg);');
-      expect(rule.at).toBeGreaterThan(Math.min(...derived.filter((b) => !disabled.includes(b)).map((b) => b.at)));
+      expect(rule.body.replace(/\s+/g, ' ').trim()).toBe(
+        '--panux-field-label-bg: var(--panux-neutral-bg);',
+      );
+      expect(rule.at).toBeGreaterThan(
+        Math.min(...derived.filter((b) => !disabled.includes(b)).map((b) => b.at)),
+      );
     }
     expect(Math.max(...disabled.map((b) => b.at))).toBeGreaterThan(lastScheme);
     // Every derived value is one of the control's own fill tokens (control.ts), never a literal.
@@ -3220,11 +3339,19 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
       expect(body).toContain('inset-inline-end: var(--panux-borderwidth-thin);');
       expect(body).toContain('inset-block-start: var(--panux-borderwidth-thin);');
       // The label text stays put: the band's padding shrinks by what its inset grew.
-      expect(body).toContain(`padding-block-start: calc(var(--panux-space-1) * var(--panux-density, 1) - ${extra});`);
+      expect(body).toContain(
+        `padding-block-start: calc(var(--panux-space-1) * var(--panux-density, 1) - ${extra});`,
+      );
       expect(rule.at).toBeGreaterThan(lastHairline);
     }
-    for (const [size, space] of [['sm', 2], ['md', 3], ['lg', 4]] as const) {
-      const rules = blocks.filter((b) => b.selector.includes(`:has(${invalid}[data-panux-control~=${size}]) `));
+    for (const [size, space] of [
+      ['sm', 2],
+      ['md', 3],
+      ['lg', 4],
+    ] as const) {
+      const rules = blocks.filter((b) =>
+        b.selector.includes(`:has(${invalid}[data-panux-control~=${size}]) `),
+      );
       expect(rules, size).toHaveLength(2);
       for (const rule of rules) {
         const pad = `calc(var(--panux-space-${space}) - ${extra})`;
@@ -3237,7 +3364,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     // The hairline geometry stays the default for a valid textarea (the inset is not unconditional).
     expect(
       blocks.filter(
-        (b) => b.selector.includes(':has([data-panux-control~=textarea]) ') && /inset-inline-start: var\(--panux-borderwidth-hairline\)/.test(b.body),
+        (b) =>
+          b.selector.includes(':has([data-panux-control~=textarea]) ') &&
+          /inset-inline-start: var\(--panux-borderwidth-hairline\)/.test(b.body),
       ),
     ).toHaveLength(2);
   });
@@ -3247,8 +3376,13 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     const blocks = fieldBlocks(css);
     const SEL = (size: string) =>
       `:has([data-panux-control${size}]${FIELD_NOT_RESTING}${FIELD_REST})`;
-    const top = (b: { body: string }) => /(?:^|[\s;])inset-block-start: ([^;]+);/.exec(b.body)?.[1] ?? '';
-    const sizes = [['', 'md'], ['~=sm', 'sm'], ['~=lg', 'lg']] as const;
+    const top = (b: { body: string }) =>
+      /(?:^|[\s;])inset-block-start: ([^;]+);/.exec(b.body)?.[1] ?? '';
+    const sizes = [
+      ['', 'md'],
+      ['~=sm', 'sm'],
+      ['~=lg', 'lg'],
+    ] as const;
     // The text-line top of a Textarea label: the old value, the first line.
     const FIRST_LINE =
       'calc(var(--panux-space-2) * var(--panux-density, 1) + var(--panux-font-size-xs) * var(--panux-font-lineheight-tight) + var(--panux-borderwidth-hairline))';
@@ -3260,13 +3394,17 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
             b.selector.includes(SEL(sel)) &&
             !b.selector.includes('textarea') &&
             top(b) !== '' &&
-            (css.lastIndexOf('@media (pointer: coarse)', b.at) > css.lastIndexOf('\n}\n', b.at)) === coarse,
+            css.lastIndexOf('@media (pointer: coarse)', b.at) > css.lastIndexOf('\n}\n', b.at) ===
+              coarse,
         );
         expect(found, `${size} ${coarse ? 'coarse' : 'plain'}`).toHaveLength(1);
         const value = top(found[0] as { body: string });
-        const font = coarse ? `max(1rem, var(--panux-font-size-${size}))` : `var(--panux-font-size-${size})`;
+        const font = coarse
+          ? `max(1rem, var(--panux-font-size-${size}))`
+          : `var(--panux-font-size-${size})`;
         // (max(height token, padStart + padEnd + one control line + both edges) - label line) / 2
-        const pad = 'calc(var(--panux-space-2) * var(--panux-density, 1) + var(--panux-font-size-xs) * var(--panux-font-lineheight-tight))';
+        const pad =
+          'calc(var(--panux-space-2) * var(--panux-density, 1) + var(--panux-font-size-xs) * var(--panux-font-lineheight-tight))';
         const padEnd = 'calc(var(--panux-space-2) * var(--panux-density, 1))';
         const box = `max(var(--panux-control-height-${size}), calc(calc(${pad}) + ${padEnd} + var(--panux-font-size-${size}) * var(--panux-font-lineheight-tight) + 2 * var(--panux-borderwidth-hairline)))`;
         expect(value, `${size} ${coarse ? 'coarse' : 'plain'}`).toBe(
@@ -3280,14 +3418,17 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
         (b) =>
           b.selector.includes(SEL('~=textarea')) &&
           top(b) !== '' &&
-          (css.lastIndexOf('@media (pointer: coarse)', b.at) > css.lastIndexOf('\n}\n', b.at)) === coarse,
+          css.lastIndexOf('@media (pointer: coarse)', b.at) > css.lastIndexOf('\n}\n', b.at) ===
+            coarse,
       );
       expect(ta, `textarea ${coarse ? 'coarse' : 'plain'}`).toHaveLength(1);
       expect(top(ta[0] as { body: string })).toBe(FIRST_LINE);
     }
     // The coarse textarea rule comes after the coarse size rules (media rules lose to later ones).
     const coarseAt = (sel: string) =>
-      Math.max(...blocks.filter((b) => b.selector.includes(SEL(sel)) && top(b) !== '').map((b) => b.at));
+      Math.max(
+        ...blocks.filter((b) => b.selector.includes(SEL(sel)) && top(b) !== '').map((b) => b.at),
+      );
     expect(coarseAt('~=textarea')).toBeGreaterThan(coarseAt('~=lg'));
     // No `inset-block-start` anywhere is a bare percentage, and no rule transforms the label.
     expect(css).not.toMatch(/inset-block-start:\s*[\d.]+%/);
@@ -3338,7 +3479,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
 
   it("Fieldset's built CSS uses logical properties only: no physical edge, size or alignment property or value (S-G3)", () => {
     const css = fieldCss('fieldset.css');
-    const properties = Array.from(css.matchAll(/(?:^|[\s{;])([a-z-]+)\s*:/gm)).map((m) => m[1] ?? '');
+    const properties = Array.from(css.matchAll(/(?:^|[\s{;])([a-z-]+)\s*:/gm)).map(
+      (m) => m[1] ?? '',
+    );
     const physical = properties.filter(
       (name) =>
         !name.startsWith('--') &&
@@ -3367,7 +3510,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     ]) {
       expect(root.body, declaration).toContain(declaration);
     }
-    const legend = fieldBlocks(css).find((b) => b.body.includes('margin-block-end: var(--panux-fieldset-gap)'));
+    const legend = fieldBlocks(css).find((b) =>
+      b.body.includes('margin-block-end: var(--panux-fieldset-gap)'),
+    );
     expect(legend?.body).toContain('padding: 0;');
     // WebKit stretches a rendered legend in a column flex fieldset: fit-content keeps it shrink-wrapped.
     expect(legend?.body).toContain('inline-size: fit-content;');
@@ -3386,9 +3531,13 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
 
   it("Fieldset's built CSS draws the error glyph as an empty-content shape on ::before, never inserts text through content, and keeps the shape under forced colors (S-G6)", () => {
     const css = fieldCss('fieldset.css');
-    const contents = Array.from(css.matchAll(/(?:^|[\s{;])content\s*:\s*([^;]+);/gm)).map((m) => m[1]);
+    const contents = Array.from(css.matchAll(/(?:^|[\s{;])content\s*:\s*([^;]+);/gm)).map(
+      (m) => m[1],
+    );
     expect(contents).toEqual(['""']);
-    const glyph = fieldBlocks(css).find((b) => /::before$/.test(b.selector) && b.body.includes('content'));
+    const glyph = fieldBlocks(css).find(
+      (b) => /::before$/.test(b.selector) && b.body.includes('content'),
+    );
     expect(glyph?.body).toContain('clip-path: polygon(');
     expect(glyph?.body).toContain('background-color: currentColor;');
     expect(css).toMatch(/::before \{\s*forced-color-adjust: none;\s*background-color: CanvasText;/);
@@ -3400,7 +3549,13 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
     expect(Array.from(js.matchAll(/from "(@panux-ui\/core[^"]*)"/g)).map((m) => m[1])).toEqual([
       '@panux-ui/core/field',
     ]);
-    for (const name of ['useMergedRefs', 'createContext', 'useContext', 'useLayoutEffect', 'useId']) {
+    for (const name of [
+      'useMergedRefs',
+      'createContext',
+      'useContext',
+      'useLayoutEffect',
+      'useId',
+    ]) {
       expect(js).not.toContain(name);
     }
   });
@@ -5117,7 +5272,7 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
    *    `kbdRule` fails the kbd row with the new property named).
    * 2. The COMPONENT half is PENDING (the row is skipped) until the component's CSS file
    *    exists in the real build (`kbd.css`, `list.css`, `data-list.css`, `card.css`;
-   *    `table.css` stays pending until D3). From then on every Prose property must be
+   *    `table.css` is built by D3). From then on every Prose property must be
    *    declared by the part's base class (a shorthand covers its longhands). The part's
    *    class is read from the built `<name>.js`, from the recipe named in `recipe`
    *    (`<component><Part>Recipe`, the Blockquote convention); a missing recipe is a named
@@ -5217,9 +5372,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
       recipe: 'cardDescriptionRecipe',
       pinned: ['||margin'],
     },
-    // Pending until D3 (the Table family): the Prose half is pinned now.
+    // The Table family (D3): the Prose half and the component half both run.
     {
-      name: 'table -> Table.Root (pending until D3)',
+      name: 'table -> Table.Root',
       targets: ['table'],
       dir: 'Table',
       css: 'table.css',
@@ -5227,7 +5382,7 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
       pinned: ['||border-collapse', '||inline-size'],
     },
     {
-      name: 'th, td -> Table.Cell (pending until D3)',
+      name: 'th, td -> Table.Cell',
       targets: ['th, td'],
       dir: 'Table',
       css: 'table.css',
@@ -5241,26 +5396,34 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
       ],
     },
     {
-      name: 'th -> Table.Header (pending until D3)',
+      name: 'th, td -> Table.HeaderCell',
+      targets: ['th, td'],
+      dir: 'Table',
+      css: 'table.css',
+      recipe: 'tableHeaderCellRecipe',
+      pinned: [
+        '||border-block-end',
+        '||padding-block',
+        '||padding-inline',
+        '||text-align',
+        '||vertical-align',
+      ],
+    },
+    {
+      name: 'th -> Table.HeaderCell',
       targets: ['th'],
       dir: 'Table',
       css: 'table.css',
-      recipe: 'tableHeaderRecipe',
+      recipe: 'tableHeaderCellRecipe',
       pinned: ['||font-weight'],
     },
     {
-      name: 'caption -> Table.Caption (pending until D3)',
+      name: 'caption -> Table.Caption',
       targets: ['caption'],
       dir: 'Table',
       css: 'table.css',
       recipe: 'tableCaptionRecipe',
-      pinned: [
-        '||caption-side',
-        '||color',
-        '||font-size',
-        '||padding-block-start',
-        '||text-align',
-      ],
+      pinned: ['||caption-side', '||color', '||font-size', '||padding-block-start', '||text-align'],
     },
   ];
 
@@ -5334,7 +5497,9 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
       `the ${pair.dir} component declares every property Prose declares for ${pair.name} (G-P11, D1, component half; PENDING until src/${pair.dir} exists)`,
       () => {
         if (!existsSync(join(outDir, pair.css))) {
-          throw new Error(`src/${pair.dir}/${pair.dir}.tsx exists but the build has no ${pair.css}`);
+          throw new Error(
+            `src/${pair.dir}/${pair.dir}.tsx exists but the build has no ${pair.css}`,
+          );
         }
         const prose = d1ProseKeys(pair);
         const js = readFileSync(join(outDir, pair.css.replace(/\.css$/, '.js')), 'utf-8');

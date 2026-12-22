@@ -241,3 +241,38 @@ describe('D2 Tag contrast, gated (real resolved semantic tokens)', () => {
     expect(ratio(mode, 'fg.muted', 'neutral.bg')).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
   });
 });
+
+/**
+ * D3 Table contrast (D3-0; api-conventions.md "D3 Family Decisions", testing-strategy.md "D3 guards"). Same
+ * resolved semantic tokens, TEST-ONLY: a failing pairing is reported, never fixed by a token change. The stripe
+ * and the header band sit on `bg.subtle` (plain, outline) or `bg.overlay` (subtle, where the band must differ
+ * from the `bg.subtle` fill), so both are checked:
+ * - cell text `fg.default` and secondary text `fg.muted` on the stripe and header background (4.5:1);
+ * - the sort glyph (`fg.muted`, a graphic carrying state, WCAG 1.4.11) on the header background (3:1);
+ * - the focus ring (`focusRing`) of the SortButton on the header background and of the ScrollArea on the canvas (3:1).
+ * Overflow, sticky stacking and that the ring is not clipped are live checks (e2e only).
+ */
+describe('D3 Table contrast, gated (real resolved semantic tokens)', () => {
+  const BANDS = ['bg.subtle', 'bg.overlay'] as const;
+  const rows = MODES.flatMap((mode) => BANDS.map((band) => [mode, band] as const));
+
+  it.each(rows)('%s Table stripe and header on %s: fg.default >= 4.5:1', (mode, band) => {
+    expect(ratio(mode, 'fg.default', band)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(rows)('%s Table stripe and header on %s: fg.muted >= 4.5:1', (mode, band) => {
+    expect(ratio(mode, 'fg.muted', band)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(rows)('%s Table sort glyph on %s: fg.muted >= 3:1', (mode, band) => {
+    expect(ratio(mode, 'fg.muted', band)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(rows)('%s Table SortButton focus ring on header %s: focusRing >= 3:1', (mode, band) => {
+    expect(ratio(mode, 'focusRing', band)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(MODES)('%s Table ScrollArea focus ring: focusRing on bg.canvas >= 3:1', (mode) => {
+    expect(ratio(mode, 'focusRing', 'bg.canvas')).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+});

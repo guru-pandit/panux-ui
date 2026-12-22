@@ -355,6 +355,33 @@ function d2SsrProblems(exists: (path: string) => boolean, read: (path: string) =
   return problems;
 }
 
+/**
+ * The D3 policy (D3-0, built D3-1; api-conventions.md "D3 Family Decisions"): Table is a server entry (no
+ * directive, no hook, no context). Its ONLY core imports are `@panux-ui/core/slot` and `@panux-ui/core/warn`
+ * (development warnings `Table:unknown-status`, `Table:scroll-area-unnamed`, `Table:sort-button-unnamed`),
+ * never the barrel. The client list stays `announce`, `form`, `theme-provider`. PENDING until `src/Table` exists.
+ */
+const D3_ENTRIES: Record<string, { dir: string; core: string[] }> = {
+  table: { dir: 'Table', core: ['@panux-ui/core/slot', '@panux-ui/core/warn'] },
+};
+
+const presentD3 = Object.entries(D3_ENTRIES).filter(([, { dir }]) =>
+  existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
+);
+
+/** What is wrong between the D3 directories that exist and their SSR harness files; silent while none exists. */
+function d3SsrProblems(exists: (path: string) => boolean, read: (path: string) => string = (path) => readFileSync(path, 'utf8')): string[] {
+  const problems: string[] = [];
+  for (const { dir } of Object.values(D3_ENTRIES)) {
+    if (!exists(join(packageRoot, 'src', dir, `${dir}.tsx`))) continue;
+    const harness = join(packageRoot, 'src', dir, `${dir}.ssr.test.tsx`);
+    if (!exists(harness)) problems.push(`${dir} has a component file but no ${dir}.ssr.test.tsx SSR harness`);
+    else if (!SSR_RENDER_CALL.test(read(harness)))
+      problems.push(`${dir}.ssr.test.tsx never calls renderToString or renderToReadableStream`);
+  }
+  return problems;
+}
+
 /** The non-test source files under a directory, recursively. */
 function sourceFiles(root: string): string[] {
   const out: string[] = [];
@@ -1046,6 +1073,65 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
       Object.values(D2_ENTRIES).map(({ dir }) => `${dir}.ssr.test.tsx never calls renderToString or renderToReadableStream`),
     );
     expect(d2SsrProblems(() => true, () => 'const html = renderToString(<Tag />);')).toEqual([]);
+  });
+
+  // D3-0: the Table entry, skipped until present (PENDING marker, then ESM and CJS).
+  it('Table adds no client entry: the client list stays announce, form and theme-provider (pins the D3 name)', () => {
+    for (const format of ['esm', 'cjs'] as const) {
+      for (const name of Object.keys(D3_ENTRIES)) {
+        if (!entries.includes(name)) continue;
+        expect(
+          hasDirective(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8')),
+          `${name}.${EXT[format]}`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  for (const [name, { dir, core }] of Object.entries(D3_ENTRIES)) {
+    const present = presentD3.some(([key]) => key === name);
+    it.skipIf(!present)(
+      `${name} is server-importable (PENDING until src/${dir} exists): no "use client", and its only core imports are ${core.join(' and ')}, never the barrel`,
+      () => {
+        expect(entries).toContain(name);
+        for (const format of ['esm', 'cjs'] as const) {
+          const code = readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8');
+          expect(d1EntryProblems(name, code, format, core), `${format} problems`).toEqual([]);
+        }
+      },
+    );
+  }
+
+  it('every D3 component directory that exists became a built entry (the guard above is not silently skipped)', () => {
+    for (const [name] of presentD3) expect(entries, name).toContain(name);
+  });
+
+  it('every D3 component directory that exists has its SSR harness file (PENDING until the component exists)', () => {
+    expect(d3SsrProblems(existsSync)).toEqual([]);
+  });
+
+  it('the D3 guards go red on fixtures: a missing import, a stray core entry, a directive, a missing SSR harness, an SSR harness that never renders', () => {
+    const LF = '\n';
+    const esm = (...imports: string[]) => imports.map((spec) => `import { x } from "${spec}";`).join(LF) + LF;
+    const slot = '@panux-ui/core/slot';
+    const warn = '@panux-ui/core/warn';
+    expect(d1EntryProblems('table', esm(slot, warn), 'esm', [slot, warn])).toEqual([]);
+    expect(d1EntryProblems('table', esm(slot), 'esm', [slot, warn])).toEqual([`table does not import ${warn}`]);
+    expect(d1EntryProblems('table', esm(slot, warn, '@panux-ui/core/use-controllable-state'), 'esm', [slot, warn])).toEqual([
+      'table imports @panux-ui/core/use-controllable-state',
+    ]);
+    expect(d1EntryProblems('table', `"use client";${LF}${esm(slot, warn)}`, 'esm', [slot, warn])).toEqual([
+      'table has a "use client" directive',
+    ]);
+    const tsx = join(packageRoot, 'src', 'Table', 'Table.tsx');
+    expect(d3SsrProblems((path) => path === tsx)).toEqual([
+      'Table has a component file but no Table.ssr.test.tsx SSR harness',
+    ]);
+    expect(d3SsrProblems(() => false)).toEqual([]);
+    expect(d3SsrProblems(() => true, () => '')).toEqual([
+      'Table.ssr.test.tsx never calls renderToString or renderToReadableStream',
+    ]);
+    expect(d3SsrProblems(() => true, () => 'const html = renderToString(<Table />);')).toEqual([]);
   });
 
   it('@floating-ui/dom is core\'s alone: no built react entry (esm or cjs) imports it, no react source names it, and react\'s package.json lists no @floating-ui package', () => {

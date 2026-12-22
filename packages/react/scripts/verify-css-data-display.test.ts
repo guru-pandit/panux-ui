@@ -106,9 +106,27 @@ interface FlatRule {
 /** The flat `selectors { body }` rules of a css text (a nested at-rule's inner rules count; the at-rule prelude does not). */
 function flatRulesOf(css: string): FlatRule[] {
   return Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
-    selectors: (m[1] ?? '').split(',').map((part) => part.trim()),
+    selectors: splitSelectorList(m[1] ?? ''),
     body: m[2] ?? '',
   }));
+}
+
+/** Splits a selector list at its top-level commas only, so `:nth-child(1 of a, b)` stays one selector. */
+function splitSelectorList(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    const char = list[i];
+    if (char === '(' || char === '[') depth += 1;
+    else if (char === ')' || char === ']') depth -= 1;
+    else if (char === ',' && depth === 0) {
+      parts.push(list.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(list.slice(start).trim());
+  return parts;
 }
 
 /** Every declared property name that is a physical edge, size or margin/padding side (never a custom property). */
@@ -1652,6 +1670,460 @@ describe('D2 CSS: the real recipes (pending until present, completeness red when
           `${entry.dir}.css.ts exists but the D2 CSS rules were not run against its built CSS`,
         );
     }
+    expect(problems).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// D3 (Data Display: Table): pending guard rows (D3-0; testing-strategy.md "D3 guards";
+// api-conventions.md "D3 Family Decisions"; react-patterns.md "D3")
+// ---------------------------------------------------------------------------
+//
+// Same shape as D1 and D2: a pure function over a built stylesheet (`d3CssProblems`), a reference fixture that
+// passes, one mutation per rule that must go red, and a real-build row that is PENDING (skipped, never deleted)
+// until `src/Table/Table.css.ts` exists. Only the structural contract is pinned, not the look.
+
+/** The pinned `--panux-table-*` variable list (api-conventions.md "D3 Family Decisions"). */
+const D3_VARIABLES = [
+  'bg',
+  'border-color',
+  'radius',
+  'cell-padding-block',
+  'cell-padding-inline',
+  'font-size',
+  'header-bg',
+  'row-border-color',
+  'stripe-bg',
+  'sticky-top',
+  'scroll-max-block-size',
+].map((name) => `--panux-table-${name}`);
+
+/** The attribute a status row carries; its value is the status it belongs to. */
+const D3_STATUS_ATTR = 'data-panux-table-status';
+
+/** The allowed `of` forms that skip status rows (see `d3CssProblems`). */
+const D3_OF_FORM =
+  /:nth-(?:last-)?child\((?:1|even) of :not\(\[data-panux-table-status\]\)(?:,\s*\[data-panux-table-status=['"]?(?:loading|empty|error)['"]?\])?\)/g;
+
+/** One selector with every attribute bracket collapsed, so a combinator test cannot read inside `[...]`. */
+const collapseAttrs = (selector: string): string => selector.replace(/\[[^\]]*\]/g, '[]');
+
+function d3CssProblems(rawCss: string): string[] {
+  const css = stripComments(rawCss);
+  const problems: string[] = [];
+  const rules = flatRulesOf(withoutMedia(css));
+
+  // Logical properties only; `caption-side` is the one declared physical-looking property, and it takes top or bottom.
+  const physical = physicalProperties(css).filter((property) => property !== 'caption-side');
+  if (physical.length > 0) problems.push(`physical: ${[...new Set(physical)].join(', ')}`);
+  if (/:\s*(left|right)\s*;/.test(css)) problems.push('physical: a left or right value');
+  if (/:dir\(/.test(css)) problems.push('rtl: a :dir() selector is used (use [dir=rtl])');
+  if (/#[0-9a-fA-F]{3,8}\b/.test(css.replace(/url\([^)]*\)/g, '')))
+    problems.push('hex: a literal hex colour');
+  if (/\[data-state\b/.test(css)) problems.push('data-attrs: styles [data-state], D3 has no state');
+  const declared = Array.from(
+    css.matchAll(/(?:^|[\s{;])(--[a-zA-Z0-9-]+)\s*:/gm),
+    (m) => m[1] ?? '',
+  );
+  const foreign = declared.filter((variable) => !D3_VARIABLES.includes(variable));
+  if (foreign.length > 0)
+    problems.push(
+      `vars: declares a variable outside the pinned list ${[...new Set(foreign)].join(', ')}`,
+    );
+
+  // Forced colours: the frame keeps a CanvasText border, a sticky header cell an opaque Canvas background.
+  const forced = atRuleBodies(css, '@media (forced-colors: active)').join('\n');
+  if (forced.trim() === '') problems.push('forced-colors: no @media (forced-colors: active) block');
+  else {
+    if (!BORDER_COLOR.test(forced)) problems.push('forced-colors: no border colour CanvasText');
+    // The Canvas background must sit on the sticky header selector, not on any rule in the block.
+    const stickyCanvas = flatRulesOf(forced).some(
+      (rule) =>
+        rule.selectors.some((selector) => selector.includes('[data-sticky-header]')) &&
+        /(?<![-a-z])background(?:-color)?:\s*Canvas\b/.test(rule.body),
+    );
+    if (!stickyCanvas)
+      problems.push('forced-colors: no Canvas background for the sticky header cell');
+  }
+
+  // Status rows: shown only through a Root `data-status` child-combinator rule that names the same status.
+  // The ONE allowed form that names the status attribute outside the show rules: `nth-child(even of :not([attr]))`
+  // for stripes and `nth-last-child(1 of :not([attr])[, [attr='x']])` for the bottom edge, so a status row never
+  // counts as a data row or as the last row. Anything else that names the attribute is checked as a status rule.
+  const statusRules = flatRulesOf(css).filter((rule) =>
+    rule.selectors.some((selector) => selector.replace(D3_OF_FORM, ':of').includes(D3_STATUS_ATTR)),
+  );
+  for (const rule of flatRulesOf(css))
+    for (const selector of rule.selectors) {
+      if (/(?:^|[^-])tr:last-child\b/.test(selector))
+        problems.push(
+          `edge: tr:last-child counts a hidden status row as the last row (${selector}); use nth-last-child(1 of ...)`,
+        );
+      if (/:nth-child\(\s*even\s*\)/.test(selector))
+        problems.push(
+          `edge: a plain nth-child(even) stripe counts status rows (${selector}); use even of :not([${D3_STATUS_ATTR}])`,
+        );
+    }
+  if (
+    !flatRulesOf(css).some((rule) =>
+      rule.selectors.some((selector) => /:nth-last-child\(1 of /.test(selector)),
+    )
+  )
+    problems.push('edge: no bottom-edge rule uses nth-last-child(1 of ...)');
+  const hides = statusRules.filter((rule) => /(?<![-a-z])display\s*:\s*none\b/.test(rule.body));
+  const shows = statusRules.filter((rule) => !/(?<![-a-z])display\s*:\s*none\b/.test(rule.body));
+  if (hides.length === 0) problems.push('status: no rule hides the status rows by default');
+  const shownFor = new Set<string>();
+  for (const rule of statusRules) {
+    for (const selector of rule.selectors) {
+      if (/\s(?![>\s])[^\s>]/.test(collapseAttrs(selector).replace(/ > /g, '>')))
+        problems.push(`status: a descendant combinator reaches a status row (${selector})`);
+    }
+  }
+  for (const rule of shows) {
+    for (const selector of rule.selectors) {
+      const match =
+        /\[data-status=['"]?(loading|empty|error)['"]?\]\s*>\s*\*\s*>\s*\[data-panux-table-status=['"]?(loading|empty|error)['"]?\]$/.exec(
+          selector,
+        );
+      if (!match || match[1] !== match[2])
+        problems.push(
+          `status: a status row is shown by something other than a matching Root data-status child combinator (${selector})`,
+        );
+      else shownFor.add(match[1] ?? '');
+    }
+    if (!/(?<![-a-z])display\s*:\s*table-row\b/.test(rule.body))
+      problems.push('status: a status row is shown with a display other than table-row');
+  }
+  for (const status of ['loading', 'empty', 'error'])
+    if (!shownFor.has(status)) problems.push(`status: no show rule for ${status}`);
+  for (const rule of hides)
+    for (const selector of rule.selectors)
+      if (/data-status/.test(selector))
+        problems.push(`status: the hide rule depends on data-status (${selector})`);
+
+  // Sticky only under the Root `data-sticky-header` attribute.
+  const sticky = flatRulesOf(css).filter((rule) =>
+    /(?<![-a-z])position\s*:\s*sticky\b/.test(rule.body),
+  );
+  if (sticky.length === 0) problems.push('sticky: no position: sticky rule');
+  for (const rule of sticky)
+    for (const selector of rule.selectors)
+      if (!selector.includes('[data-sticky-header]'))
+        problems.push(
+          `sticky: position: sticky is not scoped to [data-sticky-header] (${selector})`,
+        );
+
+  // The hit-area floor belongs to the SortButton alone.
+  const stray = rules.filter(
+    (rule) =>
+      rule.body.includes(TARGET_MIN) && rule.selectors.some((selector) => !/sort/i.test(selector)),
+  );
+  if (stray.length > 0)
+    problems.push(
+      `target: --panux-target-min is claimed by a selector that is not the SortButton (${stray.map((r) => r.selectors.join(', ')).join(' | ')})`,
+    );
+  if (!rules.some((rule) => rule.body.includes(TARGET_MIN)))
+    problems.push('target: the SortButton does not claim --panux-target-min');
+
+  if (/(?<![-a-z])transition(?:-[a-z]+)?\s*:/.test(css))
+    problems.push('transition: Table declares a transition (a data table has no motion)');
+  for (const rule of flatRulesOf(css))
+    if (rule.selectors.some((selector) => selector.includes(':has(')))
+      problems.push(`has: a :has() rule is used (${rule.selectors.join(', ')})`);
+
+  if (!/(?<![-a-z])border-collapse\s*:\s*separate\b/.test(css))
+    problems.push('collapse: the Root does not declare border-collapse: separate');
+  if (/(?<![-a-z])border-collapse\s*:\s*collapse\b/.test(css))
+    problems.push(
+      'collapse: border-collapse: collapse is declared (it breaks the radius and sticky)',
+    );
+  const captionSide = /(?<![-a-z])caption-side\s*:\s*([a-z-]+)/.exec(css)?.[1];
+  if (captionSide !== 'top')
+    problems.push(`caption: caption-side is ${captionSide ?? 'unset'}, D3 puts the caption on top`);
+  return problems;
+}
+
+const TABLE_REFERENCE = `
+.root {
+  --panux-table-bg: var(--panux-color-bg-canvas);
+  --panux-table-border-color: var(--panux-color-border-default);
+  --panux-table-radius: var(--panux-radius-md);
+  --panux-table-cell-padding-block: var(--panux-space-3);
+  --panux-table-cell-padding-inline: var(--panux-space-4);
+  --panux-table-font-size: var(--panux-font-size-sm);
+  --panux-table-header-bg: var(--panux-color-bg-subtle);
+  --panux-table-row-border-color: var(--panux-color-border-default);
+  --panux-table-stripe-bg: var(--panux-color-bg-subtle);
+  border-collapse: separate;
+  border-spacing: 0;
+  inline-size: 100%;
+  border: var(--panux-borderwidth-hairline) solid var(--panux-table-border-color);
+}
+.caption {
+  caption-side: top;
+}
+.root[data-sticky-header] > .header > tr > th {
+  --panux-table-sticky-top: 0;
+  position: sticky;
+  inset-block-start: var(--panux-table-sticky-top);
+  background-color: var(--panux-table-header-bg);
+}
+.scrollArea {
+  --panux-table-scroll-max-block-size: 24rem;
+  max-block-size: var(--panux-table-scroll-max-block-size);
+  overflow: auto;
+}
+.sortButton {
+  min-block-size: var(--panux-target-min);
+  min-inline-size: var(--panux-target-min);
+}
+.root[data-striped] > tbody > tr:nth-child(even of :not([data-panux-table-status])) > * {
+  background-color: var(--panux-table-stripe-bg);
+}
+.root[data-status='ready'] > :is(tbody, tfoot):last-child > tr:nth-last-child(1 of :not([data-panux-table-status])) > * {
+  border-block-end-width: 0;
+}
+.root[data-status='loading'] > :is(tbody, tfoot):last-child > tr:nth-last-child(1 of :not([data-panux-table-status]), [data-panux-table-status='loading']) > * {
+  border-block-end-width: 0;
+}
+.root > * > [data-panux-table-status] {
+  display: none;
+}
+.root[data-status='loading'] > * > [data-panux-table-status='loading'] {
+  display: table-row;
+}
+.root[data-status='empty'] > * > [data-panux-table-status='empty'] {
+  display: table-row;
+}
+.root[data-status='error'] > * > [data-panux-table-status='error'] {
+  display: table-row;
+}
+@media (forced-colors: active) {
+  .root {
+    border-color: CanvasText;
+  }
+  .root[data-sticky-header] > .header > tr > th {
+    background-color: Canvas;
+  }
+}
+`;
+
+describe('D3 CSS: the reference fixture passes every rule', () => {
+  it('table: the reference stylesheet has no problem', () => {
+    expect(d3CssProblems(TABLE_REFERENCE)).toEqual([]);
+  });
+});
+
+describe('D3 CSS: every rule goes red on a mutated stylesheet (each rule bites)', () => {
+  type Mutation = [label: string, id: string, mutate: (css: string) => string];
+  const mutations: Mutation[] = [
+    ['a physical property', 'physical', (css) => `${css}\n.x { margin-left: 4px; }\n`],
+    ['a left value', 'physical', (css) => `${css}\n.x { text-align: left; }\n`],
+    ['a :dir() selector', 'rtl', (css) => `${css}\n.x:dir(rtl) { margin-inline: 0; }\n`],
+    ['a hex colour', 'hex', (css) => `${css}\n.x { background-color: #ff0000; }\n`],
+    ['a data-state rule', 'data-attrs', (css) => `${css}\n.x[data-state=open] { opacity: 1; }\n`],
+    [
+      'a variable outside the pinned list',
+      'vars',
+      (css) => `${css}\n.x { --panux-table-other: 1; }\n`,
+    ],
+    [
+      'the forced-colors block removed',
+      'forced-colors',
+      (css) => css.replace(/@media \(forced-colors: active\)\s*\{[\s\S]*\}\s*$/, ''),
+    ],
+    [
+      'the forced-colors border not CanvasText',
+      'forced-colors',
+      (css) => css.replace('border-color: CanvasText', 'border-color: red'),
+    ],
+    [
+      'the forced-colors sticky header not Canvas',
+      'forced-colors',
+      (css) => css.replace('background-color: Canvas;', 'background-color: transparent;'),
+    ],
+    [
+      'the forced-colors Canvas background moved off the sticky header selector',
+      'forced-colors',
+      (css) =>
+        css.replace(
+          '  .root[data-sticky-header] > .header > tr > th {\n    background-color: Canvas;',
+          '  .other {\n    background-color: Canvas;',
+        ),
+    ],
+    [
+      'the status rows no longer hidden by default',
+      'status',
+      (css) => css.replace('.root > * > [data-panux-table-status] {\n  display: none;\n}', ''),
+    ],
+    [
+      'a show rule with a descendant combinator',
+      'status',
+      (css) =>
+        css.replace(
+          ".root[data-status='loading'] > * > [data-panux-table-status='loading']",
+          ".root[data-status='loading'] [data-panux-table-status='loading']",
+        ),
+    ],
+    [
+      'a show rule for the wrong status',
+      'status',
+      (css) =>
+        css.replace(
+          "[data-status='empty'] > * > [data-panux-table-status='empty']",
+          "[data-status='empty'] > * > [data-panux-table-status='error']",
+        ),
+    ],
+    [
+      'a status row shown without the Root data-status',
+      'status',
+      (css) =>
+        `${css}\n.root > * > [data-panux-table-status='loading'] {\n  display: table-row;\n}\n`,
+    ],
+    [
+      'the error show rule removed',
+      'status',
+      (css) =>
+        css.replace(
+          ".root[data-status='error'] > * > [data-panux-table-status='error'] {\n  display: table-row;\n}",
+          '',
+        ),
+    ],
+    [
+      'sticky outside [data-sticky-header]',
+      'sticky',
+      (css) => `${css}\n.header > tr > th {\n  position: sticky;\n}\n`,
+    ],
+    ['sticky removed', 'sticky', (css) => css.replace('  position: sticky;\n', '')],
+    [
+      'the hit-area floor on the Root',
+      'target',
+      (css) => `${css}\n.root {\n  min-block-size: var(--panux-target-min);\n}\n`,
+    ],
+    [
+      'the hit-area floor removed from the SortButton',
+      'target',
+      (css) => css.replace(/\.sortButton \{[^}]*\}/, '.sortButton {\n  color: inherit;\n}'),
+    ],
+    [
+      'a transition',
+      'transition',
+      (css) => `${css}\n.x {\n  transition: background-color 120ms;\n}\n`,
+    ],
+    [
+      'a :has() rule',
+      'has',
+      (css) => `${css}\n.root:has(> .caption) {\n  margin-block-start: 0;\n}\n`,
+    ],
+    [
+      'border-collapse: collapse',
+      'collapse',
+      (css) => css.replace('border-collapse: separate', 'border-collapse: collapse'),
+    ],
+    [
+      'border-collapse removed',
+      'collapse',
+      (css) => css.replace('  border-collapse: separate;\n', ''),
+    ],
+    [
+      'a bottom-edge rule on tr:last-child',
+      'edge',
+      (css) => `${css}\n.root > tbody > tr:last-child > * {\n  border-block-end-width: 0;\n}\n`,
+    ],
+    [
+      'a plain nth-child(even) stripe',
+      'edge',
+      (css) => `${css}\n.root > tbody > tr:nth-child(even) > * {\n  background-color: red;\n}\n`,
+    ],
+    [
+      'the nth-last-child(1 of ...) bottom-edge rules removed',
+      'edge',
+      (css) => css.replace(/\.root\[data-status='(?:ready|loading)'\] > :is[^}]*\}\n/g, ''),
+    ],
+    [
+      'an of form that names the status attribute without :not',
+      'status',
+      (css) =>
+        `${css}\n.root > tbody > tr:nth-child(even of [data-panux-table-status]) > * {\n  background-color: red;\n}\n`,
+    ],
+    [
+      'an of form with a showing row that is not a status name',
+      'status',
+      (css) =>
+        css.replace(
+          ":not([data-panux-table-status]), [data-panux-table-status='loading'])",
+          ":not([data-panux-table-status]), [data-panux-table-status='other'])",
+        ),
+    ],
+    [
+      'the caption at the bottom',
+      'caption',
+      (css) => css.replace('caption-side: top', 'caption-side: bottom'),
+    ],
+  ];
+  for (const [label, id, mutate] of mutations) {
+    it(`table: ${label} turns the "${id}" rule red`, () => {
+      const mutated = mutate(TABLE_REFERENCE);
+      expect(mutated).not.toBe(TABLE_REFERENCE);
+      const problems = d3CssProblems(mutated);
+      expect(
+        problems.some((line) => line.startsWith(`${id}:`)),
+        problems.join('\n'),
+      ).toBe(true);
+    });
+  }
+});
+
+describe('D3 CSS: the real recipe (pending until present, completeness red when it should exist)', () => {
+  const recipePath = join(srcDir, 'Table', 'Table.css.ts');
+  const present = existsSync(recipePath);
+  let realDir = '';
+  let realError: unknown;
+  let ran = false;
+
+  beforeAll(async () => {
+    if (!present) return;
+    realDir = mkdtempSync(join(tmpdir(), 'panux-ui-react-d3-real-'));
+    try {
+      process.chdir(packageRoot);
+      await build({
+        config: join(packageRoot, 'tsup.config.ts'),
+        format: ['esm'],
+        dts: false,
+        sourcemap: false,
+        clean: true,
+        outDir: realDir,
+        silent: true,
+      });
+    } catch (error) {
+      realError = error;
+    }
+  }, 180_000);
+
+  afterAll(() => {
+    process.chdir(originalCwd);
+    if (realDir) rmSync(realDir, { recursive: true, force: true });
+  });
+
+  it.skipIf(!present)(
+    'Table: the built table.css passes every D3 rule (PENDING until Table.css.ts exists)',
+    () => {
+      expect(realError, `build threw: ${String(realError)}`).toBeUndefined();
+      const own = stripComments(readFileSync(join(realDir, 'table.css'), 'utf8'));
+      ran = true;
+      expect(d3CssProblems(own), 'table.css').toEqual([]);
+    },
+  );
+
+  it('the Table component has a recipe whose built CSS the D3 rules ran against, and no recipe is orphaned', () => {
+    const problems: string[] = [];
+    const hasComponent = existsSync(join(srcDir, 'Table', 'Table.tsx'));
+    if (hasComponent && !present)
+      problems.push('Table has a component file but no Table.css.ts recipe');
+    if (present && !hasComponent) problems.push('Table.css.ts exists without Table.tsx');
+    if (present && !ran)
+      problems.push('Table.css.ts exists but the D3 CSS rules were not run against its built CSS');
     expect(problems).toEqual([]);
   });
 });

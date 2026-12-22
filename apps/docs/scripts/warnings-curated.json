@@ -23,6 +23,7 @@
     { "name": "Slider", "links": [{ "label": "Slider", "href": "/docs/components/slider" }] },
     { "name": "Icon", "links": [{ "label": "Icon", "href": "/docs/components/icon" }] },
     { "name": "Tag", "links": [{ "label": "Tag", "href": "/docs/components/tag" }] },
+    { "name": "Table", "links": [{ "label": "Table", "href": "/docs/contract/warnings" }] },
     { "name": "Validation helpers", "links": [{ "label": "Validation guide", "href": "/docs/get-started/validation" }] },
     { "name": "Theme Provider", "links": [{ "label": "Theming", "href": "/docs/theming" }] },
     {
@@ -373,6 +374,12 @@
       "when": "A Tag.RemoveButton `label` is missing, not a string, or only whitespace.",
       "why": "The remove button has no accessible name, because the X glyph is decorative.",
       "fix": "Pass a short description of what the button removes, such as `label=\"Remove design\"`."
+    },
+    "Table:unknown-status": {
+      "group": "Table",
+      "when": "A Table.Root `status` is not `ready`, `loading`, `empty` or `error`.",
+      "why": "The table is treated as `ready`, so no status row is shown and `aria-busy` is not set.",
+      "fix": "Pass one of the four statuses, for example `status=\"empty\"`."
     },
     "Slot:invalid-child": {
       "group": "Shared building blocks",
