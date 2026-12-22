@@ -252,6 +252,12 @@
     "description": "A bulleted, numbered or marker-free list with plain and divided variants, size steps and decorative indicators."
   },
   {
+    "slug": "tag",
+    "name": "Tag",
+    "category": "Data Display",
+    "description": "A compact label for a category, a status or a removable filter, with solid, subtle and outline variants, size, colorScheme and radius axes, a remove button that moves focus after removal, and a group."
+  },
+  {
     "slug": "announce",
     "name": "Announce",
     "category": "Utilities",

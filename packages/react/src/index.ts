@@ -205,6 +205,17 @@ export {
   type SwitchRootProps,
   type SwitchThumbProps,
 } from './Switch/Switch';
+export {
+  Tag,
+  TagGroup,
+  TagLabel,
+  TagRemoveButton,
+  TagRoot,
+  type TagGroupProps,
+  type TagLabelProps,
+  type TagRemoveButtonProps,
+  type TagRootProps,
+} from './Tag/Tag';
 export { Text, type TextProps } from './Text/Text';
 export { Textarea, type TextareaProps } from './Textarea/Textarea';
 export { Heading, type HeadingProps } from './Heading/Heading';

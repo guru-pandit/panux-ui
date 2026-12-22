@@ -277,3 +277,40 @@ describe('IconDemos.tsx stays a server module (the G5 proof for Icon)', () => {
     expect(iconSource).not.toMatch(/\sref=\{/);
   });
 });
+
+/**
+ * G5 pin for Tag: `TagServerDemos.tsx` is the end-to-end proof that `Tag` (Root, Label,
+ * RemoveButton and Group, with `asChild` and a remove button that is a plain submit button)
+ * renders in a Server Component. A remove button with no `onRemove` and no `onClick` attaches no
+ * click handler, so it is plain markup; the demos that hold state live in `TagDemos.tsx`. Same
+ * reasoning as above: this test fails if the directive, a hook, a handler or a ref is added back.
+ */
+const tagSource = readFileSync(join(__dirname, 'TagServerDemos.tsx'), 'utf8');
+
+describe('TagServerDemos.tsx stays a server module (the G5 proof for Tag)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(tagSource).not.toMatch(directive);
+  });
+
+  it('imports the tag subpath and renders the four parts, with asChild', () => {
+    expect(tagSource).toMatch(/from '@panux-ui\/react\/tag'/);
+    expect(tagSource).toMatch(/<Tag\.Root\b/);
+    expect(tagSource).toMatch(/<Tag\.Label>/);
+    expect(tagSource).toMatch(/<Tag\.RemoveButton\b/);
+    expect(tagSource).toMatch(/<Tag\.Group\b/);
+    expect(tagSource).toMatch(/<Tag\.Root\b[^>]*\basChild\b/s);
+  });
+
+  it('renders a form removal whose remove buttons are submit buttons with no callback', () => {
+    expect(tagSource).toMatch(/export function TagFormRemovalExample\b/);
+    expect(tagSource).toMatch(/<form\b/);
+    expect(tagSource).toMatch(/type="submit"/);
+    expect(tagSource).not.toMatch(/\bonRemove=/);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(tagSource).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(tagSource).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(tagSource).not.toMatch(/\sref=\{/);
+  });
+});

@@ -446,6 +446,16 @@
         "default": "./dist/switch.cjs"
       }
     },
+    "./tag": {
+      "import": {
+        "types": "./dist/tag.d.ts",
+        "default": "./dist/tag.js"
+      },
+      "require": {
+        "types": "./dist/tag.d.cts",
+        "default": "./dist/tag.cjs"
+      }
+    },
     "./text": {
       "import": {
         "types": "./dist/text.d.ts",

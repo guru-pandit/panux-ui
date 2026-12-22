@@ -41,6 +41,7 @@ import {
   Slider,
   Stack,
   Switch,
+  Tag,
   Text,
   Textarea,
   Wrap,
@@ -997,6 +998,39 @@ function ListThumbnail() {
   );
 }
 
+function TagThumbnail() {
+  // Real Tags. The remove button is rendered with `asChild` onto a span, so the thumbnail holds
+  // no button and no focusable element: the index card is already one anchor. The `not-prose`
+  // wrapper keeps the MDX page's prose typography off the real component.
+  const glyph = (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" focusable="false">
+      <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+    </svg>
+  );
+  return (
+    <div className="not-prose" style={{ ...wrapperStyle, flexWrap: 'wrap', gap: 10, padding: 16 }}>
+      <Tag.Root colorScheme="accent">
+        <Tag.Label>Design</Tag.Label>
+        <Tag.RemoveButton asChild label="Remove Design">
+          <span>{glyph}</span>
+        </Tag.RemoveButton>
+      </Tag.Root>
+      <Tag.Root variant="solid" colorScheme="success">
+        <Tag.Label>Shipped</Tag.Label>
+      </Tag.Root>
+      <Tag.Root variant="outline" colorScheme="danger">
+        <Tag.Label>Blocked</Tag.Label>
+      </Tag.Root>
+      <Tag.Root radius="full">
+        <Tag.Label>Research</Tag.Label>
+        <Tag.RemoveButton asChild label="Remove Research">
+          <span>{glyph}</span>
+        </Tag.RemoveButton>
+      </Tag.Root>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -1040,6 +1074,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   icon: IconThumbnail,
   kbd: KbdThumbnail,
   list: ListThumbnail,
+  tag: TagThumbnail,
   announce: AnnounceThumbnail,
 };
 

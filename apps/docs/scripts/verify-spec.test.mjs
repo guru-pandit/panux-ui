@@ -648,23 +648,59 @@ describe('verify-spec: schema policy, urls and the independent CSS oracle', () =
     assert.deepEqual(check({ cssFor: css(`${real}\n.x{--panux-text-size:1px}`) }), []);
   });
 
-  it("checks the first declaration of a value that contains a semicolon, without the generator's parser", () => {
+  it("checks a declared value that contains a semicolon, without the generator's parser", () => {
     const url = 'url("data:image/svg+xml;utf8,<svg/>")';
     const name = blockquote().cssVariables[0].name;
     const withUrl = mutated((s) => {
       s.components.find((c) => c.slug === 'blockquote').cssVariables[0].default = url;
     });
-    const sheet = `.a{${name}:${url};${name}:9px}`;
+    const sheet = `.a{${name}:${url};${name}:9px}`; // the first declaration is the documented one
     const rest = blockquote()
       .cssVariables.slice(1)
       .map((v) => `${v.name}:${v.default}`)
       .join(';');
     assert.deepEqual(check({ specText: withUrl, cssFor: css(`${sheet}.b{${rest}}`) }), []);
-    // A value the CSS only declares LATER (not the first declaration) does not satisfy the spec.
+    // The default is the base rule's first declaration, so a later rule that declares the url does not satisfy it ...
     const later = `.a{${name}:9px}.b{${name}:${url};${rest}}`;
     assert.match(
       check({ specText: withUrl, cssFor: css(later) }).join('\n'),
       /differs from the built CSS/,
+    );
+    // ... and neither does a value the CSS never declares for that name.
+    const never = `.a{${name}:9px}.b{${rest}}`;
+    assert.match(
+      check({ specText: withUrl, cssFor: css(never) }).join('\n'),
+      /differs from the built CSS/,
+    );
+  });
+
+  it('picks the default by rule: a wrong-variant default (the first colour scheme class) is rejected', () => {
+    const tag = spec.components.find((c) => c.slug === 'tag');
+    const variable = tag.cssVariables.find((v) => v.name === '--panux-tag-scheme-solid');
+    assert.equal(variable.default, 'var(--panux-neutral-solid)', 'fixture assumes the neutral default');
+    const wrong = mutated((s) => {
+      s.components
+        .find((c) => c.slug === 'tag')
+        .cssVariables.find((v) => v.name === '--panux-tag-scheme-solid').default =
+        'var(--panux-accent-solid)';
+    });
+    assert.match(check({ specText: wrong }).join('\n'), /tag: --panux-tag-scheme-solid default .* differs from the built CSS/);
+  });
+
+  it('a variable only a non-default variant declares has no default to match (the null case is rejected)', () => {
+    const sheet = '.panux-x-1abcdef0{--panux-tag-bg:1}.panux-tag-colorscheme-danger-1abcdef1{--panux-tag-only:red}';
+    const withVar = mutated((s) => {
+      s.components.find((c) => c.slug === 'tag').cssVariables.push({
+        name: '--panux-tag-only',
+        part: 'Root',
+        default: 'red',
+      });
+    });
+    const realTagCss = cssFor('tag');
+    const mixed = (subpath) => (subpath === 'tag' ? `${realTagCss}\n${sheet}` : cssFor(subpath));
+    assert.match(
+      check({ specText: withVar, cssFor: mixed }).join('\n'),
+      /--panux-tag-only default "red" differs from the built CSS \(declared only by non-default variants\)/,
     );
   });
 

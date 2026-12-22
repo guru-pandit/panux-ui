@@ -324,6 +324,66 @@ function readDeclarationValue(css, start) {
 }
 
 /**
+ * The spec entry value of one component CSS variable: its chosen default, or a problem naming the component and the
+ * variable when none was chosen (only non-default variants declare it). The spec never carries a null default.
+ *
+ * @param {string} slug
+ * @param {string} name
+ * @param {string | null} value
+ * @param {string} cssFile
+ * @returns {{ value: string } | { problem: string }}
+ */
+export function documentedCssVariable(slug, name, value, cssFile) {
+  if (value === null)
+    return {
+      problem: `${slug}: ${name} has no documented default: only non-default variants of ${cssFile} declare it (declare it in the base rule or in the default variant)`,
+    };
+  return { value };
+}
+
+/**
+ * The documented default of each `--panux-*` variable of a component stylesheet, chosen
+ * by WHICH rule declares it rather than by file order (a variable first declared in a
+ * variant class, such as the accent colour scheme, would otherwise report that variant's
+ * value as the default). Per variable, in order: the declaration of a rule that is not a
+ * variant class (the recipe's base rule); else the declaration of the default-variant
+ * class, found through `defaults` (axis name to default value, from the props' `@default`
+ * tags: a class `.panux-<...>-<axis>-<value>-<hash>` is that variant's class); else null
+ * when only non-default variants declare it. When no variant class is involved at all
+ * (a stylesheet with no axis classes) the first declaration stands, as before.
+ *
+ * @param {string} css
+ * @param {Record<string, string>} [defaults]
+ * @returns {Map<string, string | null>}
+ */
+export function cssVariableDefaults(css, defaults = {}) {
+  const axes = Object.keys(defaults).map((axis) => axis.toLowerCase());
+  const variantClass = (selector) =>
+    axes.length > 0 &&
+    new RegExp(`\\.[\\w-]*-(?:${axes.join('|')})-[a-z0-9]+-[a-z0-9]{5,}(?![\\w-])`).test(selector);
+  const isDefaultClass = (selector) =>
+    Object.entries(defaults).some(([axis, value]) =>
+      new RegExp(`-${axis.toLowerCase()}-${String(value).toLowerCase()}-[a-z0-9]{5,}(?![\\w-])`).test(selector),
+    );
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const declarations = new Map();
+  for (const m of stripped.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = (m[1] ?? '').trim();
+    for (const [name, value] of parseCssVariables(m[2] ?? '')) {
+      if (!declarations.has(name)) declarations.set(name, []);
+      declarations.get(name).push({ selector, value });
+    }
+  }
+  const result = new Map();
+  for (const [name, list] of declarations) {
+    const base = list.find((d) => !variantClass(d.selector));
+    if (base) result.set(name, base.value);
+    else result.set(name, list.find((d) => isDefaultClass(d.selector))?.value ?? null);
+  }
+  return result;
+}
+
+/**
  * `--panux-*` custom property DECLARATIONS of a stylesheet: first value per name,
  * in file order. Reads (`var(--panux-x)`), declarations inside comments or quoted
  * strings, other prefixes (`--rule-color__1abc`) and uppercase `--Panux-` are not
@@ -768,10 +828,19 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
     const cssPath = join(distDir, `${def.subpath}.css`);
     const cssVariables = [];
     if (existsSync(cssPath)) {
-      for (const [name, value] of parseCssVariables(readFileSync(cssPath, 'utf8'))) {
+      const axisDefaults = {};
+      for (const part of live)
+        for (const [prop, p] of Object.entries(part.props)) {
+          const value = typeof p.default === 'string' ? p.default.replace(/^['"]|['"]$/g, '') : null;
+          if (value && /^[a-z0-9]+$/i.test(value) && /^[a-z]+$/i.test(prop)) axisDefaults[prop] ??= value;
+        }
+      for (const [name, value] of cssVariableDefaults(readFileSync(cssPath, 'utf8'), axisDefaults)) {
         const owner = cssVariableOwner(name, allSlugs);
-        if (owner === def.slug) cssVariables.push({ name, part: rootPart, default: value });
-        else if (owner === null) {
+        if (owner === def.slug) {
+          const documented = documentedCssVariable(def.slug, name, value, rel(cssPath));
+          if (documented.problem) problems.push(documented.problem);
+          else cssVariables.push({ name, part: rootPart, default: documented.value });
+        } else if (owner === null) {
           problems.push(
             `${def.slug}: ${rel(cssPath)} declares ${name}, which is in no component's --panux-<slug>-* namespace`,
           );

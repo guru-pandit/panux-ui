@@ -138,16 +138,64 @@ function declaredNames(css) {
 /** The CSS with comments and all whitespace removed, to compare a value without trusting a parser. */
 const squashed = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, '');
 
-/** True when the FIRST `name:` in the squashed CSS is followed by `value` and then `;`, `}` or the end. */
-function firstDeclarationIs(squashedCss, name, value) {
-  const at = squashedCss.indexOf(`${name}:`);
-  if (at === -1) return false;
-  const from = at + name.length + 1;
-  const wanted = squashed(value);
-  return (
-    squashedCss.startsWith(wanted, from) &&
-    /^(?:[;}]|$)/.test(squashedCss.slice(from + wanted.length))
-  );
+/**
+ * The default the spec must document for `name`, chosen again here from the stylesheet text alone (an independent
+ * oracle: it does not import the generator): the first declaration of the variable in a rule that is not a
+ * variant class (the recipe's base rule), else the first one in the class of the default variant of an axis (the
+ * `axes` map holds each axis's default from the props' `@default`), else undefined (only non-default variants
+ * declare it). A class is a variant class when its name carries `-<axis>-<value>-<hash>` for a known axis.
+ */
+export function expectedDefault(css, name, axes) {
+  const plain = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const axisNames = Object.keys(axes).map((axis) => axis.toLowerCase());
+  const isVariant = (selector) =>
+    axisNames.some((axis) => new RegExp(`-${axis}-[a-z0-9]+-[a-z0-9]{5,}(?![\\w-])`).test(selector));
+  const isDefaultVariant = (selector) =>
+    Object.entries(axes).some(([axis, value]) =>
+      new RegExp(`-${axis.toLowerCase()}-${String(value).toLowerCase()}-[a-z0-9]{5,}(?![\\w-])`).test(
+        selector,
+      ),
+    );
+  // A value ends at the first `;` or `}` outside parentheses and quotes (a url(...) may hold a `;`).
+  const valueAfter = (body) => {
+    const at = new RegExp(`(?:^|[\\s;])${name}\\s*:\\s*`).exec(body);
+    if (!at) return undefined;
+    let depth = 0;
+    let quote = '';
+    let end = at.index + at[0].length;
+    const start = end;
+    for (; end < body.length; end += 1) {
+      const ch = body[end];
+      if (quote) {
+        if (ch === quote) quote = '';
+      } else if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === '(') depth += 1;
+      else if (ch === ')') depth -= 1;
+      else if ((ch === ';' || ch === '}') && depth <= 0) break;
+    }
+    return body.slice(start, end);
+  };
+  let fromDefault;
+  for (const rule of plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const found = valueAfter(rule[2] ?? '');
+    if (found === undefined) continue;
+    const selector = rule[1] ?? '';
+    if (!isVariant(selector)) return found.trim();
+    if (fromDefault === undefined && isDefaultVariant(selector)) fromDefault = found.trim();
+  }
+  return fromDefault;
+}
+
+/** Each axis's default for a spec component, from its parts' props (a short alphabetic name with a one-word default). */
+export function axisDefaultsOf(component) {
+  const axes = {};
+  for (const part of component.parts ?? []) {
+    for (const [prop, p] of Object.entries(part.props ?? {})) {
+      const value = typeof p?.default === 'string' ? p.default.replace(/^['"]|['"]$/g, '') : null;
+      if (value && /^[a-z0-9]+$/i.test(value) && /^[a-z]+$/i.test(prop)) axes[prop] ??= value;
+    }
+  }
+  return axes;
 }
 
 /** The slug that owns `--panux-<slug>-...`: the longest slug that prefixes the name. */
@@ -223,14 +271,18 @@ export function checkBodies({
         fail(`spec component ${c.slug} docsUrl ${c.docsUrl} is not ${SITE_URL} plus its docsPath`);
       const css = cssFor(c.subpath);
       const names = css === null ? new Set() : declaredNames(css);
-      const flat = css === null ? '' : squashed(css);
       for (const variable of c.cssVariables ?? []) {
         if (!names.has(variable.name))
           fail(`${c.slug}: cssVariables ${variable.name} is not declared in dist/${c.subpath}.css`);
-        else if (!firstDeclarationIs(flat, variable.name, variable.default)) {
-          fail(
-            `${c.slug}: ${variable.name} default ${JSON.stringify(variable.default)} differs from the built CSS`,
-          );
+        else {
+          const wanted = expectedDefault(css, variable.name, axisDefaultsOf(c));
+          if (wanted === undefined || squashed(wanted) !== squashed(String(variable.default))) {
+            fail(
+              `${c.slug}: ${variable.name} default ${JSON.stringify(variable.default)} differs from the built CSS (${
+                wanted === undefined ? 'declared only by non-default variants' : `base or default-variant value ${JSON.stringify(wanted)}`
+              })`,
+            );
+          }
         }
       }
       const listed = new Set((c.cssVariables ?? []).map((v) => v.name));

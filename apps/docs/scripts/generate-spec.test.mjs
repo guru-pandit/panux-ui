@@ -40,6 +40,8 @@ import {
   loadPluginRules,
   mapLintRules,
   parseCssVariables,
+  cssVariableDefaults,
+  documentedCssVariable,
   resolveComposes,
   resolveElement,
   scanSourceFile,
@@ -53,6 +55,7 @@ import {
 } from './lib/core-emission.mjs';
 import { parseFrontmatter } from './lib/frontmatter.mjs';
 import { SITE_URL } from './lib/site.mjs';
+import { axisDefaultsOf, expectedDefault } from './verify-spec.mjs';
 import { DOCS_PAGE_PATTERN, SLUG_PATTERN, isSlug, kebabCase } from './lib/slug.mjs';
 import {
   SCHEMA_URL,
@@ -948,13 +951,25 @@ describe('the real repository', () => {
       const expected = new Map();
       for (const m of plain.matchAll(/(--panux-[a-z0-9-]+)\s*:\s*([^;}]+)/g)) {
         assert.ok(ownerOf(m[1]), `${c.slug}: ${m[1]} is in no component namespace`);
-        if (ownerOf(m[1]) === c.slug && !expected.has(m[1])) expected.set(m[1], m[2].trim());
+        if (ownerOf(m[1]) === c.slug) {
+          if (!expected.has(m[1])) expected.set(m[1], new Set());
+          expected.get(m[1]).add(m[2].trim());
+        }
       }
+      // The names and their order are the first-appearance order of the stylesheet; each documented default
+      // is the one verify-spec's independent oracle (base rule, else default-variant class) picks from the CSS
+      // text, never null.
       assert.deepEqual(
-        c.cssVariables.map((v) => [v.name, v.default]),
-        [...expected],
+        c.cssVariables.map((v) => v.name),
+        [...expected.keys()],
         c.slug,
       );
+      for (const v of c.cssVariables)
+        assert.equal(
+          v.default,
+          expectedDefault(css, v.name, axisDefaultsOf(c)),
+          `${c.slug}: ${v.name} default is the base rule's, else the default variant's`,
+        );
     }
     assert.ok(spec.components.find((c) => c.slug === 'blockquote').cssVariables.length >= 10);
   });
@@ -1125,7 +1140,8 @@ describe('the real repository', () => {
         c.slug !== 'number-input' &&
         c.slug !== 'slider' &&
         c.slug !== 'segmented-control' &&
-        c.slug !== 'select',
+        c.slug !== 'select' &&
+        c.slug !== 'tag',
     )) {
       if (c.composes) {
         assert.deepEqual(
@@ -1158,6 +1174,31 @@ describe('the real repository', () => {
         ['Shift+Tab', 'Root'],
       ],
       'Textarea documents Enter (a line break, never a submit) and the two Tab keys with @keyboard tags',
+    );
+    assert.deepEqual(
+      by('tag').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Tab', 'RemoveButton'],
+        ['Shift+Tab', 'RemoveButton'],
+        ['Enter', 'RemoveButton'],
+        ['Space', 'RemoveButton'],
+      ],
+      'Tag documents the four keys of its remove button with @keyboard tags',
+    );
+    // The Tag colour-scheme variables are assigned by the five scheme classes; the documented default is the
+    // default scheme (neutral), not the first class in the file (accent).
+    const tagVar = (name) => by('tag').cssVariables.find((v) => v.name === name)?.default;
+    assert.equal(tagVar('--panux-tag-scheme-solid'), 'var(--panux-neutral-solid)');
+    assert.equal(tagVar('--panux-tag-scheme-bg'), 'var(--panux-neutral-bg)');
+    assert.equal(tagVar('--panux-tag-scheme-text'), 'var(--panux-neutral-text)');
+    assert.equal(tagVar('--panux-tag-scheme-on-solid'), 'var(--panux-fg-onneutral)');
+    assert.equal(
+      by('link').cssVariables.find((v) => v.name === '--panux-link-color')?.default,
+      'var(--panux-accent-text)',
+    );
+    assert.equal(
+      by('mark').cssVariables.find((v) => v.name === '--panux-mark-background')?.default,
+      'var(--panux-warning-bg)',
     );
     assert.deepEqual(by('fieldset').keyboard, [], 'Fieldset adds no keys of its own');
     // The three toggles document the keys of a native checkbox, a native radio group and a native switch.
@@ -1504,6 +1545,9 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'DataList/DataList.css.ts data-stack-below',
       // D2 Icon: the recipe reads the public data-mirror hook (the attribute itself is a JSX name and a documented @dataAttribute)
       'Icon/Icon.css.ts data-mirror',
+      // D2 Tag: the recipe reads the remove button's data-disabled, and the group's focus move skips a data-disabled neighbour (the attribute itself is a JSX name and a documented @dataAttribute)
+      'Tag/Tag.css.ts data-disabled',
+      'Tag/Tag.tsx data-disabled',
     ]);
     const srcDir = join(repoRoot, 'packages', 'react', 'src');
     const found = new Set();
@@ -1541,6 +1585,43 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
     };
     walkSrc(srcDir);
     assert.deepEqual([...found].sort(), [...allowed].sort());
+  });
+});
+
+describe('cssVariableDefaults: the default is the base rule, else the default-variant class, never the first variant', () => {
+  const css = `
+.panux-x-1abcde0 { --panux-x-size: 1rem; }
+.panux-x-colorscheme-accent-1abcde1 { --panux-x-fg: red; --panux-x-size: 9rem; }
+.panux-x-colorscheme-neutral-1abcde2 { --panux-x-fg: gray; }
+.panux-x-colorscheme-danger-1abcde3 { --panux-x-fg: crimson; --panux-x-only-danger: 1; }
+`;
+  it('prefers the base rule, then the default-variant class (not the first declaration)', () => {
+    const got = cssVariableDefaults(css, { colorScheme: 'neutral' });
+    assert.equal(got.get('--panux-x-size'), '1rem');
+    assert.equal(got.get('--panux-x-fg'), 'gray');
+  });
+
+  it('is null when only a non-default variant declares it', () => {
+    assert.equal(cssVariableDefaults(css, { colorScheme: 'neutral' }).get('--panux-x-only-danger'), null);
+  });
+
+  it('keeps the first declaration when no variant class is involved (no axis defaults)', () => {
+    assert.equal(cssVariableDefaults('.a{--panux-x-y:1}.b{--panux-x-y:2}').get('--panux-x-y'), '1');
+  });
+});
+
+describe('documentedCssVariable: a variable with no documented default is a problem, never null', () => {
+  it('passes a chosen default through', () => {
+    assert.deepEqual(documentedCssVariable('tag', '--panux-tag-bg', 'var(--x)', 'dist/tag.css'), {
+      value: 'var(--x)',
+    });
+  });
+
+  it('rejects null with a problem that names the component and the variable', () => {
+    const got = documentedCssVariable('tag', '--panux-tag-only-danger', null, 'dist/tag.css');
+    assert.ok('problem' in got);
+    assert.match(got.problem, /^tag: --panux-tag-only-danger has no documented default/);
+    assert.match(got.problem, /dist\/tag\.css/);
   });
 });
 
@@ -2214,6 +2295,7 @@ describe('what the spec really contains today (claims in README, identity.md and
       'select',
       'slider',
       'switch',
+      'tag',
       'text',
       'textarea',
     ]);

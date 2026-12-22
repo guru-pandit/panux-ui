@@ -381,4 +381,19 @@ describe('ComponentsIndex', () => {
     expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
     expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
   });
+
+  it('renders the Tag thumbnail from real Tags, with the remove button as a span through asChild and nothing focusable (D2)', () => {
+    render(<ComponentsIndex />);
+    const card = screen
+      .getAllByRole('link')
+      .find((el) => el.getAttribute('href') === '/docs/components/tag');
+    expect(card).toBeTruthy();
+    const preview = card?.querySelector('[aria-hidden="true"]');
+    expect(preview?.querySelectorAll('[data-panux-tag-remove]').length).toBeGreaterThanOrEqual(1);
+    for (const remove of Array.from(preview?.querySelectorAll('[data-panux-tag-remove]') ?? [])) {
+      expect(remove.tagName).toBe('SPAN');
+    }
+    expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
+    expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
+  });
 });

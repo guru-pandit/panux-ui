@@ -1,0 +1,385 @@
+---
+title: Tag
+description: A compact label for a category, a status or a removable filter, with solid, subtle and outline variants, size, colorScheme and radius axes, a remove button that moves focus after removal, and a group.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Tag/Tag.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Tag/Tag.css.ts
+---
+
+```tsx
+import { Tag } from '@panux-ui/react';
+// or, from its own entry point:
+import { Tag } from '@panux-ui/react/tag';
+```
+
+Each part is also a named export (`TagRoot`, `TagLabel`, `TagRemoveButton`, `TagGroup`), and the whole component has its own subpath, `@panux-ui/react/tag`.
+
+## Usage
+
+`Tag` is a compound component with four parts. `Tag.Root` renders a `<span>` and owns every style axis. `Tag.Label` renders the text in a `<span>` that truncates with an ellipsis. `Tag.RemoveButton` renders a `<button type="button">` with an X, named by a required `label`. `Tag.Group` renders a `<div role="group">` that wraps several tags and gives focus a place to land after the last one is removed. Only `Tag.Root` is required; add `Tag.RemoveButton` when the tag can be removed, and `Tag.Group` when there are several.
+
+```tsx
+<Tag.Group aria-label="Selected topics">
+  <Tag.Root>
+    <Tag.Label>Design</Tag.Label>
+    <Tag.RemoveButton label="Remove Design" onRemove={() => remove('Design')} />
+  </Tag.Root>
+</Tag.Group>
+```
+
+`Tag` has four axes on `Tag.Root`: `variant` (`solid`, `subtle`, `outline`), `size` (`sm`, `md`, `lg`), `colorScheme` (`accent`, `neutral`, `danger`, `success`, `warning`) and `radius` (`none`, `sm`, `md`, `lg`, `full`). Every axis has its default in the recipe.
+
+`Tag` is presentational: it has no context and no state, so the built `tag.js` needs no `"use client"` directive. It imports only the hook-free `@panux-ui/core/slot` and `@panux-ui/core/warn` subpaths, so `@panux-ui/react/tag` can be imported into a Server Component and rendered there, `asChild` included. The click handler of the remove button exists only when you pass `onRemove` or `onClick`, so without either it is plain markup (`Tag.test.tsx`: "a remove button with no callback attaches no handler: a click moves nothing (server-safe markup)"). The style demos on this page are a server module (`TagServerDemos.tsx`), so the Next build of this page proves it. The demos that hold state are a client module (`TagDemos.tsx`). A part used outside a `Tag.Root` renders the default look and does not throw (`Tag.test.tsx`: "parts used outside a Root degrade to the default look and do not throw").
+
+<TagUsageExample />
+
+## Examples
+
+### Sizes
+
+Use the `size` prop on `Tag.Root` to change the size of the tag. It sets the height, the inline padding, the font size and the remove glyph together. `md` is the default.
+
+<TagSizesExample />
+
+### Variants
+
+Use the `variant` prop to change the visual weight. `subtle` (the default) is a tinted fill with no visible border. `solid` is the strong scheme color with contrasting text. `outline` is a transparent fill with a scheme border and scheme text. Every variant keeps a hairline border box, so switching `variant` never reflows the text around it, and under forced colors every variant keeps a visible edge.
+
+<TagVariantsExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the color. `neutral` (the default) is the gray scale and carries no meaning of its own; `accent`, `danger`, `success` and `warning` are semantic. The grid below shows every scheme in every variant. The text and fill pairings reuse the gated `Button` pairings: `solid` is the contrasting text color on the scheme's solid color, `subtle` is the default text color on the scheme's tint, and `outline` is the scheme's text color on the page surface.
+
+<TagColorsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius. The five values map to the `--panux-radius-*` steps. `md` is the default.
+
+<TagRadiusExample />
+
+### With Icon
+
+Put an [`Icon`](/docs/components/icon) before the label. A default icon is `1em`, so it follows the tag's font size at every size (first row); an explicit `size` such as `sm` fixes the icon at `1rem` whatever the tag size (second row). The tag is an inline flex box with a gap, so the icon and the label are already spaced and centered. A decorative icon stays `aria-hidden` and the label names the tag.
+
+<TagWithIconExample />
+
+### Removable
+
+Add `Tag.RemoveButton` to a tag that can be removed. It requires a `label`, which is its only accessible name, so write it the way a person would say it (`Remove Design`). `onRemove` is called synchronously when the button is activated, after `onClick` and unless that called `preventDefault`; remove the tag from your own state there. There is no async lifecycle and no `onAction` in this version.
+
+<TagRemovableExample />
+
+Outside a `Tag.Group` the library moves no focus after a removal (`Tag.test.tsx`: "outside a Group focus is not moved"); placing it is your code's job, as the last removal above shows.
+
+### Disabled
+
+`disabled` on `Tag.RemoveButton` disables the button only. The button is skipped by Tab, ignores clicks and sets the public `data-disabled` attribute (`Tag.test.tsx`: "a disabled button is not activated and sets data-disabled"). Only the button shows the disabled state (a native disabled button, reduced emphasis, `GrayText` under forced colors); the root is never dimmed, because a dimmed label fails the color contrast minimum, and no rule depends on `:has()`. There is no `disabled` prop on `Tag.Root`.
+
+<TagDisabledExample />
+
+### Grouped
+
+Wrap several tags in `Tag.Group` and name the group with `aria-label` or `aria-labelledby`. Inside a group, activating a remove button moves focus synchronously to the next remove button in DOM order, else the previous one, else the group itself, so a keyboard user is never dropped onto `<body>`. The tags below remove through React state; the focus has already moved by the time the removed tag unmounts. Remove the last tag in the row and focus goes to the previous one; remove them all and it goes to the group. **Reset** puts the tags back.
+
+<TagGroupedExample />
+
+The focus move skips disabled remove buttons (`disabled`, `data-disabled` and `aria-disabled="true"`) and never reaches a nested `Tag.Group`: the neighbours are the remove buttons whose nearest group is this one. The list of targets is computed before `onRemove` runs, so a `flushSync` removal inside `onRemove` still lands focus on a neighbour (`Tag.test.tsx`: "a synchronous unmount (flushSync) inside onRemove still lands focus on a neighbour"). Removing a tag with `flushSync` outside `onRemove` is not covered, and unmounting the whole group inside `onRemove` leaves no focus target.
+
+### Truncation
+
+`Tag.Label` truncates with an ellipsis once it reaches `--panux-tag-max-inline-size`, which is `100%` by default, so a long label shrinks to fit its container while the remove button keeps its size. Set the variable on `Tag.Root` to cap the width. The full text stays in the DOM, so a screen reader reads all of it; put it in a `title` as well if sighted users need to read it.
+
+<TagTruncationExample />
+
+### As link
+
+Use `asChild` on `Tag.Root` to render the tag onto a single child, for example an `<a>`. The recipe class lands on the link and the label sits inside it. **A link tag must never also be removable**: a `<button>` inside an `<a>` is interactive content inside interactive content, which HTML forbids and assistive technology reads unpredictably. If a tag needs both, render two siblings. `Tag.Root` sets `text-decoration: none`, so a link tag shows no browser underline, and declares no focus style: the link keeps whatever focus indicator the browser or your own CSS gives it.
+
+<TagAsLinkExample />
+
+### Form removal
+
+`Tag.RemoveButton` is a real button, so a removal can be a form submission that works with no JavaScript at all: pass `type="submit"` with a `name` and a `value`. The props you pass are spread last, so `type` replaces the default `type="button"` (`Tag.test.tsx`: "a consumer type or aria-label prop wins over the defaults"). No `onRemove` is passed, so no handler is attached, and this demo is rendered by a Server Component. The form below submits a native GET request to this page: the address bar gains `?remove=<topic>` and the page reloads. In your own app the form posts to a server action or a route, which drops the item and renders the rest. Focus is not moved on a submit, because the page is replaced. The readout under the tags is the only part that needs JavaScript, and it exists to show the query string arriving.
+
+<TagFormRemovalExample />
+
+### Ref
+
+Each part forwards its ref to the DOM node it renders: an `HTMLSpanElement` for `Tag.Root` and `Tag.Label`, an `HTMLButtonElement` for `Tag.RemoveButton`, an `HTMLDivElement` for `Tag.Group` (or the child's element when `asChild` is set).
+
+```tsx
+const rootRef = useRef<HTMLSpanElement>(null);
+const removeRef = useRef<HTMLButtonElement>(null);
+const groupRef = useRef<HTMLDivElement>(null);
+
+<Tag.Group ref={groupRef} aria-label="Selected topics">
+  <Tag.Root ref={rootRef}>
+    <Tag.Label>Design</Tag.Label>
+    <Tag.RemoveButton ref={removeRef} label="Remove Design" />
+  </Tag.Root>
+</Tag.Group>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add tag` command today.
+
+```bash
+npx panux add tag
+```
+
+`Tag.css.ts` exports `tagRootRecipe` with four axes (`variant`, `size`, `colorScheme`, `radius`) and `defaultVariants` read from the exported `TAG_DEFAULTS`. The colors work on two levels: each `colorScheme` step only assigns four scheme variables (`--panux-tag-scheme-solid`, `-scheme-on-solid`, `-scheme-bg`, `-scheme-text`), and each `variant` step only maps those onto the paint variables (`--panux-tag-bg`, `-fg`, `-border-color`, `-ring`). Five scheme classes and three variant classes therefore make fifteen looks. The base rule seeds every `--panux-tag-*` variable, and the parts read each one through a fallback. The public unions in `Tag.tsx` are hand-declared, not derived from the recipe, so a new step is added in both places.
+
+### Adding a new variant
+
+A new variant is a new key under `variants.variant` that maps the scheme variables onto the paint variables. This `dashed` variant is an outline with a dashed border:
+
+```ts
+// Tag.css.ts
+variants: {
+  variant: {
+    // ...existing solid/subtle/outline steps
+    dashed: {
+      borderStyle: 'dashed',
+      vars: {
+        [tagVars.bg]: 'transparent',
+        [tagVars.fg]: tagVars.schemeText,
+        [tagVars.borderColor]: tagVars.schemeSolid,
+        [tagVars.ring]: colorVars.focusRing,
+      },
+    },
+  },
+  // ...existing size, colorScheme and radius axes
+},
+```
+
+Then extend the union by hand:
+
+```tsx
+// Tag.tsx
+variant?: 'solid' | 'subtle' | 'outline' | 'dashed';
+```
+
+```tsx
+{/* Illustrative: `dashed` is not a shipped Tag variant today. */}
+<Tag.Root variant="dashed" colorScheme="accent">
+  <Tag.Label>Draft</Tag.Label>
+</Tag.Root>
+```
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. It sets the four size variables:
+
+```ts
+// Tag.css.ts
+size: {
+  // ...existing sm/md/lg steps
+  xl: {
+    vars: {
+      [tagVars.height]: '2.5rem',
+      [tagVars.paddingInline]: staticVars.space['4'],
+      [tagVars.fontSize]: staticVars.font.size.lg,
+      [tagVars.removeSize]: '1.25rem',
+    },
+  },
+},
+```
+
+```tsx
+// Tag.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Tag size today. */}
+<Tag.Root size="xl">
+  <Tag.Label>Design</Tag.Label>
+</Tag.Root>
+```
+
+### Changing the default size
+
+Set `TAG_DEFAULTS.size` in the recipe file, never a prop default in `Tag.tsx`, or the recipe and the component drift out of sync (`Tag.test.tsx`: "defaults live in the recipe: subtle, md, neutral, md"):
+
+```ts
+// Tag.css.ts
+export const TAG_DEFAULTS = {
+  variant: 'subtle',
+  size: 'lg', // was 'md'
+  colorScheme: 'neutral',
+  radius: 'md',
+} as const;
+```
+
+```tsx
+<Tag.Root>
+  <Tag.Label>Design</Tag.Label>
+</Tag.Root>
+{/* now renders at size="lg" by default */}
+```
+
+The props table reads each axis's default from the `@default` JSDoc tag in `Tag.tsx`, so update that tag (`@default 'lg'`) by hand too.
+
+### Changing the default variant
+
+Same mechanism, through `TAG_DEFAULTS.variant`:
+
+```ts
+// Tag.css.ts
+export const TAG_DEFAULTS = {
+  variant: 'outline', // was 'subtle'
+  size: 'md',
+  colorScheme: 'neutral',
+  radius: 'md',
+} as const;
+```
+
+```tsx
+<Tag.Root>
+  <Tag.Label>Design</Tag.Label>
+</Tag.Root>
+{/* now renders the outline variant by default */}
+```
+
+Update the matching `@default` JSDoc tag in `Tag.tsx` as well.
+
+## Props
+
+Each part has its own table, generated from its named export. Every part also accepts the props of the element it renders: `<span>` for `Tag.Root` and `Tag.Label`, `<button>` for `Tag.RemoveButton` (except `aria-label`, which `label` replaces) and `<div>` for `Tag.Group`.
+
+### Tag.Root
+
+<PropsTable component="TagRoot" />
+
+### Tag.Label
+
+<PropsTable component="TagLabel" />
+
+### Tag.RemoveButton
+
+<PropsTable component="TagRemoveButton" />
+
+### Tag.Group
+
+<PropsTable component="TagGroup" />
+
+`variant`, `size`, `colorScheme` and `radius` show a real default above because `Tag.tsx` documents each with a `@default` JSDoc tag. The actual default lives in `Tag.css.ts`'s `defaultVariants` (`TAG_DEFAULTS`), never a prop default in the component itself (see [Customization](#customization) above). `label` on `Tag.RemoveButton` is required and has no default; an empty or missing one logs the development warning `Tag:remove-empty-label` and still renders (`Tag.test.tsx`: "Tag:remove-empty-label warns for a blank label and still renders"). `asChild` has no default.
+
+`Tag` has no `as` prop, no `onAction` and no `disabled` on the root. Only `Tag.Root` takes axis props.
+
+## Data Attributes
+
+| Attribute | Values | When present |
+|---|---|---|
+| `data-disabled` | Empty value | On `Tag.RemoveButton`, when it is disabled (`Tag.test.tsx`: "a disabled button is not activated and sets data-disabled"). Absent when it is enabled (`Tag.test.tsx`: "an enabled button has no data-disabled"). The disabled styling and the focus move key off it. |
+
+`Tag` emits no state attribute and no data attribute on `Tag.Root`. The `data-panux-*` attributes (`Tag.Group` and `Tag.RemoveButton` mark themselves with one each, so a remove button can find its neighbours) are reserved for the library's own use and are not part of the public contract. Any other `data-*` attribute you pass is forwarded to the element as given.
+
+## CSS Variables
+
+`Tag` ships fifteen component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below). `Tag.Root` seeds the eleven paint and size variables in its own base rule, so a nested `Tag.Root` always resets them. The other parts never declare one; they only read them, with a fallback equal to the value `Root` seeds, so a part rendered outside a `Root` renders the default look instead of breaking.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the built `packages/react/dist/tag.css`.
+
+| Token | Default | Controls | Reassigned by |
+|---|---|---|---|
+| `--panux-tag-bg` | `var(--panux-neutral-bg)` | The fill | `variant`: `solid` (`var(--panux-tag-scheme-solid)`), `subtle` (`var(--panux-tag-scheme-bg)`), `outline` (`transparent`) |
+| `--panux-tag-fg` | `var(--panux-fg-default)` | The text color, also the X | `variant`: `solid` (`var(--panux-tag-scheme-on-solid)`), `subtle` (`var(--panux-fg-default)`), `outline` (`var(--panux-tag-scheme-text)`) |
+| `--panux-tag-border-color` | `transparent` | The hairline border color | `variant`: `solid` and `outline` (`var(--panux-tag-scheme-solid)`), `subtle` (`transparent`) |
+| `--panux-tag-radius` | `var(--panux-radius-md)` | The corner radius | `radius` (`none`, `sm`, `md`, `lg`, `full` map to the `--panux-radius-*` steps) |
+| `--panux-tag-height` | `1.5rem` | The minimum block size of the root | `size="sm"` (`1.25rem`), `size="lg"` (`2rem`) |
+| `--panux-tag-padding-inline` | `var(--panux-space-2)` | The inline padding | `size="sm"` (`calc(var(--panux-space-1) * 1.5)`), `size="lg"` (`var(--panux-space-3)`) |
+| `--panux-tag-gap` | `var(--panux-space-1)` | The gap between the parts inside the root | No axis |
+| `--panux-tag-font-size` | `var(--panux-font-size-sm)` | The font size | `size="sm"` (`var(--panux-font-size-xs)`), `size="lg"` (`var(--panux-font-size-md)`) |
+| `--panux-tag-max-inline-size` | `100%` | The widest the label grows before it truncates | No axis: set it per instance |
+| `--panux-tag-remove-size` | `0.875rem` | The size of the X glyph (the button box itself floors at `--panux-target-min`) | `size="sm"` (`0.75rem`), `size="lg"` (`1rem`) |
+| `--panux-tag-ring` | `var(--panux-focusring)` | The focus ring color of the remove button (drawn inside the button, on the tag fill) | `variant="solid"` (`currentColor`: the token ring would vanish on a solid fill) |
+| `--panux-tag-scheme-solid` | `var(--panux-neutral-solid)` | The scheme's strong color | The color scheme axis |
+| `--panux-tag-scheme-on-solid` | `var(--panux-fg-onneutral)` | The text color on the strong color | The color scheme axis |
+| `--panux-tag-scheme-bg` | `var(--panux-neutral-bg)` | The scheme's tint | The color scheme axis |
+| `--panux-tag-scheme-text` | `var(--panux-neutral-text)` | The scheme's text color on the page surface | The color scheme axis |
+
+The four `--panux-tag-scheme-*` variables are assigned by the color scheme class (the default is `neutral`, so the defaults above are the neutral values) and mapped by the `variant` class. To restyle one tag, set the paint variables (`--panux-tag-bg`, `-fg`, `-border-color`); the `variant` rule sits on the same element at the same specificity as a class, so set them through `style` or a class that comes later.
+
+## Keyboard Interactions
+
+`Tag.RemoveButton` is a native `<button>`, so the keyboard behavior is the browser's. The only part with a tab stop is the remove button: `Tag.Root` and `Tag.Label` are not focusable, and `Tag.Group` is focusable by script only (`tabIndex={-1}`).
+
+| Key | Behavior |
+|---|---|
+| `Tab` | Moves focus to the next remove button. A disabled remove button and the `Tag.Group` are skipped (`Tag.test.tsx`: "Tab skips a disabled remove button and the script-only Group"). |
+| `Shift+Tab` | Moves focus to the previous remove button, skipping a disabled one (`Tag.test.tsx`: "Shift+Tab moves to the previous remove button and skips a disabled one"). |
+| `Enter` | Activates the focused remove button: `onClick`, then `onRemove`, then the focus move below. |
+| `Space` | Activates the focused remove button, like `Enter`. |
+| `Delete`, `Backspace` | Do nothing. A tag is not removed by these keys, and there is no roving focus in this version (`Tag.test.tsx`: "Enter and Space activate it; Tab moves between remove buttons", which also sends both keys). |
+
+Focus after activation, inside a `Tag.Group`:
+
+| Case | Where focus goes |
+|---|---|
+| Another enabled remove button follows | The next one in DOM order (`Tag.test.tsx`: "moves focus to the NEXT remove button in DOM order, synchronously"). |
+| It was the last one | The previous enabled one (`Tag.test.tsx`: "moves focus to the PREVIOUS remove button when the last one is removed"). |
+| It was the only one | The `Tag.Group` (`Tag.test.tsx`: "moves focus to the Group when the only Tag is removed"). |
+| A neighbour is disabled | It is skipped (`Tag.test.tsx`: "skips a disabled neighbour"). |
+| `onClick` or `onRemove` called `preventDefault` | Nothing moves (`Tag.test.tsx`: "a preventDefault in onClick stops onRemove and the focus move" and "a preventDefault in onRemove opts out of the focus move"). |
+| Only `onClick` is passed (no `onRemove`) | Focus still moves inside a group (`Tag.test.tsx`: "onClick alone (no onRemove) still runs and still moves focus inside a Group"). If your `onClick` does not remove the tag, call `preventDefault` to opt out. |
+| The tag is not in a `Tag.Group` | Nothing moves (`Tag.test.tsx`: "outside a Group focus is not moved"): the button keeps focus until you move it, or it unmounts and focus falls to `<body>`. |
+
+The move is synchronous and happens before React commits the removal, so a state-driven removal keeps focus on the neighbour (`Tag.test.tsx`: "state-driven removal keeps focus on the next button after the removed Tag unmounts"). It follows DOM order, also under `dir="rtl"` (`Tag.test.tsx`: "focus follows DOM order, also inside dir="rtl""). This table matches `Tag.test.tsx` row for row.
+
+## Accessibility
+
+- **Role and name.** A tag is text. `Tag.Root` and `Tag.Label` are `<span>` elements with no role. `Tag.RemoveButton` is a `<button type="button">` whose accessible name is its required `label`, so the X glyph, which is decorative, never names it. Write a label that says which tag it removes (`Remove Design`), because a list of buttons all named `Remove` is not usable by voice or by a screen reader's button list. `Tag.a11y.test.tsx` asserts zero axe violations for the tag states, a named group, a list through `asChild`, a link tag, and a dark and a high-contrast theme container.
+- **Name the group.** `Tag.Group` is `role="group"` and needs a name from `aria-label` or `aria-labelledby`. It is focusable by script only so focus can land on it after the last tag is removed; give it a visible label nearby, and style its focus if you want it shown.
+- **List semantics.** To expose the tags as a list, render the group as a `<ul>` and each root as an `<li>` through `asChild`. Under `asChild` the group drops `role="group"` (a `ul` keeps its list role), so name it with `aria-label` and keep the tags in `li` children:
+
+```tsx
+<Tag.Group asChild aria-label="Selected topics">
+  <ul>
+    <Tag.Root asChild>
+      <li>
+        <Tag.Label>Design</Tag.Label>
+      </li>
+    </Tag.Root>
+  </ul>
+</Tag.Group>
+```
+
+- **Announce the removal.** Moving focus tells a keyboard user where they are, but a removal changes the page and a screen reader says nothing about it. Pair the group with [`Announce`](/docs/components/announce) and write the message in `onRemove`, as in [Composition](#composition). The library has no message table, so the text is yours.
+- **Hit area.** The remove button floors at the pointer-target minimum (`--panux-target-min`, 24px by default and 44px under a coarse pointer). The glyph stays small and the button box grows around it, so a removable tag is taller than its height variable suggests: the button is at least 24px high, plus the tag's 1px border, so a removable `sm` tag measures about 26px and a removable `md` tag (about 26px) is taller than a plain `md` tag (24px). Under a coarse pointer the button reaches 44px. These sizes follow from the CSS and are confirmed in the e2e pass, not by a jsdom test. The box is pulled in with a small negative inline-end margin so a small tag does not gain a full extra gap beside the glyph.
+- **Link tags are never removable.** A link tag (`asChild` onto an `<a>`) holds no remove button.
+- **Contrast.** The text and fill pairings reuse the gated `Button` pairings in `@panux-ui/tokens`: `solid` is the contrasting text color on the scheme's solid color, `subtle` is `fg.default` on the scheme's tint, and `outline` is the scheme's text color on the page surface with a border in the scheme's solid color. The pairings in light, dark and contrast themes, and the remove button's focus ring at 3:1, are recorded in `colors.dataDisplay.test.ts`. The ring of a `solid` tag is `currentColor`.
+- **Forced colors.** Under `forced-colors: active` the root takes `Canvas` and `CanvasText` and its border becomes visible, the remove button's glyph is `ButtonText`, its focus ring `Highlight` and a disabled one `GrayText`.
+- **Right-to-left.** The layout uses logical properties, so it flips with `dir`. The X is never mirrored, and the focus move follows DOM order.
+- **Animation.** `Tag` has no animation.
+
+## Composition
+
+A filter bar: a named group of removable filters, a count that follows them, a **Restore filters** button, and an `Announce` that speaks each change. Removing a filter moves focus to the next one through `Tag.Group`, and `onRemove` writes the message `Announce` reads. The message includes the count, so removing two filters in a row speaks two different messages.
+
+<TagCompositionExample />
+
+## Styling
+
+- **`className`**: `Tag.Root` spreads `className` after its own resolved recipe class. A class sets a property the recipe never declares (here `text-transform` and `letter-spacing`) directly; to change a property the recipe does set, use the CSS variables below, because a class and the recipe have equal specificity and the cascade order decides.
+
+<TagClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`DataDisplayClassNameDemo.module.css`) via `className={dataDisplayStyles.upperTag}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.upperTag {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add tag` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the tokens (see [CSS Variables](#css-variables) above) through a React `style` object on a single `Tag.Root`, no recipe ejection needed. Put them on the root, not on a parent: each `Tag.Root` seeds its own. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<TagStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

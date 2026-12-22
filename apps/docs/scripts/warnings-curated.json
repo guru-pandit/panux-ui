@@ -22,6 +22,7 @@
     { "name": "Select", "links": [{ "label": "Select", "href": "/docs/components/select" }] },
     { "name": "Slider", "links": [{ "label": "Slider", "href": "/docs/components/slider" }] },
     { "name": "Icon", "links": [{ "label": "Icon", "href": "/docs/components/icon" }] },
+    { "name": "Tag", "links": [{ "label": "Tag", "href": "/docs/components/tag" }] },
     { "name": "Validation helpers", "links": [{ "label": "Validation guide", "href": "/docs/get-started/validation" }] },
     { "name": "Theme Provider", "links": [{ "label": "Theming", "href": "/docs/theming" }] },
     {
@@ -366,6 +367,12 @@
       "when": "An Icon has a `label` and `asChild`, and its child sets `aria-hidden`.",
       "why": "The child's `aria-hidden` wins over the label, so the icon stays hidden from assistive technology.",
       "fix": "Remove `aria-hidden` from the child, or drop the label."
+    },
+    "Tag:remove-empty-label": {
+      "group": "Tag",
+      "when": "A Tag.RemoveButton `label` is missing, not a string, or only whitespace.",
+      "why": "The remove button has no accessible name, because the X glyph is decorative.",
+      "fix": "Pass a short description of what the button removes, such as `label=\"Remove design\"`."
     },
     "Slot:invalid-child": {
       "group": "Shared building blocks",

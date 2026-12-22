@@ -82,9 +82,9 @@
 // skipped silently. `data-panux-*` attributes are internal and are excluded
 // from the spec and from the source drift guard on both sides.
 //
-// CSS VARIABLE `default`: the first declaration of the variable in the
-// component's built stylesheet (`dist/<subpath>.css`), which is the base rule's
-// value or, for a variable only set by a variant, that variant's value. It is
+// CSS VARIABLE `default`: the declaration of the variable in the component's
+// built stylesheet (`dist/<subpath>.css`) chosen by rule: the base rule, else the
+// default-variant class, else rejected (never null). It is
 // the declared value as written, for example `var(--panux-space-4)`. Only the
 // component's own `--panux-<slug>-*` variables are listed (generate-spec.mjs).
 import { z } from 'zod';

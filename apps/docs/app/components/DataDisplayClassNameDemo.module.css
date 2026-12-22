@@ -30,3 +30,8 @@
 .accentIcon {
   color: var(--panux-accent-text);
 }
+
+.upperTag {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}

@@ -88,6 +88,9 @@
     { "q": "FormRoot", "pages": ["/docs/get-started/server-components", "/docs/components/form"], "top": 1 },
     { "q": "FormSubmit", "pages": ["/docs/get-started/server-components", "/docs/components/form"], "top": 1 },
     { "q": "icon", "pages": ["/docs/components/icon"], "top": 1 },
-    { "q": "mirror", "pages": ["/docs/components/icon"], "top": 3 }
+    { "q": "mirror", "pages": ["/docs/components/icon"], "top": 3 },
+    { "q": "tag", "pages": ["/docs/components/tag"], "top": 1 },
+    { "q": "Tag.RemoveButton", "pages": ["/docs/components/tag"], "top": 1 },
+    { "q": "TagGroup", "pages": ["/docs/components/tag"], "top": 1 }
   ]
 }

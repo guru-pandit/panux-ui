@@ -129,6 +129,7 @@ import { Prose } from './Prose/Prose';
 import { proseRecipe } from './Prose/Prose.css';
 import { SimpleGrid } from './SimpleGrid/SimpleGrid';
 import { Stack } from './Stack/Stack';
+import { TagGroup, TagLabel, TagRemoveButton, TagRoot } from './Tag/Tag';
 import { Text } from './Text/Text';
 import { Wrap } from './Wrap/Wrap';
 import { coreElementsRendered } from './test-utils';
@@ -234,6 +235,11 @@ const table: Record<string, Row> = {
   Icon: { C: Icon as unknown as AnyComponent, props: {} },
   Kbd: { C: Kbd as unknown as AnyComponent, props: {} },
   Link: { C: Link as unknown as AnyComponent, props: { href: '/x', external: true } },
+  // Tag is a compound: one row per part.
+  'Tag (Root)': { C: TagRoot as unknown as AnyComponent, props: {} },
+  'Tag (Label)': { C: TagLabel as unknown as AnyComponent, props: {} },
+  'Tag (RemoveButton)': { C: TagRemoveButton as unknown as AnyComponent, props: { label: 'Remove' } },
+  'Tag (Group)': { C: TagGroup as unknown as AnyComponent, props: {} },
   // List is a compound: one row per part, each with its own `asChild ? Slot` occurrence.
   'List (Root)': { C: ListRoot as unknown as AnyComponent, props: {} },
   'List (Item)': { C: ListItem as unknown as AnyComponent, props: {} },
