@@ -24,6 +24,7 @@ import {
   Group,
   Heading,
   Highlight,
+  Icon,
   IconButton,
   Input,
   Kbd,
@@ -940,6 +941,29 @@ function DataListThumbnail() {
   );
 }
 
+function IconThumbnail() {
+  // Real Icons at the three explicit sizes, drawn on the 24 grid with the Icon defaults. The
+  // `not-prose` wrapper keeps the MDX page's prose typography off the real component.
+  return (
+    <div className="not-prose" style={{ ...wrapperStyle, gap: 14, color: 'var(--panux-fg-default)' }}>
+      <Icon size="sm">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </Icon>
+      <Icon size="md">
+        <circle cx="11" cy="11" r="6" />
+        <path d="M20 20l-4.2-4.2" />
+      </Icon>
+      <Icon size="lg" style={{ color: 'var(--panux-accent-text)' }}>
+        <path d="M5 12h14" />
+        <path d="M13 6l6 6-6 6" />
+      </Icon>
+      <Icon style={{ fontSize: 40 }}>
+        <path d="M7 4h10v16l-5-3.5L7 20z" />
+      </Icon>
+    </div>
+  );
+}
+
 function KbdThumbnail() {
   return (
     <div className="not-prose" style={{ ...wrapperStyle, flexDirection: 'column', gap: 12, fontSize: 18 }}>
@@ -1013,6 +1037,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   slider: SliderThumbnail,
   card: CardThumbnail,
   'data-list': DataListThumbnail,
+  icon: IconThumbnail,
   kbd: KbdThumbnail,
   list: ListThumbnail,
   announce: AnnounceThumbnail,

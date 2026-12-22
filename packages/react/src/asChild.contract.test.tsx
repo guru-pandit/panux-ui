@@ -120,6 +120,7 @@ import {
   CardTitle,
 } from './Card/Card';
 import { DataListItem, DataListLabel, DataListRoot, DataListValue } from './DataList/DataList';
+import { Icon } from './Icon/Icon';
 import { Kbd } from './Kbd/Kbd';
 import { Link } from './Link/Link';
 import { ListIndicator, ListItem, ListRoot } from './List/List';
@@ -230,6 +231,7 @@ const table: Record<string, Row> = {
   Em: { C: Em as unknown as AnyComponent, props: {} },
   Mark: { C: Mark as unknown as AnyComponent, props: {} },
   Code: { C: Code as unknown as AnyComponent, props: {} },
+  Icon: { C: Icon as unknown as AnyComponent, props: {} },
   Kbd: { C: Kbd as unknown as AnyComponent, props: {} },
   Link: { C: Link as unknown as AnyComponent, props: { href: '/x', external: true } },
   // List is a compound: one row per part, each with its own `asChild ? Slot` occurrence.

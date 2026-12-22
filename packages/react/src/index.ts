@@ -118,6 +118,7 @@ export {
 export { Form, FormRoot, FormSubmit, type FormRootProps, type FormSubmitProps } from './Form/Form';
 export { Group, type GroupProps } from './Group/Group';
 export { Highlight, type HighlightProps } from './Highlight/Highlight';
+export { Icon, type IconProps } from './Icon/Icon';
 export { IconButton, type IconButtonProps } from './IconButton/IconButton';
 export { Input, type InputProps } from './Input/Input';
 export { Kbd, type KbdProps } from './Kbd/Kbd';

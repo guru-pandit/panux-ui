@@ -86,6 +86,8 @@
     { "q": "data attributes", "pages": ["/docs/styling/data-attributes"], "top": 1 },
     { "q": "server components", "pages": ["/docs/get-started/server-components"], "top": 1 },
     { "q": "FormRoot", "pages": ["/docs/get-started/server-components", "/docs/components/form"], "top": 1 },
-    { "q": "FormSubmit", "pages": ["/docs/get-started/server-components", "/docs/components/form"], "top": 1 }
+    { "q": "FormSubmit", "pages": ["/docs/get-started/server-components", "/docs/components/form"], "top": 1 },
+    { "q": "icon", "pages": ["/docs/components/icon"], "top": 1 },
+    { "q": "mirror", "pages": ["/docs/components/icon"], "top": 3 }
   ]
 }

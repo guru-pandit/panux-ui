@@ -6,9 +6,72 @@ const CB = "import { CloseButton } from '@panux-ui/react';\n";
 const BT = "import { Button } from '@panux-ui/react';\n";
 const FS = "import { Form } from '@panux-ui/react';\n";
 const FSF = "import { FormSubmit } from '@panux-ui/react';\n";
+const BI = "import { Button, Icon } from '@panux-ui/react';\n";
 
 createRuleTester().run('icon-button-label', asEslintRule(iconButtonLabel), {
   valid: [
+    // D2 adversarial Icon cases.
+    {
+      name: 'an Icon with aria-labelledby is named',
+      code: BI + `const a = <Button><Icon aria-labelledby="x" /></Button>;`,
+    },
+    {
+      name: 'an aliased Icon with a label is named',
+      code: `import { Button, Icon as Glyph } from '@panux-ui/react'; const a = <Button><Glyph label="Save" /></Button>;`,
+    },
+    {
+      name: 'a namespace Icon with a label is named',
+      code: `import * as UI from '@panux-ui/react'; const a = <UI.Button><UI.Icon label="Save" /></UI.Button>;`,
+    },
+    {
+      name: 'an Icon holding visible text children is named by them',
+      code: BI + `const a = <Button><Icon>Save</Icon></Button>;`,
+    },
+    {
+      name: 'an Icon label from a template literal with a value is unknown',
+      code: BI + 'const a = <Button><Icon label={`Save ${x}`} /></Button>;',
+    },
+    {
+      name: 'a Button with an Icon and a text sibling expression is not icon-only',
+      code: BI + `const a = <Button><Icon />{text}</Button>;`,
+    },
+    // The react Icon counts like an svg inside a button.
+    {
+      name: 'a Button with a labelled Icon is named',
+      code: BI + `const a = <Button><Icon label="Save" /></Button>;`,
+    },
+    {
+      name: 'a Button with an Icon and aria-label on the Button',
+      code: BI + `const a = <Button aria-label="Save"><Icon /></Button>;`,
+    },
+    {
+      name: 'an Icon label the rule cannot read is unknown and silent',
+      code: BI + `const a = <Button><Icon label={name} /></Button>;`,
+    },
+    {
+      name: 'an Icon with a spread may carry the label',
+      code: BI + `const a = <Button><Icon {...p} /></Button>;`,
+    },
+    {
+      name: 'an Icon with its own aria-label is named',
+      code: BI + `const a = <Button><Icon aria-label="Save" /></Button>;`,
+    },
+    {
+      name: 'an Icon with asChild around a component is unknown',
+      code: BI + `const a = <Button><Icon asChild><SaveIcon /></Icon></Button>;`,
+    },
+    {
+      name: 'an Icon beside text is not icon-only',
+      code: BI + `const a = <Button><Icon /> Save</Button>;`,
+    },
+    {
+      name: 'an Icon from another package is ignored',
+      code: `import { Button } from '@panux-ui/react'; import { Icon } from 'other-ui'; const a = <Button><Icon /></Button>;`,
+    },
+    {
+      name: 'a local Icon is ignored',
+      code: `import { Button } from '@panux-ui/react'; const Icon = () => null; const a = <Button><Icon /></Button>;`,
+    },
     // IconButton and CloseButton with a usable label.
     {
       name: 'IconButton with a literal label',
@@ -350,6 +413,58 @@ createRuleTester().run('icon-button-label', asEslintRule(iconButtonLabel), {
     },
   ],
   invalid: [
+    // D2 adversarial Icon cases.
+    {
+      name: 'an aliased Icon with no label',
+      code: `import { Button, Icon as Glyph } from '@panux-ui/react'; const a = <Button><Glyph /></Button>;`,
+      errors: [{ messageId: 'iconOnlyButtonNoName' }],
+    },
+    {
+      name: 'a namespace Icon with no label',
+      code: `import * as UI from '@panux-ui/react'; const a = <UI.Button><UI.Icon /></UI.Button>;`,
+      errors: [{ messageId: 'iconOnlyButtonNoName' }],
+    },
+    {
+      name: 'an Icon with an empty-expression label',
+      code: BI + `const a = <Button><Icon label={""} /></Button>;`,
+      errors: [{ messageId: 'iconOnlyButtonNoName' }],
+    },
+    {
+      name: 'an Icon wrapping a nameless svg through asChild',
+      code: BI + `const a = <Button><Icon asChild><svg><path d="M0 0" /></svg></Icon></Button>;`,
+      errors: [{ messageId: 'iconOnlyButtonNoName' }],
+    },
+    // The react Icon counts like an svg inside a button.
+    {
+      name: 'a Button holding only a decorative Icon',
+      code: BI + `const a = <Button><Icon /></Button>;`,
+      errors: [{ messageId: 'iconOnlyButtonNoName' }],
+    },
+    {
+      name: 'a Button holding an Icon with an empty label',
+      code: BI + `const a = <Button><Icon label="" /></Button>;`,
+      errors: [{ messageId: 'iconOnlyButtonNoName' }],
+    },
+    {
+      name: 'a Button holding an Icon with a whitespace-only label',
+      code: BI + `const a = <Button><Icon label="  " /></Button>;`,
+      errors: [{ messageId: 'iconOnlyButtonNoName' }],
+    },
+    {
+      name: 'a Button holding an Icon with asChild around a plain svg',
+      code: BI + `const a = <Button><Icon asChild><svg /></Icon></Button>;`,
+      errors: [{ messageId: 'iconOnlyButtonNoName' }],
+    },
+    {
+      name: 'a Button holding an Icon imported from the icon subpath',
+      code: `import { Button } from '@panux-ui/react/button'; import { Icon } from '@panux-ui/react/icon'; const a = <Button><Icon size="lg" /></Button>;`,
+      errors: [{ messageId: 'iconOnlyButtonNoName' }],
+    },
+    {
+      name: 'a Form.Submit holding only an Icon',
+      code: FS + `import { Icon } from '@panux-ui/react'; const a = <Form.Submit><Icon /></Form.Submit>;`,
+      errors: [{ messageId: 'iconOnlySubmitNoName' }],
+    },
     // missingLabel
     {
       name: 'an IconButton with no label',

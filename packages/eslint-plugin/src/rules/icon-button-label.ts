@@ -14,6 +14,7 @@ import {
   FORM_SUBMIT,
   SEGMENTED_CONTROL_ITEM,
   iconButtonImportTable,
+  iconImportTable,
   type IconButtonTargetId,
 } from '../utils/components';
 import { createRule } from '../utils/createRule';
@@ -159,6 +160,12 @@ function svgHasNoName(svg: TSESTree.JSXElement): boolean {
  * otherwise (spread, `asChild`, `children` attributes, one nameless `svg`) and its message asks
  * for an `aria-label`.
  *
+ * A react `Icon` (imported from `@panux-ui/react` or its `icon` subpath) counts like an intrinsic svg in
+ * the three judgements above: it has a name only through a non-empty `label`, an `aria-label` or
+ * `aria-labelledby`, or content that names it. `<Button><Icon /></Button>` is reported;
+ * `<Button><Icon label="Save" /></Button>` is not. A `label` the rule cannot read, a spread and
+ * any child it cannot see through stay silent.
+ *
  * Names are resolved through imports from `@panux-ui/react` and its subpaths
  * (named, aliased, namespace); a non-Panux `IconButton` is ignored.
  */
@@ -167,7 +174,7 @@ export const iconButtonLabel = createRule<[], MessageIds>({
   meta: {
     type: 'problem',
     docs: {
-      components: ['icon-button', 'close-button', 'button', 'form', 'segmented-control'],
+      components: ['icon-button', 'close-button', 'button', 'form', 'segmented-control', 'icon'],
       description:
         'Require an accessible name on icon-only buttons: a non-empty label on IconButton and CloseButton, and an aria-label or aria-labelledby on a Button, a Form.Submit or a SegmentedControl.Item that holds only an icon.',
     },
@@ -191,6 +198,7 @@ export const iconButtonLabel = createRule<[], MessageIds>({
   create(context) {
     const sourceCode = context.sourceCode;
     const imports = createPanuxImports(sourceCode, iconButtonImportTable);
+    const iconImports = createPanuxImports(sourceCode, iconImportTable);
 
     /** `undefined` is the global when no scope in the chain declares a variable of that name. */
     function isGlobalUndefined(identifier: TSESTree.Identifier): boolean {
@@ -222,6 +230,17 @@ export const iconButtonLabel = createRule<[], MessageIds>({
       context.report({ node: attribute, messageId: 'emptyLabel', data: { name } });
     }
 
+    /**
+     * True when a react `Icon` provably contributes no accessible name: no spread, no
+     * `aria-label` or `aria-labelledby`, a `label` that is absent or provably blank (a `label` the rule
+     * cannot read is unknown, so false), and children the rule can see through like an svg's.
+     */
+    function iconHasNoName(icon: TSESTree.JSXElement): boolean {
+      const label = findAttribute(icon, 'label');
+      if (label && staticStringValue(label)?.trim() !== '') return false;
+      return svgHasNoName(icon);
+    }
+
     function checkButton(
       element: TSESTree.JSXElement,
       name: string,
@@ -241,8 +260,9 @@ export const iconButtonLabel = createRule<[], MessageIds>({
         children.length === 0 ||
         (children.length === 1 &&
           only?.type === AST_NODE_TYPES.JSXElement &&
-          intrinsicTag(only) === 'svg' &&
-          svgHasNoName(only));
+          ((intrinsicTag(only) === 'svg' && svgHasNoName(only)) ||
+            (iconImports.resolveJsxName(only.openingElement.name) === 'Icon' &&
+              iconHasNoName(only))));
       if (!iconOnly) return;
       context.report({
         node: element.openingElement.name,

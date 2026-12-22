@@ -1502,6 +1502,8 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'Card/Card.css.ts data-interactive',
       'DataList/DataList.css.ts data-orientation',
       'DataList/DataList.css.ts data-stack-below',
+      // D2 Icon: the recipe reads the public data-mirror hook (the attribute itself is a JSX name and a documented @dataAttribute)
+      'Icon/Icon.css.ts data-mirror',
     ]);
     const srcDir = join(repoRoot, 'packages', 'react', 'src');
     const found = new Set();
@@ -2198,6 +2200,7 @@ describe('what the spec really contains today (claims in README, identity.md and
       'field',
       'fieldset',
       'heading',
+      'icon',
       'input',
       'kbd',
       'link',

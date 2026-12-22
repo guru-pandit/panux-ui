@@ -115,6 +115,21 @@ export const iconButtonImportTable: ImportTable<IconButtonTargetId> = {
 };
 
 /**
+ * The react `Icon` (`@panux-ui/react/icon`): an svg frame that is decorative unless it has a `label`,
+ * so `panux/icon-button-label` judges it like a plain svg inside a button. It is reached as `Icon` or
+ * the namespace form `P.Icon`; a member path below it or any other export does not resolve.
+ * `components.drift.test.ts` checks the package export.
+ */
+export const ICON = { id: 'Icon', subpath: 'icon' } as const;
+
+export const iconImportTable: ImportTable<typeof ICON.id> = {
+  resolve(segments) {
+    const [exported, ...extra] = segments;
+    return exported === ICON.id && extra.length === 0 ? ICON.id : undefined;
+  },
+};
+
+/**
  * The single-part controls `panux/control-name` knows about (the text controls and the native
  * select), each with the
  * `@panux-ui/react` subpath it is also exported from. Each renders a native form

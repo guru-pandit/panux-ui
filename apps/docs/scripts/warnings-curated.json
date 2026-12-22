@@ -21,6 +21,7 @@
     { "name": "Segmented Control", "links": [{ "label": "Segmented Control", "href": "/docs/components/segmented-control" }] },
     { "name": "Select", "links": [{ "label": "Select", "href": "/docs/components/select" }] },
     { "name": "Slider", "links": [{ "label": "Slider", "href": "/docs/components/slider" }] },
+    { "name": "Icon", "links": [{ "label": "Icon", "href": "/docs/components/icon" }] },
     { "name": "Validation helpers", "links": [{ "label": "Validation guide", "href": "/docs/get-started/validation" }] },
     { "name": "Theme Provider", "links": [{ "label": "Theming", "href": "/docs/theming" }] },
     {
@@ -353,6 +354,18 @@
       "when": "A stateful component changes between `value` (controlled) and `defaultValue` (uncontrolled) across renders. The name is the component that switched.",
       "why": "A component that switches mode loses track of which value is the source of truth.",
       "fix": "Pass `value` or `defaultValue`, not one and then the other, and keep the choice for the life of the component."
+    },
+    "Icon:empty-label": {
+      "group": "Icon",
+      "when": "An Icon `label` is a string that is only whitespace.",
+      "why": "The icon is treated as decorative: it stays `aria-hidden` and has no name.",
+      "fix": "Pass a real name, or omit `label` for a decorative icon."
+    },
+    "Icon:label-hidden-child": {
+      "group": "Icon",
+      "when": "An Icon has a `label` and `asChild`, and its child sets `aria-hidden`.",
+      "why": "The child's `aria-hidden` wins over the label, so the icon stays hidden from assistive technology.",
+      "fix": "Remove `aria-hidden` from the child, or drop the label."
     },
     "Slot:invalid-child": {
       "group": "Shared building blocks",

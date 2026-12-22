@@ -251,3 +251,29 @@ describe('FormsServerDemos.tsx also keeps the SegmentedControl and Select proofs
     expect(formsSource).toMatch(/<Select\.Value>Banana<\/Select\.Value>/);
   });
 });
+
+/**
+ * G5 pin for Icon: `IconDemos.tsx` is the end-to-end proof that `Icon` (decorative, labelled,
+ * mirrored and with `asChild`) renders in a Server Component. Same reasoning as above: the docs
+ * `next build` is the guard, this test fails if the directive, a hook, a handler or a ref is
+ * added back.
+ */
+const iconSource = readFileSync(join(__dirname, 'IconDemos.tsx'), 'utf8');
+
+describe('IconDemos.tsx stays a server module (the G5 proof for Icon)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(iconSource).not.toMatch(directive);
+  });
+
+  it('imports the icon subpath and renders it with asChild and with a label', () => {
+    expect(iconSource).toMatch(/from '@panux-ui\/react\/icon'/);
+    expect(iconSource).toMatch(/<Icon asChild/);
+    expect(iconSource).toMatch(/<Icon[^>]*\blabel=/s);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(iconSource).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(iconSource).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(iconSource).not.toMatch(/\sref=\{/);
+  });
+});

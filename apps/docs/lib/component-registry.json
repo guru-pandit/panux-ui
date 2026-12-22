@@ -234,6 +234,12 @@
     "description": "A description list of labels and values, vertical or horizontal, with plain and divided variants, size steps and opt-in stacking below a container width."
   },
   {
+    "slug": "icon",
+    "name": "Icon",
+    "category": "Data Display",
+    "description": "An svg frame on a 24 grid with a round 1.75 stroke in currentColor, sized to the surrounding text or by sm, md and lg steps, decorative unless labelled, with an optional right-to-left mirror."
+  },
+  {
     "slug": "kbd",
     "name": "Kbd",
     "category": "Data Display",

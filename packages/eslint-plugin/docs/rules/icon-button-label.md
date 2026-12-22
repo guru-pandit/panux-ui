@@ -115,7 +115,7 @@ import { CloseButton, IconButton } from '@panux-ui/react';
 
 ### `iconOnlyButtonNoName`
 
-A plain `Button` that has no accessible name the rule can see and holds only an icon: no children, or exactly one intrinsic `svg` element that has no `title` with content, no `text` element, no `use` element, no text and no `aria-label` or `aria-labelledby`. A `Button` is named by its text, by `aria-label`, by `aria-labelledby` or by `title`; an `svg` element inside it counts only through a `title`, and an `aria-hidden` svg adds nothing. An `aria-label`, `aria-labelledby` or `title` that is provably empty or whitespace-only names nothing and is treated as absent, and so is an empty svg `<title />`. Children that are only whitespace (`{' '}`, `{''}`) are ignored. Use `IconButton`, which requires a `label`, or name the button.
+A plain `Button` that has no accessible name the rule can see and holds only an icon: no children, or exactly one intrinsic `svg` element (or a react `Icon` with no non-empty `label`, `aria-label` or `aria-labelledby`) that has no `title` with content, no `text` element, no `use` element, no text and no `aria-label` or `aria-labelledby`. A `Button` is named by its text, by `aria-label`, by `aria-labelledby` or by `title`; an `svg` element inside it counts only through a `title`, and an `aria-hidden` svg adds nothing. An `aria-label`, `aria-labelledby` or `title` that is provably empty or whitespace-only names nothing and is treated as absent, and so is an empty svg `<title />`. Children that are only whitespace (`{' '}`, `{''}`) are ignored. Use `IconButton`, which requires a `label`, or name the button.
 
 Incorrect:
 
@@ -139,6 +139,15 @@ import { Button } from '@panux-ui/react';
 // An empty aria-label names nothing.
 <Button aria-label="">
   <svg aria-hidden="true" />
+</Button>;
+```
+
+```tsx
+import { Button, Icon } from '@panux-ui/react';
+
+// The react Icon counts like an svg: without a non-empty label it is decorative.
+<Button>
+  <Icon />
 </Button>;
 ```
 
@@ -171,6 +180,13 @@ import { Button } from '@panux-ui/react';
   <svg>
     <use href="#save" />
   </svg>
+</Button>;
+
+import { Icon } from '@panux-ui/react';
+
+// An Icon with a label names the button.
+<Button>
+  <Icon label="Save" />
 </Button>;
 ```
 

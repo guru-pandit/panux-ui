@@ -7,8 +7,10 @@ import {
   BUTTON_COMPONENT_NAMES,
   BUTTON_NAME_ATTRIBUTES,
   FORM_SUBMIT,
+  ICON,
   SEGMENTED_CONTROL_ITEM,
   iconButtonImportTable,
+  iconImportTable,
   type ButtonComponentName,
 } from './components';
 
@@ -235,5 +237,22 @@ describe('SEGMENTED_CONTROL_ITEM against the real package', () => {
     expect(iconButtonImportTable.resolve(['SegmentedControl', 'Root'])).toBeUndefined();
     expect(iconButtonImportTable.resolve(['SegmentedControlRoot'])).toBeUndefined();
     expect(iconButtonImportTable.resolve(['SegmentedControl', 'Item', 'X'])).toBeUndefined();
+  });
+});
+
+describe('Icon table against packages/react', () => {
+  it('exports Icon from the barrel and from its own source, with the ./icon subpath', () => {
+    expect(barrel.split(/\W+/)).toContain(ICON.id);
+    expect(readFileSync(`${reactRoot}src/Icon/Icon.tsx`, 'utf8')).toContain(
+      `export const ${ICON.id} = forwardRef`,
+    );
+    expect(Object.keys(reactPkg.exports)).toContain(`./${ICON.subpath}`);
+  });
+
+  it('resolves Icon and nothing else (not IconButton, not a member path)', () => {
+    expect(iconImportTable.resolve(['Icon'])).toBe('Icon');
+    expect(iconImportTable.resolve(['IconButton'])).toBeUndefined();
+    expect(iconImportTable.resolve(['Icon', 'Root'])).toBeUndefined();
+    expect(iconImportTable.resolve(['Other'])).toBeUndefined();
   });
 });

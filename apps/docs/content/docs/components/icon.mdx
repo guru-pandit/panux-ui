@@ -1,0 +1,284 @@
+---
+title: Icon
+description: An svg frame on a 24 grid with a round 1.75 stroke in currentColor, sized to the surrounding text or by sm, md and lg steps, decorative unless labelled, with an optional right-to-left mirror.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Icon/Icon.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Icon/Icon.css.ts
+---
+
+```tsx
+import { Icon } from '@panux-ui/react';
+// or, from its own entry point:
+import { Icon } from '@panux-ui/react/icon';
+```
+
+```tsx
+<Icon size="md">
+  <path d="M12 5v14" />
+  <path d="M5 12h14" />
+</Icon>
+```
+
+## Usage
+
+`Icon` renders an `<svg>` element and supplies the frame around the paths you give it: a `0 0 24 24` view box, no fill, and a 1.75 stroke in `currentColor` with round caps and joins. The children are the shapes (`path`, `circle`, `rect`), drawn for that grid. Because the stroke is `currentColor`, an icon takes the text color of whatever holds it, in every theme.
+
+`Icon` has one visual axis, `size` (`inherit`, `sm`, `md`, `lg`). The default, `inherit`, is `1em`, so the icon follows the surrounding text size. There is no `colorScheme`, no `variant` and no `radius` prop: color is the text color around the icon (see [Color](#color)), and the one component variable is `--panux-icon-size`.
+
+An icon is decorative unless you give it a `label`. Without one it renders `aria-hidden="true"` and `focusable="false"`; with a non-empty `label` it renders `role="img"` and `aria-label`. There is no `<title>` element (see [Decorative and labelled](#decorative-or-named)).
+
+`Icon` is presentational: it has no context, no state and no data attribute besides `data-mirror`, so the built `icon.js` needs no `"use client"` directive. It imports only the hook-free `@panux-ui/core/slot` and `@panux-ui/core/warn` subpaths, so `@panux-ui/react/icon` can be imported into a Server Component and rendered there, `asChild` and `label` included (refs are not available in a Server Component, which is a React rule). This page's demos are a server module (`IconDemos.tsx`), so the Next build of this page proves it. `Icon` does not import `@panux-ui/icons`: the paths on this page are drawn inline.
+
+<IconUsageExample />
+
+## Examples
+
+### Sizes
+
+Use the `size` prop to change the size of the icon. `inherit` (the default) is `1em`. `sm`, `md` and `lg` are `1rem`, `1.25rem` and `1.5rem`, whatever the text around the icon is doing. The width and the height are always equal.
+
+<IconSizesExample />
+
+A default (`inherit`) icon follows the font size of its parent, so one icon definition fits every `Text` size. Each line below is a different `Text` size with a default icon in it.
+
+<IconInheritedSizeExample />
+
+### Color
+
+`Icon` declares no color of its own: the paint is `currentColor`, and the element's `color` is `inherit`. Set the color on the text around it, here through the six values of the `Text` `colorScheme` axis, or put a `className` on the icon (see [Styling](#styling)).
+
+<IconColorExample />
+
+### Decorative or named
+
+Use the `label` prop when the icon carries a meaning nothing beside it states. A non-empty label gives the svg `role="img"` and `aria-label` and drops `aria-hidden` (`Icon.test.tsx`: "a non-empty label gives role="img" and aria-label and drops aria-hidden"). Without a label the icon is decorative (`Icon.test.tsx`: "is decorative by default: aria-hidden, not focusable, no role, no name"). An empty-string label stays decorative (`Icon.test.tsx`: "an empty string label stays decorative"). A whitespace-only label is also treated as decorative and logs the development warning `Icon:empty-label` (`Icon.test.tsx`: "Icon:empty-label warns for a whitespace-only label and renders decorative").
+
+<IconLabelExample />
+
+Never name both an icon and the button that holds it, and never leave an icon as the only content of a button: name the button. `panux/icon-button-label` reports a `Button` whose only child is an `Icon` with no `label`.
+
+### Mirroring
+
+Use the `mirror` prop on a directional icon (an arrow, a chevron) that must flip in a right-to-left context. It sets the public `data-mirror` attribute, and the recipe flips the icon with `transform: scaleX(-1)` only under an ancestor whose `dir` attribute is set to right-to-left. Nothing flips in a left-to-right context. The mirror follows the nearest `dir` for one level of nesting: a `dir="ltr"` island inside a right-to-left page does not flip. Deeper alternating nesting (right-to-left inside left-to-right inside right-to-left) is not handled. Both rows pin their own direction, so this demo reads the same whichever way the page's **RTL** preview toggle is set. Only mirror an icon whose meaning is a direction: a check mark, a plus or a search glass stays as drawn.
+
+<IconMirrorExample />
+
+The flip is scoped to the `dir` attribute of an ancestor, not to the `:dir()` pseudo-class, so set `dir` on an element above the icon, as the page does. The nearest `dir` wins for one level of nesting; deeper alternating nesting is not handled.
+
+### Custom paths
+
+`Icon` is a frame: the children are yours. Each icon below passes its own paths and keeps the defaults (`viewBox`, `fill="none"`, a 1.75 round stroke), except the last two, which override one svg attribute each through a prop. The defaults are `viewBox`, `fill`, `stroke`, `strokeWidth`, `strokeLinecap` and `strokeLinejoin`, and a prop overrides each of them (`Icon.test.tsx`: "lets a prop override each default svg attribute"). The recipe sets no `fill` or `stroke` of its own: a CSS declaration would beat an svg presentation attribute, so the paint comes only from the attributes and props.
+
+<IconCustomPathsExample />
+
+Draw to the grid: 24 by 24, a 1.75 stroke, round caps and joins, nothing flush to the edge. A shape drawn on another grid needs its own `viewBox` through the prop.
+
+### Inside buttons
+
+A `Button` sizes the svg children it holds through its own rule (`--panux-button-icon-size`), and the default `Icon` size rule has zero specificity, so a default `Icon` yields to it: the icon follows the Button size (first row). An explicit `size` is raised above any container rule and always wins (second row). To change the icon in a Button for every size at once, set `--panux-button-icon-size` on the Button instead.
+
+<IconInsideButtonsExample />
+
+An icon inside a `Button` that has text is decorative: leave `label` unset, because the text names the button.
+
+### As child
+
+Use `asChild` to render the frame onto a single child `<svg>` or onto an icon component instead of `Icon`'s own `<svg>`. `Icon` merges its class, its defaults and its decorative or labelled state onto the child, and a prop the child sets itself wins (`Icon.test.tsx`: "a child attribute wins over the default (child wins)"). The second icon below sets `strokeWidth={1}` on its own svg, which wins over the 1.75 default; the third is a filled glyph that sets its own `fill` and `stroke`.
+
+<IconAsChildExample />
+
+Because the child wins, an icon component that forces `aria-hidden` on itself cannot be labelled through `Icon`: with a `label` and an `aria-hidden` child, `Icon` logs the development warning `Icon:label-hidden-child` and the icon stays hidden (`Icon.test.tsx`: "Icon:label-hidden-child warns when a label meets an aria-hidden asChild child"). A child that sets its own `aria-label` also wins over the `label` prop (`Icon.test.tsx`: "a child aria-label wins over the Icon label (child wins)").
+
+### Ref
+
+`Icon` forwards its ref to the DOM node it renders: an `SVGSVGElement`, or the child's element when `asChild` is set.
+
+```tsx
+const ref = useRef<SVGSVGElement>(null);
+
+<Icon ref={ref} label="Add item">
+  <path d="M12 5v14" />
+  <path d="M5 12h14" />
+</Icon>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add icon` command today.
+
+```bash
+npx panux add icon
+```
+
+`Icon.css.ts` exports `iconRecipe` with one axis, `size`, and `defaultVariants` read from the exported `ICON_DEFAULTS`. The base rule sits in `:where()`, which gives it zero specificity: it seeds `--panux-icon-size` at `1em` and reads it as the width and the height, so a container's `:where(svg)` rule can size a default icon. Each explicit step (`sm`, `md`, `lg`) is raised to two classes with `&&`, so it beats a container rule whatever the stylesheet order. The public `size` union in `Icon.tsx` is hand-declared, not derived from the recipe, so a new step is added in both places.
+
+### Adding a new variant
+
+`Icon` has no `variant` axis: it has one look, and the only axis is `size`. Adding a `variant` prop would change the public API of a shipped component, which needs a plan and a changeset. The supported way to add a look is a class that sets `color`, which the recipe leaves free (it only inherits it), scoped to the icon it names:
+
+```css
+/* app.css */
+.icon-muted {
+  color: var(--panux-fg-muted);
+}
+```
+
+```tsx
+<Icon className="icon-muted" size="md">
+  <path d="M12 5v14" />
+  <path d="M5 12h14" />
+</Icon>
+```
+
+If you do eject the recipe and want a real axis, add it under `variants` and extend the union in `Icon.tsx` by hand:
+
+```ts
+// Icon.css.ts
+variants: {
+  // ...existing size axis
+  tone: {
+    default: {},
+    muted: { color: colorVars.fg.muted },
+  },
+},
+```
+
+```tsx
+{/* Illustrative: `tone` is not a shipped Icon prop today. */}
+<Icon tone="muted">...</Icon>
+```
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. Follow the pattern of the existing steps: raise it to two classes with `&&` so it keeps winning over a container rule, and set the variable before reading it:
+
+```ts
+// Icon.css.ts
+size: {
+  // ...existing inherit/sm/md/lg steps
+  xl: {
+    selectors: {
+      '&&': {
+        vars: { [iconVars.size]: '2rem' },
+        inlineSize: fallbackVar(iconVars.size, iconSeeds.size),
+        blockSize: fallbackVar(iconVars.size, iconSeeds.size),
+      },
+    },
+  },
+},
+```
+
+```tsx
+// Icon.tsx
+size?: 'inherit' | 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Icon size today. */}
+<Icon size="xl">...</Icon>
+```
+
+### Changing the default size
+
+Set `ICON_DEFAULTS.size` in the recipe file, never a prop default in `Icon.tsx`, or the recipe and the component drift out of sync (`Icon.test.tsx`: "the default size is inherit (recipe default, not a prop default)"):
+
+```ts
+// Icon.css.ts
+export const ICON_DEFAULTS = {
+  size: 'md', // was 'inherit'
+} as const;
+```
+
+```tsx
+<Icon>...</Icon>{/* now renders at size="md" by default */}
+```
+
+A default that is not `inherit` is an explicit size, so it also beats a container rule such as a Button's. The props table reads the default from the `@default` JSDoc tag in `Icon.tsx`, so update that tag (`@default 'md'`) by hand too.
+
+### Changing the default variant
+
+`Icon` has no `variant` axis, so there is no default variant to change. After you add an axis as shown above, set it the same way, through `ICON_DEFAULTS`:
+
+```ts
+// Icon.css.ts
+export const ICON_DEFAULTS = {
+  size: 'inherit',
+  tone: 'muted', // your new axis
+} as const;
+```
+
+```tsx
+{/* Illustrative: `tone` is not a shipped Icon prop today. */}
+<Icon>...</Icon>
+```
+
+## Props
+
+`Icon` is one component, with one table, generated from its export. It also accepts every `<svg>` prop.
+
+### Icon
+
+<PropsTable component="Icon" />
+
+`size` and `mirror` show a real default above because `Icon.tsx` documents each with a `@default` JSDoc tag. The actual default of `size` lives in `Icon.css.ts`'s `defaultVariants` (`ICON_DEFAULTS`), never a prop default in the component itself (see [Customization](#customization) above). `label` and `asChild` have no default.
+
+`Icon` has no `colorScheme`, no `variant`, no `radius` and no `as` prop (use `asChild`).
+
+## Data Attributes
+
+| Attribute | Values | When present |
+|---|---|---|
+| `data-mirror` | Empty value | When `mirror` is set. Absent for `mirror={false}` and when the prop is not set (`Icon.test.tsx`: "mirror sets the public data-mirror attribute", "mirror={false} sets no attribute"). A `data-mirror` prop you pass wins over the one derived from `mirror` (`Icon.test.tsx`: "a consumer data-mirror prop wins over the mirror prop"). |
+
+`Icon` emits no state attribute and no `data-mirror` unless `mirror` is set. Any other `data-*` attribute you pass is forwarded to the element as given. The `data-panux-*` attributes are reserved for the library's own use and are not part of the public contract.
+
+## CSS Variables
+
+`Icon` ships one component-tier token, set by the recipe and overridable per instance (see [Styling](#styling) below). The base rule seeds it at zero specificity, and the explicit `size` steps reassign it at two classes.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the built `packages/react/dist/icon.css`.
+
+| Token | Default | Controls | Reassigned by |
+|---|---|---|---|
+| `--panux-icon-size` | `1em` | The width and the height of the icon, both read from this one variable | `size="sm"` (`1rem`), `size="md"` (`1.25rem`), `size="lg"` (`1.5rem`) |
+
+There is no color token: the icon is `currentColor` only.
+
+## Keyboard Interactions
+
+N/A. `Icon` renders no focusable or interactive element: it is `aria-hidden` and `focusable="false"` unless labelled, and a labelled icon is an image, not a control. Put a decorative icon inside a `Button` or an `IconButton` and the button owns the keyboard behavior.
+
+## Accessibility
+
+- **Role and name.** Without a `label`, the svg is `aria-hidden="true"` and `focusable="false"`. With a non-empty `label` it is `role="img"` with `aria-label`; there is no `<title>` element. A consumer `aria-hidden` or `role` prop wins over the derived ones (`Icon.test.tsx`: "a consumer aria-hidden or role prop wins over the derived ones"). `Icon.a11y.test.tsx` asserts zero axe violations for the decorative and labelled states, an icon inside a named `Button`, a mirrored icon and `asChild` with a label.
+- **Name the control, not the icon.** An icon inside a named button stays hidden and the button keeps its own name (`Icon.test.tsx`: "decorative inside a named button keeps the button name and hides the icon"). Name the button, and leave the icon decorative. Naming both reads the name twice.
+- **Color is never the only cue.** Icon color follows the text color, so a red icon alone says nothing to a user who cannot tell it from a green one. Pair a state icon with text, or give it a `label`.
+- **Contrast.** `Icon` sets no color of its own, so the contrast is that of the text color you place it in. WCAG 2.2 AA asks 3:1 for an icon that carries meaning (non-text contrast).
+- **Forced colors.** The icon's paint is `currentColor`, so it takes the text color the browser assigns. A hard-coded `fill` or `stroke` color that you add is not adapted for forced colors by `Icon`: keep `currentColor` unless you have a reason.
+- **Right-to-left.** Only an icon with `mirror` flips, and only under an ancestor whose `dir` attribute is right-to-left; a `dir="ltr"` island inside it does not flip (one level of nesting; deeper alternating nesting is not handled).
+- **Animation.** `Icon` has no animation.
+
+## Composition
+
+A status list: an icon beside each line of a card, colored by the `Text` `colorScheme` that holds it. The first two icons are decorative because the text states the status; the third carries the `label` "Error" so the red icon is not the only cue, and the footer `Button` holds a decorative icon that follows the Button size.
+
+<IconCompositionExample />
+
+## Styling
+
+- **`className`**: `Icon` spreads `className` after its own resolved recipe class. The recipe sets `display: inline-block`, a `vertical-align` of `-0.125em` (the glyph sits on the text baseline) and `color: inherit` in the zero-specificity base, so a class that sets `color` wins directly, with no specificity fight. The demo below applies this real consumer stylesheet (`DataDisplayClassNameDemo.module.css`) via `className={dataDisplayStyles.accentIcon}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+<IconClassNameStylingExample />
+
+```css
+.accentIcon {
+  color: var(--panux-accent-text);
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new size, a different default), you'll eject the recipe with `npx panux add icon` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: set `--panux-icon-size` through a React `style` object on a single `Icon`, no recipe ejection needed. The inline style beats the recipe's variable at any specificity, so it works for the default icon and for the explicit steps. Set it through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<IconStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

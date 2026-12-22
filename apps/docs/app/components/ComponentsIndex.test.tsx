@@ -368,4 +368,17 @@ describe('ComponentsIndex', () => {
     const cardLink = screen.getAllByRole('link').find((el) => el.getAttribute('href') === '/docs/components/card');
     expect(cardLink?.querySelector('[data-interactive]')).toBeNull();
   });
+
+  it('renders the Icon thumbnail from real Icon svgs, in a not-prose wrapper, with no link or control inside (D2)', () => {
+    render(<ComponentsIndex />);
+    const card = screen
+      .getAllByRole('link')
+      .find((el) => el.getAttribute('href') === '/docs/components/icon');
+    expect(card).toBeTruthy();
+    const preview = card?.querySelector('[aria-hidden="true"]');
+    // Several real Icons: each one is an svg that is itself aria-hidden (decorative).
+    expect(preview?.querySelectorAll('svg[viewBox="0 0 24 24"]').length).toBeGreaterThanOrEqual(3);
+    expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
+    expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
+  });
 });

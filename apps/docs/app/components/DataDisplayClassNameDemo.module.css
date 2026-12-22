@@ -26,3 +26,7 @@
 .centeredCard {
   text-align: center;
 }
+
+.accentIcon {
+  color: var(--panux-accent-text);
+}

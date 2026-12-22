@@ -276,6 +276,16 @@
         "default": "./dist/highlight.cjs"
       }
     },
+    "./icon": {
+      "import": {
+        "types": "./dist/icon.d.ts",
+        "default": "./dist/icon.js"
+      },
+      "require": {
+        "types": "./dist/icon.d.cts",
+        "default": "./dist/icon.cjs"
+      }
+    },
     "./icon-button": {
       "import": {
         "types": "./dist/icon-button.d.ts",
