@@ -23,7 +23,7 @@
     { "name": "Slider", "links": [{ "label": "Slider", "href": "/docs/components/slider" }] },
     { "name": "Icon", "links": [{ "label": "Icon", "href": "/docs/components/icon" }] },
     { "name": "Tag", "links": [{ "label": "Tag", "href": "/docs/components/tag" }] },
-    { "name": "Table", "links": [{ "label": "Table", "href": "/docs/contract/warnings" }] },
+    { "name": "Table", "links": [{ "label": "Table", "href": "/docs/components/table" }] },
     { "name": "Validation helpers", "links": [{ "label": "Validation guide", "href": "/docs/get-started/validation" }] },
     { "name": "Theme Provider", "links": [{ "label": "Theming", "href": "/docs/theming" }] },
     {
@@ -380,6 +380,18 @@
       "when": "A Table.Root `status` is not `ready`, `loading`, `empty` or `error`.",
       "why": "The table is treated as `ready`, so no status row is shown and `aria-busy` is not set.",
       "fix": "Pass one of the four statuses, for example `status=\"empty\"`."
+    },
+    "Table:scroll-area-unnamed": {
+      "group": "Table",
+      "when": "A Table.ScrollArea has neither `aria-label` nor `aria-labelledby`. Not checked with `asChild`: naming the child is your job.",
+      "why": "The scroll area is a region and a focus stop, and a screen reader announces it with no name.",
+      "fix": "Pass `aria-label`, for example `aria-label=\"Invoices\"`, or `aria-labelledby` pointing at a visible heading."
+    },
+    "Table:sort-button-unnamed": {
+      "group": "Table",
+      "when": "A Table.SortButton has no children, no `aria-label` and no `aria-labelledby`. Not checked with `asChild`: the child's name is your job.",
+      "why": "The button has no accessible name, because the sort arrow is drawn by CSS and carries no text.",
+      "fix": "Give it text children, such as the column title, or an `aria-label`."
     },
     "Slot:invalid-child": {
       "group": "Shared building blocks",

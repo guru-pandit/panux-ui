@@ -396,4 +396,17 @@ describe('ComponentsIndex', () => {
     expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
     expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
   });
+
+  it('renders the Table thumbnail from a real Table with a sort state on a header cell and nothing focusable (D3)', () => {
+    render(<ComponentsIndex />);
+    const card = screen
+      .getAllByRole('link')
+      .find((el) => el.getAttribute('href') === '/docs/components/table');
+    expect(card).toBeTruthy();
+    const preview = card?.querySelector('[aria-hidden="true"]');
+    expect(preview?.querySelector('table')).not.toBeNull();
+    expect(preview?.querySelector('th[data-sort="ascending"][aria-sort="ascending"]')).not.toBeNull();
+    expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
+    expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
+  });
 });

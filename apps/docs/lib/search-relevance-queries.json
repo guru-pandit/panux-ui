@@ -91,6 +91,9 @@
     { "q": "mirror", "pages": ["/docs/components/icon"], "top": 3 },
     { "q": "tag", "pages": ["/docs/components/tag"], "top": 1 },
     { "q": "Tag.RemoveButton", "pages": ["/docs/components/tag"], "top": 1 },
-    { "q": "TagGroup", "pages": ["/docs/components/tag"], "top": 1 }
+    { "q": "TagGroup", "pages": ["/docs/components/tag"], "top": 1 },
+    { "q": "table", "pages": ["/docs/components/table"], "top": 1 },
+    { "q": "sortable table", "pages": ["/docs/components/table"], "top": 1 },
+    { "q": "sticky header", "pages": ["/docs/components/table"], "top": 1 }
   ]
 }

@@ -314,3 +314,36 @@ describe('TagServerDemos.tsx stays a server module (the G5 proof for Tag)', () =
     expect(tagSource).not.toMatch(/\sref=\{/);
   });
 });
+
+/**
+ * G5 pin for Table: `TableServerDemos.tsx` is the end-to-end proof that `Table` (Root, Caption,
+ * Header, Body, Footer, Row, HeaderCell, Cell, ScrollArea and the three status rows, with
+ * `asChild`) renders in a Server Component. Table has no context and no state, and a SortButton
+ * attaches no handler of its own, so the style demos are plain markup; the demos that hold state
+ * live in `TableDemos.tsx`. Same reasoning as above: this test fails if the directive, a hook, a
+ * handler or a ref is added back.
+ */
+const tableSource = readFileSync(join(__dirname, 'TableServerDemos.tsx'), 'utf8');
+
+describe('TableServerDemos.tsx stays a server module (the G5 proof for Table)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(tableSource).not.toMatch(directive);
+  });
+
+  it('imports the table subpath and renders the parts, with asChild and every status row', () => {
+    expect(tableSource).toMatch(/from '@panux-ui\/react\/table'/);
+    expect(tableSource).toMatch(/<Table\.Root\b/);
+    expect(tableSource).toMatch(/<Table\.ScrollArea\b/);
+    expect(tableSource).toMatch(/<Table\.Loading>/);
+    expect(tableSource).toMatch(/<Table\.Empty>/);
+    expect(tableSource).toMatch(/<Table\.Error>/);
+    expect(tableSource).toMatch(/<Table\.Root\b[^>]*\basChild\b/s);
+    expect(tableSource).toMatch(/<Table\.Row\b[^>]*\basChild\b/s);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(tableSource).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(tableSource).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(tableSource).not.toMatch(/\sref=\{/);
+  });
+});

@@ -1141,6 +1141,7 @@ describe('the real repository', () => {
         c.slug !== 'slider' &&
         c.slug !== 'segmented-control' &&
         c.slug !== 'select' &&
+        c.slug !== 'table' &&
         c.slug !== 'tag',
     )) {
       if (c.composes) {
@@ -1174,6 +1175,26 @@ describe('the real repository', () => {
         ['Shift+Tab', 'Root'],
       ],
       'Textarea documents Enter (a line break, never a submit) and the two Tab keys with @keyboard tags',
+    );
+    assert.deepEqual(
+      by('table').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Tab', 'ScrollArea'],
+        ['ArrowUp', 'ScrollArea'],
+        ['ArrowDown', 'ScrollArea'],
+        ['ArrowLeft', 'ScrollArea'],
+        ['ArrowRight', 'ScrollArea'],
+        ['Tab', 'SortButton'],
+        ['Shift+Tab', 'SortButton'],
+        ['Enter', 'SortButton'],
+        ['Space', 'SortButton'],
+      ],
+      'Table documents the scroll area keys and the four keys of its sort button with @keyboard tags',
+    );
+    assert.deepEqual(
+      by('table').dataAttributes.map((d) => d.name).sort(),
+      ['data-sort', 'data-status', 'data-sticky-header', 'data-striped'],
+      'Table documents its four public data attributes and none of the reserved data-panux-* hooks',
     );
     assert.deepEqual(
       by('tag').keyboard.map((k) => [k.keys, k.part]),
@@ -1548,6 +1569,12 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       // D2 Tag: the recipe reads the remove button's data-disabled, and the group's focus move skips a data-disabled neighbour (the attribute itself is a JSX name and a documented @dataAttribute)
       'Tag/Tag.css.ts data-disabled',
       'Tag/Tag.tsx data-disabled',
+      // D3 Table: the recipe reads the three public Root and HeaderCell hooks (the attributes themselves are JSX names and documented @dataAttribute tags); Table.tsx destructures data-status from collectionStatusAttrs, so the key appears once as a string literal before it is emitted as a JSX attribute
+      'Table/Table.css.ts data-sort',
+      'Table/Table.css.ts data-status',
+      'Table/Table.css.ts data-sticky-header',
+      'Table/Table.css.ts data-striped',
+      'Table/Table.tsx data-status',
       // the shared collection-status helper builds the data-status attribute object a Root spreads
       'styles/collectionStatus.ts data-status',
     ]);
@@ -2297,6 +2324,7 @@ describe('what the spec really contains today (claims in README, identity.md and
       'select',
       'slider',
       'switch',
+      'table',
       'tag',
       'text',
       'textarea',

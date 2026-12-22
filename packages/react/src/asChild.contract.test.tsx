@@ -123,6 +123,21 @@ import { DataListItem, DataListLabel, DataListRoot, DataListValue } from './Data
 import { Icon } from './Icon/Icon';
 import { Kbd } from './Kbd/Kbd';
 import { Link } from './Link/Link';
+import {
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableEmpty,
+  TableError,
+  TableFooter,
+  TableHeader,
+  TableHeaderCell,
+  TableLoading,
+  TableRoot,
+  TableRow,
+  TableScrollArea,
+  TableSortButton,
+} from './Table/Table';
 import { ListIndicator, ListItem, ListRoot } from './List/List';
 import { Mark } from './Mark/Mark';
 import { Prose } from './Prose/Prose';
@@ -237,6 +252,20 @@ const table: Record<string, Row> = {
   Link: { C: Link as unknown as AnyComponent, props: { href: '/x', external: true } },
   // Tag is a compound: one row per part.
   'Tag (Root)': { C: TagRoot as unknown as AnyComponent, props: {} },
+  // Table is a compound: one row per part.
+  'Table (Root)': { C: TableRoot as unknown as AnyComponent, props: {} },
+  'Table (Caption)': { C: TableCaption as unknown as AnyComponent, props: {} },
+  'Table (Header)': { C: TableHeader as unknown as AnyComponent, props: {} },
+  'Table (Body)': { C: TableBody as unknown as AnyComponent, props: {} },
+  'Table (Footer)': { C: TableFooter as unknown as AnyComponent, props: {} },
+  'Table (Row)': { C: TableRow as unknown as AnyComponent, props: {} },
+  'Table (HeaderCell)': { C: TableHeaderCell as unknown as AnyComponent, props: {} },
+  'Table (Cell)': { C: TableCell as unknown as AnyComponent, props: {} },
+  'Table (ScrollArea)': { C: TableScrollArea as unknown as AnyComponent, props: {} },
+  'Table (SortButton)': { C: TableSortButton as unknown as AnyComponent, props: {} },
+  'Table (Loading)': { C: TableLoading as unknown as AnyComponent, props: {} },
+  'Table (Empty)': { C: TableEmpty as unknown as AnyComponent, props: {} },
+  'Table (Error)': { C: TableError as unknown as AnyComponent, props: {} },
   'Tag (Label)': { C: TagLabel as unknown as AnyComponent, props: {} },
   'Tag (RemoveButton)': { C: TagRemoveButton as unknown as AnyComponent, props: { label: 'Remove' } },
   'Tag (Group)': { C: TagGroup as unknown as AnyComponent, props: {} },

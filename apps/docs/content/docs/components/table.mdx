@@ -1,0 +1,438 @@
+---
+title: Table
+description: A data table with plain, outline and subtle variants, size and radius axes, striped rows, a sticky header, sortable columns, a scrolling region, and loading, empty and error rows driven by a status prop.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Table/Table.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Table/Table.css.ts
+---
+
+```tsx
+import { Table } from '@panux-ui/react';
+// or, from its own entry point:
+import { Table } from '@panux-ui/react/table';
+```
+
+Each part is also a named export (`TableRoot`, `TableCaption`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableHeaderCell`, `TableCell`, `TableScrollArea`, `TableSortButton`, `TableLoading`, `TableEmpty`, `TableError`), and the whole component has its own subpath, `@panux-ui/react/table`.
+
+## Usage
+
+`Table` is a compound component with thirteen parts that map onto the native table elements. `Table.Root` renders a `<table>` and owns every style axis. `Table.Caption`, `Table.Header` (`<thead>`), `Table.Body` (`<tbody>`), `Table.Footer` (`<tfoot>`), `Table.Row` (`<tr>`), `Table.HeaderCell` (`<th>`) and `Table.Cell` (`<td>`) render the element they are named after, so the markup stays a real table. `Table.ScrollArea` renders a named, keyboard-focusable `<div role="region">` that scrolls a wide table. `Table.SortButton` renders a `<button type="button">` for a sortable column. `Table.Loading`, `Table.Empty` and `Table.Error` render a `<tr>` that is shown only for its own status. Only `Table.Root` is required by the library; a useful table has a caption, a header row and a body.
+
+```tsx
+<Table.Root>
+  <Table.Caption>Team output this quarter</Table.Caption>
+  <Table.Header>
+    <Table.Row>
+      <Table.HeaderCell scope="col">Name</Table.HeaderCell>
+      <Table.HeaderCell scope="col" align="end">Score</Table.HeaderCell>
+    </Table.Row>
+  </Table.Header>
+  <Table.Body>
+    <Table.Row>
+      <Table.Cell>Ada Lovelace</Table.Cell>
+      <Table.Cell align="end">120</Table.Cell>
+    </Table.Row>
+  </Table.Body>
+</Table.Root>
+```
+
+`Table.Root` has five axis props: `variant` (`plain`, `outline`, `subtle`), `size` (`sm`, `md`, `lg`), `radius` (`none`, `sm`, `md`, `lg`), `striped` and `stickyHeader`, plus `status` (`ready`, `loading`, `empty`, `error`) for the state of your data. `Table.HeaderCell` and `Table.Cell` take `align` (`start`, `center`, `end`), and `Table.HeaderCell` takes `sort`. Every axis has its default in the recipe. There is no `colorScheme`: a table is a neutral surface and its status is never shown by color alone.
+
+`Table` is presentational: it has no context and no state, so the built `table.js` needs no `"use client"` directive. It imports only the hook-free `@panux-ui/core/slot` and `@panux-ui/core/warn` subpaths, so `@panux-ui/react/table` can be imported into a Server Component and rendered there, `asChild` included. `Table.SortButton` attaches no handler of its own: the click handler is yours, so a sort button without `onClick` is plain markup. The style demos on this page are a server module (`TableServerDemos.tsx`), so the Next build of this page proves it. The demos that hold state (sorting and the `Announce` composition) are a client module (`TableDemos.tsx`). A part used outside a `Table.Root` renders the default look and does not throw, because every part reads the root's variables through a fallback equal to the seeded value. Every part forwards its ref, `className` and DOM props (`Table.test.tsx`: "%s forwards ref, className and DOM props", run for all thirteen parts).
+
+<TableUsageExample />
+
+## Examples
+
+### Sizes
+
+Use the `size` prop on `Table.Root` to change the size of the table. It sets the cell padding and the font size together. `md` is the default and matches the padding of a table inside [`Prose`](/docs/components/prose).
+
+<TableSizesExample />
+
+### Variants
+
+Use the `variant` prop to change the surface. `plain` (the default) has no visible frame: only the rules under the rows and a band behind the header cells. `outline` adds a hairline frame with rounded corners. `subtle` fills the whole table with the subtle surface color and no visible frame. Every variant keeps the border box, so switching `variant` never moves the layout, and under forced colors every variant keeps a visible frame.
+
+<TableVariantsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius of the frame and of the corner cells. The four values map to the `--panux-radius-*` steps; there is no `full`. `md` is the default. The corner cells follow the frame radius minus the hairline, so a header band or a stripe never bleeds past the frame.
+
+<TableRadiusExample />
+
+### Striped
+
+Add `striped` to tint every second body row. It marks the root with `data-striped`, and the stripe is the rule `tbody > tr:nth-child(even of :not([data-panux-table-status]))`, painted on the cells like the header band. The stripe color is a surface step chosen so the text on it keeps its contrast (see [Accessibility](#accessibility)). Status rows are never counted, so they may sit anywhere in the body without shifting which rows are tinted, and the last visible row (a data row, or the status row that is showing) is the one that meets the frame.
+
+<TableStripedExample />
+
+### Alignment
+
+Use `align` on `Table.HeaderCell` and `Table.Cell` to align the content: `start` (the default), `center` or `end`. Use `end` for numbers, and align a column's header cell the same as its cells. The alignment is logical, so `start` and `end` flip in a right-to-left context. The root also sets `font-variant-numeric: tabular-nums`, so digits line up in a column.
+
+<TableAlignmentExample />
+
+### Caption
+
+`Table.Caption` is the title of the table and its accessible name, drawn above the rows (`caption-side: top`; a table inside `Prose` keeps its caption below). Every table needs a name: give it a caption, or name the root with `aria-label` or `aria-labelledby` when a heading nearby already names it.
+
+<TableCaptionExample />
+
+### Row Headers
+
+Use the `scope` prop on `Table.HeaderCell` to say what a header cell heads: `col` for a column, `row` for a row (`colgroup` and `rowgroup` for grouped headers). `scope` is passed through with no default, so a header cell with no `scope` carries no attribute (`Table.test.tsx`: "puts no scope on a header cell unless passed"). Use a `row` header for the cell that names each row, so a screen reader announces it with every value in that row.
+
+<TableRowHeadersExample />
+
+### Footer
+
+`Table.Footer` renders a `<tfoot>` for totals. Its text is semibold. Put it after `Table.Body`. A row header (`scope="row"`) in the first cell names the total.
+
+<TableFooterExample />
+
+### Scroll Area
+
+Wrap a wide table in `Table.ScrollArea` so it scrolls sideways inside its own box instead of widening the page. The scroll area is a `<div role="region">` that is reachable by keyboard (`tabIndex={0}`), so a keyboard user can scroll it with the arrow keys; it needs a name from `aria-label` or `aria-labelledby`, or the development warning `Table:scroll-area-unnamed` is logged. The table below has `min-inline-size: 46rem`, which is wider than most preview panes; narrow the window to see the scrollbar.
+
+<TableScrollAreaExample />
+
+### Sticky Header
+
+Add `stickyHeader` to keep the header cells in view while the table scrolls under them. It marks the root with `data-sticky-header` and makes the header cells `position: sticky` at `--panux-table-sticky-top` (`0` by default), with an opaque background so rows do not show through. A sticky element sticks to its nearest scrolling ancestor, so there are two placements.
+
+**To the page.** With no scroll container around it, the header sticks to the viewport as the page scrolls. The preview pane of this docs page clips its overflow, so a scrolling `div` stands in for the page below; the CSS is the same. If a fixed bar covers the top of your page, set `--panux-table-sticky-top` to its height.
+
+<TableStickyHeaderPageExample />
+
+**Inside a `Table.ScrollArea`.** The scroll area scrolls vertically only when it has a height cap: set `--panux-table-scroll-max-block-size` on it (or on any ancestor). The library never declares the variable, so without it the scroll area has no cap and the header has nothing to stick against.
+
+<TableStickyHeaderScrollAreaExample />
+
+### Status
+
+The `status` prop on `Table.Root` is the state of your data, which you own: `ready` (the default), `loading`, `empty` or `error`. The root always carries it as `data-status`, and sets `aria-busy="true"` while the status is `loading`. A status part (`Table.Loading`, `Table.Empty`, `Table.Error`) is a `<tr>` that you fill with one `Table.Cell` spanning the columns (`colSpan`). It is shown only while the root `status` matches it, by CSS alone: render all three and the other two stay hidden. **Rendering `<Table.Empty>` without `status="empty"` leaves it hidden**, because the root is `ready` by default. Rendering a status part only when you need it avoids a few unused rows; it does not replace the `status` prop. Render your data rows only while the status is `ready`; the status rows can go before or after them.
+
+<TableStatusExample />
+
+An unknown `status` is treated as `ready` and logs the development warning `Table:unknown-status` once (`Table.test.tsx`: "an unknown status is ready and warns once"). The table does not announce a change of status: see [Composition](#composition) for an `Announce` that does.
+
+### Sorting
+
+Put a `Table.SortButton` in a `Table.HeaderCell` and set the header cell's `sort` prop: `ascending`, `descending` or `none`. `ascending` and `descending` set `aria-sort` and `data-sort`; `none` marks the column sortable but not sorted and sets `data-sort` only, because `aria-sort="none"` is not announced reliably. Leave `sort` unset for a column that cannot be sorted. The sort button draws the arrow from the header cell's `data-sort` with CSS (one arrow, both arrows when `none`), so it needs no state of its own. The table never sorts: your `onClick` orders the rows and changes `sort`. There is one sorted column at a time in this demo; the library does not enforce it.
+
+<TableSortingExample />
+
+The sort button carries an accessible name from its text (or `aria-label`), or the development warning `Table:sort-button-unnamed` is logged.
+
+### Link-based Sort
+
+With `asChild`, a sort button can be a link whose `href` holds the sort order, so sorting is a navigation that works with no client JavaScript: the server reads the query and returns sorted rows. The header cells still carry `sort`, so `aria-sort` stays correct. The links below reload this page with `?sort=<column>&dir=<direction>`; the demo reads the address bar to show the result.
+
+<TableLinkSortExample />
+
+### As Child
+
+Every part takes `asChild`: it renders onto the single child you pass instead of its own element, merging its class, `data-*` attributes and props onto it (a prop you set on the child is kept). Use it to render a part onto a component of your own, or to add an attribute to an element you control.
+
+<TableAsChildExample />
+
+### Ref
+
+Each part forwards its ref to the DOM node it renders: an `HTMLTableElement` for `Table.Root`, an `HTMLTableCaptionElement` for `Table.Caption`, an `HTMLTableSectionElement` for `Table.Header`, `Table.Body` and `Table.Footer`, an `HTMLTableRowElement` for `Table.Row` and the three status rows, an `HTMLTableCellElement` for `Table.HeaderCell` and `Table.Cell`, an `HTMLDivElement` for `Table.ScrollArea` and an `HTMLButtonElement` for `Table.SortButton` (or the child's element when `asChild` is set).
+
+```tsx
+const tableRef = useRef<HTMLTableElement>(null);
+const scrollRef = useRef<HTMLDivElement>(null);
+const sortRef = useRef<HTMLButtonElement>(null);
+
+<Table.ScrollArea ref={scrollRef} aria-label="Team output">
+  <Table.Root ref={tableRef}>
+    <Table.Header>
+      <Table.Row>
+        <Table.HeaderCell scope="col" sort="ascending">
+          <Table.SortButton ref={sortRef}>Name</Table.SortButton>
+        </Table.HeaderCell>
+      </Table.Row>
+    </Table.Header>
+  </Table.Root>
+</Table.ScrollArea>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add table` command today.
+
+```bash
+npx panux add table
+```
+
+`Table.css.ts` exports `tableRootRecipe` with three axes (`variant`, `size`, `radius`) and `defaultVariants` read from the exported `TABLE_DEFAULTS`. Each `variant` step only sets four paint variables (`--panux-table-bg`, `-border-color`, `-header-bg`, `-stripe-bg`); each `size` step sets the three size variables (`--panux-table-cell-padding-block`, `-cell-padding-inline`, `-font-size`); each `radius` step sets `--panux-table-radius`. The base rule seeds every variable the root owns, and the parts read each one through a fallback. `striped`, `stickyHeader` and `status` are not recipe axes: they are the attributes `data-striped`, `data-sticky-header` and `data-status`, and the rules that read them are `globalStyle` blocks in the same file. The part recipes (`tableCellRecipe`, `tableHeaderCellRecipe`, `tableCaptionRecipe`, `tableRowRecipe` and the rest) carry the part styling. The public unions in `Table.tsx` are hand-declared, not derived from the recipe, so a new step is added in both places.
+
+### Adding a new variant
+
+A new variant is a new key under `variants.variant` that calls the file's `paint` helper with the four values. This `flat` variant has no header band and a visible frame:
+
+```ts
+// Table.css.ts
+variants: {
+  variant: {
+    // ...existing plain/outline/subtle steps
+    flat: paint({
+      bg: colorVars.bg.canvas,
+      borderColor: colorVars.border.default,
+      band: colorVars.bg.canvas,
+    }),
+  },
+  // ...existing size and radius axes
+},
+```
+
+Then extend the union by hand:
+
+```tsx
+// Table.tsx
+variant?: 'plain' | 'outline' | 'subtle' | 'flat';
+```
+
+```tsx
+{/* Illustrative: `flat` is not a shipped Table variant today. */}
+<Table.Root variant="flat">
+  <Table.Caption>Team output</Table.Caption>
+  {/* ...header and body */}
+</Table.Root>
+```
+
+A new `band` color changes the background of the header and the stripe, so check the contrast of the cell text on it (the shipped pairs are gated in `colors.dataDisplay.test.ts`).
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. It sets the three size variables:
+
+```ts
+// Table.css.ts
+size: {
+  // ...existing sm/md/lg steps
+  xl: {
+    vars: {
+      [tableVars.cellPaddingBlock]: staticVars.space['4'],
+      [tableVars.cellPaddingInline]: staticVars.space['5'],
+      [tableVars.fontSize]: staticVars.font.size.lg,
+    },
+  },
+},
+```
+
+```tsx
+// Table.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Table size today. */}
+<Table.Root size="xl">{/* ... */}</Table.Root>
+```
+
+### Changing the default size
+
+Set `TABLE_DEFAULTS.size` in the recipe file, never a prop default in `Table.tsx`, or the recipe and the component drift out of sync (`Table.css.test.ts`: "every step is its own class and the defaults live in the recipe"):
+
+```ts
+// Table.css.ts
+export const TABLE_DEFAULTS = {
+  variant: 'plain',
+  size: 'lg', // was 'md'
+  radius: 'md',
+} as const;
+```
+
+```tsx
+<Table.Root>{/* now renders at size="lg" by default */}</Table.Root>
+```
+
+The props table reads each axis's default from the `@default` JSDoc tag in `Table.tsx`, so update that tag (`@default 'lg'`) by hand too.
+
+### Changing the default variant
+
+Same mechanism, through `TABLE_DEFAULTS.variant`:
+
+```ts
+// Table.css.ts
+export const TABLE_DEFAULTS = {
+  variant: 'outline', // was 'plain'
+  size: 'md',
+  radius: 'md',
+} as const;
+```
+
+```tsx
+<Table.Root>{/* now renders the outline variant by default */}</Table.Root>
+```
+
+Update the matching `@default` JSDoc tag in `Table.tsx` as well.
+
+## Props
+
+Each part has its own table, generated from its named export. Every part also accepts the props of the element it renders: `<table>` for `Table.Root`, `<caption>` for `Table.Caption`, `<thead>`, `<tbody>` and `<tfoot>` for `Table.Header`, `Table.Body` and `Table.Footer`, `<tr>` for `Table.Row` and the three status rows, `<th>` for `Table.HeaderCell` and `<td>` for `Table.Cell` (both except the native `align` attribute, which the `align` prop replaces), `<div>` for `Table.ScrollArea` and `<button>` for `Table.SortButton`.
+
+### Table.Root
+
+<PropsTable component="TableRoot" />
+
+### Table.Caption
+
+<PropsTable component="TableCaption" />
+
+### Table.Header
+
+<PropsTable component="TableHeader" />
+
+### Table.Body
+
+<PropsTable component="TableBody" />
+
+### Table.Footer
+
+<PropsTable component="TableFooter" />
+
+### Table.Row
+
+<PropsTable component="TableRow" />
+
+### Table.HeaderCell
+
+<PropsTable component="TableHeaderCell" />
+
+### Table.Cell
+
+<PropsTable component="TableCell" />
+
+### Table.ScrollArea
+
+<PropsTable component="TableScrollArea" />
+
+### Table.SortButton
+
+<PropsTable component="TableSortButton" />
+
+### Table.Loading
+
+<PropsTable component="TableLoading" />
+
+### Table.Empty
+
+<PropsTable component="TableEmpty" />
+
+### Table.Error
+
+<PropsTable component="TableError" />
+
+`variant`, `size`, `radius`, `striped`, `stickyHeader` and `status` show a real default above because `Table.tsx` documents each with a `@default` JSDoc tag. The actual default of `variant`, `size` and `radius` lives in `Table.css.ts`'s `defaultVariants` (`TABLE_DEFAULTS`), never a prop default in the component itself (see [Customization](#customization) above). `sort` on `Table.HeaderCell` has no default: unset means the column is not sortable. `asChild` has no default.
+
+`Table` has no `as` prop, no `onAction`, no `colorScheme` and no `onStatusChange`. Only `Table.Root` takes the surface axis props.
+
+## Data Attributes
+
+| Attribute | Values | When present |
+|---|---|---|
+| `data-status` | `ready`, `loading`, `empty`, `error` | On `Table.Root`, always: `ready` unless `status` says otherwise (`Table.test.tsx`: "always emits data-status, ready by default, and aria-busy only while loading"). The status parts are shown by this value. |
+| `data-sticky-header` | Empty value | On `Table.Root`, when `stickyHeader` is set. Absent otherwise (`Table.test.tsx`: "stickyHeader and striped set their data attributes only when true"). |
+| `data-striped` | Empty value | On `Table.Root`, when `striped` is set. Absent otherwise (same test). |
+| `data-sort` | `ascending`, `descending`, `none` | On `Table.HeaderCell`, only when the `sort` prop is set (`Table.test.tsx`: "ascending and descending set aria-sort and data-sort; none sets data-sort only"). The sort arrow is drawn from it. |
+
+`Table` emits no state attribute. The `data-panux-*` attributes (`Table.SortButton` marks itself with one and each status row with another) are reserved for the library's own use and are not part of the public contract. Any other `data-*` attribute you pass is forwarded to the element as given.
+
+## CSS Variables
+
+`Table` ships eleven component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below). `Table.Root` seeds the first nine in its own base rule, so a nested `Table.Root` always resets them. The other parts never declare one; they only read them, with a fallback equal to the value `Root` seeds, so a part rendered outside a `Root` renders the default look instead of breaking. `--panux-table-sticky-top` and `--panux-table-scroll-max-block-size` are never declared by the library: they are read with a fallback, so you set them on the root, on `Table.ScrollArea` or on any ancestor.
+
+The **Default** column shows the value the token resolves to, read from the built `packages/react/dist/table.css`.
+
+| Token | Default | Controls | Reassigned by |
+|---|---|---|---|
+| `--panux-table-bg` | `var(--panux-bg-canvas)` | The fill of the table | `variant`: `plain` and `outline` (`var(--panux-bg-canvas)`), `subtle` (`var(--panux-bg-subtle)`) |
+| `--panux-table-border-color` | `transparent` | The hairline frame color | `variant`: `outline` (`var(--panux-border-default)`), `plain` and `subtle` (`transparent`) |
+| `--panux-table-radius` | `var(--panux-radius-md)` | The corner radius of the frame and the corner cells | `radius` (`none`, `sm`, `md`, `lg` map to the `--panux-radius-*` steps) |
+| `--panux-table-cell-padding-block` | `var(--panux-space-2)` | The block padding of every cell | `size="sm"` (`var(--panux-space-1)`), `size="lg"` (`var(--panux-space-3)`) |
+| `--panux-table-cell-padding-inline` | `var(--panux-space-3)` | The inline padding of every cell | `size="sm"` (`var(--panux-space-2)`), `size="lg"` (`var(--panux-space-4)`) |
+| `--panux-table-font-size` | `var(--panux-font-size-sm)` | The font size | `size="sm"` (`var(--panux-font-size-xs)`), `size="lg"` (`var(--panux-font-size-md)`) |
+| `--panux-table-header-bg` | `var(--panux-bg-subtle)` | The background of the header cells | `variant`: `plain` and `outline` (`var(--panux-bg-subtle)`), `subtle` (`var(--panux-bg-overlay)`) |
+| `--panux-table-row-border-color` | `var(--panux-border-default)` | The rule under each row | No axis |
+| `--panux-table-stripe-bg` | `var(--panux-bg-subtle)` | The background of the striped rows | `variant`: `plain` and `outline` (`var(--panux-bg-subtle)`), `subtle` (`var(--panux-bg-overlay)`) |
+| `--panux-table-sticky-top` | `0` (the fallback; never declared) | The offset of the sticky header from the top of its scroll container | No axis: set it per instance |
+| `--panux-table-scroll-max-block-size` | `none` (the fallback; never declared) | The height cap of `Table.ScrollArea` | No axis: set it per instance |
+
+To restyle one table, set the variables through `style` or a class that comes later: the variant, size and radius classes sit on the same element at the same specificity as a class, so the cascade order decides.
+
+## Keyboard Interactions
+
+`Table` follows the WAI-ARIA Authoring Practices for a **table** and a **sortable table**, not a grid: cells are not focusable and there is no roving focus between them. The tab stops are the scroll area, when you use one, and each sort button. A table with no scroll area and no sort button has no tab stop at all.
+
+| Key | Behavior |
+|---|---|
+| `Tab` | Moves focus to the `Table.ScrollArea` (it is always a tab stop, `tabIndex={0}`), then to each `Table.SortButton` in DOM order (`Table.test.tsx`: "is a focusable named region"). |
+| `Shift+Tab` | Moves focus to the previous `Table.SortButton`, then the `Table.ScrollArea`. This is the browser's tab order; the library adds no handler. |
+| `Arrow keys` | Scroll the focused `Table.ScrollArea` in that direction. This is the browser's own scrolling of a focused scroll container, confirmed in the e2e pass, not by a jsdom test. |
+| `Enter` | Activates the focused `Table.SortButton`: your `onClick` runs (`Table.test.tsx`: "SortButton is a type=button button that attaches no handler and fires the consumer onClick"). A link sort button follows its `href`. |
+| `Space` | Activates the focused `Table.SortButton`, like `Enter` (same test). A link sort button does not activate on `Space`: that is the browser's behavior for a link. |
+
+Sort buttons attach no handler of their own, so the test above counts the three consumer `onClick` calls from one click, one `Enter` and one `Space`. The `Table.ScrollArea` tab stop is static: it is present even when the table does not overflow, because the library cannot measure overflow on the server. This table matches `Table.test.tsx` row for row, except the rows marked as the browser's behavior.
+
+## Accessibility
+
+- **Pattern.** The WAI-ARIA Authoring Practices [Table](https://www.w3.org/WAI/ARIA/apg/patterns/table/) and [Sortable Table](https://www.w3.org/WAI/ARIA/apg/patterns/table/examples/sortable-table/) patterns, built on the native `<table>` elements, which carry the table, row, columnheader, rowheader and cell roles with no ARIA of their own. `Table.a11y.test.tsx` asserts zero axe violations for every variant, size and status, a striped table with a sticky header, a table inside a named scroll area, and a sort button rendered as a link.
+- **Name the table.** `Table.Caption` names the table for assistive technology. Give every table one, or name the root with `aria-label` or `aria-labelledby`. An unnamed table is announced as "table" with no hint of what it holds.
+- **Header cells and `scope`.** Use `Table.HeaderCell` for header cells and pass `scope="col"` or `scope="row"` so each data cell is announced with its headers. `scope` has no default, so the library never invents one for you.
+- **Sort state.** `ascending` and `descending` set `aria-sort` on the header cell, which a screen reader announces with the header. The unsorted state is `data-sort="none"` with no `aria-sort`, because `aria-sort="none"` is not announced reliably. Only one column should carry `ascending` or `descending` at a time; the library does not enforce it. Changing the sort re-orders the rows without moving focus, which stays on the sort button.
+- **Sort button name.** `Table.SortButton` takes its accessible name from its text or from `aria-label`, and logs `Table:sort-button-unnamed` in development when it has neither. The arrow is drawn with CSS and carries no text, so it never names the button. The button reaches the pointer-target minimum (`--panux-target-min`).
+- **Busy state.** While `status="loading"` the root sets `aria-busy="true"`. The loading row text ("Loading invoices") is the visible state; it is not announced by the table.
+- **Announcing changes.** The table is not a live region and does not announce a new row count, a loading state or an error. Put an [`Announce`](/docs/components/announce) next to the table, never inside it, and write the message yourself (see [Composition](#composition)).
+- **Scroll region.** `Table.ScrollArea` is `role="region"` with `tabIndex={0}`, so a keyboard user can scroll a table that overflows (axe rule `scrollable-region-focusable`), and a region needs a name: pass `aria-label` or `aria-labelledby`, or the development warning `Table:scroll-area-unnamed` is logged. Name it for what it holds ("Invoices, scrolls sideways"), not "scroll area". Its focus ring is drawn inside its edge, so it is not clipped by the overflow.
+- **Contrast.** The header band and the stripes sit on `bg.subtle` (plain and outline) or `bg.overlay` (subtle, whose own fill is `bg.subtle`), and the gated pairings in light, dark and contrast themes are `fg.default` and `fg.muted` on each band at 4.5:1, the muted sort arrow at 3:1 and the focus rings of the sort button and the scroll area at 3:1 (`colors.dataDisplay.test.ts`, "D3 Table contrast, gated"). Status is never color-coded: a status row carries text.
+- **Forced colors.** Under `forced-colors: active` the frame is `CanvasText` (so every variant keeps a visible edge), a sticky header cell is `Canvas`, the sort arrow is `ButtonText` and the focus rings are `Highlight`.
+- **Right-to-left.** The layout uses logical properties, so it flips with `dir`, `align="start"` and `align="end"` included. The sort arrow is a vertical shape and is never mirrored.
+- **Animation.** `Table` has no animation and no transition.
+- **Not tested here.** Screen-reader announcements and the page-level behavior of a sticky header are checked by hand and in the e2e pass, not by jsdom.
+
+## Composition
+
+### Tag status column
+
+A status column of [`Tag`](/docs/components/tag): the tag's text states the status, and its color only reinforces it. `Tag` renders in a Server Component, so this whole composition does too.
+
+<TableTagStatusExample />
+
+### Table in a Card
+
+A table inside a [`Card`](/docs/components/card). Name the table with `aria-label` when the card's title already shows the name, so the caption is not repeated on screen.
+
+<TableInCardExample />
+
+### Announcing the row count and status
+
+A table that reloads, empties and fails, with an [`Announce`](/docs/components/announce) that speaks each change. The `Announce` sits **outside** the table: a live region inside a `<table>` is not a valid child of it, and moving rows around would repeat the message. The message state starts empty and is set only by what the user does, so nothing is spoken when the page loads. `Announce` speaks a message that is present on the first render, so gating the first message is your code's job. Repeating the same string does not announce it again, so write the state into the message.
+
+<TableAnnounceCompositionExample />
+
+## Styling
+
+- **`className`**: `Table.Root` spreads `className` after its own resolved recipe class. A class sets a property the recipe never declares (here `text-transform` and `letter-spacing` on the header cells) directly; to change a property the recipe does set, use the CSS variables below, because a class and the recipe have equal specificity and the cascade order decides.
+
+<TableClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`DataDisplayClassNameDemo.module.css`) via `className={dataDisplayStyles.upperTableHeader}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.upperTableHeader thead th {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add table` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the tokens (see [CSS Variables](#css-variables) above) through a React `style` object on a single `Table.Root`, no recipe ejection needed. Put them on the root, not on a parent: each `Table.Root` seeds its own, except the two read-only ones (`--panux-table-sticky-top`, `--panux-table-scroll-max-block-size`), which you can set anywhere above. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<TableStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

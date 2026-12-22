@@ -252,6 +252,12 @@
     "description": "A bulleted, numbered or marker-free list with plain and divided variants, size steps and decorative indicators."
   },
   {
+    "slug": "table",
+    "name": "Table",
+    "category": "Data Display",
+    "description": "A data table with plain, outline and subtle variants, size and radius axes, striped rows, a sticky header, sortable columns, a scrolling region, and loading, empty and error rows driven by a status prop."
+  },
+  {
     "slug": "tag",
     "name": "Tag",
     "category": "Data Display",

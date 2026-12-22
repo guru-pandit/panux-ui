@@ -41,6 +41,7 @@ import {
   Slider,
   Stack,
   Switch,
+  Table,
   Tag,
   Text,
   Textarea,
@@ -1031,6 +1032,41 @@ function TagThumbnail() {
   );
 }
 
+function TableThumbnail() {
+  // A real Table. Nothing in it is focusable (no sort button, no scroll area), so the index card
+  // stays one anchor; `aria-sort` comes from `sort` on a header cell with no button inside, so the
+  // thumbnail draws no arrow (the arrow is drawn on `SortButton::after`). The `not-prose` wrapper keeps the MDX page's prose typography off it.
+  return (
+    <div className="not-prose" style={{ ...wrapperStyle, padding: 16 }}>
+      <Table.Root variant="outline" size="sm" striped style={{ width: '85%' }}>
+        <Table.Header>
+          <Table.Row>
+            <Table.HeaderCell scope="col" sort="ascending">
+              Name
+            </Table.HeaderCell>
+            <Table.HeaderCell scope="col">Team</Table.HeaderCell>
+            <Table.HeaderCell scope="col" align="end">
+              Score
+            </Table.HeaderCell>
+          </Table.Row>
+        </Table.Header>
+        <Table.Body>
+          <Table.Row>
+            <Table.Cell>Ada</Table.Cell>
+            <Table.Cell>Eng</Table.Cell>
+            <Table.Cell align="end">120</Table.Cell>
+          </Table.Row>
+          <Table.Row>
+            <Table.Cell>Grace</Table.Cell>
+            <Table.Cell>Res</Table.Cell>
+            <Table.Cell align="end">98</Table.Cell>
+          </Table.Row>
+        </Table.Body>
+      </Table.Root>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -1074,6 +1110,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   icon: IconThumbnail,
   kbd: KbdThumbnail,
   list: ListThumbnail,
+  table: TableThumbnail,
   tag: TagThumbnail,
   announce: AnnounceThumbnail,
 };
