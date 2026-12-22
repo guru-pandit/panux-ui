@@ -805,7 +805,8 @@ describe('D1 CSS: the real recipes (pending until present, completeness red when
   /** The class (without the dot) of the single rule whose body matches. */
   const classOfRuleWith = (css: string, body: RegExp): string => {
     const rule = allRules(css).find(
-      (r) => r.selectors.length === 1 && /^\.[\w-]+$/.test(r.selectors[0] ?? '') && body.test(r.body),
+      (r) =>
+        r.selectors.length === 1 && /^\.[\w-]+$/.test(r.selectors[0] ?? '') && body.test(r.body),
     );
     expect(rule, `no single-class rule with ${String(body)}`).toBeDefined();
     return (rule?.selectors[0] ?? '').slice(1);
@@ -857,7 +858,11 @@ describe('D1 CSS: the real recipes (pending until present, completeness red when
       const css = builtCss('data-list');
       const value = classOfRuleWith(css, /overflow-wrap:\s*anywhere/);
       expect(
-        ruleWith(css, new RegExp(String.raw`^\.${value} > \*$`), /(?<![-a-z])margin-block:\s*0\s*;/),
+        ruleWith(
+          css,
+          new RegExp(String.raw`^\.${value} > \*$`),
+          /(?<![-a-z])margin-block:\s*0\s*;/,
+        ),
       ).toBeDefined();
       // Not the Label or Item, and not a descendant combinator that would reach nested content.
       expect(
@@ -883,9 +888,9 @@ describe('D1 CSS: the real recipes (pending until present, completeness red when
         ),
         'the two-column Root grid',
       ).toBeDefined();
-      expect(
-        ruleWith(css, /^\.[\w-]+ > \*$/, /grid-template-columns:\s*subgrid/)?.body,
-      ).toMatch(/grid-column:\s*1 \/ -1/);
+      expect(ruleWith(css, /^\.[\w-]+ > \*$/, /grid-template-columns:\s*subgrid/)?.body).toMatch(
+        /grid-column:\s*1 \/ -1/,
+      );
       const container = allRules(withoutMedia(css)).filter((r) =>
         /(?<![-a-z])container-type:\s*inline-size/.test(r.body),
       );
@@ -923,7 +928,9 @@ describe('D1 CSS: the real recipes (pending until present, completeness red when
       ] as const) {
         const bodies = atRuleBodies(css, `@container (max-inline-size: ${rem})`);
         expect(bodies.join('\n'), `${step} query`).toMatch(
-          new RegExp(String.raw`\[data-stack-below=${step}\]\[data-orientation=horizontal\] > \* > \.${value}\s*\{[^}]*grid-column:\s*auto`),
+          new RegExp(
+            String.raw`\[data-stack-below=${step}\]\[data-orientation=horizontal\] > \* > \.${value}\s*\{[^}]*grid-column:\s*auto`,
+          ),
         );
       }
     },
@@ -933,7 +940,11 @@ describe('D1 CSS: the real recipes (pending until present, completeness red when
     'Data List DL-2: the container is declared only for a horizontal list, so stackBelow on a vertical list makes no size container',
     () => {
       const css = builtCss('data-list');
-      const rule = ruleWith(withoutMedia(css), /\[data-stack-below\]/, /container-type:\s*inline-size/);
+      const rule = ruleWith(
+        withoutMedia(css),
+        /\[data-stack-below\]/,
+        /container-type:\s*inline-size/,
+      );
       expect(rule?.selectors.join(',')).toContain('[data-orientation=horizontal]');
     },
   );
@@ -1010,7 +1021,10 @@ describe('D1 CSS: the real recipes (pending until present, completeness red when
       );
       const lift = rules[liftAt];
       for (const target of ['button', 'input', 'select', 'textarea', '[tabindex]']) {
-        expect(lift?.selectors.some((s) => s.endsWith(` ${target}`)), target).toBe(true);
+        expect(
+          lift?.selectors.some((s) => s.endsWith(` ${target}`)),
+          target,
+        ).toBe(true);
       }
       // Links in the Body, Description and Footer are lifted, the Title's own link is not (it is the anchor).
       expect(lift?.selectors.filter((s) => /\.[\w-]+ a$/.test(s))).toHaveLength(3);
@@ -1054,9 +1068,10 @@ describe('D1 CSS: the real recipes (pending until present, completeness red when
       );
       expect(hasRules.length).toBeGreaterThan(0);
       for (const selector of hasRules)
-        expect(selector, 'every [data-interactive]:has() rule is scoped to the Title a or button').toMatch(
-          /:has\(\S+ (a|button):focus-visible\)$/,
-        );
+        expect(
+          selector,
+          'every [data-interactive]:has() rule is scoped to the Title a or button',
+        ).toMatch(/:has\(\S+ (a|button):focus-visible\)$/);
       expect(hasRules.some((s) => /:has\(:focus-visible\)/.test(s))).toBe(false);
       // The subtle variant steps the footer band to bg.overlay (the band would vanish on the bg.subtle fill).
       expect(
@@ -1073,7 +1088,9 @@ describe('D1 CSS: the real recipes (pending until present, completeness red when
       const root = rules.find((r) => /--panux-card-bg:/.test(r.body));
       expect(root?.body).not.toMatch(/position:|min-block-size:/);
       // Hover only changes the border variable and underlines the Title anchor; no layout property.
-      const hover = rules.find((r) => r.selectors.some((s) => /\[data-interactive\]:hover$/.test(s)));
+      const hover = rules.find((r) =>
+        r.selectors.some((s) => /\[data-interactive\]:hover$/.test(s)),
+      );
       expect(hover?.body).toMatch(/--panux-card-border-color:/);
       expect(hover?.body).not.toMatch(/padding|margin|border-width|size/);
     },
@@ -1107,5 +1124,534 @@ describe('D1 CSS: the real recipes (pending until present, completeness red when
     ]);
     const kebab = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
     for (const entry of DD_RECIPES) expect(kebab(entry.dir)).toBe(entry.name);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// D2 (Data Display: Icon, Tag): pending guard rows (D2-0; testing-strategy.md "D2 guards";
+// api-conventions.md "D2 Family Decisions"; react-patterns.md "D2")
+// ---------------------------------------------------------------------------
+//
+// Same shape as D1: a pure function over a built stylesheet (`d2CssProblems`), reference fixtures that pass,
+// one mutation per rule that must go red, and real-build rows that are PENDING (skipped, never deleted) until
+// `src/Icon/` or `src/Tag/` exists. The look is not pinned here; only the structural contract is.
+
+type D2Name = 'icon' | 'tag';
+interface D2Entry {
+  dir: string;
+  name: D2Name;
+}
+const D2_RECIPES: D2Entry[] = [
+  { dir: 'Icon', name: 'icon' },
+  { dir: 'Tag', name: 'tag' },
+];
+
+type Spec = [number, number, number];
+
+const compareSpec = (x: Spec, y: Spec): number => x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+
+/** The index of the parenthesis that closes the one opened at `open`. */
+function closingParen(text: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === '(') depth += 1;
+    else if (text[i] === ')') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return text.length - 1;
+}
+
+/** A selector list split on its top-level commas (commas inside parentheses stay). */
+function splitTopLevel(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    if (list[i] === '(') depth += 1;
+    else if (list[i] === ')') depth -= 1;
+    else if (list[i] === ',' && depth === 0) {
+      parts.push(list.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+  parts.push(list.slice(from).trim());
+  return parts;
+}
+
+/** Selector specificity (a, b, c) for one complex selector: `:where()` is zero, `:is()/:not()/:has()` take their most specific argument. */
+function specificityOf(selector: string): Spec {
+  let rest = selector;
+  let a = 0;
+  let b = 0;
+  let c = 0;
+  for (;;) {
+    const m = /:(where|is|not|has|matches)\(/.exec(rest);
+    if (!m) break;
+    const open = m.index + m[0].length - 1;
+    const close = closingParen(rest, open);
+    const inner = rest.slice(open + 1, close);
+    if (m[1] !== 'where') {
+      // split on top-level commas only
+      const parts: string[] = [];
+      let depth = 0;
+      let from = 0;
+      for (let i = 0; i < inner.length; i += 1) {
+        if (inner[i] === '(') depth += 1;
+        else if (inner[i] === ')') depth -= 1;
+        else if (inner[i] === ',' && depth === 0) {
+          parts.push(inner.slice(from, i));
+          from = i + 1;
+        }
+      }
+      parts.push(inner.slice(from));
+      const best = parts
+        .map((part) => specificityOf(part.trim()))
+        .sort(compareSpec)
+        .at(-1) ?? [0, 0, 0];
+      a += best[0];
+      b += best[1];
+      c += best[2];
+    }
+    rest = rest.slice(0, m.index) + rest.slice(close + 1);
+  }
+  a += (rest.match(/#[\w-]+/g) ?? []).length;
+  b += (rest.match(/\[[^\]]*\]/g) ?? []).length;
+  const noAttrs = rest.replace(/\[[^\]]*\]/g, '');
+  b += (noAttrs.match(/\.[\w-]+/g) ?? []).length;
+  c += (noAttrs.match(/::[\w-]+/g) ?? []).length;
+  b += (noAttrs.replace(/::[\w-]+/g, '').match(/:[\w-]+/g) ?? []).length;
+  const bare = noAttrs
+    .replace(/::?[\w-]+/g, '')
+    .replace(/\.[\w-]+/g, '')
+    .replace(/#[\w-]+/g, '');
+  c += (bare.match(/(?:^|[\s>+~])[a-zA-Z][\w-]*/g) ?? []).length;
+  return [a, b, c];
+}
+
+/** Rules that size the Icon: they set `--panux-icon-size` or an inline/block size. */
+const sizesIcon = (body: string): boolean =>
+  /--panux-icon-size\s*:/.test(body) || /(?<![-a-z])(?:inline|block)-size\s*:/.test(body);
+
+function d2CssProblems(rawCss: string, name: D2Name): string[] {
+  const css = stripComments(rawCss);
+  const problems: string[] = [];
+  const rules = flatRulesOf(withoutMedia(css));
+
+  // Shared with D1: logical properties, [dir=rtl] never :dir(), no hex, own variables, no data-state.
+  const physical = physicalProperties(css);
+  if (physical.length > 0) problems.push(`physical: ${[...new Set(physical)].join(', ')}`);
+  if (/:\s*(left|right)\s*;/.test(css)) problems.push('physical: a left or right value');
+  if (/:dir\(/.test(css)) problems.push('rtl: a :dir() selector is used (use [dir=rtl])');
+  if (/#[0-9a-fA-F]{3,8}\b/.test(css.replace(/url\([^)]*\)/g, '')))
+    problems.push('hex: a literal hex colour');
+  if (/\[data-state\b/.test(css)) problems.push('data-attrs: styles [data-state], D2 has no state');
+  const declared = Array.from(
+    css.matchAll(/(?:^|[\s{;])(--[a-zA-Z0-9-]+)\s*:/gm),
+    (m) => m[1] ?? '',
+  );
+  const foreign = declared.filter((variable) => !variable.startsWith(`--panux-${name}-`));
+  if (foreign.length > 0) problems.push(`vars: declares ${[...new Set(foreign)].join(', ')}`);
+
+  if (name === 'icon') {
+    // Specificity guard (R1): the default size is zero specificity so a container `:where(svg)` rule sizes a
+    // default Icon in any sheet order; an explicit size is (0,2,0) so it wins in any sheet order.
+    const sizing = rules.filter((rule) => sizesIcon(rule.body));
+    const specs = sizing.flatMap((rule) =>
+      rule.selectors.map((selector) => ({ selector, spec: specificityOf(selector) })),
+    );
+    const defaults = specs.filter(({ spec }) => compareSpec(spec, [0, 0, 0]) === 0);
+    if (defaults.length === 0)
+      problems.push('specificity: no zero-specificity (:where) default size rule (0,0,0)');
+    const nonZero = specs.filter(({ spec }) => compareSpec(spec, [0, 0, 0]) !== 0);
+    const wrong = nonZero.filter(({ spec }) => compareSpec(spec, [0, 2, 0]) !== 0);
+    if (wrong.length > 0)
+      problems.push(
+        `specificity: an explicit size rule is not (0,2,0): ${wrong.map(({ selector, spec }) => `${selector} = (${spec.join(',')})`).join(' | ')}`,
+      );
+    if (nonZero.length - wrong.length < 3)
+      problems.push('specificity: fewer than three explicit size rules (sm, md, lg) at (0,2,0)');
+    // Inline by default (D2 ISSUE-D2-4): a reset's `display: block` must not break the line of an inline
+    // Icon, and an em drop sits it on the baseline. Both live in the zero-specificity rule, so a container
+    // rule or a consumer class overrides them, and nothing at a higher specificity sets either.
+    const zeroRules = sizing.filter((rule) =>
+      rule.selectors.every((selector) => compareSpec(specificityOf(selector), [0, 0, 0]) === 0),
+    );
+    if (
+      !zeroRules.some(
+        (rule) =>
+          /(?<![-a-z])display\s*:\s*inline-block\b/.test(rule.body) &&
+          /(?<![-a-z])vertical-align\s*:\s*-?[\d.]+em\b/.test(rule.body),
+      )
+    )
+      problems.push(
+        'inline: the zero-specificity Icon rule lacks display: inline-block and an em vertical-align',
+      );
+    const raised = rules.filter(
+      (rule) =>
+        /(?<![-a-z])(?:display|vertical-align)\s*:/.test(rule.body) &&
+        rule.selectors.some((selector) => compareSpec(specificityOf(selector), [0, 0, 0]) !== 0),
+    );
+    if (raised.length > 0)
+      problems.push(
+        `inline: display or vertical-align is set above zero specificity (${raised.map((r) => r.selectors.join(', ')).join(' | ')})`,
+      );
+    // Paint belongs to the svg presentation attributes (Icon.tsx defaults): a CSS `fill` or `stroke`
+    // beats an attribute even at zero specificity, so a filled icon or a `stroke` prop would be forced
+    // back to the outline look.
+    if (/(?<![-a-z])(?:fill|stroke)(?:-[a-z]+)?\s*:/.test(css))
+      problems.push(
+        'paint: the Icon CSS declares fill or stroke (it overrides the svg attributes)',
+      );
+    // Colour is currentColor only: no literal colour declarations besides currentColor/none/inherit/transparent.
+    const colourDecl = Array.from(
+      css.matchAll(/(?<![-a-z])(?:color|fill|stroke)\s*:\s*([^;}]+)/g),
+      (m) => (m[1] ?? '').trim(),
+    ).filter((value) => !/^(?:currentColor|none|inherit|transparent)$/i.test(value));
+    if (colourDecl.length > 0)
+      problems.push(`color: Icon colour is currentColor only (found ${colourDecl.join(', ')})`);
+    // Mirror flips only in RTL: every rule that flips has [dir=rtl] in every one of its selectors.
+    // Selector lists are split on top-level commas only (a comma inside :is() belongs to one selector).
+    const unscoped = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+      .map((m) => ({ selectors: splitTopLevel(m[1] ?? ''), body: m[2] ?? '' }))
+      .filter(
+        (rule) =>
+          /scaleX\(-1\)|scale\(-1|(?<![-a-z])scale:\s*-1|rotateY\(180deg\)/.test(rule.body) &&
+          rule.selectors.some((selector) => !selector.includes('[dir=rtl]')),
+      );
+    if (unscoped.length > 0)
+      problems.push(
+        `rtl: a mirror flip is not scoped to [dir=rtl] (${unscoped.map((r) => r.selectors.join(', ')).join(' | ')})`,
+      );
+    // One level of nested direction: a dir="ltr" island inside an RTL page must not flip, so a reset rule
+    // scoped under both [dir=rtl] and [dir=ltr] sets `transform: none` (it follows the nearest dir).
+    const topRules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g)).map((m) => ({
+      selectors: splitTopLevel(m[1] ?? ''),
+      body: m[2] ?? '',
+    }));
+    const flipRules = topRules.filter((rule) => /scaleX\(-1\)/.test(rule.body));
+    const flips = flipRules.length > 0;
+    const strongestFlip = flipRules
+      .flatMap((rule) => rule.selectors.map((selector) => specificityOf(selector.trim())))
+      .sort(compareSpec)
+      .at(-1);
+    // The reset must OUTRANK the flip it undoes: a reset wrapped in :where() has the right words but loses.
+    const reset = topRules.some(
+      (rule) =>
+        rule.body.includes('transform: none') &&
+        rule.selectors.every(
+          (selector) =>
+            selector.includes('[dir=rtl]') &&
+            selector.includes('[dir=ltr]') &&
+            (strongestFlip === undefined ||
+              compareSpec(specificityOf(selector.trim()), strongestFlip) > 0),
+        ),
+    );
+    if (flips && !reset)
+      problems.push(
+        'rtl: no [dir=rtl] [dir=ltr] reset (transform: none), a ltr island inside RTL would flip',
+      );
+    // An Icon has no interactive part and claims no target.
+    if (css.includes(TARGET_MIN)) problems.push('target: Icon claims --panux-target-min');
+  } else {
+    // Tag: forced colours keep a real border box in CanvasText.
+    const forced = atRuleBodies(css, '@media (forced-colors: active)').join('\n');
+    if (forced.trim() === '')
+      problems.push('forced-colors: no @media (forced-colors: active) block');
+    else if (!BORDER_COLOR.test(forced))
+      problems.push('forced-colors: no border colour CanvasText');
+    // No :has() dependence (D2 ISSUE-D2-2): the Root is never dimmed; only the remove button shows
+    // the disabled state, so no rule reads the remove button's state from the Root.
+    for (const rule of flatRulesOf(css)) {
+      if (rule.selectors.some((selector) => selector.includes(':has(')))
+        problems.push(`has: a :has() rule is used (${rule.selectors.join(', ')})`);
+    }
+    // A hidden-overflow box with line-height 1 clips descenders (ISSUE-D2-1): the ellipsis label needs
+    // a line height above 1 (the Root keeps the fixed height and centres it).
+    for (const rule of flatRulesOf(css)) {
+      if (!/(?<![-a-z])overflow\s*:\s*hidden/.test(rule.body)) continue;
+      const lh = /(?<![-a-z])line-height\s*:\s*([\d.]+)\s*(?:;|$)/.exec(rule.body)?.[1];
+      if (lh === undefined || Number(lh) <= 1)
+        problems.push(
+          `descender: an overflow: hidden rule has line-height ${lh ?? 'unset (inherits 1)'}, descenders clip (${rule.selectors.join(', ')})`,
+        );
+    }
+    // The remove button's ring is drawn inside the button (ISSUE-D2-3): a non-negative offset leaves
+    // part of it on the canvas and over the neighbour.
+    for (const rule of flatRulesOf(css)) {
+      const offset = /(?<![-a-z])outline-offset\s*:\s*([^;}]+)/.exec(rule.body)?.[1]?.trim();
+      if (offset !== undefined && !/^-|\*\s*-1\)?$/.test(offset))
+        problems.push(
+          `ring: outline-offset ${offset} is not negative, the ring leaves the button (${rule.selectors.join(', ')})`,
+        );
+    }
+    // The hit-area floor belongs to the remove button, never the Root (the Tag is not itself a target).
+    const stray = rules.filter(
+      (rule) =>
+        rule.body.includes(TARGET_MIN) &&
+        rule.selectors.some((selector) => !selector.includes('remove')),
+    );
+    if (stray.length > 0)
+      problems.push(
+        `target: --panux-target-min is claimed by a selector that is not the remove part (${stray.map((r) => r.selectors.join(', ')).join(' | ')})`,
+      );
+  }
+  return problems;
+}
+
+const ICON_REFERENCE = `
+:where(.icon) {
+  --panux-icon-size: 1em;
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+  inline-size: var(--panux-icon-size);
+  block-size: var(--panux-icon-size);
+  color: inherit;
+}
+.size-sm.size-sm { --panux-icon-size: 1rem; }
+.size-md.size-md { --panux-icon-size: 1.25rem; }
+.size-lg.size-lg { --panux-icon-size: 1.5rem; }
+[dir=rtl] .mirror {
+  transform: scaleX(-1);
+}
+[dir=rtl] [dir=ltr] .mirror {
+  transform: none;
+}
+`;
+
+const TAG_REFERENCE = `
+.tag {
+  --panux-tag-bg: var(--panux-color-bg-subtle);
+  --panux-tag-max-inline-size: 100%;
+  display: inline-flex;
+  box-sizing: border-box;
+  padding-inline: var(--panux-space-2);
+  border: var(--panux-borderwidth-hairline) solid var(--panux-tag-bg);
+  background-color: var(--panux-tag-bg);
+  color: var(--panux-color-fg-default);
+}
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+.remove:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: calc(2px * -1);
+}
+.remove {
+  min-block-size: var(--panux-target-min);
+  min-inline-size: var(--panux-target-min);
+}
+@media (forced-colors: active) {
+  .tag {
+    border-color: CanvasText;
+  }
+}
+`;
+
+const D2_REFERENCES: Record<D2Name, string> = { icon: ICON_REFERENCE, tag: TAG_REFERENCE };
+
+describe('D2 CSS: the reference fixtures pass every rule', () => {
+  it.each(D2_RECIPES)('$name: the reference stylesheet has no problem', ({ name }) => {
+    expect(d2CssProblems(D2_REFERENCES[name], name)).toEqual([]);
+  });
+
+  it('specificityOf computes the values the Icon guard relies on', () => {
+    expect(specificityOf(':where(.a)')).toEqual([0, 0, 0]);
+    expect(specificityOf('.a.a')).toEqual([0, 2, 0]);
+    expect(specificityOf('.a[data-size]')).toEqual([0, 2, 0]);
+    expect(specificityOf(':where(svg)')).toEqual([0, 0, 0]);
+    expect(specificityOf('.a:where(.b)')).toEqual([0, 1, 0]);
+    expect(specificityOf('.a:has(> .b)')).toEqual([0, 2, 0]);
+    expect(specificityOf('svg.a')).toEqual([0, 1, 1]);
+    expect(specificityOf('[dir=rtl] .a')).toEqual([0, 2, 0]);
+  });
+});
+
+describe('D2 CSS: every rule goes red on a mutated stylesheet (each rule bites)', () => {
+  type Mutation = [label: string, id: string, mutate: (css: string) => string];
+  const common: Mutation[] = [
+    ['a physical property', 'physical', (css) => css.replace(/}\s*$/, '  margin-left: 4px;\n}\n')],
+    ['a :dir() selector', 'rtl', (css) => `${css}\n.x:dir(rtl) { margin-inline: 0; }\n`],
+    ['a hex colour', 'hex', (css) => `${css}\n.x { background-color: #ff0000; }\n`],
+    ['a foreign variable', 'vars', (css) => `${css}\n.x { --panux-other-x: 1; }\n`],
+    ['a data-state rule', 'data-attrs', (css) => `${css}\n.x[data-state=open] { opacity: 1; }\n`],
+  ];
+  const perName: Record<D2Name, Mutation[]> = {
+    icon: [
+      [
+        'default size no longer :where (specificity (0,1,0))',
+        'specificity',
+        (css) => css.replace(':where(.icon) {', '.icon {'),
+      ],
+      [
+        'explicit size lowered to (0,1,0)',
+        'specificity',
+        (css) => css.replace('.size-lg.size-lg', '.size-lg'),
+      ],
+      [
+        'explicit size raised to (0,3,0)',
+        'specificity',
+        (css) => css.replace('.size-md.size-md', '.size-md.size-md.size-md'),
+      ],
+      [
+        'display: inline-block removed from the base rule',
+        'inline',
+        (css) => css.replace('  display: inline-block;\n', ''),
+      ],
+      [
+        'the em vertical-align removed from the base rule',
+        'inline',
+        (css) => css.replace('  vertical-align: -0.125em;\n', ''),
+      ],
+      [
+        'display raised above zero specificity',
+        'inline',
+        (css) => `${css}\n.size-sm.size-sm { display: block; }\n`,
+      ],
+      ['a CSS stroke declaration', 'paint', (css) => `${css}\n.x {\n  stroke: currentColor;\n}\n`],
+      ['a CSS fill declaration', 'paint', (css) => `${css}\n.x {\n  fill: none;\n}\n`],
+      ['a literal colour', 'color', (css) => `${css}\n.x { color: rebeccapurple; }\n`],
+      [
+        'a mirror flip with no [dir=rtl] scope',
+        'rtl',
+        (css) => css.replace('[dir=rtl] .mirror', '.mirror'),
+      ],
+      [
+        'the nested [dir=ltr] reset removed',
+        'rtl',
+        (css) => css.replace(/\[dir=rtl\] \[dir=ltr\] \.mirror \{[^}]*\}\n/, ''),
+      ],
+      [
+        'the nested reset wrapped in :where() (specificity (0,0,0), loses to the flip)',
+        'rtl',
+        (css) =>
+          css.replace('[dir=rtl] [dir=ltr] .mirror {', ':where([dir=rtl] [dir=ltr] .mirror) {'),
+      ],
+      [
+        'one scoped mirror rule plus one unscoped',
+        'rtl',
+        (css) => `${css}\n.other {\n  transform: scaleX(-1);\n}\n`,
+      ],
+      [
+        'a claimed hit area',
+        'target',
+        (css) => `${css}\n.x { min-block-size: var(--panux-target-min); }\n`,
+      ],
+    ],
+    tag: [
+      [
+        'the forced-colors block removed',
+        'forced-colors',
+        (css) => css.replace(/@media \(forced-colors: active\)\s*\{[\s\S]*?\}\s*\}/, ''),
+      ],
+      [
+        'the forced-colors border not CanvasText',
+        'forced-colors',
+        (css) => css.replace('border-color: CanvasText', 'border-color: red'),
+      ],
+      [
+        'the hit-area floor on the Root',
+        'target',
+        (css) => `${css}\n.tag {\n  min-block-size: var(--panux-target-min);\n}\n`,
+      ],
+      [
+        'a :has() rule that dims the Root',
+        'has',
+        (css) => `${css}\n.tag:has(> .remove:disabled) {\n  opacity: 0.6;\n}\n`,
+      ],
+      [
+        'the label line-height back at 1 with overflow hidden',
+        'descender',
+        (css) => css.replace('line-height: 1.3;', 'line-height: 1;'),
+      ],
+      [
+        'the label line-height removed (inherits 1)',
+        'descender',
+        (css) => css.replace('  line-height: 1.3;\n', ''),
+      ],
+      [
+        'the remove ring offset at 0',
+        'ring',
+        (css) => css.replace('outline-offset: calc(2px * -1);', 'outline-offset: 0;'),
+      ],
+    ],
+  };
+  for (const entry of D2_RECIPES) {
+    for (const [label, id, mutate] of [...common, ...perName[entry.name]]) {
+      it(`${entry.name}: ${label} turns the "${id}" rule red`, () => {
+        const mutated = mutate(D2_REFERENCES[entry.name]);
+        expect(mutated).not.toBe(D2_REFERENCES[entry.name]);
+        const problems = d2CssProblems(mutated, entry.name);
+        expect(
+          problems.some((line) => line.startsWith(`${id}:`)),
+          problems.join('\n'),
+        ).toBe(true);
+      });
+    }
+  }
+});
+
+describe('D2 CSS: the real recipes (pending until present, completeness red when they should exist)', () => {
+  const recipePath = (entry: D2Entry) => join(srcDir, entry.dir, `${entry.dir}.css.ts`);
+  const present = D2_RECIPES.filter((entry) => existsSync(recipePath(entry)));
+  const ran: string[] = [];
+  let realDir = '';
+  let realError: unknown;
+
+  beforeAll(async () => {
+    if (present.length === 0) return;
+    realDir = mkdtempSync(join(tmpdir(), 'panux-ui-react-d2-real-'));
+    try {
+      process.chdir(packageRoot);
+      await build({
+        config: join(packageRoot, 'tsup.config.ts'),
+        format: ['esm'],
+        dts: false,
+        sourcemap: false,
+        clean: true,
+        outDir: realDir,
+        silent: true,
+      });
+    } catch (error) {
+      realError = error;
+    }
+  }, 180_000);
+
+  afterAll(() => {
+    process.chdir(originalCwd);
+    if (realDir) rmSync(realDir, { recursive: true, force: true });
+  });
+
+  for (const entry of D2_RECIPES) {
+    it.skipIf(!existsSync(recipePath(entry)))(
+      `${entry.dir}: the built ${entry.name}.css passes every D2 rule (PENDING until ${entry.dir}.css.ts exists)`,
+      () => {
+        expect(realError, `build threw: ${String(realError)}`).toBeUndefined();
+        const own = stripComments(readFileSync(join(realDir, `${entry.name}.css`), 'utf8'));
+        ran.push(entry.dir);
+        expect(d2CssProblems(own, entry.name), `${entry.name}.css`).toEqual([]);
+      },
+    );
+  }
+
+  it('every Icon or Tag component has a recipe whose built CSS the D2 rules ran against, and no recipe is orphaned', () => {
+    const problems: string[] = [];
+    for (const entry of D2_RECIPES) {
+      const hasComponent = existsSync(join(srcDir, entry.dir, `${entry.dir}.tsx`));
+      const hasRecipe = existsSync(recipePath(entry));
+      if (hasComponent && !hasRecipe)
+        problems.push(`${entry.dir} has a component file but no ${entry.dir}.css.ts recipe`);
+      if (hasRecipe && !hasComponent)
+        problems.push(`${entry.dir}.css.ts exists without ${entry.dir}.tsx`);
+      if (hasRecipe && !ran.includes(entry.dir))
+        problems.push(
+          `${entry.dir}.css.ts exists but the D2 CSS rules were not run against its built CSS`,
+        );
+    }
+    expect(problems).toEqual([]);
   });
 });

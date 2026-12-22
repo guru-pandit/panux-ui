@@ -157,7 +157,7 @@ describe('toggle glyphs: rendered markup', () => {
   });
 
   it('shares the stroke weight with the Close button X (one visual language for the private glyphs)', () => {
-    const close = readFileSync(join(__dirname, '..', 'CloseButton', 'CloseButton.tsx'), 'utf-8');
+    const close = readFileSync(join(__dirname, 'closeGlyph.tsx'), 'utf-8');
     expect(close).toContain(`strokeWidth="${TOGGLE_GLYPH_STROKE}"`);
   });
 

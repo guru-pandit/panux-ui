@@ -496,9 +496,9 @@
     "dist/index.css.map"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "node --max-old-space-size=6144 ./node_modules/tsup/dist/cli-default.js",
     "size": "size-limit",
-    "dev": "tsup --watch",
+    "dev": "node --max-old-space-size=6144 ./node_modules/tsup/dist/cli-default.js --watch",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

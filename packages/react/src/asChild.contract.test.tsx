@@ -872,6 +872,29 @@ function d1RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
   }
   return problems;
 }
+/**
+ * The D2 components (Icon, Tag; D2-0 completeness guard, built D2-1 and D2-2). Same mechanism as D1: no row
+ * imports the components yet; the moment `src/Icon` or `src/Tag` exists it owes one row per entry here, in
+ * `table`, keyed `<Dir> (<Part>)` (Icon is one element and is keyed by its directory name). PENDING until then.
+ */
+const D2_PARTS: Record<string, string[]> = {
+  Icon: [],
+  Tag: ['Root', 'Label', 'RemoveButton', 'Group'],
+};
+
+/** What is wrong between the D2 directories that exist and the row keys; silent while no D2 directory exists. */
+function d2RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
+  const problems: string[] = [];
+  for (const [dir, parts] of Object.entries(D2_PARTS)) {
+    const exists = existingDirs.includes(dir);
+    for (const key of f3RowKeys(dir, parts)) {
+      const has = rowKeys.includes(key);
+      if (exists && !has) problems.push(`${dir} exists but has no asChild row "${key}"`);
+      if (!exists && has) problems.push(`${key} has a row but src/${dir} does not exist`);
+    }
+  }
+  return problems;
+}
 const probeStyle = { '--probe': '1' } as CSSProperties;
 
 function dataAttributes(el: Element): Record<string, string> {
@@ -1548,5 +1571,38 @@ describe('asChild contract matrix: the D1 rows (PENDING until D1-1..D1-4 add the
       'DataList (Value) has a row but src/DataList does not exist',
     ]);
     expect(d1RowProblems(['List'], [])).toHaveLength(3);
+  });
+});
+
+describe('asChild contract matrix: the D2 rows (PENDING until D2-1 and D2-2 add the components)', () => {
+  const rowKeys = Object.keys(table);
+  const dirs = () =>
+    readdirSync(resolve(__dirname), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+
+  it('every existing Icon or Tag directory has a row for itself or each of its parts, and no row outlives its directory', () => {
+    expect(d2RowProblems(dirs(), rowKeys)).toEqual([]);
+  });
+
+  it('names the D2 parts: Icon is one element and Tag has four parts', () => {
+    expect(Object.entries(D2_PARTS).map(([dir, parts]) => f3RowKeys(dir, parts).length)).toEqual([1, 4]);
+  });
+
+  it('goes red on fixtures: a part without a row, a missing single-element row, a stale row, and green when complete', () => {
+    const tag = f3RowKeys('Tag', D2_PARTS.Tag!);
+    expect(d2RowProblems(['Tag'], tag)).toEqual([]);
+    expect(
+      d2RowProblems(
+        ['Tag'],
+        tag.filter((key) => key !== 'Tag (Group)'),
+      ),
+    ).toEqual(['Tag exists but has no asChild row "Tag (Group)"']);
+    expect(d2RowProblems(['Icon'], [])).toEqual(['Icon exists but has no asChild row "Icon"']);
+    expect(d2RowProblems(['Icon'], ['Icon'])).toEqual([]);
+    expect(d2RowProblems([], ['Tag (Label)'])).toEqual([
+      'Tag (Label) has a row but src/Tag does not exist',
+    ]);
+    expect(d2RowProblems(['Tag'], [])).toHaveLength(4);
   });
 });

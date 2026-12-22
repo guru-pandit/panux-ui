@@ -6,6 +6,7 @@ import { Children, forwardRef, Fragment, isValidElement, type ReactNode } from '
 // reference.
 import type { ButtonProps } from '../Button/Button';
 import { IconButton, type IconButtonProps } from '../IconButton/IconButton';
+import { CloseGlyph } from '../styles/closeGlyph';
 import { cx } from '../styles/cx';
 import { closeButtonRecipe } from './CloseButton.css';
 
@@ -34,30 +35,6 @@ export type CloseButtonProps = Omit<IconButtonProps, 'children' | 'variant' | 'c
    */
   children?: ReactNode;
 };
-
-/**
- * The X glyph: two crossed strokes drawn in currentColor, so it follows the
- * button's text color in every variant, theme and forced-colors mode. It is
- * decorative (aria-hidden, not focusable) because the name comes only from
- * label. Its size is set by the recipe from `--panux-button-icon-size`.
- */
-function CloseGlyph() {
-  return (
-    <svg
-      data-panux-close-glyph=""
-      aria-hidden="true"
-      focusable="false"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-    >
-      <path d="M4.25 4.25 11.75 11.75" />
-      <path d="M11.75 4.25 4.25 11.75" />
-    </svg>
-  );
-}
 
 /**
  * Whether the children hold anything to draw. React drops null, undefined and

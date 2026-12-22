@@ -326,6 +326,35 @@ const presentD1 = Object.entries(D1_ENTRIES).filter(([, { dir }]) =>
   existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
 );
 
+/**
+ * The D2 policy (D2-0, built D2-1 and D2-2; api-conventions.md "D2 Family Decisions"): Icon and Tag are
+ * server entries (no directive, no hook, no context). Their ONLY core imports are `@panux-ui/core/slot` and
+ * `@panux-ui/core/warn` (development warnings: `Icon:label-hidden-child`, `Icon:empty-label`,
+ * `Tag:remove-empty-label`), never the barrel. The client list stays `announce`, `form`, `theme-provider`.
+ * Rows are skipped (PENDING) until the component directory exists; `d1EntryProblems` is the same pure check.
+ */
+const D2_ENTRIES: Record<string, { dir: string; core: string[] }> = {
+  icon: { dir: 'Icon', core: ['@panux-ui/core/slot', '@panux-ui/core/warn'] },
+  tag: { dir: 'Tag', core: ['@panux-ui/core/slot', '@panux-ui/core/warn'] },
+};
+
+const presentD2 = Object.entries(D2_ENTRIES).filter(([, { dir }]) =>
+  existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
+);
+
+/** What is wrong between the D2 directories that exist and their SSR harness files; silent while none exists. */
+function d2SsrProblems(exists: (path: string) => boolean, read: (path: string) => string = (path) => readFileSync(path, 'utf8')): string[] {
+  const problems: string[] = [];
+  for (const { dir } of Object.values(D2_ENTRIES)) {
+    if (!exists(join(packageRoot, 'src', dir, `${dir}.tsx`))) continue;
+    const harness = join(packageRoot, 'src', dir, `${dir}.ssr.test.tsx`);
+    if (!exists(harness)) problems.push(`${dir} has a component file but no ${dir}.ssr.test.tsx SSR harness`);
+    else if (!SSR_RENDER_CALL.test(read(harness)))
+      problems.push(`${dir}.ssr.test.tsx never calls renderToString or renderToReadableStream`);
+  }
+  return problems;
+}
+
 /** The non-test source files under a directory, recursively. */
 function sourceFiles(root: string): string[] {
   const out: string[] = [];
@@ -954,6 +983,69 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
     );
     expect(d1SsrProblems(() => true, () => 'const html = renderToString(<Card />);')).toEqual([]);
     expect(d1SsrProblems(() => true, () => 'await renderToReadableStream(<Card />);')).toEqual([]);
+  });
+
+  // D2-0: the Icon and Tag entries, skipped until present (PENDING marker, then ESM and CJS).
+  it('the D2 components add no client entry: the client list stays announce, form and theme-provider (pins the D2 names)', () => {
+    for (const format of ['esm', 'cjs'] as const) {
+      for (const name of Object.keys(D2_ENTRIES)) {
+        if (!entries.includes(name)) continue;
+        expect(
+          hasDirective(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8')),
+          `${name}.${EXT[format]}`,
+        ).toBe(false);
+      }
+      const clientEntries = entries.filter((name) =>
+        hasDirective(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8')),
+      );
+      expect(clientEntries.filter((name) => name in D2_ENTRIES), `${format} D2 client entries`).toEqual([]);
+    }
+  });
+
+  for (const [name, { dir, core }] of Object.entries(D2_ENTRIES)) {
+    const present = presentD2.some(([key]) => key === name);
+    it.skipIf(!present)(
+      `${name} is server-importable (PENDING until src/${dir} exists): no "use client", and its only core imports are ${core.join(' and ')}, never the barrel`,
+      () => {
+        expect(entries).toContain(name);
+        for (const format of ['esm', 'cjs'] as const) {
+          const code = readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8');
+          expect(d1EntryProblems(name, code, format, core), `${format} problems`).toEqual([]);
+        }
+      },
+    );
+  }
+
+  it('every D2 component directory that exists became a built entry (the guard above is not silently skipped)', () => {
+    for (const [name] of presentD2) expect(entries, name).toContain(name);
+  });
+
+  it('every D2 component directory that exists has its SSR harness file (PENDING until the component exists)', () => {
+    expect(d2SsrProblems(existsSync)).toEqual([]);
+  });
+
+  it('the D2 guards go red on fixtures: a missing slot or warn import, a stray core entry, a directive, a missing SSR harness, an SSR harness that never renders', () => {
+    const LF = '\n';
+    const esm = (...imports: string[]) => imports.map((spec) => `import { x } from "${spec}";`).join(LF) + LF;
+    const slot = '@panux-ui/core/slot';
+    const warn = '@panux-ui/core/warn';
+    expect(d1EntryProblems('tag', esm(slot, warn), 'esm', [slot, warn])).toEqual([]);
+    expect(d1EntryProblems('tag', esm(slot), 'esm', [slot, warn])).toEqual([`tag does not import ${warn}`]);
+    expect(d1EntryProblems('icon', esm(slot, warn, '@panux-ui/core/use-controllable-state'), 'esm', [slot, warn])).toEqual([
+      'icon imports @panux-ui/core/use-controllable-state',
+    ]);
+    expect(d1EntryProblems('icon', `"use client";${LF}${esm(slot, warn)}`, 'esm', [slot, warn])).toEqual([
+      'icon has a "use client" directive',
+    ]);
+    const tsx = join(packageRoot, 'src', 'Tag', 'Tag.tsx');
+    expect(d2SsrProblems((path) => path === tsx)).toEqual([
+      'Tag has a component file but no Tag.ssr.test.tsx SSR harness',
+    ]);
+    expect(d2SsrProblems(() => false)).toEqual([]);
+    expect(d2SsrProblems(() => true, () => '')).toEqual(
+      Object.values(D2_ENTRIES).map(({ dir }) => `${dir}.ssr.test.tsx never calls renderToString or renderToReadableStream`),
+    );
+    expect(d2SsrProblems(() => true, () => 'const html = renderToString(<Tag />);')).toEqual([]);
   });
 
   it('@floating-ui/dom is core\'s alone: no built react entry (esm or cjs) imports it, no react source names it, and react\'s package.json lists no @floating-ui package', () => {

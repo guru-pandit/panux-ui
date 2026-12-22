@@ -186,3 +186,58 @@ describe('Data Display contrast, recorded not gated', () => {
     expect(Number.isFinite(ratio(mode, fg, bg))).toBe(true);
   });
 });
+
+/**
+ * D2 Tag contrast (D2-0; api-conventions.md "D2 Family Decisions", R5). Same resolved semantic tokens, TEST-ONLY:
+ * a failing pairing is reported, never fixed by a token change. A Tag takes five colour schemes and three
+ * variants:
+ * - solid: `fg.on<Scheme>` on `<scheme>.solid` (text, 4.5:1). The remove button's focus ring is `currentColor`
+ *   (the focus ring token would vanish on a solid accent fill), so the solid text row above also covers the
+ *   ring and the glyph. That the ring is not clipped is a live check (e2e only), not a token pairing.
+ * - subtle: `fg.default` on `<scheme>.bg` (4.5:1); the focus ring (`focusRing`) against that background (3:1).
+ * - outline: `<scheme>.text` on `bg.canvas` (4.5:1) and the border `<scheme>.solid` on `bg.canvas` (3:1,
+ *   WCAG 1.4.11, since the border is the only shape of an outline tag); focus ring on the canvas (3:1).
+ * - neutral: `fg.default` and `fg.muted` on `neutral.bg` (4.5:1).
+ */
+describe('D2 Tag contrast, gated (real resolved semantic tokens)', () => {
+  const SCHEMES = [
+    ['accent', 'fg.onAccent'],
+    ['neutral', 'fg.onNeutral'],
+    ['danger', 'fg.onDanger'],
+    ['success', 'fg.onSuccess'],
+    ['warning', 'fg.onWarning'],
+  ] as const;
+  const rows = MODES.flatMap((mode) => SCHEMES.map(([scheme, on]) => [mode, scheme, on] as const));
+
+  it.each(rows)('%s solid %s Tag: %s on <scheme>.solid >= 4.5:1', (mode, scheme, on) => {
+    expect(ratio(mode, on, `${scheme}.solid`)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(rows)('%s subtle %s Tag: fg.default on <scheme>.bg >= 4.5:1', (mode, scheme) => {
+    expect(ratio(mode, 'fg.default', `${scheme}.bg`)).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(rows)('%s subtle %s Tag focus ring: focusRing on <scheme>.bg >= 3:1', (mode, scheme) => {
+    expect(ratio(mode, 'focusRing', `${scheme}.bg`)).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(rows)('%s outline %s Tag: <scheme>.text on bg.canvas >= 4.5:1', (mode, scheme) => {
+    expect(ratio(mode, `${scheme}.text`, 'bg.canvas')).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(rows)('%s outline %s Tag border: <scheme>.solid on bg.canvas >= 3:1', (mode, scheme) => {
+    expect(ratio(mode, `${scheme}.solid`, 'bg.canvas')).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(MODES)('%s outline Tag focus ring: focusRing on bg.canvas >= 3:1', (mode) => {
+    expect(ratio(mode, 'focusRing', 'bg.canvas')).toBeGreaterThanOrEqual(NON_TEXT);
+  });
+
+  it.each(MODES)('%s neutral Tag: fg.default on neutral.bg >= 4.5:1', (mode) => {
+    expect(ratio(mode, 'fg.default', 'neutral.bg')).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+
+  it.each(MODES)('%s neutral Tag muted text: fg.muted on neutral.bg >= 4.5:1', (mode) => {
+    expect(ratio(mode, 'fg.muted', 'neutral.bg')).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+  });
+});
