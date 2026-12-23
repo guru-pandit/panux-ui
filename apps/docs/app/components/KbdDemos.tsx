@@ -1,8 +1,8 @@
 // Live demos for kbd.mdx. A SERVER module (no "use client"), like BlockquoteDemos.tsx:
 // Kbd has no context and no state, so it imports the hook-free `@panux-ui/core/slot` and
 // `@panux-ui/core/visually-hidden` subpaths only, and the Next build of this page proves
-// that a Server Component can render it, `asChild` and `label` included. The pin test
-// `serverDemos.test.ts` fails if a directive is added back.
+// that a Server Component can render it, `asChild` and `label` included.
+// No pin test covers this file; the Next build is the proof (a hook or handler here fails it).
 //
 // Every gallery sits inside one full-width `Stack`: `Example`'s preview pane is a
 // flex-wrap container, so without a full-width wrapper each row would shrink to its

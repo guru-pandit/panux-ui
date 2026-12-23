@@ -1,7 +1,7 @@
 // Live demos for card.mdx. A SERVER module (no "use client"), like BlockquoteDemos.tsx:
 // Card has no context and no state and imports only the hook-free `@panux-ui/core/slot`
 // subpath, so the Next build of this page proves a Server Component can render it,
-// `asChild` included. The pin test `serverDemos.test.ts` fails if a directive is added back.
+// `asChild` included. No pin test covers this file; the Next build is the proof (a hook or handler here fails it).
 // The interactive demos use links and a Button with no handler, which a server module can
 // render; nothing here needs a client event handler.
 //

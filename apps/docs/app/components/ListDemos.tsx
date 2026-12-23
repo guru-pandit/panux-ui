@@ -1,7 +1,7 @@
 // Live demos for list.mdx. A SERVER module (no "use client"), like BlockquoteDemos.tsx:
 // List has no context and no state and imports only the hook-free `@panux-ui/core/slot`
 // subpath, so the Next build of this page proves a Server Component can render it,
-// `asChild` included. The pin test `serverDemos.test.ts` fails if a directive is added back.
+// `asChild` included. No pin test covers this file; the Next build is the proof (a hook or handler here fails it).
 //
 // Galleries sit inside one full-width grid or `Stack`: `Example`'s preview pane is a
 // flex-wrap container, so without a full-width wrapper each list would shrink to its
