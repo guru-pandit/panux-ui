@@ -342,6 +342,50 @@ export function documentedCssVariable(slug, name, value, cssFile) {
 }
 
 /**
+ * The names of the `@cssVariable` tag lines (`--name description`) that are a public read hook the
+ * component writes itself (`--panux-progress-value`, written inline by Root). FINAL RULE: a tag whose
+ * description starts with "Read only" (case-insensitive) is a variable a positioning layer writes
+ * (Select's `--panux-select-trigger-width` and siblings, "not part of the contract: do not set them"),
+ * so it is excluded and a component's machine contract never gains it; every other tag is kept.
+ *
+ * @param {string[]} lines the `@cssVariable` tag lines
+ * @returns {string[]}
+ */
+export function writableReadHookNames(lines) {
+  return lines
+    .map((line) => line.trim().split(/\s+/))
+    .filter(([, ...description]) => !/^read only\b/i.test(description.join(' ')))
+    .map(([name]) => name);
+}
+
+/**
+ * The tagged `@cssVariable` variables that a stylesheet only READS, never declares (a value the
+ * component writes inline or a positioning layer writes, such as `--panux-progress-value`). Each
+ * one that the CSS reads as `var(--panux-x, <fallback>)` is returned with that fallback as its
+ * documented default; one read with no fallback has no honest default and is left out, so the
+ * spec never invents a value. A name the stylesheet declares is not returned (the declaration
+ * pass owns it).
+ *
+ * @param {string} css
+ * @param {string[]} taggedNames the names from the component's `@cssVariable` tags
+ * @returns {Map<string, string>}
+ */
+export function readOnlyCssVariables(css, taggedNames) {
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const declared = parseCssVariables(stripped);
+  const found = new Map();
+  for (const name of taggedNames) {
+    if (declared.has(name) || found.has(name)) continue;
+    const read = new RegExp(`var\\(${name}\\s*,\\s*([^()]*(?:\\([^()]*\\)[^()]*)*)\\)`).exec(
+      stripped,
+    );
+    const fallback = read?.[1]?.trim();
+    if (fallback) found.set(name, fallback);
+  }
+  return found;
+}
+
+/**
  * The documented default of each `--panux-*` variable of a component stylesheet, chosen
  * by WHICH rule declares it rather than by file order (a variable first declared in a
  * variant class, such as the accent colour scheme, would otherwise report that variant's
@@ -846,6 +890,16 @@ export function buildSpec({ docsRoot, repoRoot, extras = EXTRA_COMPONENTS, plugi
           );
         }
         // Another registry component's namespace: composed CSS (Highlight bundles Mark's), not ours.
+      }
+      // Tagged variables the CSS only reads (written inline): listed with the read fallback as the default.
+      const tagged = writableReadHookNames(
+        def.partNames.flatMap((exportName) =>
+          splitTagLines(exportName, 'cssVariable', propsTables[exportName]?.tags?.cssVariable),
+        ),
+      );
+      for (const [name, fallback] of readOnlyCssVariables(readFileSync(cssPath, 'utf8'), tagged)) {
+        if (cssVariableOwner(name, allSlugs) === def.slug)
+          cssVariables.push({ name, part: rootPart, default: fallback });
       }
     }
 

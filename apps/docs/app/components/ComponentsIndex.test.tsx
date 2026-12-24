@@ -433,4 +433,16 @@ describe('ComponentsIndex', () => {
     expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
     expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
   });
+
+  it('renders the Progress thumbnail from real named bars and nothing focusable (FB1)', () => {
+    render(<ComponentsIndex />);
+    const card = screen
+      .getAllByRole('link')
+      .find((el) => el.getAttribute('href') === '/docs/components/progress');
+    expect(card).toBeTruthy();
+    const preview = card?.querySelector('[aria-hidden="true"]');
+    expect(preview?.querySelectorAll('[role="progressbar"][aria-valuenow]').length).toBeGreaterThanOrEqual(3);
+    expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
+    expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
+  });
 });

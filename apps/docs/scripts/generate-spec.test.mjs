@@ -41,6 +41,8 @@ import {
   mapLintRules,
   parseCssVariables,
   cssVariableDefaults,
+  readOnlyCssVariables,
+  writableReadHookNames,
   documentedCssVariable,
   resolveComposes,
   resolveElement,
@@ -961,11 +963,30 @@ describe('the real repository', () => {
       // is the one verify-spec's independent oracle (base rule, else default-variant class) picks from the CSS
       // text, never null.
       assert.deepEqual(
-        c.cssVariables.map((v) => v.name),
+        c.cssVariables.map((v) => v.name).filter((name) => expected.has(name)),
         [...expected.keys()],
         c.slug,
       );
-      for (const v of c.cssVariables)
+      // The only other entries are tagged variables the CSS reads but never declares (written inline or by a
+      // positioning layer): each is listed AFTER the declared ones, with the fallback of its first read.
+      const readOnly = c.cssVariables.filter((v) => !expected.has(v.name));
+      assert.deepEqual(
+        c.cssVariables.slice(c.cssVariables.length - readOnly.length),
+        readOnly,
+        `${c.slug}: read-only variables come after the declared ones`,
+      );
+      for (const v of readOnly) {
+        const at = plain.indexOf(`var(${v.name},`);
+        assert.ok(at !== -1, `${c.slug}: ${v.name} is neither declared nor read with a fallback`);
+        assert.ok(
+          plain
+            .slice(at)
+            .replace(/\s+/g, '')
+            .includes(`${v.name},${v.default.replace(/\s+/g, '')})`),
+          `${c.slug}: ${v.name} default is the read fallback`,
+        );
+      }
+      for (const v of c.cssVariables.filter((x) => expected.has(x.name)))
         assert.equal(
           v.default,
           expectedDefault(css, v.name, axisDefaultsOf(c)),
@@ -1583,6 +1604,8 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'Table/Table.tsx data-status',
       // FB1 Skeleton: the recipe reads the loading hook (the attribute itself is a JSX name and a documented @dataAttribute tag)
       'Skeleton/Skeleton.css.ts data-loading',
+      // FB1 Progress: the recipe reads the Root's two presence hooks (the attributes themselves are JSX names and documented @dataAttribute tags)
+      'Progress/Progress.css.ts data-indeterminate',
       // the shared collection-status helper builds the data-status attribute object a Root spreads
       'styles/collectionStatus.ts data-status',
     ]);
@@ -1644,6 +1667,44 @@ describe('cssVariableDefaults: the default is the base rule, else the default-va
 
   it('keeps the first declaration when no variant class is involved (no axis defaults)', () => {
     assert.equal(cssVariableDefaults('.a{--panux-x-y:1}.b{--panux-x-y:2}').get('--panux-x-y'), '1');
+  });
+});
+
+describe('readOnlyCssVariables: tagged variables the CSS only reads, with the read fallback as the default', () => {
+  const css = `
+.a{--panux-x-size:1rem;inline-size:calc(var(--panux-x-value,0)*100%)}
+.b{max-block-size:var(--panux-x-cap, min(10rem, 50%));color:var(--panux-x-bare);block-size:var(--panux-x-size)}
+`;
+  it('returns a tagged variable that is read with a fallback, with that fallback (nested parentheses kept)', () => {
+    const got = readOnlyCssVariables(css, ['--panux-x-value', '--panux-x-cap']);
+    assert.equal(got.get('--panux-x-value'), '0');
+    assert.equal(got.get('--panux-x-cap'), 'min(10rem, 50%)');
+  });
+
+  it('leaves out a declared variable, a variable read with no fallback and a name the CSS never reads', () => {
+    const got = readOnlyCssVariables(css, [
+      '--panux-x-size',
+      '--panux-x-bare',
+      '--panux-x-missing',
+    ]);
+    assert.equal(got.size, 0);
+  });
+
+  it('ignores a read inside a comment and untagged names', () => {
+    assert.equal(readOnlyCssVariables('/* var(--panux-x-v, 1) */ .a{}', ['--panux-x-v']).size, 0);
+    assert.equal(readOnlyCssVariables(css, []).size, 0);
+  });
+});
+
+describe('writableReadHookNames: the public read hooks, never a positioning-layer variable', () => {
+  it('keeps --panux-progress-value and drops the Read only Select variables', () => {
+    const got = writableReadHookNames([
+      '--panux-progress-value The filled fraction, a unitless number from 0 to 1, written inline by the Root.',
+      '--panux-select-trigger-width Read only, written by the positioning layer: the width of the trigger.',
+      '--panux-select-available-height Read only, written by the positioning layer: the room below.',
+      '--panux-select-available-width Read only, written by the positioning layer: the room beside.',
+    ]);
+    assert.deepEqual(got, ['--panux-progress-value']);
   });
 });
 
@@ -2340,6 +2401,7 @@ describe('what the spec really contains today (claims in README, identity.md and
       'mark',
       'native-select',
       'number-input',
+      'progress',
       'prose',
       'radio',
       'segmented-control',
@@ -2369,6 +2431,13 @@ describe('what the spec really contains today (claims in README, identity.md and
     for (const c of spec.components.filter((c) => c.category === 'Layout')) {
       assert.deepEqual(c.cssVariables, [], c.slug);
     }
+  });
+
+  it("the generated spec: Select's cssVariables do not gain the select variables, Progress keeps its value hook", () => {
+    const names = (slug) => by(slug).cssVariables.map((v) => v.name);
+    for (const n of ['trigger-width', 'available-width', 'available-height'])
+      assert.ok(!names('select').includes(`--panux-select-${n}`), `select must not list ${n}`);
+    assert.ok(names('progress').includes('--panux-progress-value'));
   });
 
   it('every CSS variable is attributed to the root part and every default is a non-empty declared value', () => {

@@ -33,6 +33,7 @@ import {
   Mark,
   NativeSelect,
   NumberInput,
+  Progress,
   Prose,
   Radio,
   SegmentedControl,
@@ -1069,6 +1070,30 @@ function TableThumbnail() {
   );
 }
 
+function ProgressThumbnail() {
+  // Real Progress bars, named by aria-label (a bar with no name logs a development warning). The fill
+  // is the inline size, so the three bars read at a glance as three amounts. Nothing here is focusable.
+  return (
+    <div className="not-prose" style={{ ...wrapperStyle, flexDirection: 'column', gap: 14, padding: 20 }}>
+      <Progress.Root value={72} size="lg" style={{ width: '80%' }} aria-label="Accent progress">
+        <Progress.Track>
+          <Progress.Indicator />
+        </Progress.Track>
+      </Progress.Root>
+      <Progress.Root value={45} size="lg" colorScheme="success" style={{ width: '80%' }} aria-label="Success progress">
+        <Progress.Track>
+          <Progress.Indicator />
+        </Progress.Track>
+      </Progress.Root>
+      <Progress.Root value={20} size="lg" colorScheme="danger" style={{ width: '80%' }} aria-label="Danger progress">
+        <Progress.Track>
+          <Progress.Indicator />
+        </Progress.Track>
+      </Progress.Root>
+    </div>
+  );
+}
+
 function SkeletonThumbnail() {
   // Real loading Skeletons: aria-hidden and inert, so the thumbnail holds nothing focusable. The sizes
   // are set through the component variables, the same way a consumer would.
@@ -1147,6 +1172,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   list: ListThumbnail,
   table: TableThumbnail,
   tag: TagThumbnail,
+  progress: ProgressThumbnail,
   skeleton: SkeletonThumbnail,
   spinner: SpinnerThumbnail,
   announce: AnnounceThumbnail,

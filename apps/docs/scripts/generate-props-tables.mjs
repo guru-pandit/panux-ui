@@ -90,14 +90,16 @@ function resolveTypeString(type) {
 
 // Component-level JSDoc block tags that feed the machine-readable spec
 // (`generate-spec.mjs`; grammar in `spec-schema.mjs`): `@dataAttribute`,
-// `@keyboard` and `@composes <slug>` (the component renders another registry
+// `@keyboard`, `@cssVariable` (read only to find a documented variable that the built
+// CSS reads but never declares, see `readOnlyCssVariables` in generate-spec.mjs) and
+// `@composes <slug>` (the component renders another registry
 // component and inherits its data attributes and keyboard entries).
 // react-docgen-typescript
 // exposes them on `doc.tags` (confirmed by spike, FD0 M1.10) with repeated tags
 // of one name joined by a newline, so each tag must be a single line. They are
 // carried through verbatim in props-tables.json so the spec reads the one parse
 // and cannot drift from the props tables. They are not part of `description`.
-const SPEC_TAG_NAMES = ['dataAttribute', 'keyboard', 'composes'];
+const SPEC_TAG_NAMES = ['dataAttribute', 'keyboard', 'composes', 'cssVariable'];
 
 const driftedDefaults = [];
 

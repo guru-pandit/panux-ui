@@ -1,0 +1,5 @@
+---
+"@panux-ui/react": minor
+---
+
+Add `Progress`: a progress bar with the parts `Progress.Root` (a `div` with `role="progressbar"`), `Track`, `Indicator`, `Label` and `ValueText`. `value` is a number clamped into `min` (0) to `max` (100), or `null`/omitted for an indeterminate bar (a sweeping segment, static and centred under reduced motion); `getValueText` builds `aria-valuetext` and the text of an empty `ValueText`. Axes: `size` (`sm`, `md`, `lg`), `colorScheme` (`accent`, `neutral`, `danger`, `success`, `warning`) and `radius` (`none` to `full`). A direct `Progress.Label` names the bar (the Root gives it an id with `useId`), or pass `aria-label` or `aria-labelledby`. The fill is `inline-size`, so it fills from the inline-start edge in right-to-left layouts; forced colours keep a `Highlight` fill and a `CanvasText` track edge. Presence attributes `data-indeterminate` and `data-complete`. Two development warnings: `Progress:value-out-of-range` and `Progress:unnamed`. `asChild` is supported on every part. Server-safe, no client directive.

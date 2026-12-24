@@ -1,0 +1,319 @@
+---
+title: Progress
+description: A progress bar for a task with a known or unknown amount, with a track, an indicator, a label and a value text, size, colorScheme and radius axes, and a name taken from its label.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Progress/Progress.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Progress/Progress.css.ts
+---
+
+```tsx
+import { Progress } from '@panux-ui/react';
+// or, from its own entry point:
+import { Progress } from '@panux-ui/react/progress';
+```
+
+Each part is also a named export (`ProgressRoot`, `ProgressTrack`, `ProgressIndicator`, `ProgressLabel`, `ProgressValueText`), and the whole component has its own subpath, `@panux-ui/react/progress`.
+
+## Usage
+
+`Progress` is a compound component with five parts. `Progress.Root` renders a `<div role="progressbar">` and owns every style axis and the value. `Progress.Track` renders the groove, a `<div>` that clips its content to the rounded shape. `Progress.Indicator` renders the fill, a `<div>` inside the track. `Progress.Label` renders the visible name, a `<span>` above the track at the inline-start side. `Progress.ValueText` renders the value as text, a `<span>` above the track at the inline-end side. Only `Progress.Root` is required by the library; a useful bar has a track with an indicator, and a name.
+
+```tsx
+<Progress.Root value={40}>
+  <Progress.Label>Uploading photos</Progress.Label>
+  <Progress.ValueText />
+  <Progress.Track>
+    <Progress.Indicator />
+  </Progress.Track>
+</Progress.Root>
+```
+
+The Root is a `div` with `role="progressbar"`, not the native `<progress>` element. It always carries `aria-valuemin` and `aria-valuemax`; `aria-valuenow` and `aria-valuetext` are present only while the value is known (`Progress.test.tsx`: "renders a div role=progressbar with the recipe class and aria-valuemin/max always").
+
+`Progress` has three axes on `Progress.Root`: `size` (`sm`, `md`, `lg`), `colorScheme` (`accent`, `neutral`, `danger`, `success`, `warning`) and `radius` (`none`, `sm`, `md`, `lg`, `full`). Every axis has its default in the recipe (`Progress.test.tsx`: "keeps the defaults in the recipe"). There is no `variant` axis.
+
+`value` is a number from `min` (default `0`) to `max` (default `100`), or `null` (or omitted) when the amount is unknown, which makes the bar indeterminate. A number outside the range is clamped. A value that is not a finite number, or a `min` that is not below `max`, also renders indeterminate and logs a warning (see [Accessibility](#accessibility)).
+
+`Progress` is presentational: it has no context, no state and no effect, so the built `progress.js` needs no `"use client"` directive. The one hook is `useId`, which a Server Component may call, and the Root uses it to name the bar by its `Progress.Label` (see [Naming](#naming)). It imports only the hook-free `@panux-ui/core/slot` and `@panux-ui/core/warn` subpaths, so `@panux-ui/react/progress` can be imported into a Server Component and rendered there, `asChild` included. Most demos on this page are a server module (`ProgressServerDemos.tsx`), so the Next build of this page proves it. The demos that hold state are a client module (`ProgressDemos.tsx`). A part used outside a `Progress.Root` renders the default look and does not throw (`Progress.test.tsx`: "parts used outside a Root render without throwing").
+
+<ProgressUsageExample />
+
+## Examples
+
+### Sizes
+
+Use the `size` prop on `Progress.Root` to change the thickness of the bar. It sets the height of the track: `sm` is `0.25rem`, `md` `0.5rem` and `lg` `0.75rem`. `md` is the default.
+
+<ProgressSizesExample />
+
+### Colors
+
+Use the `colorScheme` prop to change the color of the indicator. `accent` is the default. `neutral` paints the muted text color and `warning` the darker warning text step, so each fill keeps 3:1 against both the track and the page (the plain `neutral.solid` and `warning.solid` fall below it, which is why those two use another step). The track is always the neutral tint.
+
+<ProgressColorsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius of the track and the indicator together. The five values map to the `--panux-radius-*` steps. `full` is the default.
+
+<ProgressRadiusExample />
+
+### States
+
+Four states of one bar, side by side. `value={0}` is an empty determinate bar. A partway value fills the track by that fraction. A value equal to `max` sets `data-complete`. `value={null}` (or no `value` at all) is indeterminate: the root sets `data-indeterminate`, `aria-valuenow` and `aria-valuetext` are absent, the indicator becomes a 40 percent segment that sweeps along the track, and an empty `Progress.ValueText` shows nothing (`Progress.test.tsx`: "null and omitted are indeterminate: no valuenow, no valuetext, data-indeterminate"). Under reduced motion the segment does not move and sits centered. A value above `max` is clamped to it and also completes (`Progress.test.tsx`: "data-complete is present exactly when the clamped value equals max").
+
+<ProgressStatesExample />
+
+The fill is the inline size of the indicator, a fraction of the track, so it grows from the inline-start edge in either text direction with no right-to-left rule. A change of value eases over the `normal` duration token; under reduced motion that token collapses and the bar jumps.
+
+### Value text
+
+`Progress.ValueText` with no children shows the value text of the bar: the rounded percentage by default (`40%`, `Progress.test.tsx`: "rounds the default text"). Pass `getValueText` to the Root to replace it. It receives the clamped value and `{ min, max }` and returns the string that is both shown and written to `aria-valuetext`; it is not called while the bar is indeterminate (`Progress.test.tsx`: "getValueText replaces the default and receives the clamped value and the range"). The default reads no locale, so pass a function to localise it. Give `Progress.ValueText` children to show your own text instead; that text is not replaced.
+
+<ProgressValueTextExample />
+
+### Naming
+
+A bar needs an accessible name. Three ways, all shown below: put a `Progress.Label` directly inside the Root; pass `aria-label`; or pass `aria-labelledby` pointing at text you already have. A `Progress.Label` is the visible name: the Root gives it an `id` and points `aria-labelledby` at it, so the one string is both the visible text and the name (`Progress.test.tsx`: "names the bar by a direct Label and injects its id").
+
+<ProgressNamingExample />
+
+The wiring goes one level deep, because the Root has no context (that is what keeps it server-safe):
+
+- The Root looks at its direct children, and through one `Fragment` (`Progress.test.tsx`: "looks through one Fragment"). A `Progress.Label` or `Progress.ValueText` nested deeper, in a wrapper element, is not wired, and the bar logs `Progress:unnamed` if nothing else names it.
+- A `Progress.Label` that has its own `id` keeps it and is the one referenced (`Progress.test.tsx`: "a consumer id on the Label wins and is the one referenced"). Only the first direct Label is wired (`Progress.test.tsx`: "only the first direct Label is wired").
+- An `aria-label` or `aria-labelledby` you pass wins over the Label wiring (`Progress.test.tsx`: "a consumer aria-labelledby or aria-label wins over the Label wiring").
+- If your layout cannot keep the label a direct child, pass `aria-labelledby` yourself: that works at any depth.
+
+### As child
+
+Use `asChild` on `Progress.Root` to render the bar onto your own element, here a `<div>` with its own `data-owner` attribute. The role, the value attributes and the recipe class land on it. Pick an element that may carry `role="progressbar"`: a `<section>`, for one, may not, and axe reports it. The child owns its children: the Root does not wire a `Progress.Label` or a `Progress.ValueText` inside it and logs no naming warning, so name the child with `aria-label` or `aria-labelledby` (`Progress.test.tsx`: "does not touch the children of an asChild Root"). The other four parts take `asChild` as well.
+
+<ProgressAsChildExample />
+
+### Controlled
+
+`Progress` holds no state: the value is a prop, so a bar is always controlled by the code that knows the amount. There is no `defaultValue` and no `onValueChange`, because the user cannot change the value (use a `Slider` for that). The bar below is driven from React state. **Unknown** sets `null` and the bar becomes indeterminate.
+
+<ProgressControlledExample />
+
+### Ref
+
+Each part forwards its ref to the DOM node it renders: an `HTMLDivElement` for `Progress.Root`, `Progress.Track` and `Progress.Indicator`, an `HTMLSpanElement` for `Progress.Label` and `Progress.ValueText` (or the child's element when `asChild` is set).
+
+```tsx
+const rootRef = useRef<HTMLDivElement>(null);
+const indicatorRef = useRef<HTMLDivElement>(null);
+
+<Progress.Root ref={rootRef} value={40} aria-label="Upload">
+  <Progress.Track>
+    <Progress.Indicator ref={indicatorRef} />
+  </Progress.Track>
+</Progress.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add progress` command today.
+
+```bash
+npx panux add progress
+```
+
+`Progress.css.ts` exports `progressRootRecipe` with three axes (`size`, `colorScheme`, `radius`) and `defaultVariants` read from the exported `PROGRESS_DEFAULTS`. The Root base rule seeds the six paint and size variables, and the other parts read each one through a fallback equal to the seeded value, so a part rendered outside a Root keeps the default look. The seventh variable, `--panux-progress-value`, is not seeded: the Root writes it inline. The `colorScheme` steps are generated from `controlSchemes`, the table `Button` and the form controls share, so a scheme change there reaches every component. The public unions in `Progress.tsx` are hand-declared, not derived from the recipe, so a new step is added in both places.
+
+### Adding a new variant
+
+`Progress` has no `variant` axis: the track and the indicator have one look, and the paint comes from `colorScheme`. If you eject the recipe and want a real axis, add it under `variants` and extend the props by hand. This `striped` axis draws a diagonal pattern over the fill:
+
+```ts
+// Progress.css.ts
+variants: {
+  // ...existing size, colorScheme and radius axes
+  variant: {
+    solid: {},
+    striped: {
+      vars: {
+        [progressVars.indicatorBg]:
+          'repeating-linear-gradient(135deg, var(--panux-focusring) 0 0.5rem, var(--panux-accent-text) 0.5rem 1rem)',
+      },
+    },
+  },
+},
+```
+
+```tsx
+{/* Illustrative: `variant` is not a shipped Progress prop today. */}
+<Progress.Root variant="striped" value={40} aria-label="Upload">
+  <Progress.Track>
+    <Progress.Indicator />
+  </Progress.Track>
+</Progress.Root>
+```
+
+A gradient in the fill is flattened under forced colors, where the indicator already opts out with `forced-color-adjust: none` and a `Highlight` background; test any new look there.
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. It sets the height variable:
+
+```ts
+// Progress.css.ts
+size: {
+  // ...existing sm/md/lg steps
+  xl: { vars: { [progressVars.height]: '1.25rem' } },
+},
+```
+
+```tsx
+// Progress.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Progress size today. */}
+<Progress.Root size="xl" value={40} aria-label="Upload">
+  <Progress.Track>
+    <Progress.Indicator />
+  </Progress.Track>
+</Progress.Root>
+```
+
+### Changing the default size
+
+Set `PROGRESS_DEFAULTS.size` in the recipe file, never a prop default in `Progress.tsx`, or the recipe and the component drift out of sync (`Progress.test.tsx`: "keeps the defaults in the recipe"):
+
+```ts
+// Progress.css.ts
+export const PROGRESS_DEFAULTS = {
+  size: 'lg', // was 'md'
+  colorScheme: 'accent',
+  radius: 'full',
+} as const;
+```
+
+```tsx
+<Progress.Root value={40} aria-label="Upload">
+  <Progress.Track>
+    <Progress.Indicator />
+  </Progress.Track>
+</Progress.Root>
+{/* now renders at size="lg" by default */}
+```
+
+The props table reads each axis's default from the `@default` JSDoc tag in `Progress.tsx`, so update that tag (`@default 'lg'`) by hand too.
+
+### Changing the default variant
+
+`Progress` has no `variant` axis, so there is no `defaultVariants.variant`. The same mechanism changes the default color scheme, through `PROGRESS_DEFAULTS.colorScheme`:
+
+```ts
+// Progress.css.ts
+export const PROGRESS_DEFAULTS = {
+  size: 'md',
+  colorScheme: 'success', // was 'accent'
+  radius: 'full',
+} as const;
+```
+
+Update the matching `@default` JSDoc tag in `Progress.tsx` as well.
+
+## Props
+
+Each part has its own table, generated from its named export. Every part also accepts the props of the element it renders: `<div>` for `Progress.Root`, `Progress.Track` and `Progress.Indicator`, `<span>` for `Progress.Label` and `Progress.ValueText`.
+
+### Progress.Root
+
+<PropsTable component="ProgressRoot" />
+
+### Progress.Track
+
+<PropsTable component="ProgressTrack" />
+
+### Progress.Indicator
+
+<PropsTable component="ProgressIndicator" />
+
+### Progress.Label
+
+<PropsTable component="ProgressLabel" />
+
+### Progress.ValueText
+
+<PropsTable component="ProgressValueText" />
+
+`size`, `colorScheme` and `radius` show a real default above because `Progress.tsx` documents each with a `@default` JSDoc tag, as do `min` and `max`. The actual default of each axis lives in `Progress.css.ts`'s `defaultVariants` (`PROGRESS_DEFAULTS`), never a prop default in the component itself (see [Customization](#customization) above). `value` has no default: omitted is indeterminate. `getValueText` and `asChild` have no default.
+
+`Progress` has no `variant`, no `defaultValue`, no `onValueChange` and no `as` prop (use `asChild`). Only `Progress.Root` takes axis props.
+
+## Data Attributes
+
+Both attributes are presence attributes on `Progress.Root`: an empty value when present, absent otherwise.
+
+| Attribute | Values | When present |
+|---|---|---|
+| `data-indeterminate` | Empty value | The value is unknown: `null`, omitted, not a finite number, or a range where `min` is not below `max`. The sweep animation and the 40 percent segment key off it (`Progress.test.tsx`: "null and omitted are indeterminate: no valuenow, no valuetext, data-indeterminate"). |
+| `data-complete` | Empty value | The clamped value equals `max`. Absent at `0`, below `max` and while indeterminate (`Progress.test.tsx`: "data-complete is present exactly when the clamped value equals max"). |
+
+`Progress` emits no state attribute. Any other `data-*` attribute you pass is forwarded to the element as given.
+
+## CSS Variables
+
+`Progress` ships seven component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below). `Progress.Root` seeds the six paint and size variables in its own base rule, so a nested `Progress.Root` always resets them. The other parts never declare one; they only read them, with a fallback equal to the value `Root` seeds. `--panux-progress-value` is the exception: it is not seeded, and the Root writes it inline; the Indicator reads it with the fallback `0`, which is the default the spec and the table below list.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the built `packages/react/dist/progress.css`.
+
+| Token | Default | Controls | Reassigned by |
+|---|---|---|---|
+| `--panux-progress-track-bg` | `var(--panux-neutral-bg)` | The background of the track | No axis: set it per instance |
+| `--panux-progress-indicator-bg` | `var(--panux-focusring)` | The fill of the indicator | `colorScheme`: `accent` (`var(--panux-focusring)`), `neutral` (`var(--panux-fg-muted)`), `danger` (`var(--panux-danger-solid)`), `success` (`var(--panux-success-solid)`), `warning` (`var(--panux-warning-text)`) |
+| `--panux-progress-height` | `0.5rem` | The thickness of the track | `size="sm"` (`0.25rem`), `size="md"` (`0.5rem`), `size="lg"` (`0.75rem`) |
+| `--panux-progress-radius` | `var(--panux-radius-full)` | The corner radius of the track and the indicator | `radius` (`none`, `sm`, `md`, `lg`, `full` map to the `--panux-radius-*` steps) |
+| `--panux-progress-gap` | `var(--panux-space-2)` | The space between the label row and the track | No axis: set it per instance |
+| `--panux-progress-font-size` | `var(--panux-font-size-sm)` | The text size of the label and the value text | No axis: set it per instance |
+| `--panux-progress-value` | `0` (the fallback the Indicator reads; the Root writes the real value inline) | The filled fraction, a unitless number from `0` to `1`. The indicator's inline size is `calc(var(--panux-progress-value, 0) * 100%)`. | The `value`, `min` and `max` props (`0` while indeterminate) |
+
+Do not set `--panux-progress-value` yourself: the Root writes it inline from `value` and overrides one you pass in `style` (`Progress.test.tsx`: "merges with the consumer style: the consumer keys stay, the value is ours").
+
+## Keyboard Interactions
+
+N/A. `Progress` renders no focusable or interactive element: a progressbar is a read-only status, not a control. It has no tab stop and handles no key.
+
+## Accessibility
+
+- **Role and value.** `Progress.Root` is `role="progressbar"` with `aria-valuemin` and `aria-valuemax` always present. `aria-valuenow` and `aria-valuetext` are present only while the value is known, so an indeterminate bar carries neither, which is how the pattern marks an unknown amount. The track, the indicator, the label row and the value text carry no role: the children of a progressbar are presentational, so the value text is not read a second time. `Progress.a11y.test.tsx` asserts zero axe violations for a determinate bar named by a label with a value text, an indeterminate bar, a complete bar, a bar named by `aria-label` and by `aria-labelledby`, a label inside a fragment, and every color scheme.
+- **Name it.** The bar must have an accessible name, by a `Progress.Label` that is a direct child of the Root (or inside one `Fragment`), by `aria-label`, or by `aria-labelledby`. A `Progress.Label` is wired by the Root through `useId`, which is why the page needs no client directive (see [Naming](#naming)).
+- **Development warnings.** An unnamed bar logs `Progress:unnamed` once (`Progress.warning.test.tsx`: "warns once for an unnamed bar"), also for a label that is not a direct child (`Progress.warning.test.tsx`: "warns for a Label nested in another element (not a direct child)") and not for any of the three namings (`Progress.warning.test.tsx`: "does not warn for aria-label, aria-labelledby, a direct Label or a Label in one Fragment"). A value outside the range, a value that is not a finite number, or a range where `min >= max` logs `Progress:value-out-of-range` once, however many bars render (`Progress.warning.test.tsx`: "warns once, stating the received value and the fix, however many render"). The range warning is also logged under `asChild` (`Progress.warning.test.tsx`: "also warns under asChild (the value is still clamped onto the child)"); the naming warning is not, because naming the child is your job. Neither is emitted in production. Both are listed on [Warnings](/docs/contract/warnings#progress).
+- **Nothing is announced.** A progressbar is not a live region, so a changing value is not spoken by itself. A long task should also say something at its end: render the message through [`Announce`](/docs/components/announce), as the upload demo below does.
+- **Contrast.** The indicator on the track and on the page is gated at 3:1 for every color scheme in light, dark and contrast (`colors.feedback.test.ts` rows "Progress %s indicator"). Two schemes use another step to reach it: `warning` paints `warning.text`, because `warning.solid` falls below 3:1 on the track in the light and contrast themes, and `neutral` paints `fg.muted`, because in the dark theme `neutral.solid` falls below it on the track. Label text uses `fg.default` and the value text `fg.muted`.
+- **Reduced motion.** The indeterminate sweep stops under `prefers-reduced-motion: reduce` and parks a static segment, centered at 30 percent from the inline-start edge. The sweep uses a literal 1.4 second period, not a duration token, which would collapse and turn an infinite loop into a flicker. A change of value is not animated either, because the transition uses the `normal` duration token, which collapses.
+- **Forced colors.** The system would flatten the fill and the groove into one color, so under `forced-colors: active` the indicator opts out of color adjustment and paints `Highlight`, and the track gets a 1px `CanvasText` border.
+- **Right-to-left.** The fill is an inline size and the sweep moves along `inset-inline-start`, so both run from the inline-start edge and flip with `dir`. The label sits at the inline-start side and the value text at the inline-end side.
+
+## Composition
+
+A simulated upload: the bar is named by its label, shows the value text, turns `success` when it completes, and an `Announce` speaks the start and the end. The button is disabled while the upload runs. The value, the timer and the message are state of the page; the library only draws the bar.
+
+<ProgressUploadExample />
+
+## Styling
+
+- **`className`**: `Progress.Root` spreads `className` after its own resolved recipe class. A class sets a property the recipe never declares on the Root (here `max-inline-size` and `margin-block-end`) directly; to change a property the recipe does set, use the CSS variables below, because a class and the recipe have equal specificity and the cascade order decides.
+
+<ProgressClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`ProgressClassNameDemo.module.css`) via `className={feedbackStyles.spacedProgress}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.spacedProgress {
+  max-inline-size: 18rem;
+  margin-block-end: var(--panux-space-3);
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new size or scheme, a different default), you'll eject the recipe with `npx panux add progress` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the tokens (see [CSS Variables](#css-variables) above) through a React `style` object on a single `Progress.Root`, no recipe ejection needed. Put them on the Root, not on a parent: each Root seeds its own. Set them through `style` or `className` only: do not build a `<style>` string out of user input. The Root writes `--panux-progress-value` inline, so a `style` you pass keeps your keys and the value stays the Root's. A strict `style-src` Content Security Policy that blocks inline style attributes also blocks that one variable: `Progress` is one of the components that uses an inline style, like `Grid.columns` and `AspectRatio.ratio`.
+
+<ProgressStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

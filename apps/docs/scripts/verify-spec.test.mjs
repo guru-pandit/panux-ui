@@ -704,6 +704,27 @@ describe('verify-spec: schema policy, urls and the independent CSS oracle', () =
     );
   });
 
+  it('accepts a listed variable the CSS only reads, when its default is the read fallback, and rejects the rest', () => {
+    const withRead = (value) =>
+      mutated((s) => {
+        s.components
+          .find((c) => c.slug === 'blockquote')
+          .cssVariables.push({ name: '--panux-blockquote-written-inline', part: 'Root', default: value });
+      });
+    const real = cssFor('blockquote');
+    const reads = css(`${real}\n.x{inline-size:calc(var(--panux-blockquote-written-inline, 0) * 100%)}`);
+    assert.deepEqual(check({ specText: withRead('0'), cssFor: reads }), []);
+    assert.match(
+      check({ specText: withRead('1'), cssFor: reads }).join('\n'),
+      /--panux-blockquote-written-inline default "1" differs from the read fallback "0"/,
+    );
+    const bare = css(`${real}\n.x{inline-size:var(--panux-blockquote-written-inline)}`);
+    assert.match(
+      check({ specText: withRead('0'), cssFor: bare }).join('\n'),
+      /--panux-blockquote-written-inline is not declared in dist\/blockquote\.css/,
+    );
+  });
+
   it("the verifier does not import the generator's CSS parser (independent oracle)", () => {
     assert.doesNotMatch(scriptText, /from '\.\/generate-spec\.mjs'/);
     assert.doesNotMatch(scriptText, /parseCssVariables/);

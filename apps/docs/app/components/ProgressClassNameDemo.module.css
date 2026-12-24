@@ -1,0 +1,11 @@
+/*
+ * Backing stylesheet for the `ProgressClassNameStylingExample` demo (ProgressServerDemos.tsx): a real
+ * consumer stylesheet applying a `className` override. `margin-block-end` and `max-inline-size` are
+ * properties the Progress recipe never sets on the Root, so the override lands directly. To change a
+ * property the recipe does set (the height, the colors, the gap), set the --panux-progress-* variable
+ * instead.
+ */
+.spacedProgress {
+  max-inline-size: 18rem;
+  margin-block-end: var(--panux-space-3);
+}

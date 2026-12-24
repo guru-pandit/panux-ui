@@ -96,6 +96,9 @@
     { "q": "sortable table", "pages": ["/docs/components/table"], "top": 1 },
     { "q": "sticky header", "pages": ["/docs/components/table"], "top": 1 },
     { "q": "spinner", "pages": ["/docs/components/spinner"], "top": 1 },
-    { "q": "skeleton", "pages": ["/docs/components/skeleton"], "top": 1 }
+    { "q": "skeleton", "pages": ["/docs/components/skeleton"], "top": 1 },
+    { "q": "progress", "pages": ["/docs/components/progress"], "top": 1 },
+    { "q": "progress bar", "pages": ["/docs/components/progress"], "top": 1 },
+    { "q": "Progress.Indicator", "pages": ["/docs/components/progress"], "top": 1 }
   ]
 }

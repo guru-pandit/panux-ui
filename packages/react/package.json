@@ -366,6 +366,16 @@
         "default": "./dist/number-input.cjs"
       }
     },
+    "./progress": {
+      "import": {
+        "types": "./dist/progress.d.ts",
+        "default": "./dist/progress.js"
+      },
+      "require": {
+        "types": "./dist/progress.d.cts",
+        "default": "./dist/progress.cjs"
+      }
+    },
     "./prose": {
       "import": {
         "types": "./dist/prose.d.ts",

@@ -138,6 +138,24 @@ function declaredNames(css) {
   );
 }
 
+/**
+ * The fallback of the first `var(<name>, <fallback>)` read in the stylesheet, or undefined when the CSS never
+ * reads the name with a fallback. A second, independent scan (balanced one level of parentheses).
+ */
+function readFallback(css, name) {
+  const plain = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const at = plain.indexOf(`var(${name},`);
+  if (at === -1) return undefined;
+  let depth = 1;
+  let i = at + 4;
+  const start = i + name.length + 1;
+  for (i = start; i < plain.length && depth > 0; i += 1) {
+    if (plain[i] === '(') depth += 1;
+    else if (plain[i] === ')') depth -= 1;
+  }
+  return plain.slice(start, i - 1).trim() || undefined;
+}
+
 /** The CSS with comments and all whitespace removed, to compare a value without trusting a parser. */
 const squashed = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, '');
 
@@ -275,7 +293,13 @@ export function checkBodies({
       const css = cssFor(c.subpath);
       const names = css === null ? new Set() : declaredNames(css);
       for (const variable of c.cssVariables ?? []) {
-        if (!names.has(variable.name))
+        if (!names.has(variable.name) && css !== null && readFallback(css, variable.name) !== undefined) {
+          // A variable the CSS only reads (written inline): its documented default is the read fallback.
+          if (squashed(readFallback(css, variable.name)) !== squashed(String(variable.default)))
+            fail(
+              `${c.slug}: ${variable.name} default ${JSON.stringify(variable.default)} differs from the read fallback ${JSON.stringify(readFallback(css, variable.name))} in dist/${c.subpath}.css`,
+            );
+        } else if (!names.has(variable.name))
           fail(`${c.slug}: cssVariables ${variable.name} is not declared in dist/${c.subpath}.css`);
         else {
           const wanted = expectedDefault(css, variable.name, axisDefaultsOf(c));

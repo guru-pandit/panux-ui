@@ -264,6 +264,12 @@
     "description": "A compact label for a category, a status or a removable filter, with solid, subtle and outline variants, size, colorScheme and radius axes, a remove button that moves focus after removal, and a group."
   },
   {
+    "slug": "progress",
+    "name": "Progress",
+    "category": "Feedback",
+    "description": "A progress bar for a task with a known or unknown amount, with a track, an indicator, a label and a value text, size, colorScheme and radius axes, and a name taken from its label."
+  },
+  {
     "slug": "skeleton",
     "name": "Skeleton",
     "category": "Feedback",

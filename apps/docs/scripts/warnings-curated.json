@@ -24,6 +24,7 @@
     { "name": "Icon", "links": [{ "label": "Icon", "href": "/docs/components/icon" }] },
     { "name": "Tag", "links": [{ "label": "Tag", "href": "/docs/components/tag" }] },
     { "name": "Table", "links": [{ "label": "Table", "href": "/docs/components/table" }] },
+    { "name": "Progress", "links": [{ "label": "Progress", "href": "/docs/components/progress" }] },
     { "name": "Validation helpers", "links": [{ "label": "Validation guide", "href": "/docs/get-started/validation" }] },
     { "name": "Theme Provider", "links": [{ "label": "Theming", "href": "/docs/theming" }] },
     {
@@ -392,6 +393,18 @@
       "when": "A Table.SortButton has no children, no `aria-label` and no `aria-labelledby`. Not checked with `asChild`: the child's name is your job.",
       "why": "The button has no accessible name, because the sort arrow is drawn by CSS and carries no text.",
       "fix": "Give it text children, such as the column title, or an `aria-label`."
+    },
+    "Progress:value-out-of-range": {
+      "group": "Progress",
+      "when": "A Progress.Root `value` is outside the range from `min` to `max`, is not a finite number, or `min` is not below `max`. A `null` or omitted value never warns. Also checked with `asChild`, because the value is still clamped onto the child.",
+      "why": "A value outside the range is clamped to it, and a value that is not a finite number, or a range where `min` is not below `max`, renders the bar as indeterminate, so the bar shows a state you did not intend.",
+      "fix": "Pass a finite value between `min` and `max`, and a `min` below `max`. Pass `null` when the amount is unknown."
+    },
+    "Progress:unnamed": {
+      "group": "Progress",
+      "when": "A Progress.Root has no `aria-label`, no `aria-labelledby` and no `Progress.Label` as a direct child (or inside one Fragment). A label nested in another element is not found. Not checked with `asChild`: naming the child is your job.",
+      "why": "The bar has no accessible name, so a screen reader announces an unnamed progress bar.",
+      "fix": "Put a `Progress.Label` directly inside the Root, or pass `aria-label`, or pass `aria-labelledby` pointing at visible text."
     },
     "Slot:invalid-child": {
       "group": "Shared building blocks",

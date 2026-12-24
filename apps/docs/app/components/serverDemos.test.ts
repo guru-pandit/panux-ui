@@ -401,3 +401,35 @@ describe('SkeletonServerDemos.tsx stays a server module (the G5 proof for Skelet
     expect(skeletonSource).not.toMatch(/\sref=\{/);
   });
 });
+
+/**
+ * G5 pin for Progress: `ProgressServerDemos.tsx` is the end-to-end proof that `Progress` (Root, Track,
+ * Indicator, Label and ValueText, including the `useId` naming the Root wires, and `asChild`) renders in a
+ * Server Component. Progress has no context and no state, and its one hook, `useId`, is allowed in a
+ * Server Component, so the style demos are plain markup; the demos that hold state live in
+ * `ProgressDemos.tsx`. Same reasoning as above: this test fails if the directive, a hook, a handler or a ref
+ * is added back.
+ */
+const progressSource = readFileSync(join(__dirname, 'ProgressServerDemos.tsx'), 'utf8');
+
+describe('ProgressServerDemos.tsx stays a server module (the G5 proof for Progress)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(progressSource).not.toMatch(directive);
+  });
+
+  it('imports the progress subpath and renders the parts, a Label naming the bar, and asChild', () => {
+    expect(progressSource).toMatch(/from '@panux-ui\/react\/progress'/);
+    expect(progressSource).toMatch(/<Progress\.Root\b/);
+    expect(progressSource).toMatch(/<Progress\.Track>/);
+    expect(progressSource).toMatch(/<Progress\.Indicator\b/);
+    expect(progressSource).toMatch(/<Progress\.Label>/);
+    expect(progressSource).toMatch(/<Progress\.ValueText\b/);
+    expect(progressSource).toMatch(/<Progress\.Root\b[^>]*\basChild\b/s);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(progressSource).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(progressSource).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(progressSource).not.toMatch(/\sref=\{/);
+  });
+});

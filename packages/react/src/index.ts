@@ -59,6 +59,19 @@ export {
   type RadioItemProps,
   type RadioLabelProps,
 } from './Radio/Radio';
+export {
+  Progress,
+  ProgressIndicator,
+  ProgressLabel,
+  ProgressRoot,
+  ProgressTrack,
+  ProgressValueText,
+  type ProgressIndicatorProps,
+  type ProgressLabelProps,
+  type ProgressRootProps,
+  type ProgressTrackProps,
+  type ProgressValueTextProps,
+} from './Progress/Progress';
 export { Skeleton, type SkeletonProps } from './Skeleton/Skeleton';
 export { Spinner, type SpinnerProps } from './Spinner/Spinner';
 export { Stack, type StackProps } from './Stack/Stack';

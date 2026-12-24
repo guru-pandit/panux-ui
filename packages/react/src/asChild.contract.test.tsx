@@ -121,6 +121,13 @@ import {
 } from './Card/Card';
 import { DataListItem, DataListLabel, DataListRoot, DataListValue } from './DataList/DataList';
 import { Icon } from './Icon/Icon';
+import {
+  ProgressIndicator,
+  ProgressLabel,
+  ProgressRoot,
+  ProgressTrack,
+  ProgressValueText,
+} from './Progress/Progress';
 import { Skeleton } from './Skeleton/Skeleton';
 import { Spinner } from './Spinner/Spinner';
 import { Kbd } from './Kbd/Kbd';
@@ -252,6 +259,11 @@ const table: Record<string, Row> = {
   Icon: { C: Icon as unknown as AnyComponent, props: {} },
   Spinner: { C: Spinner as unknown as AnyComponent, props: {} },
   Skeleton: { C: Skeleton as unknown as AnyComponent, props: {} },
+  'Progress (Root)': { C: ProgressRoot as unknown as AnyComponent, props: {} },
+  'Progress (Track)': { C: ProgressTrack as unknown as AnyComponent, props: {} },
+  'Progress (Indicator)': { C: ProgressIndicator as unknown as AnyComponent, props: {} },
+  'Progress (Label)': { C: ProgressLabel as unknown as AnyComponent, props: {} },
+  'Progress (ValueText)': { C: ProgressValueText as unknown as AnyComponent, props: {} },
   Kbd: { C: Kbd as unknown as AnyComponent, props: {} },
   Link: { C: Link as unknown as AnyComponent, props: { href: '/x', external: true } },
   // Tag is a compound: one row per part.
