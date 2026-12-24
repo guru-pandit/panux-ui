@@ -1,0 +1,9 @@
+/*
+ * Backing stylesheet for the `SkeletonClassNameStylingExample` demo (SkeletonServerDemos.tsx): a real
+ * consumer stylesheet applying a `className` override. `margin-block-end` is a property the Skeleton
+ * recipe never sets, so the override lands directly. To change a property the recipe does set (the fill,
+ * the radius, the size), set the --panux-skeleton-* variable instead.
+ */
+.softSkeleton {
+  margin-block-end: var(--panux-space-3);
+}

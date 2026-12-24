@@ -1,0 +1,225 @@
+---
+title: Skeleton
+description: A placeholder box for content that is still loading, with text, rect and circle variants, a radius axis and a loading prop that swaps it for the real content.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Skeleton/Skeleton.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Skeleton/Skeleton.css.ts
+---
+
+```tsx
+import { Skeleton } from '@panux-ui/react';
+// or, from its own entry point:
+import { Skeleton } from '@panux-ui/react/skeleton';
+```
+
+```tsx
+<Skeleton variant="text" />
+```
+
+## Usage
+
+`Skeleton` renders one `<span>` that stands in for content that has not arrived. While `loading` is true (the default) it paints a neutral fill that pulses in opacity, and it is `aria-hidden="true"`, `inert` and `data-loading`. Its children stay in the layout, so they size the box, but they are `visibility: hidden` and paint nothing. When `loading` is `false` the same element stays (same ref, same props, same position in the tree) with no paint and none of those attributes, so the children show.
+
+`Skeleton` has two axes, `variant` (`text`, `rect`, `circle`) and `radius` (`none`, `sm`, `md`, `lg`, `full`), plus the `loading` prop. `loading` is a prop with a default of `true`, not a recipe axis. There is no `colorScheme`, no `size`, no `lines` and no `animation` prop. The box is sized by its children, by `--panux-skeleton-inline-size` and `--panux-skeleton-block-size`, or by the container.
+
+A skeleton is decorative. The library never sets `aria-busy`: put `aria-busy="true"` on the region that is loading yourself, and remove it when the content arrives (see [Accessibility](#accessibility)).
+
+`Skeleton` is presentational: it has no context, no state and no hook, so the built `skeleton.js` needs no `"use client"` directive. It imports only the hook-free `@panux-ui/core/slot` subpath, so `@panux-ui/react/skeleton` can be imported into a Server Component and rendered there, `asChild` included. Most demos on this page are a server module (`SkeletonServerDemos.tsx`), so the Next build of this page proves it. The demo that toggles `loading` is a client module (`SkeletonDemos.tsx`).
+
+<SkeletonUsageExample />
+
+## Examples
+
+### Variants
+
+Use the `variant` prop to change the shape. `text` is a one-line box, `1em` high and full width, so it matches a line of the text around it. `rect` (the default) fills the inline axis and is as high as its children, or as `--panux-skeleton-block-size` if you set it (at least `1em`). `circle` is a square with a full radius, `2.5rem` wide by default; set `--panux-skeleton-inline-size` to resize it.
+
+<SkeletonVariantsExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius. The five values map to the `--panux-radius-*` steps and `md` is the default. The `circle` variant always uses `full`, whatever `radius` is passed (`Skeleton.test.tsx`: "the circle variant always uses the full radius, whatever radius is passed").
+
+<SkeletonRadiusExample />
+
+### Sizing
+
+A skeleton takes its size from, in order of use: the children it holds (they keep their layout), the two size variables, and the container. The first row sets the variables on three variants. The second row has no size of its own: the box is exactly as large as the text it holds, so the placeholder and the real content are the same size and the page does not shift when the data arrives.
+
+<SkeletonSizingExample />
+
+### Loading
+
+`loading` is the switch between the placeholder and the real content. The left side below is the default, `loading` true: the circle and the name paint the fill and hide their children. The right side is `loading={false}`: the same elements, with no fill and no `aria-hidden`, `inert` or `data-loading`, show their children (`Skeleton.test.tsx`: "loading={false} keeps the same element with no aria-hidden, inert or data-loading"). The circle and the name have the same size in both, because the children were always in the layout. Child elements are hidden by `visibility`, and bare text placed directly in the box is hidden by a transparent text colour on the box itself, so either form is safe (`Skeleton.css.test.ts`: "hides element children through `[data-loading] > *` with visibility and bare text through a transparent colour on the box").
+
+<SkeletonLoadingExample />
+
+While loading, a skeleton is `aria-hidden` and `inert` (`Skeleton.test.tsx`: "loads by default: aria-hidden, inert and data-loading"). A focusable child, such as a link or a button inside the box, therefore cannot be reached by keyboard and is not read, even though it still sizes the box (`Skeleton.a11y.test.tsx`: "loading with a focusable child inside (inert and aria-hidden): zero axe violations"). The children stay in the DOM (`Skeleton.test.tsx`: "keeps the children in the DOM while loading").
+
+### Text lines
+
+There is no `lines` prop. A paragraph is a stack of `text` skeletons: give the last one a shorter `--panux-skeleton-inline-size` so it reads as the end of a paragraph.
+
+<SkeletonTextLinesExample />
+
+### As child
+
+Use `asChild` to render the box onto a single child element instead of its own `<span>`. The recipe class, the attributes and your DOM props are merged onto the child. While loading the `<li>` below takes the fill and hides its text; with `loading={false}` it renders plainly: no skeleton class (so no `display: block` and no radius), the ref and props kept (`Skeleton.test.tsx`: "with loading={false} the child gets no recipe class at all (it renders plainly), only its own and the passed className"; "with loading={false} the child has no aria-hidden, inert or data-loading, yet keeps ref and props").
+
+<SkeletonAsChildExample />
+
+### Ref
+
+`Skeleton` forwards its ref to the DOM node it renders: an `HTMLSpanElement`, or the child's element when `asChild` is set.
+
+```tsx
+const ref = useRef<HTMLSpanElement>(null);
+
+<Skeleton ref={ref} variant="text" />;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add skeleton` command today.
+
+```bash
+npx panux add skeleton
+```
+
+`Skeleton.css.ts` exports `skeletonRecipe` with two axes (`variant`, `radius`) and `defaultVariants` read from the exported `SKELETON_DEFAULTS`. The base rule seeds the four `--panux-skeleton-*` variables and reads them back through a fallback; the paint, the size and the pulse apply only under `[data-loading]`, so a loaded skeleton is whatever its children make it. The pulse is an opacity animation with its own keyframes and a literal 1.6 second period. The public `variant` and `radius` unions in `Skeleton.tsx` are hand-declared, not derived from the recipe, so a new step is added in both places.
+
+### Adding a new variant
+
+A new variant is a new key under `variants.variant` that sets the size variables. This `banner` variant is a wide, short box:
+
+```ts
+// Skeleton.css.ts
+variants: {
+  variant: {
+    // ...existing text/rect/circle steps
+    banner: {
+      vars: {
+        [skeletonVars.blockSize]: '6rem',
+        [skeletonVars.radius]: staticVars.radius.lg,
+      },
+    },
+  },
+  // ...existing radius axis
+},
+```
+
+```tsx
+// Skeleton.tsx
+variant?: 'text' | 'rect' | 'circle' | 'banner';
+```
+
+```tsx
+{/* Illustrative: `banner` is not a shipped Skeleton variant today. */}
+<Skeleton variant="banner" />
+```
+
+### Adding a new size
+
+Not applicable. `Skeleton` has no `size` axis: a box is sized by its children or by the two size variables, which you set per instance (see [Sizing](#sizing)). A reusable step would be a new `variant`, as above.
+
+### Changing the default size
+
+Not applicable. There is no `size` axis, so no `defaultVariants.size`. The default radius is changed the same way as the default variant below.
+
+### Changing the default variant
+
+Set `SKELETON_DEFAULTS.variant` in the recipe file, never a prop default in `Skeleton.tsx`, or the recipe and the component drift out of sync (`Skeleton.test.tsx`: "defaults come from the recipe, not from a prop default"):
+
+```ts
+// Skeleton.css.ts
+export const SKELETON_DEFAULTS = {
+  variant: 'text', // was 'rect'
+  radius: 'md',
+} as const;
+```
+
+```tsx
+<Skeleton />
+{/* now renders the text variant by default */}
+```
+
+The props table reads each default from the `@default` JSDoc tag in `Skeleton.tsx`, so update the matching tag (`@default 'text'`) by hand too.
+
+## Props
+
+`Skeleton` is one component, with one table, generated from its export. It also accepts every `<span>` prop.
+
+### Skeleton
+
+<PropsTable component="Skeleton" />
+
+`variant`, `radius` and `loading` show a real default above because `Skeleton.tsx` documents each with a `@default` JSDoc tag. The actual defaults of `variant` and `radius` live in `Skeleton.css.ts`'s `defaultVariants` (`SKELETON_DEFAULTS`), never a prop default in the component itself (see [Customization](#customization) above). `loading` is a prop default, not a recipe axis. `asChild` has no default.
+
+`Skeleton` has no `colorScheme`, no `size`, no `lines` and no `as` prop (use `asChild`).
+
+## Data Attributes
+
+| Attribute | Values | When present |
+|---|---|---|
+| `data-loading` | Empty value | While `loading` is true, which is the default; absent when `loading={false}`. The paint, the size, the pulse and the hidden children key off it (`Skeleton.test.tsx`: "loads by default: aria-hidden, inert and data-loading"). |
+
+`Skeleton` emits no state attribute, no inline style and no `aria-busy`. Any other `data-*` attribute you pass is forwarded to the element as given.
+
+## CSS Variables
+
+`Skeleton` ships four component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below). The base rule seeds all four. The size variables apply only while the box is loading, under `[data-loading]`.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the built `packages/react/dist/skeleton.css`.
+
+| Token | Default | Controls | Reassigned by |
+|---|---|---|---|
+| `--panux-skeleton-bg` | `var(--panux-neutral-bg)` | The fill while loading | No axis: set it per instance |
+| `--panux-skeleton-radius` | `var(--panux-radius-md)` | The corner radius | `radius` (`none`, `sm`, `md`, `lg`, `full` map to the `--panux-radius-*` steps); `variant="circle"` (`var(--panux-radius-full)`) |
+| `--panux-skeleton-inline-size` | `100%` | The inline size while loading | `variant="circle"` (`2.5rem`) |
+| `--panux-skeleton-block-size` | `1em` | The block size while loading | `variant="rect"` and `variant="circle"` (`auto`) |
+
+## Keyboard Interactions
+
+N/A. `Skeleton` renders no focusable or interactive element. While loading it is `inert`, so nothing inside it takes focus either.
+
+## Accessibility
+
+- **Hidden, not named.** A loading skeleton is `aria-hidden="true"` and `inert` (`Skeleton.test.tsx`: "loads by default: aria-hidden, inert and data-loading"). It has no role and no name: it is a picture of content that is not there yet. `Skeleton.a11y.test.tsx` asserts zero axe violations for each variant while loading, with a focusable child inside, once loaded, inside a paragraph (a `<span>` is valid phrasing content) and with `asChild`.
+- **`aria-busy` is yours.** The library never sets `aria-busy`. Put `aria-busy="true"` on the region that is loading, and remove it when the content arrives, as the profile demo below does. A `Table` does this for you with `status="loading"`.
+- **Say it in text if it matters.** A screen reader hears nothing for a skeleton. If the wait is long, add a visible or live message (a [`Spinner`](/docs/components/spinner) with a label, or [`Announce`](/docs/components/announce)) so the state is not silent.
+- **No warning.** `Skeleton` logs no development warning (`Skeleton.test.tsx`: "never emits a warning").
+- **Contrast.** The fill is `neutral.bg`, about 1.11:1 on the canvas. It is decorative and is not gated, so it never carries information alone: the layout and the surrounding text do. `colors.feedback.test.ts` records the measured value for each theme ("Skeleton fill: neutral.bg on bg.canvas is measured") and does not assert a minimum.
+- **Reduced motion.** Under `prefers-reduced-motion: reduce` the pulse stops (`animation: none`) and the fill stays static. The pulse is an opacity animation with a literal 1.6 second period, not a duration token, which would collapse to near zero under reduced motion and turn an infinite loop into a flicker. There is no moving gradient, so a right-to-left layout needs no rule.
+- **Forced colors.** The system flattens the fill, so under `forced-colors: active` the box is transparent with a 1px `GrayText` border and stays visible.
+- **Right-to-left.** The layout uses logical properties and nothing in the paint is directional.
+
+## Composition
+
+A profile card that loads, and a table that loads. In the profile, the `Stack` carries `aria-busy` while `loading` is true, each part is a `Skeleton` wrapping the real content so the two states are the same size, and **Reload profile** puts the skeletons back for two seconds.
+
+<SkeletonProfileExample />
+
+`Table` has no skeleton of its own. Set `status="loading"` on `Table.Root` (it sets `aria-busy` and shows the `Table.Loading` rows, and only those) and fill each `Table.Loading` row with one `Skeleton` per cell. The header row stays real, so the columns keep their width. The table sits in a named `Table.ScrollArea`, so on a narrow screen it scrolls sideways instead of clipping a column.
+
+<SkeletonTableLoadingExample />
+
+## Styling
+
+- **`className`**: `Skeleton` spreads `className` after its own resolved recipe class. A class sets a property the recipe never declares (here `margin-block-end`) directly; to change a property the recipe does set, use the CSS variables below, because a class and the recipe have equal specificity and the cascade order decides.
+
+<SkeletonClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`SkeletonClassNameDemo.module.css`) via `className={feedbackStyles.softSkeleton}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.softSkeleton {
+  margin-block-end: var(--panux-space-3);
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new variant, a different default), you'll eject the recipe with `npx panux add skeleton` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the tokens (see [CSS Variables](#css-variables) above) through a React `style` object on a single `Skeleton`, no recipe ejection needed. The inline style beats the recipe's variable at any specificity. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<SkeletonStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

@@ -38,6 +38,7 @@ import {
   SegmentedControl,
   Select,
   SimpleGrid,
+  Skeleton,
   Slider,
   Spinner,
   Stack,
@@ -1068,6 +1069,21 @@ function TableThumbnail() {
   );
 }
 
+function SkeletonThumbnail() {
+  // Real loading Skeletons: aria-hidden and inert, so the thumbnail holds nothing focusable. The sizes
+  // are set through the component variables, the same way a consumer would.
+  return (
+    <div className="not-prose" style={{ ...wrapperStyle, gap: 14, padding: 16 }}>
+      <Skeleton variant="circle" style={{ '--panux-skeleton-inline-size': '2.5rem' } as CSSProperties} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '55%' }}>
+        <Skeleton variant="text" />
+        <Skeleton variant="text" style={{ '--panux-skeleton-inline-size': '70%' } as CSSProperties} />
+        <Skeleton variant="rect" style={{ '--panux-skeleton-block-size': '1.5rem' } as CSSProperties} />
+      </div>
+    </div>
+  );
+}
+
 function SpinnerThumbnail() {
   // Real Spinners, decorative (no label), so the thumbnail holds nothing focusable and nothing named.
   // The ring takes the text color of its wrapper, so each one is set to a different scheme color.
@@ -1131,6 +1147,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   list: ListThumbnail,
   table: TableThumbnail,
   tag: TagThumbnail,
+  skeleton: SkeletonThumbnail,
   spinner: SpinnerThumbnail,
   announce: AnnounceThumbnail,
 };

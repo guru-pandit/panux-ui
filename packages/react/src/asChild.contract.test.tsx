@@ -121,6 +121,7 @@ import {
 } from './Card/Card';
 import { DataListItem, DataListLabel, DataListRoot, DataListValue } from './DataList/DataList';
 import { Icon } from './Icon/Icon';
+import { Skeleton } from './Skeleton/Skeleton';
 import { Spinner } from './Spinner/Spinner';
 import { Kbd } from './Kbd/Kbd';
 import { Link } from './Link/Link';
@@ -250,6 +251,7 @@ const table: Record<string, Row> = {
   Code: { C: Code as unknown as AnyComponent, props: {} },
   Icon: { C: Icon as unknown as AnyComponent, props: {} },
   Spinner: { C: Spinner as unknown as AnyComponent, props: {} },
+  Skeleton: { C: Skeleton as unknown as AnyComponent, props: {} },
   Kbd: { C: Kbd as unknown as AnyComponent, props: {} },
   Link: { C: Link as unknown as AnyComponent, props: { href: '/x', external: true } },
   // Tag is a compound: one row per part.

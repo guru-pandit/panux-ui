@@ -421,4 +421,16 @@ describe('ComponentsIndex', () => {
     expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
     expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
   });
+
+  it('renders the Skeleton thumbnail from real loading Skeletons and nothing focusable (FB1)', () => {
+    render(<ComponentsIndex />);
+    const card = screen
+      .getAllByRole('link')
+      .find((el) => el.getAttribute('href') === '/docs/components/skeleton');
+    expect(card).toBeTruthy();
+    const preview = card?.querySelector('[aria-hidden="true"]');
+    expect(preview?.querySelectorAll('span[data-loading][aria-hidden="true"]').length).toBeGreaterThanOrEqual(3);
+    expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
+    expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
+  });
 });

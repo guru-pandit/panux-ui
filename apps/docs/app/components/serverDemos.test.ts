@@ -373,3 +373,31 @@ describe('SpinnerServerDemos.tsx stays a server module (the G5 proof for Spinner
     expect(spinnerSource).not.toMatch(/\sref=\{/);
   });
 });
+
+/**
+ * G5 pin for Skeleton: `SkeletonServerDemos.tsx` is the end-to-end proof that `Skeleton` (every variant
+ * and radius, `loading={false}` and `asChild`) renders in a Server Component, including inside the
+ * `Table.Loading` rows. Skeleton has no context and no state, so the style demos are plain markup; the
+ * demo that toggles `loading` lives in `SkeletonDemos.tsx`. Same reasoning as above: this test fails if the
+ * directive, a hook, a handler or a ref is added back.
+ */
+const skeletonSource = readFileSync(join(__dirname, 'SkeletonServerDemos.tsx'), 'utf8');
+
+describe('SkeletonServerDemos.tsx stays a server module (the G5 proof for Skeleton)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(skeletonSource).not.toMatch(directive);
+  });
+
+  it('imports the skeleton subpath and renders it with asChild, loading={false} and inside Table.Loading', () => {
+    expect(skeletonSource).toMatch(/from '@panux-ui\/react\/skeleton'/);
+    expect(skeletonSource).toMatch(/<Skeleton\b[^>]*\basChild\b/s);
+    expect(skeletonSource).toMatch(/<Skeleton\b[^>]*\bloading=\{false\}/s);
+    expect(skeletonSource).toMatch(/<Table\.Loading\b/);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(skeletonSource).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(skeletonSource).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(skeletonSource).not.toMatch(/\sref=\{/);
+  });
+});

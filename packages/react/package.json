@@ -416,6 +416,16 @@
         "default": "./dist/simple-grid.cjs"
       }
     },
+    "./skeleton": {
+      "import": {
+        "types": "./dist/skeleton.d.ts",
+        "default": "./dist/skeleton.js"
+      },
+      "require": {
+        "types": "./dist/skeleton.d.cts",
+        "default": "./dist/skeleton.cjs"
+      }
+    },
     "./slider": {
       "import": {
         "types": "./dist/slider.d.ts",

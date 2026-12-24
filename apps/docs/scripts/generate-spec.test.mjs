@@ -1178,6 +1178,11 @@ describe('the real repository', () => {
       'Textarea documents Enter (a line break, never a submit) and the two Tab keys with @keyboard tags',
     );
     assert.deepEqual(
+      by('skeleton').dataAttributes.map((d) => [d.name, d.part]),
+      [['data-loading', 'Root']],
+      'Skeleton documents data-loading with a @dataAttribute tag (the attribute is a JSX attribute, not a string key)',
+    );
+    assert.deepEqual(
       by('table').keyboard.map((k) => [k.keys, k.part]),
       [
         ['Tab', 'ScrollArea'],
@@ -1576,6 +1581,8 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'Table/Table.css.ts data-sticky-header',
       'Table/Table.css.ts data-striped',
       'Table/Table.tsx data-status',
+      // FB1 Skeleton: the recipe reads the loading hook (the attribute itself is a JSX name and a documented @dataAttribute tag)
+      'Skeleton/Skeleton.css.ts data-loading',
       // the shared collection-status helper builds the data-status attribute object a Root spreads
       'styles/collectionStatus.ts data-status',
     ]);
@@ -2337,6 +2344,7 @@ describe('what the spec really contains today (claims in README, identity.md and
       'radio',
       'segmented-control',
       'select',
+      'skeleton',
       'slider',
       'spinner',
       'switch',
