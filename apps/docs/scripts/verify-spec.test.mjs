@@ -324,8 +324,8 @@ describe('verify-spec size ceilings', () => {
 
   it('rejects a spec over the gzip ceiling even when it is under the raw ceiling', () => {
     // Random bytes do not compress: 40 kB of them (about 53 kB of base64) add about 40 kB of gzip,
-    // which lifts the real spec (about 29 kB gzip) over the 45 kB ceiling while the raw size
-    // (about 210 kB plus 53 kB) stays under the 320 kB one. Resize this if the real spec grows by a third.
+    // which lifts the real spec (about 35 kB gzip once minified in FB-0) over the 45 kB ceiling while the raw size
+    // (about 204 kB plus 53 kB) stays under the 320 kB one. Resize this if the real spec grows by a third.
     const noise = randomBytes(40_000).toString('base64');
     const text = mutated((s) => {
       s.components[0].description = noise;

@@ -968,6 +968,32 @@ function d3RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
   }
   return problems;
 }
+/**
+ * The FB1 components (Feedback: Spinner, Skeleton, Progress, Alert; FB-0 completeness guard, built FB1-1..FB1-4).
+ * Same mechanism as D1 to D3: the moment `src/<Dir>` exists it owes one row per part here, in `table`, keyed
+ * `<Dir> (<Part>)` (a single-element component, an empty list, one row keyed `<Dir>`). PENDING until then.
+ */
+const FB1_PARTS: Record<string, string[]> = {
+  Spinner: [],
+  Skeleton: [],
+  Progress: ['Root', 'Track', 'Indicator', 'Label', 'ValueText'],
+  Alert: ['Root', 'Icon', 'Title', 'Description', 'CloseButton'],
+};
+
+/** What is wrong between the FB1 directories that exist and the row keys; silent while no FB1 directory exists. */
+function fb1RowProblems(existingDirs: string[], rowKeys: string[]): string[] {
+  const problems: string[] = [];
+  for (const [dir, parts] of Object.entries(FB1_PARTS)) {
+    const exists = existingDirs.includes(dir);
+    for (const key of f3RowKeys(dir, parts)) {
+      const has = rowKeys.includes(key);
+      if (exists && !has) problems.push(`${dir} exists but has no asChild row "${key}"`);
+      if (!exists && has) problems.push(`${key} has a row but src/${dir} does not exist`);
+    }
+  }
+  return problems;
+}
+
 const probeStyle = { '--probe': '1' } as CSSProperties;
 
 function dataAttributes(el: Element): Record<string, string> {
@@ -1709,5 +1735,42 @@ describe('asChild contract matrix: the D3 rows (PENDING until D3-1 adds the comp
       'Table (Cell) has a row but src/Table does not exist',
     ]);
     expect(d3RowProblems(['Table'], [])).toHaveLength(13);
+  });
+});
+
+describe('asChild contract matrix: the FB1 rows (PENDING until FB1-1..FB1-4 add the components)', () => {
+  const rowKeys = Object.keys(table);
+  const dirs = () =>
+    readdirSync(resolve(__dirname), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+
+  it('every existing Spinner, Skeleton, Progress or Alert directory has a row for itself or each of its parts, and no row outlives its directory', () => {
+    expect(fb1RowProblems(dirs(), rowKeys)).toEqual([]);
+  });
+
+  it('names the FB1 parts: Spinner and Skeleton are one element, Progress has five parts and Alert five', () => {
+    expect(Object.entries(FB1_PARTS).map(([dir, parts]) => f3RowKeys(dir, parts).length)).toEqual([
+      1, 1, 5, 5,
+    ]);
+  });
+
+  it('goes red on fixtures: a part without a row, a missing single-element row, a stale row, and green when complete', () => {
+    const alert = f3RowKeys('Alert', FB1_PARTS.Alert!);
+    expect(fb1RowProblems(['Alert'], alert)).toEqual([]);
+    expect(
+      fb1RowProblems(
+        ['Alert'],
+        alert.filter((key) => key !== 'Alert (CloseButton)'),
+      ),
+    ).toEqual(['Alert exists but has no asChild row "Alert (CloseButton)"']);
+    expect(fb1RowProblems(['Spinner'], [])).toEqual([
+      'Spinner exists but has no asChild row "Spinner"',
+    ]);
+    expect(fb1RowProblems(['Skeleton'], ['Skeleton'])).toEqual([]);
+    expect(fb1RowProblems([], ['Progress (Track)'])).toEqual([
+      'Progress (Track) has a row but src/Progress does not exist',
+    ]);
+    expect(fb1RowProblems(['Progress'], [])).toHaveLength(5);
   });
 });

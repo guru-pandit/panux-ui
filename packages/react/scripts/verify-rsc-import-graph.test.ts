@@ -382,6 +382,37 @@ function d3SsrProblems(exists: (path: string) => boolean, read: (path: string) =
   return problems;
 }
 
+/**
+ * The FB1 policy (FB-0, built FB1-1..FB1-4; api-conventions.md "FB1 Family Decisions"): Spinner, Skeleton, Progress
+ * and Alert are server entries (no directive, no hook, no context). Spinner and Skeleton import only
+ * `@panux-ui/core/slot`; Progress and Alert import `@panux-ui/core/slot` and `@panux-ui/core/warn` (development
+ * warnings), never the barrel. The client list stays `announce`, `form`, `theme-provider`. PENDING (skipped) until
+ * each `src/<Dir>` exists.
+ */
+const FB1_ENTRIES: Record<string, { dir: string; core: string[] }> = {
+  spinner: { dir: 'Spinner', core: ['@panux-ui/core/slot'] },
+  skeleton: { dir: 'Skeleton', core: ['@panux-ui/core/slot'] },
+  progress: { dir: 'Progress', core: ['@panux-ui/core/slot', '@panux-ui/core/warn'] },
+  alert: { dir: 'Alert', core: ['@panux-ui/core/slot', '@panux-ui/core/warn'] },
+};
+
+const presentFb1 = Object.entries(FB1_ENTRIES).filter(([, { dir }]) =>
+  existsSync(join(packageRoot, 'src', dir, `${dir}.tsx`)),
+);
+
+/** What is wrong between the FB1 directories that exist and their SSR harness files; silent while none exists. */
+function fb1SsrProblems(exists: (path: string) => boolean, read: (path: string) => string = (path) => readFileSync(path, 'utf8')): string[] {
+  const problems: string[] = [];
+  for (const { dir } of Object.values(FB1_ENTRIES)) {
+    if (!exists(join(packageRoot, 'src', dir, `${dir}.tsx`))) continue;
+    const harness = join(packageRoot, 'src', dir, `${dir}.ssr.test.tsx`);
+    if (!exists(harness)) problems.push(`${dir} has a component file but no ${dir}.ssr.test.tsx SSR harness`);
+    else if (!SSR_RENDER_CALL.test(read(harness)))
+      problems.push(`${dir}.ssr.test.tsx never calls renderToString or renderToReadableStream`);
+  }
+  return problems;
+}
+
 /** The non-test source files under a directory, recursively. */
 function sourceFiles(root: string): string[] {
   const out: string[] = [];
@@ -1132,6 +1163,67 @@ describe('@panux-ui/react built entries: Server Component import graph (G3)', ()
       'Table.ssr.test.tsx never calls renderToString or renderToReadableStream',
     ]);
     expect(d3SsrProblems(() => true, () => 'const html = renderToString(<Table />);')).toEqual([]);
+  });
+
+  // FB-0: the four Feedback entries, skipped until present (PENDING marker, then ESM and CJS).
+  it('no built FB1 entry carries a "use client" directive (vacuous until the entries exist; the client list itself is pinned by the only-announce-form-theme-provider row above)', () => {
+    for (const format of ['esm', 'cjs'] as const) {
+      for (const name of Object.keys(FB1_ENTRIES)) {
+        if (!entries.includes(name)) continue;
+        expect(
+          hasDirective(readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8')),
+          `${name}.${EXT[format]}`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  for (const [name, { dir, core }] of Object.entries(FB1_ENTRIES)) {
+    const present = presentFb1.some(([key]) => key === name);
+    it.skipIf(!present)(
+      `${name} is server-importable (PENDING until src/${dir} exists): no "use client", and its only core imports are ${core.join(' and ')}, never the barrel`,
+      () => {
+        expect(entries).toContain(name);
+        for (const format of ['esm', 'cjs'] as const) {
+          const code = readFileSync(join(outDir, `${name}.${EXT[format]}`), 'utf8');
+          expect(d1EntryProblems(name, code, format, core), `${format} problems`).toEqual([]);
+        }
+      },
+    );
+  }
+
+  it('every FB1 component directory that exists became a built entry (the guard above is not silently skipped)', () => {
+    for (const [name] of presentFb1) expect(entries, name).toContain(name);
+  });
+
+  it('every FB1 component directory that exists has its SSR harness file (PENDING until the component exists)', () => {
+    expect(fb1SsrProblems(existsSync)).toEqual([]);
+  });
+
+  it('the FB1 guards go red on fixtures: a missing import, a stray core entry, a directive, a missing SSR harness, an SSR harness that never renders', () => {
+    const LF = '\n';
+    const esm = (...imports: string[]) => imports.map((spec) => `import { x } from "${spec}";`).join(LF) + LF;
+    const slot = '@panux-ui/core/slot';
+    const warn = '@panux-ui/core/warn';
+    expect(d1EntryProblems('alert', esm(slot, warn), 'esm', [slot, warn])).toEqual([]);
+    expect(d1EntryProblems('spinner', esm(slot), 'esm', [slot])).toEqual([]);
+    expect(d1EntryProblems('progress', esm(slot), 'esm', [slot, warn])).toEqual([`progress does not import ${warn}`]);
+    expect(d1EntryProblems('spinner', esm(slot, warn), 'esm', [slot])).toEqual([`spinner imports ${warn}`]);
+    expect(d1EntryProblems('alert', esm(slot, warn, '@panux-ui/core/use-controllable-state'), 'esm', [slot, warn])).toEqual([
+      'alert imports @panux-ui/core/use-controllable-state',
+    ]);
+    expect(d1EntryProblems('skeleton', `"use client";${LF}${esm(slot)}`, 'esm', [slot])).toEqual([
+      'skeleton has a "use client" directive',
+    ]);
+    const tsx = join(packageRoot, 'src', 'Alert', 'Alert.tsx');
+    expect(fb1SsrProblems((path) => path === tsx)).toEqual([
+      'Alert has a component file but no Alert.ssr.test.tsx SSR harness',
+    ]);
+    expect(fb1SsrProblems(() => false)).toEqual([]);
+    expect(fb1SsrProblems(() => true, () => '')).toEqual(
+      Object.values(FB1_ENTRIES).map(({ dir }) => `${dir}.ssr.test.tsx never calls renderToString or renderToReadableStream`),
+    );
+    expect(fb1SsrProblems(() => true, () => 'const html = renderToString(<Alert />);')).toEqual([]);
   });
 
   it('@floating-ui/dom is core\'s alone: no built react entry (esm or cjs) imports it, no react source names it, and react\'s package.json lists no @floating-ui package', () => {

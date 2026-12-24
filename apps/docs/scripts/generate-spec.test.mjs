@@ -2189,6 +2189,20 @@ describe('slugs are validated before any path is joined (G8)', () => {
 });
 
 describe('deterministic output', () => {
+  it('writes the spec minified (one line, parses equal to the object) and the schema pretty (FB-0)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'panux-spec-min-'));
+    roots.push(dir);
+    const built = buildSpec({ docsRoot, repoRoot });
+    writeSpecFiles(dir, built);
+    const body = readFileSync(join(dir, '.generated', 'panux.spec.json'), 'utf8');
+    assert.ok(body.endsWith('\n'), 'the spec ends with a newline');
+    assert.ok(!body.slice(0, -1).includes('\n'), 'the spec body is one line');
+    assert.deepEqual(JSON.parse(body), JSON.parse(JSON.stringify(built.spec)));
+    assert.equal(body, `${JSON.stringify(built.spec)}\n`);
+    const schema = readFileSync(join(dir, '.generated', 'panux.spec.schema.json'), 'utf8');
+    assert.ok(schema.slice(0, -1).includes('\n'), 'the schema file stays pretty');
+  });
+
   it('two runs on the real repo write byte-identical files with no timestamp, CR or absolute path', () => {
     const dirs = [0, 1].map(() => mkdtempSync(join(tmpdir(), 'panux-spec-det-')));
     roots.push(...dirs);
@@ -2449,13 +2463,13 @@ describe('the strict generator schema, the permissive served schema, and the rou
     copy.components[0].category = 'Overlays';
     validateSpec(copy);
     assert.throws(
-      () => validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Utilities'] }),
+      () => validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Feedback', 'Utilities'] }),
       /components\.0\.category: "Overlays" is not a registry category/,
     );
-    validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Utilities', 'Overlays'] });
+    validateSpec(copy, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Feedback', 'Utilities', 'Overlays'] });
     const nullCategory = clone(spec);
     nullCategory.components[0].category = null;
-    validateSpec(nullCategory, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Utilities'] });
+    validateSpec(nullCategory, { categories: ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Feedback', 'Utilities'] });
   });
 
   it("the generator's own check is strict but the SERVED schema permits unknown keys at every level (additive policy)", () => {

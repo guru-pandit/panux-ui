@@ -52,7 +52,10 @@
 // docs-only dedupe study (shared definitions for the repeated Forms attribute
 // descriptions and the axis unions) is scheduled before Data Display; it must not
 // change the spec schema contract. The ceilings still leave visible headroom
-// and still fail a runaway body.
+// and still fail a runaway body. MINIFIED in FB-0 (2026-12-23, OQ-FB-18): the spec is written as one
+// line (`JSON.stringify(spec)`), 288,780 B raw / 38,207 B gzip pretty at the Data Display gate -> about
+// 203,825 B raw / 35,242 B gzip, ceilings unchanged at 320,000 raw / 45,000 gzip. The gzip ceiling is
+// expected to break around Overlay either way: re-baseline at the Overlay phase plan.
 //
 // Run after `next build` (the docs `build` script does). Exits non-zero with a
 // message naming every failed expectation.

@@ -22,6 +22,16 @@ describe('component registry categories', () => {
     expect(entry.category).toBe('Data Display');
   });
 
+  it('accepts Feedback as a category (type-level: this file is part of the docs typecheck)', () => {
+    const entry: ComponentRegistryEntry = {
+      slug: 'alert',
+      name: 'Alert',
+      category: 'Feedback',
+      description: 'x',
+    };
+    expect(entry.category).toBe('Feedback');
+  });
+
   it('rejects a category that is not in the union ("Form" is a typo of "Forms")', () => {
     const typo: ComponentRegistryEntry = {
       slug: 'input',
@@ -34,7 +44,7 @@ describe('component registry categories', () => {
   });
 
   it('keeps every registered entry inside the union at runtime', () => {
-    const allowed = new Set(['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Utilities']);
+    const allowed = new Set(['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Feedback', 'Utilities']);
     for (const entry of componentRegistry)
       expect(allowed.has(entry.category), entry.slug).toBe(true);
   });
@@ -44,7 +54,7 @@ describe('component registry category order', () => {
   // The docs-meta generator starts a new sidebar group whenever the category changes while
   // walking the array, so the array order IS the sidebar order: an interleaved category would
   // print its separator twice, and a category out of canonical order would move in the sidebar.
-  const CANONICAL = ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Utilities'] as const;
+  const CANONICAL = ['Layout', 'Typography', 'Buttons', 'Forms', 'Data Display', 'Feedback', 'Utilities'] as const;
 
   it('lists each category as one contiguous run', () => {
     const runs: string[] = [];
@@ -54,7 +64,7 @@ describe('component registry category order', () => {
     expect(runs, 'a category appears in two separate runs').toEqual([...new Set(runs)]);
   });
 
-  it('keeps the categories in the canonical order (Forms after Buttons, Data Display after Forms, before Utilities), skipping any with no entry', () => {
+  it('keeps the categories in the canonical order (Forms after Buttons, Data Display after Forms, Feedback after Data Display, before Utilities), skipping any with no entry', () => {
     const present = [...new Set(componentRegistry.map((entry) => entry.category))];
     const expected = CANONICAL.filter((category) => present.includes(category));
     expect(present).toEqual(expected);

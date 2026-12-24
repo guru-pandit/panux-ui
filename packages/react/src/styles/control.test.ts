@@ -60,6 +60,23 @@ function assertNoLiteralColorOrPx(value: unknown, path: string) {
   expect(value, `${path} looks like a literal px value`).not.toMatch(/\d+px/);
 }
 
+// The Progress indicator paints from `controlSchemes[scheme].accent`; packages/tokens
+// colors.feedback.test.ts gates exactly these pairs for 3:1 on the track and the canvas. A change here without
+// the same change there is the drift this row catches.
+describe('controlSchemes accent paints (pinned for the Progress indicator contrast rows)', () => {
+  it('are the pairs colors.feedback.test.ts gates', () => {
+    expect(
+      Object.fromEntries(Object.entries(controlSchemes).map(([name, value]) => [name, value.accent])),
+    ).toEqual({
+      accent: colorVars.focusRing,
+      neutral: colorVars.fg.muted,
+      danger: colorVars.danger.solid,
+      success: colorVars.success.solid,
+      warning: colorVars.warning.text,
+    });
+  });
+});
+
 const SCHEME_NAMES = Object.keys(controlSchemes) as ControlScheme[];
 
 function all(v: ControlVars): (StyleRule | StyleRule[])[] {

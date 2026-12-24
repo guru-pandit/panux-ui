@@ -1,13 +1,8 @@
 import { colorVars, staticVars } from '@panux-ui/tokens';
-import {
-  createGlobalThemeContract,
-  globalStyle,
-  keyframes,
-  style,
-  styleVariants,
-} from '@vanilla-extract/css';
+import { createGlobalThemeContract, globalStyle, style, styleVariants } from '@vanilla-extract/css';
 import { recipe } from '@vanilla-extract/recipes';
 import { focusRingStyle } from '../styles/focusRing.css';
+import { spinnerRingRule } from '../styles/spinnerRing.css';
 
 /**
  * Component-tier CSS variable contract for `Button`: the eleven values a
@@ -34,8 +29,6 @@ const BUTTON_VAR_NAMES = {
 } as const;
 
 export const buttonVars = createGlobalThemeContract(BUTTON_VAR_NAMES);
-
-const spin = keyframes({ to: { transform: 'rotate(360deg)' } });
 
 /**
  * The root class, a plain `style()` (not an inline `base` object) because the
@@ -390,27 +383,11 @@ export const buttonStatus = styleVariants(
 );
 
 // A CSS-drawn ring in `currentColor` (so it follows the variant, disabled and
-// forced-colors text color). The period is a literal, not `staticVars.duration`:
-// that token collapses to 0.01ms under reduced motion, which would turn an
-// infinite animation into a flicker. Reduced motion stops the spin and leaves
-// the static open ring.
-export const buttonRing = style({
-  boxSizing: 'border-box',
-  inlineSize: buttonVars.iconSize,
-  blockSize: buttonVars.iconSize,
-  flexShrink: 0,
-  borderStyle: 'solid',
-  borderWidth: staticVars.borderWidth.thin,
-  borderColor: 'currentColor',
-  borderInlineEndColor: 'transparent',
-  borderRadius: '50%',
-  animation: `${spin} 0.8s linear infinite`,
-  '@media': {
-    '(prefers-reduced-motion: reduce)': {
-      animation: 'none',
-    },
-  },
-});
+// forced-colors text color). The rule, its literal period and the reduced-motion
+// static open ring live in the shared `styles/spinnerRing.css.ts` fragment.
+export const buttonRing = style(
+  spinnerRingRule({ size: buttonVars.iconSize, thickness: staticVars.borderWidth.thin }),
+);
 
 // No exported `ButtonVariants = RecipeVariants<typeof buttonRecipe>`: every
 // RecipeVariants-derived shape breaks react-docgen-typescript's prop-table

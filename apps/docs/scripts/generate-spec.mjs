@@ -1,5 +1,5 @@
 // Generates the machine-readable contract of @panux-ui/react (FD0 plan D9, M1.10):
-//   .generated/panux.spec.json         the spec (schema v1, see spec-schema.mjs)
+//   .generated/panux.spec.json         the spec (schema v1, see spec-schema.mjs), minified to one line
 //   .generated/panux.spec.schema.json  its JSON Schema (zod's toJSONSchema, permissive)
 //   .generated/llms.txt                the llmstxt.org index of the docs
 // Served by the docs site only (app/llms.txt, app/panux.spec.json,
@@ -1027,7 +1027,9 @@ export function buildLlmsTxt(spec, { validationEntry = false } = {}) {
 export function writeSpecFiles(docsRoot, { spec, llms, jsonSchema }) {
   const outDir = join(docsRoot, '.generated');
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, 'panux.spec.json'), `${JSON.stringify(spec, null, 2)}\n`);
+  // The spec is written MINIFIED (one line plus the trailing newline; FB-0, OQ-FB-18): it is a machine
+  // contract, served as-is, and the pretty form cost 41 percent more raw bytes. The schema file stays pretty.
+  writeFileSync(join(outDir, 'panux.spec.json'), `${JSON.stringify(spec)}\n`);
   writeFileSync(join(outDir, 'panux.spec.schema.json'), `${JSON.stringify(jsonSchema, null, 2)}\n`);
   writeFileSync(join(outDir, 'llms.txt'), llms);
 }

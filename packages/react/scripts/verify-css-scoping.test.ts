@@ -5,6 +5,7 @@
 // default test environment, set in ../vitest.config.ts) because jsdom's
 // patched globals (e.g. TextEncoder) don't satisfy esbuild's assumptions —
 // this file needs the real Node environment instead.
+import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -6470,6 +6471,99 @@ ${'.panux-select-pad-a1 { padding: 1px; }\n'.repeat(10)}`;
         `max-width:var(--panux-size-container-${size});`,
       );
     }
+  });
+
+  // FB-0 (OQ-FB1-2) - Button parity pin. The ring and its `spin` keyframes moved
+  // out of Button.css.ts into styles/spinnerRing.css.ts, so the built button.css,
+  // icon-button.css and close-button.css must be unchanged apart from four
+  // things the move cannot avoid, which the normaliser removes and nothing else:
+  // the `vanilla-extract-css-ns` source comments (a second source file), the
+  // keyframes identifier (a new file scope), and the Button file-scope hash
+  // `ps8w66<counter>` (dropping `keyframes()` from Button.css.ts shifts every
+  // later counter by one), plus the `sourceMappingURL` trailer (the guard build has no
+  // sourcemaps). Top-level @keyframes are sorted to the top. The
+  // sha256 below is of the NORMALISED output of the build at 0bc2e7e (before the
+  // move), proven equal after it. Retire this pin, with a record, at Button's
+  // next approved change (icon slots).
+  const BUTTON_PARITY_PINS: Record<string, string> = {
+    'button.css': '1b6894bb6555ec06077fb944797f44c19740213c31001fa1ea1e4197a5d9ad8a',
+    'icon-button.css': 'd61c1e85085e5a1810c845f7980ec7c24d02ce4218035bbd5cd59523cee320b2',
+    'close-button.css': 'e8c731daf210e71397331386e1f4c9124d795769eae324c8f1a4cfe816a4f80f',
+  };
+
+  function normaliseButtonCss(css: string): string {
+    const stripped = css
+      // Only matters when the normaliser runs against dist/ (the baseline was captured there); the
+      // guard build has no sourcemaps, so this never fires in the rows below.
+      .replace(/^\/\*# sourceMappingURL=.*\*\/\r?\n?$/gm, '')
+      .replace(/^\/\* vanilla-extract-css-ns:.*\*\/\r?\n/gm, '')
+      .replace(/\n{2,}/g, '\n');
+    const keyframes: { name: string; text: string }[] = [];
+    let rest = stripped.replace(
+      /@keyframes ([^\s{]+) \{(?:\s*[^{}]*\{[^{}]*\})*\s*\}\n?/g,
+      (match: string, name: string) => {
+        keyframes.push({ name, text: match.endsWith('\n') ? match : `${match}\n` });
+        return '';
+      },
+    );
+    const bodies = keyframes.map((k) => k.text.split(k.name).join('@@KF@@'));
+    for (const k of keyframes) rest = rest.split(k.name).join('@@KF@@');
+    bodies.sort();
+    const combined = bodies.join('') + rest;
+    const seen = new Map<string, string>();
+    return combined.replace(/ps8w66[0-9a-z]+/g, (token: string) => {
+      if (!seen.has(token)) seen.set(token, `FS${seen.size}`);
+      return seen.get(token) as string;
+    });
+  }
+
+  const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+  for (const [file, pinned] of Object.entries(BUTTON_PARITY_PINS)) {
+    it(`${file} is byte-equal to its pre-refactor build after normalising the keyframes name, file-scope counters and source comments (FB-0 parity pin)`, () => {
+      const css = readFileSync(join(outDir, file), 'utf-8');
+      expect(sha256(normaliseButtonCss(css))).toBe(pinned);
+    });
+  }
+
+  it('the parity normaliser is not blind: a changed ring period, a dropped reduced-motion override and a renamed declaration each change the hash', () => {
+    const css = readFileSync(join(outDir, 'button.css'), 'utf-8');
+    const base = sha256(normaliseButtonCss(css));
+    expect(base).toBe(BUTTON_PARITY_PINS['button.css']);
+    expect(css).toContain('0.8s linear infinite');
+    expect(
+      sha256(normaliseButtonCss(css.replace('0.8s linear infinite', '0.9s linear infinite'))),
+    ).not.toBe(base);
+    expect(sha256(normaliseButtonCss(css.replace('animation: none', 'animation: unset')))).not.toBe(
+      base,
+    );
+    expect(
+      sha256(normaliseButtonCss(css.replace('border-inline-end-color', 'border-right-color'))),
+    ).not.toBe(base);
+    // Keyframes renamed: still the same hash (the whole point of the normaliser).
+    const name = /@keyframes ([^\s{]+)/.exec(css)?.[1] ?? '';
+    expect(name).not.toBe('');
+    expect(sha256(normaliseButtonCss(css.split(name).join('panux-zzz-zzz')))).toBe(base);
+  });
+
+  it('the counter remap is not blind: renaming one ps8w66 class in a single place changes the normalised hash', () => {
+    const css = readFileSync(join(outDir, 'button.css'), 'utf-8');
+    const base = sha256(normaliseButtonCss(css));
+    const token = /ps8w66[0-9a-z]+/.exec(css.replace(/\/\*[\s\S]*?\*\//g, ''))?.[0] ?? '';
+    expect(token).not.toBe('');
+    // Rename only the FIRST occurrence of one token: a normaliser that maps by shape would hide it.
+    const at = css.indexOf(token, css.indexOf('}', css.indexOf(token)));
+    expect(at).toBeGreaterThan(0);
+    const mutated = `${css.slice(0, at)}ps8w66zz${css.slice(at + token.length)}`;
+    expect(sha256(normaliseButtonCss(mutated))).not.toBe(base);
+  });
+
+  it('index.css holds exactly one rotate-360 keyframes (the shared spin from styles/spinnerRing.css.ts)', () => {
+    const css = readFileSync(join(outDir, 'index.css'), 'utf-8');
+    const rotate360 = css.match(
+      /@keyframes [^\s{]+ \{\s*(?:to|100%) \{\s*transform: rotate\(360deg\);\s*\}\s*\}/g,
+    );
+    expect(rotate360).toHaveLength(1);
   });
 
   // R6 — real-build budget completeness, inside this file's existing private
