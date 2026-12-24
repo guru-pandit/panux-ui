@@ -120,6 +120,13 @@ import {
   CardTitle,
 } from './Card/Card';
 import { DataListItem, DataListLabel, DataListRoot, DataListValue } from './DataList/DataList';
+import {
+  AlertCloseButton,
+  AlertDescription,
+  AlertIcon,
+  AlertRoot,
+  AlertTitle,
+} from './Alert/Alert';
 import { Icon } from './Icon/Icon';
 import {
   ProgressIndicator,
@@ -264,6 +271,11 @@ const table: Record<string, Row> = {
   'Progress (Indicator)': { C: ProgressIndicator as unknown as AnyComponent, props: {} },
   'Progress (Label)': { C: ProgressLabel as unknown as AnyComponent, props: {} },
   'Progress (ValueText)': { C: ProgressValueText as unknown as AnyComponent, props: {} },
+  'Alert (Root)': { C: AlertRoot as unknown as AnyComponent, props: {} },
+  'Alert (Icon)': { C: AlertIcon as unknown as AnyComponent, props: {} },
+  'Alert (Title)': { C: AlertTitle as unknown as AnyComponent, props: {} },
+  'Alert (Description)': { C: AlertDescription as unknown as AnyComponent, props: {} },
+  'Alert (CloseButton)': { C: AlertCloseButton as unknown as AnyComponent, props: { label: 'Dismiss' } },
   Kbd: { C: Kbd as unknown as AnyComponent, props: {} },
   Link: { C: Link as unknown as AnyComponent, props: { href: '/x', external: true } },
   // Tag is a compound: one row per part.

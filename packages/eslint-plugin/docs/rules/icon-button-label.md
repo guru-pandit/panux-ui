@@ -1,8 +1,8 @@
 # panux/icon-button-label
 
-Reports icon-only buttons from `@panux-ui/react` that provably have no accessible name: an `IconButton` or `CloseButton` without a usable `label`, a `Button` that holds only an icon and is not named, a `Form.Submit` that holds only an icon and is not named, and a `SegmentedControl.Item` that holds only an icon and has no `aria-label`.
+Reports icon-only buttons from `@panux-ui/react` that provably have no accessible name: an `IconButton`, `CloseButton` or `Alert.CloseButton` without a usable `label`, a `Button` that holds only an icon and is not named, a `Form.Submit` that holds only an icon and is not named, and a `SegmentedControl.Item` that holds only an icon and has no `aria-label`.
 
-`IconButton` and `CloseButton` require a `label` in their types, and the component logs a development warning for an empty one, but neither can stop a call site that bypasses the types (JavaScript, a cast) from rendering a button a screen reader announces as just "button". A spread (`{...props}`) is not judged at all: the rule cannot see what it carries. A plain `Button` that holds only an svg has the same problem and no type to catch it. `Form.Submit` is a Button that passes no `pendingLabel`, `successLabel` or `errorLabel` to the button (the form announces them), so a submit with no text has no accessible name either. This rule is the static check for all four. It is enabled as an error by `panux.configs.recommended`.
+`IconButton`, `CloseButton` and `Alert.CloseButton` require a `label` in their types, and the component logs a development warning for an empty one, but neither can stop a call site that bypasses the types (JavaScript, a cast) from rendering a button a screen reader announces as just "button". A spread (`{...props}`) is not judged at all: the rule cannot see what it carries. A plain `Button` that holds only an svg has the same problem and no type to catch it. `Form.Submit` is a Button that passes no `pendingLabel`, `successLabel` or `errorLabel` to the button (the form announces them), so a submit with no text has no accessible name either. This rule is the static check for all four. It is enabled as an error by `panux.configs.recommended`.
 
 ## What it reports
 
@@ -10,7 +10,7 @@ The rule reports only what it can prove from the one file being linted. It stays
 
 ### `missingLabel`
 
-An `IconButton` or `CloseButton` with no `label` attribute and no spread attribute. The accessible name of both is the `label` prop; an `aria-label` does not replace it (the types omit it), so the rule reports an `aria-label` written instead of `label`.
+An `IconButton`, `CloseButton` or `Alert.CloseButton` (or the flat `AlertCloseButton`) with no `label` attribute and no spread attribute. The accessible name of each is the `label` prop; an `aria-label` does not replace it (the types omit it), so the rule reports an `aria-label` written instead of `label`.
 
 Incorrect:
 
@@ -28,10 +28,18 @@ import { CloseButton } from '@panux-ui/react';
 <CloseButton onAction={close} />;
 ```
 
+```tsx
+import { Alert } from '@panux-ui/react';
+
+<Alert.CloseButton onDismiss={dismiss} />;
+```
+
 Correct:
 
 ```tsx
-import { CloseButton, IconButton } from '@panux-ui/react';
+import { Alert, CloseButton, IconButton } from '@panux-ui/react';
+
+<Alert.CloseButton label="Dismiss" onDismiss={dismiss} />;
 
 <IconButton label="Copy link">
   <svg aria-hidden="true" />
@@ -45,7 +53,7 @@ import { CloseButton, IconButton } from '@panux-ui/react';
 
 ### `emptyLabel`
 
-An `IconButton` or `CloseButton` whose `label` is provably empty or whitespace-only: a string (`label=""`, `label=" "`), a string in an expression container (`label={''}`) or a template literal without expressions (``label={`  `}``). A value the rule cannot evaluate is not reported: a variable, a call, a conditional (`label={cond ? 'a' : ''}`) or a template literal with expressions. A spread written after the `label` may override it, so it is not judged either.
+An `IconButton`, `CloseButton` or `Alert.CloseButton` whose `label` is provably empty or whitespace-only: a string (`label=""`, `label=" "`), a string in an expression container (`label={''}`) or a template literal without expressions (``label={`  `}``). A value the rule cannot evaluate is not reported: a variable, a call, a conditional (`label={cond ? 'a' : ''}`) or a template literal with expressions. A spread written after the `label` may override it, so it is not judged either.
 
 Incorrect:
 
@@ -78,7 +86,7 @@ import { CloseButton, IconButton } from '@panux-ui/react';
 
 ### `labelNotText`
 
-An `IconButton` or `CloseButton` whose `label` is certainly not a string, so the button has no accessible name: the bare attribute (`<IconButton label>`, which JSX reads as `true`), `label={true}`, `label={false}`, `label={null}`, a numeric literal (`label={0}`), or `label={undefined}` where `undefined` is the global (a local variable named `undefined` is not judged). Anything that may be a string is not reported: a variable, a call, a conditional, a template literal, or a spread written after the `label`.
+An `IconButton`, `CloseButton` or `Alert.CloseButton` whose `label` is certainly not a string, so the button has no accessible name: the bare attribute (`<IconButton label>`, which JSX reads as `true`), `label={true}`, `label={false}`, `label={null}`, a numeric literal (`label={0}`), or `label={undefined}` where `undefined` is the global (a local variable named `undefined` is not judged). Anything that may be a string is not reported: a variable, a call, a conditional, a template literal, or a spread written after the `label`.
 
 Incorrect:
 
@@ -285,9 +293,10 @@ Named imports, aliased imports, namespace imports and subpath imports:
 import { IconButton } from '@panux-ui/react';
 import { CloseButton as Dismiss } from '@panux-ui/react/close-button';
 import { Button } from '@panux-ui/react/button';
-import * as P from '@panux-ui/react'; // P.IconButton, P.CloseButton, P.Button, P.Form.Submit
+import * as P from '@panux-ui/react'; // P.IconButton, P.CloseButton, P.Button, P.Form.Submit, P.Alert.CloseButton
 import { Form, FormSubmit } from '@panux-ui/react/form'; // Form.Submit and the flat FormSubmit
 import { SegmentedControl, SegmentedControlItem } from '@panux-ui/react/segmented-control'; // SegmentedControl.Item and the flat SegmentedControlItem
+import { Alert, AlertCloseButton } from '@panux-ui/react/alert'; // Alert.CloseButton and the flat AlertCloseButton
 ```
 
 If a report is wrong for your code, disable it on that line with a comment that says why.

@@ -1151,6 +1151,7 @@ describe('the real repository', () => {
     // Form is the one composing component with keyboard tags of its own (F1b-6): see the assertion below.
     for (const c of spec.components.filter(
       (c) =>
+        c.slug !== 'alert' &&
         c.slug !== 'button' &&
         c.slug !== 'input' &&
         c.slug !== 'textarea' &&
@@ -1197,6 +1198,23 @@ describe('the real repository', () => {
         ['Shift+Tab', 'Root'],
       ],
       'Textarea documents Enter (a line break, never a submit) and the two Tab keys with @keyboard tags',
+    );
+    assert.deepEqual(
+      by('alert').keyboard.map((k) => [k.keys, k.part]),
+      [
+        ['Tab', 'CloseButton'],
+        ['Shift+Tab', 'CloseButton'],
+        ['Enter', 'CloseButton'],
+        ['Space', 'CloseButton'],
+      ],
+      'Alert documents the four keys of its close button with @keyboard tags',
+    );
+    assert.deepEqual(
+      by('alert')
+        .dataAttributes.map((d) => d.name)
+        .sort(),
+      ['data-disabled', 'data-status'],
+      'Alert documents its two public data attributes and none of the reserved data-panux-* hooks',
     );
     assert.deepEqual(
       by('skeleton').dataAttributes.map((d) => [d.name, d.part]),
@@ -1602,6 +1620,9 @@ describe('scanSourceFile: what the data-attribute guard can and cannot see', () 
       'Table/Table.css.ts data-sticky-header',
       'Table/Table.css.ts data-striped',
       'Table/Table.tsx data-status',
+      // FB1 Alert: the recipe reads the Root's data-status in its four status rules and the close button's disabled style reads the public data-disabled hook (the attributes themselves are JSX names and documented @dataAttribute tags)
+      'Alert/Alert.css.ts data-disabled',
+      'Alert/Alert.css.ts data-status',
       // FB1 Skeleton: the recipe reads the loading hook (the attribute itself is a JSX name and a documented @dataAttribute tag)
       'Skeleton/Skeleton.css.ts data-loading',
       // FB1 Progress: the recipe reads the Root's two presence hooks (the attributes themselves are JSX names and documented @dataAttribute tags)
@@ -2384,6 +2405,7 @@ describe('what the spec really contains today (claims in README, identity.md and
   it("CSS variables are listed only for the components that declare their own; Highlight lists none (it composes Mark's); Layout lists none", () => {
     const withVars = spec.components.filter((c) => c.cssVariables.length > 0).map((c) => c.slug);
     assert.deepEqual(withVars.sort(), [
+      'alert',
       'blockquote',
       'button',
       'card',

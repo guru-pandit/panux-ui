@@ -14,6 +14,19 @@ export {
   type UseThemeReturn,
 } from './ThemeProvider';
 
+export {
+  Alert,
+  AlertCloseButton,
+  AlertDescription,
+  AlertIcon,
+  AlertRoot,
+  AlertTitle,
+  type AlertCloseButtonProps,
+  type AlertDescriptionProps,
+  type AlertIconProps,
+  type AlertRootProps,
+  type AlertTitleProps,
+} from './Alert/Alert';
 export { Announce, type AnnounceProps } from './Announce/Announce';
 export { AspectRatio, type AspectRatioProps } from './AspectRatio/AspectRatio';
 export { Bleed, type BleedProps } from './Bleed/Bleed';

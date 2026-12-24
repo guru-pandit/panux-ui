@@ -1,0 +1,376 @@
+---
+title: Alert
+description: An inline message about the state of a page or a task, with info, success, warning and error statuses, subtle, solid and outline variants, size and radius axes, a status glyph, a title, a description and a dismiss button.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Alert/Alert.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Alert/Alert.css.ts
+---
+
+```tsx
+import { Alert } from '@panux-ui/react';
+// or, from its own entry point:
+import { Alert } from '@panux-ui/react/alert';
+```
+
+Each part is also a named export (`AlertRoot`, `AlertIcon`, `AlertTitle`, `AlertDescription`, `AlertCloseButton`), and the whole component has its own subpath, `@panux-ui/react/alert`.
+
+## Usage
+
+`Alert` is a compound component with five parts. `Alert.Root` renders a `<div>` and owns every style axis. `Alert.Icon` renders a `<span>` with the glyph of the status. `Alert.Title` and `Alert.Description` render a `<div>` each: the headline in the semibold weight, and the body text. `Alert.CloseButton` renders a `<button type="button">` with an X, named by a required `label`. Every part is optional; a part used outside a `Alert.Root` renders the default look (info, subtle, md) and does not throw (`Alert.test.tsx`: "parts used outside a Root degrade to the default look and do not throw").
+
+```tsx
+<Alert.Root status="success">
+  <Alert.Icon />
+  <Alert.Title>Changes saved</Alert.Title>
+  <Alert.Description>Your profile is up to date.</Alert.Description>
+  <Alert.CloseButton label="Dismiss" onDismiss={dismiss} />
+</Alert.Root>
+```
+
+`Alert` has four axes on `Alert.Root`: `status` (`info`, `success`, `warning`, `error`), `variant` (`subtle`, `solid`, `outline`), `size` (`sm`, `md`, `lg`) and `radius` (`none`, `sm`, `md`, `lg`; there is no `full`). Every default is read from the recipe (`Alert.test.tsx`: "keeps every default in the recipe"): `info`, `subtle`, `md`, `md`. There is no `colorScheme`: the status is the color.
+
+**An Alert is not a live region.** It carries no `role` by default, so nothing is announced when it mounts (`Alert.test.tsx`: "renders a div root with the recipe class and data-status, and no role by default"). It is content, read in order like any paragraph. For an urgent message inserted after the page has loaded, pass `role="alert"` or `role="status"` yourself (forwarded as written), or render the text through [`Announce`](/docs/components/announce); see [Live regions](#live-regions) and [Composition](#composition).
+
+`Alert` is stateless: it never removes itself. `Alert.CloseButton` tells you the user asked to dismiss it (`onDismiss`), and you unmount the Alert from your own state.
+
+Four choices of this API are worth knowing before you style or extend it:
+
+1. **`Alert.Icon` takes a public `status` prop.** The Root hands its `status` to every `Alert.Icon` that is a direct child (or inside one `Fragment`) and has no `status` of its own, so the glyph matches. An `Alert.Icon` nested deeper, or used outside a Root, has no way to find the Root (there is no context, which is what keeps `Alert` server-safe), so give it `status` yourself. An explicit `status` on the Icon wins over the Root's (`Alert.test.tsx`: "an explicit status on the Icon wins over the Root"). See [Icon](#icon).
+2. **The status is a `data-status` attribute, and the recipe selects on it.** `Alert.Root` always carries `data-status="info | success | warning | error"`. The four status rules assign four status variables on `[data-status]`; the `variant` classes only map those variables onto the paint. You can select the same attribute in your own CSS (see [Data Attributes](#data-attributes)).
+3. **The close button's focus ring is drawn inside the button.** It sits on the Alert's own fill, never on the page or a neighbour, so the Alert's edge never clips it. On `solid` the ring is `currentColor`, because the token ring would vanish on a solid fill.
+4. **The close button is pulled in by negative margins.** Its hit area floors at the pointer-target minimum (`--panux-target-min`), which is taller than the text line, so a negative block margin equal to the Alert's block padding and a negative inline-end margin of half its inline padding keep a small Alert from growing around it. See [Accessibility](#accessibility).
+
+`Alert` is presentational: it has no context, no state and no hook, so no part needs a `"use client"` directive. It imports only the hook-free `@panux-ui/core/slot` and `@panux-ui/core/warn` subpaths, so `@panux-ui/react/alert` can be imported into a Server Component and rendered there, `asChild` included. The click handler of the close button exists only when you pass `onDismiss` or `onClick`, so without either it is plain markup (`Alert.ssr.test.tsx`: "renders every part with the data markers, the status glyph and no handler or live role"). Most demos on this page are a server module (`AlertServerDemos.tsx`), so the Next build of this page proves it. The demos that hold state are a client module (`AlertDemos.tsx`).
+
+<AlertUsageExample />
+
+## Examples
+
+### Statuses
+
+Use the `status` prop on `Alert.Root` to say what the message is about. It picks the colors, the default glyph of `Alert.Icon` and the `data-status` attribute. `info` is the default. Each status has its own glyph shape (an i in a circle, a check in a circle, an exclamation in a triangle, a cross in a circle), so the status never depends on color alone (`Alert.test.tsx`: "draws the glyph of the Root status by default, each with its own shape"). The glyph is hidden from assistive technology, so state the status in the text too.
+
+<AlertStatusesExample />
+
+An unknown `status` is treated as `info` and logs `Alert:unknown-status` once in development (`Alert.warning.test.tsx`: "warns once, naming the value, and falls back to info").
+
+### Variants
+
+Use the `variant` prop to change the visual weight. `subtle` (the default) is a tinted fill with the normal text color and a colored glyph. `solid` is the strong status color with contrasting text and glyph. `outline` is a transparent fill with a status-colored border, text and glyph. Every variant keeps a hairline border box, so switching `variant` never reflows the text, and every variant keeps a visible edge under forced colors.
+
+<AlertVariantsExample />
+
+### Status by variant
+
+Every status in every variant, as a grid of the twelve looks. Each column is one variant and each row one status. The pairings reuse the gated `Tag` and `Button` pairings (see [Accessibility](#accessibility)).
+
+<AlertColorsExample />
+
+### Sizes
+
+Use the `size` prop to change the size. It sets the padding, the gap, the font size and the glyph together: `sm` is `0.875rem` text with a `1rem` glyph, `md` (the default) is `1rem` with `1.25rem`, and `lg` is `1.125rem` with `1.5rem`. The close button's box floors at the pointer-target minimum at every size, which is why it is pulled in by negative margins (see [Accessibility](#accessibility)).
+
+<AlertSizesExample />
+
+### Radius
+
+Use the `radius` prop to change the corner radius. The four values map to the `--panux-radius-*` steps: `none`, `sm`, `md` and `lg`. `md` is the default. There is no `full` step: a pill would clip the content of a message that wraps to several lines.
+
+<AlertRadiusExample />
+
+### Parts
+
+Every part is optional and the grid collapses the empty tracks: a title alone, a description alone, no icon at all. A `Alert.Title` is a plain `<div>`, so for a heading in the page outline render it onto one with `asChild`, as the last alert does. A `Description` placed after a `Title` sits a small step below it.
+
+<AlertPartsExample />
+
+### Icon
+
+`Alert.Icon` is a `<span>` that is always `aria-hidden`, because the status is carried in text. With no children it draws the glyph of its `status`; children replace it. The Root gives its own status to a direct `Alert.Icon`, but it cannot see one nested in a wrapper, so that one falls back to the `info` glyph unless you pass `status` (`Alert.test.tsx`: "wires a direct Icon and an Icon inside one Fragment, not one nested deeper"). An unknown `status` on an Icon draws the `info` glyph. The icon box is exactly one line of text tall, so the glyph is centered on the first line of the title however many lines follow.
+
+<AlertIconExample />
+
+### Dismissible
+
+Add `Alert.CloseButton` to an alert that can be dismissed. It requires a `label`, which is its only accessible name, so write it the way a person would say it (`Dismiss the info message`). `onDismiss` is called synchronously when the button is activated, after `onClick` and unless that called `preventDefault` (`Alert.test.tsx`: "calls onClick, then onDismiss, in that order, with the click event"); remove the alert from your own state there. There is no async lifecycle, and the library moves no focus (`Alert.test.tsx`: "does not move focus on dismissal"): when the alert held focus, placing it is your code's job, as the demo below does after every dismissal. **Reset** puts the alerts back.
+
+<AlertDismissibleExample />
+
+### Disabled
+
+`disabled` on `Alert.CloseButton` disables the button only. It ignores clicks and sets the public `data-disabled` attribute (`Alert.test.tsx`: "a disabled button is not activated and sets data-disabled"). It is a native disabled button, so the browser also skips it in the tab order. The alert itself is never dimmed, so its text keeps full contrast. There is no `disabled` prop on `Alert.Root`.
+
+<AlertDisabledExample />
+
+### Live regions
+
+An `Alert.Root` has no role, so a screen reader does not announce it when it appears. A role you pass is forwarded exactly as written (`Alert.test.tsx`: "forwards role=\"%s\" as written"): `role="alert"` is assertive and `role="status"` is polite. A live region has to exist before its text changes to be reliable, so for an alert that is inserted after the page loads, the `Announce` composition below is the dependable form. The three alerts below are rendered at mount, so a screen reader may say nothing for any of them; they show what each role looks like in the markup.
+
+<AlertLiveRoleExample />
+
+### As child
+
+Use `asChild` on `Alert.Root` to render the alert onto a single child, for example a `<section>` with a name. The recipe class and `data-status` land on it. The child owns its children, so the Root does not hand its status to an `Alert.Icon`: set `status` on the icon yourself, as below. The development warning for an unknown status is logged under `asChild` too, and the attribute falls back to `info` (`Alert.warning.test.tsx`: "also warns under asChild (the attribute falls back to info)"). `Alert.CloseButton` with an empty `label` warns under `asChild` as well, because the label is still its `aria-label` (`Alert.warning.test.tsx`: "also warns under asChild (the label is still the aria-label)"). Every part takes `asChild`; `Alert.CloseButton` with `asChild` draws no X, because the child is the button.
+
+<AlertAsChildExample />
+
+### Ref
+
+Each part forwards its ref to the DOM node it renders: an `HTMLDivElement` for `Alert.Root`, `Alert.Title` and `Alert.Description`, an `HTMLSpanElement` for `Alert.Icon`, an `HTMLButtonElement` for `Alert.CloseButton` (or the child's element when `asChild` is set).
+
+```tsx
+const rootRef = useRef<HTMLDivElement>(null);
+const closeRef = useRef<HTMLButtonElement>(null);
+
+<Alert.Root ref={rootRef}>
+  <Alert.Title>Saved</Alert.Title>
+  <Alert.CloseButton ref={closeRef} label="Dismiss" />
+</Alert.Root>;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add alert` command today.
+
+```bash
+npx panux add alert
+```
+
+`Alert.css.ts` exports `alertRootRecipe` with three axes (`variant`, `size`, `radius`) and `defaultVariants` read from the exported `ALERT_DEFAULTS`, which also holds the default `status`. The colors work on two levels, as in `Tag`: each `[data-status]` rule only assigns four status variables (`--panux-alert-status-solid`, `-status-on-solid`, `-status-bg`, `-status-text`), and each `variant` step only maps those onto the paint variables (`--panux-alert-bg`, `-fg`, `-border-color`, `-icon-color`, `-ring`). Four status rules and three variant classes therefore make twelve looks. The base rule seeds every `--panux-alert-*` paint and size variable, and the parts read each one through a fallback. The public unions in `Alert.tsx` are hand-declared, not derived from the recipe, so a new step is added in both places. The statuses themselves come from a shared table (`styles/statusScheme.ts`), so a new status is a change to that table, not to this recipe.
+
+### Adding a new variant
+
+A new variant is a new key under `variants.variant` that maps the status variables onto the paint variables. This `dashed` variant is an outline with a dashed border:
+
+```ts
+// Alert.css.ts
+variants: {
+  variant: {
+    // ...existing subtle/solid/outline steps
+    dashed: {
+      borderStyle: 'dashed',
+      vars: {
+        [alertVars.bg]: 'transparent',
+        [alertVars.fg]: alertVars.statusText,
+        [alertVars.borderColor]: alertVars.statusSolid,
+        [alertVars.iconColor]: alertVars.statusText,
+        [alertVars.ring]: alertSeeds.ring,
+      },
+    },
+  },
+  // ...existing size and radius axes
+},
+```
+
+Then extend the union by hand:
+
+```tsx
+// Alert.tsx
+variant?: 'subtle' | 'solid' | 'outline' | 'dashed';
+```
+
+```tsx
+{/* Illustrative: `dashed` is not a shipped Alert variant today. */}
+<Alert.Root variant="dashed" status="warning">
+  <Alert.Icon />
+  <Alert.Title>Draft</Alert.Title>
+</Alert.Root>
+```
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. It sets the five size variables:
+
+```ts
+// Alert.css.ts
+size: {
+  // ...existing sm/md/lg steps
+  xl: {
+    vars: {
+      [alertVars.paddingBlock]: staticVars.space['5'],
+      [alertVars.paddingInline]: staticVars.space['6'],
+      [alertVars.gap]: staticVars.space['5'],
+      [alertVars.fontSize]: staticVars.font.size.xl,
+      [alertVars.iconSize]: '2rem',
+    },
+  },
+},
+```
+
+```tsx
+// Alert.tsx
+size?: 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Alert size today. */}
+<Alert.Root size="xl">
+  <Alert.Icon />
+  <Alert.Title>Saved</Alert.Title>
+</Alert.Root>
+```
+
+### Changing the default size
+
+Set `ALERT_DEFAULTS.size` in the recipe file, never a prop default in `Alert.tsx`, or the recipe and the component drift out of sync (`Alert.test.tsx`: "keeps every default in the recipe"):
+
+```ts
+// Alert.css.ts
+export const ALERT_DEFAULTS = {
+  status: 'info',
+  variant: 'subtle',
+  size: 'lg', // was 'md'
+  radius: 'md',
+} as const;
+```
+
+```tsx
+<Alert.Root>
+  <Alert.Icon />
+  <Alert.Title>Saved</Alert.Title>
+</Alert.Root>
+{/* now renders at size="lg" by default */}
+```
+
+The props table reads each axis's default from the `@default` JSDoc tag in `Alert.tsx`, so update that tag (`@default 'lg'`) by hand too.
+
+### Changing the default variant
+
+Same mechanism, through `ALERT_DEFAULTS.variant`:
+
+```ts
+// Alert.css.ts
+export const ALERT_DEFAULTS = {
+  status: 'info',
+  variant: 'outline', // was 'subtle'
+  size: 'md',
+  radius: 'md',
+} as const;
+```
+
+```tsx
+<Alert.Root>
+  <Alert.Icon />
+  <Alert.Title>Saved</Alert.Title>
+</Alert.Root>
+{/* now renders the outline variant by default */}
+```
+
+Update the matching `@default` JSDoc tag in `Alert.tsx` as well.
+
+## Props
+
+Each part has its own table, generated from its named export. Every part also accepts the props of the element it renders: `<div>` for `Alert.Root`, `Alert.Title` and `Alert.Description`, `<span>` for `Alert.Icon`, and `<button>` for `Alert.CloseButton` (except `aria-label`, which `label` replaces).
+
+### Alert.Root
+
+<PropsTable component="AlertRoot" />
+
+### Alert.Icon
+
+<PropsTable component="AlertIcon" />
+
+### Alert.Title
+
+<PropsTable component="AlertTitle" />
+
+### Alert.Description
+
+<PropsTable component="AlertDescription" />
+
+### Alert.CloseButton
+
+<PropsTable component="AlertCloseButton" />
+
+`status`, `variant`, `size` and `radius` show a real default above because `Alert.tsx` documents each with a `@default` JSDoc tag. The actual defaults live in `Alert.css.ts`'s `ALERT_DEFAULTS`, never a prop default in the component itself (see [Customization](#customization) above). `label` on `Alert.CloseButton` is required and has no default; an empty or missing one logs the development warning `Alert:close-empty-label` and still renders (`Alert.warning.test.tsx`: "warns once for %s and still renders the button"). `asChild` has no default.
+
+`Alert` has no `as` prop, no `colorScheme`, no `onAction` and no `disabled` on the root. Only `Alert.Root` takes axis props, and the only prop that reaches another part from the Root is its status, handed to a direct `Alert.Icon`.
+
+## Data Attributes
+
+| Attribute | Values | When present |
+|---|---|---|
+| `data-status` | `info`, `success`, `warning`, `error` | Always, on `Alert.Root`. It is the resolved status: an unknown `status` prop is written as `info` (`Alert.test.tsx`: "status=\"%s\" sets data-status"). The recipe's four status rules select on it, and your own CSS can too. |
+| `data-disabled` | Empty value | On `Alert.CloseButton`, when it is disabled (`Alert.test.tsx`: "a disabled button is not activated and sets data-disabled"). Absent when it is enabled (`Alert.test.tsx`: "an enabled button has no data-disabled, and children replace the X"). |
+
+`Alert` emits no state attribute. The `data-panux-*` attributes (`Alert.Icon` and `Alert.CloseButton` mark themselves with one each) are reserved for the library's own use and are not part of the public contract. Any other `data-*` attribute you pass is forwarded to the element as given.
+
+## CSS Variables
+
+`Alert` ships fifteen component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below): eleven paint and size variables and four status variables. `Alert.Root` seeds the eleven in its own base rule, so a nested `Alert.Root` always resets them. The other parts never declare one; they only read them, with a fallback equal to the value `Root` seeds, so a part rendered outside a `Root` renders the default look instead of breaking.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the built `packages/react/dist/alert.css`.
+
+| Token | Default | Controls | Reassigned by |
+|---|---|---|---|
+| `--panux-alert-bg` | `var(--panux-accent-bg)` | The fill | `variant`: `subtle` (`var(--panux-alert-status-bg)`), `solid` (`var(--panux-alert-status-solid)`), `outline` (`transparent`) |
+| `--panux-alert-fg` | `var(--panux-fg-default)` | The text color | `variant`: `subtle` (`var(--panux-fg-default)`), `solid` (`var(--panux-alert-status-on-solid)`), `outline` (`var(--panux-alert-status-text)`) |
+| `--panux-alert-border-color` | `transparent` | The hairline border color | `variant`: `subtle` (`transparent`), `solid` and `outline` (`var(--panux-alert-status-solid)`) |
+| `--panux-alert-icon-color` | `var(--panux-accent-text)` | The glyph color | `variant`: `subtle` and `outline` (`var(--panux-alert-status-text)`), `solid` (`var(--panux-alert-status-on-solid)`) |
+| `--panux-alert-radius` | `var(--panux-radius-md)` | The corner radius | `radius` (`none`, `sm`, `md`, `lg` map to the `--panux-radius-*` steps) |
+| `--panux-alert-padding-block` | `var(--panux-space-3)` | The block padding | `size="sm"` (`var(--panux-space-2)`), `size="lg"` (`var(--panux-space-4)`) |
+| `--panux-alert-padding-inline` | `var(--panux-space-4)` | The inline padding | `size="sm"` (`var(--panux-space-3)`), `size="lg"` (`var(--panux-space-5)`) |
+| `--panux-alert-gap` | `var(--panux-space-3)` | The space beside the glyph and beside the close button | `size="sm"` (`var(--panux-space-2)`), `size="lg"` (`var(--panux-space-4)`) |
+| `--panux-alert-font-size` | `var(--panux-font-size-md)` | The text size | `size="sm"` (`var(--panux-font-size-sm)`), `size="lg"` (`var(--panux-font-size-lg)`) |
+| `--panux-alert-icon-size` | `1.25rem` | The edge length of the glyph, also of the X | `size="sm"` (`1rem`), `size="lg"` (`1.5rem`) |
+| `--panux-alert-ring` | `var(--panux-focusring)` | The focus ring color of the close button, drawn inside the button | `variant="solid"` (`currentColor`: the token ring would vanish on a solid fill) |
+| `--panux-alert-status-solid` | `var(--panux-accent-solid)` | The status's strong color | The `data-status` rules (`success`, `warning` and `error` use their own groups) |
+| `--panux-alert-status-on-solid` | `var(--panux-fg-onaccent)` | The text color on the strong color | The `data-status` rules |
+| `--panux-alert-status-bg` | `var(--panux-accent-bg)` | The status's tint | The `data-status` rules |
+| `--panux-alert-status-text` | `var(--panux-accent-text)` | The status's text color on the page surface | The `data-status` rules |
+
+The four `--panux-alert-status-*` variables are assigned by the `[data-status]` rule that matches (`info` uses the accent tokens, `success` the success tokens, `warning` the warning tokens and `error` the danger tokens) and mapped by the `variant` class. The Root always writes `data-status`, so exactly one status rule always matches; the **Default** column above shows the `info` values. To restyle one alert, set the paint variables (`--panux-alert-bg`, `-fg`, `-border-color`); the `variant` rule sits on the same element at the same specificity as a class, so set them through `style` or a class that comes later.
+
+## Keyboard Interactions
+
+`Alert.CloseButton` is a native `<button>`, so the keyboard behavior is the browser's. It is the only part with a tab stop: `Alert.Root`, `Alert.Icon`, `Alert.Title` and `Alert.Description` are not focusable.
+
+| Key | Behavior |
+|---|---|
+| `Tab` | Moves focus to the close button, in document order (`Alert.test.tsx`: "Enter and Space activate it, and Tab and Shift+Tab reach it"). A native disabled button is skipped by the browser. |
+| `Shift+Tab` | Moves focus to the previous focusable element. |
+| `Enter` | Dismisses the alert: runs `onClick`, then `onDismiss`. |
+| `Space` | Dismisses the alert, like `Enter`. |
+
+`Escape` does nothing: an alert is not a dialog and has no key of its own. After activation, **focus does not move** (`Alert.test.tsx`: "does not move focus on dismissal"): the button keeps focus until you move it, or it unmounts with the alert and focus falls to `<body>`. If the dismissed alert held focus, place focus yourself in `onDismiss`, as the demos on this page do. This table matches `Alert.test.tsx` row for row.
+
+## Accessibility
+
+- **Role.** No role by default (see [Live regions](#live-regions)). The Root is a `<div>`; give it `role="alert"` (assertive) or `role="status"` (polite) when the message is inserted after load, or use `Announce`. A role you pass is forwarded as written (`Alert.ssr.test.tsx`: "is deterministic and forwards an opt-in role").
+- **Name and text.** The glyph is `aria-hidden`, so the status must also be in the text: a title such as `Payment failed` says it, where a title `Check your card` does not. The close button is a `<button type="button">` whose accessible name is its required `label`; the X is decorative. Write a label that says what it closes (`Dismiss the error`). `Alert.a11y.test.tsx` asserts zero axe violations for every status in every variant, every size and radius, a dismissible alert, `role="alert"` and `role="status"`, a title only and a description only, a heading title through `asChild`, a custom icon and no icon, and the light, dark and contrast themes.
+- **Headings.** `Alert.Title` is a `<div>`. If the alert belongs in the page outline, render the title onto a heading with `asChild`; otherwise leave it as text.
+- **Lint.** The `panux/icon-button-label` rule covers `Alert.CloseButton` (and the flat `AlertCloseButton`): it reports a close button with no `label`, a blank one, or one that is not text. See [Lint rules](/docs/contract/lint-rules).
+- **Hit area.** The close button floors at the pointer-target minimum (`--panux-target-min`, 24px by default and 44px under a coarse pointer), claimed only through the reserved `data-panux-alert-close` attribute. The glyph stays at the icon size and the box grows around it. So that the floor does not make a small alert taller than its text, the button's block margin is the negative of the alert's block padding, and its inline-end margin is half the inline padding negative (the four-part choice above). The sizes follow from the CSS and are confirmed in the e2e pass, not by a jsdom test. Under a coarse pointer the 44px floor makes the `sm` alert 7px taller (71px against 64px); `md` and `lg` do not grow, because their padding already holds the button. This is an accepted trade-off of the pointer-target floor.
+- **Focus ring.** The ring is drawn inside the button (a negative outline offset), so it sits on the alert's fill and never leaves the alert. It is the token ring on `subtle` and `outline`, `currentColor` on `solid`, and `Highlight` under forced colors.
+- **Contrast.** `subtle` is `fg.default` on the status tint, with the glyph in the status text color (3:1); `solid` is the contrasting text color on the status's solid color; `outline` is the status's text color on the page with a border in the solid color. These pairings reuse the gated `Tag` pairings, and the glyph rows are in `colors.feedback.test.ts` (each status's `text` on its `bg` at 3:1, rows named "status glyph"). The warning pairings use `warning.text`, the step the `Tag` pairings use.
+- **Forced colors.** Under `forced-colors: active` the border becomes `CanvasText`, so every variant keeps an edge, the close glyph is `ButtonText` and its focus ring `Highlight`.
+- **Right-to-left.** The layout is a three-column grid in logical order (icon, content, close button) and uses logical properties, so it flips with `dir`. The X is never mirrored, and each glyph shape is symmetric enough to read in either direction.
+- **Animation.** `Alert` has no animation or transition.
+
+## Composition
+
+An urgent message, announced. The alert has no live role, so inserting it would be silent for a screen-reader user. Render the message through [`Announce`](/docs/components/announce) with `politeness="assertive"`, set the same text when you show the alert and clear it when you dismiss, and write the message yourself (the library has no message table). The region exists from the first render, which is what makes the change reliable; the visible alert is ordinary content. Dismissing returns focus to the **Save changes** button, which is your code's job.
+
+<AlertAnnounceExample />
+
+## Styling
+
+- **`className`**: `Alert.Root` spreads `className` after its own resolved recipe class. A class sets a property the recipe never declares (here `border-style`) directly; to change a property the recipe does set, use the CSS variables below, because a class and the recipe have equal specificity and the cascade order decides.
+
+<AlertClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`AlertClassNameDemo.module.css`) via `className={feedbackStyles.dashedAlert}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.dashedAlert {
+  border-style: dashed;
+}
+```
+
+- **`[data-status]`**: the root always carries its status, so a rule can target one status without a class: `.my-alerts [data-status="error"] { ... }`. Prefer the variables below for anything the recipe sets.
+- **Extending the recipe**: for a change you want to reuse across every instance (a new variant or size, a different default), you'll eject the recipe with `npx panux add alert` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: override any of the tokens (see [CSS Variables](#css-variables) above) through a React `style` object on a single `Alert.Root`, no recipe ejection needed. Put them on the root, not on a parent: each `Alert.Root` seeds its own. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<AlertStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

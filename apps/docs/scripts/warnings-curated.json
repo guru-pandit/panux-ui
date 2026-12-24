@@ -25,6 +25,7 @@
     { "name": "Tag", "links": [{ "label": "Tag", "href": "/docs/components/tag" }] },
     { "name": "Table", "links": [{ "label": "Table", "href": "/docs/components/table" }] },
     { "name": "Progress", "links": [{ "label": "Progress", "href": "/docs/components/progress" }] },
+    { "name": "Alert", "links": [{ "label": "Alert", "href": "/docs/components/alert" }] },
     { "name": "Validation helpers", "links": [{ "label": "Validation guide", "href": "/docs/get-started/validation" }] },
     { "name": "Theme Provider", "links": [{ "label": "Theming", "href": "/docs/theming" }] },
     {
@@ -405,6 +406,18 @@
       "when": "A Progress.Root has no `aria-label`, no `aria-labelledby` and no `Progress.Label` as a direct child (or inside one Fragment). A label nested in another element is not found. Not checked with `asChild`: naming the child is your job.",
       "why": "The bar has no accessible name, so a screen reader announces an unnamed progress bar.",
       "fix": "Put a `Progress.Label` directly inside the Root, or pass `aria-label`, or pass `aria-labelledby` pointing at visible text."
+    },
+    "Alert:close-empty-label": {
+      "group": "Alert",
+      "when": "An Alert.CloseButton `label` is missing, not a string, or only whitespace. Also checked with `asChild`, because the `label` is still written to the child as its `aria-label`.",
+      "why": "The close button has no accessible name, because the X glyph is decorative.",
+      "fix": "Pass a short description of what the button dismisses, such as `label=\"Dismiss\"`."
+    },
+    "Alert:unknown-status": {
+      "group": "Alert",
+      "when": "An Alert.Root `status` is not one of `info`, `success`, `warning` or `error`. Also checked with `asChild`, because `data-status` still falls back to `info`.",
+      "why": "The value is treated as `info`, so the alert shows the info colors and glyph and `data-status` reads `info`.",
+      "fix": "Pass one of the four statuses, for example `status=\"error\"`."
     },
     "Slot:invalid-child": {
       "group": "Shared building blocks",

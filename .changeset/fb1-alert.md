@@ -1,0 +1,5 @@
+---
+'@panux-ui/react': minor
+---
+
+Add `Alert`: an inline message with the parts `Alert.Root` (a `div`), `Icon`, `Title`, `Description` and `CloseButton`. Axes: `status` (`info`, `success`, `warning`, `error`, shown as `data-status`), `variant` (`subtle`, `solid`, `outline`), `size` (`sm`, `md`, `lg`) and `radius` (`none` to `lg`). `Alert.Icon` draws a glyph per status with its own shape, so colour is never the only cue, and children replace it. An Alert has no live-region role by default: pass `role="alert"` or `role="status"` for a message inserted after load. `Alert.CloseButton` is a plain button with a required `label` and an `onDismiss` callback that runs after `onClick`; the Alert is stateless, so you unmount it from your own state. The close button keeps a pointer target of at least `--panux-target-min`. Forced colours keep a `CanvasText` edge. Two development warnings: `Alert:unknown-status` and `Alert:close-empty-label`. `asChild` is supported on every part. Server-safe, no client directive.

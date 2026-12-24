@@ -34,8 +34,17 @@
 
 /** The longest list the dialog shows: Fumadocs' own default `limit` for the Orama client. */
 export const RESULT_LIMIT = 60;
-/** How many items the client is asked for, so an exact title past the default cut can still be moved up. */
-export const CANDIDATE_LIMIT = 300;
+/**
+ * How many items the client is asked for, so an exact title past the default cut can still be moved up.
+ * 400 since the Alert page: the Data attributes page (a summary page, so only its headings are indexed) sat
+ * about ten items past the old 300 cut for the query `data attributes`, and `search-relevance-queries.json`
+ * (`data attributes`, top 1) failed until the cut was raised.
+ *
+ * This is a treadmill: every new component page adds another Data Attributes heading, so the cut keeps
+ * moving. Follow-up B3 (before the Disclosure plan): separate exact-title matching from the candidate cut,
+ * so an exact title is found without raising this number again.
+ */
+export const CANDIDATE_LIMIT = 400;
 
 /** The slice of a Fumadocs search result the boost reads. */
 export interface BoostableResult {

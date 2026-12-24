@@ -9,6 +9,7 @@ import {
   staticStringValue,
 } from '../utils/attributes';
 import {
+  ALERT_CLOSE_BUTTON,
   BUTTON_COMPONENTS,
   BUTTON_NAME_ATTRIBUTES,
   FORM_SUBMIT,
@@ -124,9 +125,10 @@ function svgHasNoName(svg: TSESTree.JSXElement): boolean {
  * silent whenever it cannot prove the misuse from the one file it is linting
  * (policy OQ11).
  *
- * `missingLabel` is `IconButton` or `CloseButton` with no `label` attribute and
+ * `missingLabel` is `IconButton`, `CloseButton` or `Alert.CloseButton` (and the flat
+ * `AlertCloseButton`, a plain button that draws only the X) with no `label` attribute and
  * no spread attribute, since a spread may carry it. `emptyLabel` is the same
- * two components with a `label` that is provably empty or whitespace-only: a
+ * components with a `label` that is provably empty or whitespace-only: a
  * string literal, an expression container holding one, or a template literal
  * without expressions. `labelNotText` is a `label` that is certainly not a
  * string: the bare attribute (`label`), `label={true}`, `label={false}`,
@@ -174,7 +176,15 @@ export const iconButtonLabel = createRule<[], MessageIds>({
   meta: {
     type: 'problem',
     docs: {
-      components: ['icon-button', 'close-button', 'button', 'form', 'segmented-control', 'icon'],
+      components: [
+        'icon-button',
+        'close-button',
+        'button',
+        'form',
+        'segmented-control',
+        'icon',
+        'alert',
+      ],
       description:
         'Require an accessible name on icon-only buttons: a non-empty label on IconButton and CloseButton, and an aria-label or aria-labelledby on a Button, a Form.Submit or a SegmentedControl.Item that holds only an icon.',
     },
@@ -284,6 +294,10 @@ export const iconButtonLabel = createRule<[], MessageIds>({
         }
         if (id === FORM_SUBMIT.id) {
           checkButton(element, name, 'iconOnlySubmitNoName');
+          return;
+        }
+        if (id === ALERT_CLOSE_BUTTON.id) {
+          checkLabel(element, ALERT_CLOSE_BUTTON.labelProp, name);
           return;
         }
         const { labelProp } = BUTTON_COMPONENTS[id];

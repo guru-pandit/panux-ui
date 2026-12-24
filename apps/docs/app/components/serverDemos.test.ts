@@ -433,3 +433,35 @@ describe('ProgressServerDemos.tsx stays a server module (the G5 proof for Progre
     expect(progressSource).not.toMatch(/\sref=\{/);
   });
 });
+
+/**
+ * G5 pin for Alert: `AlertServerDemos.tsx` is the end-to-end proof that `Alert` (Root, Icon, Title,
+ * Description and CloseButton, including the Root handing its status to a direct Icon, an `asChild` Title and
+ * an `asChild` Root) renders in a Server Component. Alert has no context and no state, and a close button with
+ * no callback attaches no handler, so the style demos are plain markup; the demos that hold state live in
+ * `AlertDemos.tsx`. Same reasoning as above: this test fails if the directive, a hook, a handler or a ref is
+ * added back.
+ */
+const alertSource = readFileSync(join(__dirname, 'AlertServerDemos.tsx'), 'utf8');
+
+describe('AlertServerDemos.tsx stays a server module (the G5 proof for Alert)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(alertSource).not.toMatch(directive);
+  });
+
+  it('imports the alert subpath and renders the parts, with asChild on the Root and the Title', () => {
+    expect(alertSource).toMatch(/from '@panux-ui\/react\/alert'/);
+    expect(alertSource).toMatch(/<Alert\.Root\b/);
+    expect(alertSource).toMatch(/<Alert\.Icon\b/);
+    expect(alertSource).toMatch(/<Alert\.Description>/);
+    expect(alertSource).toMatch(/<Alert\.CloseButton\b/);
+    expect(alertSource).toMatch(/<Alert\.Root\b[^>]*\basChild\b/s);
+    expect(alertSource).toMatch(/<Alert\.Title\b[^>]*\basChild\b/s);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(alertSource).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(alertSource).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(alertSource).not.toMatch(/\sref=\{/);
+  });
+});

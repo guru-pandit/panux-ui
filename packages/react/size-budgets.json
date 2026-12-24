@@ -1,4 +1,7 @@
 {
+  "dist/alert.cjs": 6010,
+  "dist/alert.css": 2550,
+  "dist/alert.js": 4600,
   "dist/announce.cjs": 940,
   "dist/announce.js": 700,
   "dist/aspect-ratio.cjs": 1230,

@@ -445,4 +445,17 @@ describe('ComponentsIndex', () => {
     expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
     expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
   });
+
+  it('renders the Alert thumbnail from real Alerts in two statuses and nothing focusable (FB1)', () => {
+    render(<ComponentsIndex />);
+    const card = screen
+      .getAllByRole('link')
+      .find((el) => el.getAttribute('href') === '/docs/components/alert');
+    expect(card).toBeTruthy();
+    const preview = card?.querySelector('[aria-hidden="true"]');
+    expect(preview?.querySelector('[data-status="success"]')).not.toBeNull();
+    expect(preview?.querySelector('[data-status="error"]')).not.toBeNull();
+    expect(preview?.querySelector('.not-prose') ?? preview?.closest('.not-prose')).not.toBeNull();
+    expect(preview?.querySelectorAll('a, button, input, textarea, select, [href], [tabindex]')).toHaveLength(0);
+  });
 });

@@ -1,0 +1,9 @@
+/*
+ * Backing stylesheet for the `AlertClassNameStylingExample` demo (AlertServerDemos.tsx): a real consumer
+ * stylesheet applying a `className` override. `border-style` is a property the Alert recipe never sets
+ * (it sets only the border width and color through `border`), so the override lands directly. To change a property
+ * the recipe does set (the fill, the border color, the padding), set the --panux-alert-* variable instead.
+ */
+.dashedAlert {
+  border-style: dashed;
+}

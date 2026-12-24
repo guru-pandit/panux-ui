@@ -46,6 +46,16 @@
       }
     },
     "./styles.css": "./dist/index.css",
+    "./alert": {
+      "import": {
+        "types": "./dist/alert.d.ts",
+        "default": "./dist/alert.js"
+      },
+      "require": {
+        "types": "./dist/alert.d.cts",
+        "default": "./dist/alert.cjs"
+      }
+    },
     "./announce": {
       "import": {
         "types": "./dist/announce.d.ts",

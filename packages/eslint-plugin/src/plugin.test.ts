@@ -113,6 +113,7 @@ describe('plugin entry', () => {
       'form',
       'segmented-control',
       'icon',
+      'alert',
     ]);
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Alert,
   Announce,
   AspectRatio,
   Bleed,
@@ -1070,6 +1071,32 @@ function TableThumbnail() {
   );
 }
 
+function AlertThumbnail() {
+  // Real Alerts. The close button is rendered with `asChild` onto a span, so the thumbnail holds no button
+  // and no focusable element: the index card is already one anchor. The `not-prose` wrapper keeps the MDX
+  // page's prose typography off the real component.
+  const glyph = (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" focusable="false">
+      <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+    </svg>
+  );
+  return (
+    <div className="not-prose" style={{ ...wrapperStyle, flexDirection: 'column', gap: 10, padding: 16 }}>
+      <Alert.Root size="sm" status="success" variant="outline" style={{ width: '90%' }}>
+        <Alert.Icon />
+        <Alert.Title>Changes saved</Alert.Title>
+      </Alert.Root>
+      <Alert.Root size="sm" status="error" variant="solid" style={{ width: '90%' }}>
+        <Alert.Icon />
+        <Alert.Title>Sync failed</Alert.Title>
+        <Alert.CloseButton asChild label="Dismiss">
+          <span>{glyph}</span>
+        </Alert.CloseButton>
+      </Alert.Root>
+    </div>
+  );
+}
+
 function ProgressThumbnail() {
   // Real Progress bars, named by aria-label (a bar with no name logs a development warning). The fill
   // is the inline size, so the three bars read at a glance as three amounts. Nothing here is focusable.
@@ -1172,6 +1199,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   list: ListThumbnail,
   table: TableThumbnail,
   tag: TagThumbnail,
+  alert: AlertThumbnail,
   progress: ProgressThumbnail,
   skeleton: SkeletonThumbnail,
   spinner: SpinnerThumbnail,

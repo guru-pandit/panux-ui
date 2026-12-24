@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import {
+  ALERT_CLOSE_BUTTON,
   BUTTON_COMPONENTS,
   BUTTON_COMPONENT_NAMES,
   BUTTON_NAME_ATTRIBUTES,
@@ -254,5 +255,50 @@ describe('Icon table against packages/react', () => {
     expect(iconImportTable.resolve(['IconButton'])).toBeUndefined();
     expect(iconImportTable.resolve(['Icon', 'Root'])).toBeUndefined();
     expect(iconImportTable.resolve(['Other'])).toBeUndefined();
+  });
+});
+
+describe('ALERT_CLOSE_BUTTON against the real package', () => {
+  const alertSource = readFileSync(`${reactRoot}src/Alert/Alert.tsx`, 'utf8');
+  const alertFile = ts.createSourceFile('Alert.tsx', alertSource, ts.ScriptTarget.Latest, true);
+
+  it('exports the flat AlertCloseButton and the Alert.CloseButton part from the barrel and its own source', () => {
+    expect(barrel.split(/\W+/)).toContain(ALERT_CLOSE_BUTTON.flatExport);
+    expect(alertSource).toContain(`export const ${ALERT_CLOSE_BUTTON.flatExport} = forwardRef`);
+    expect(alertSource).toMatch(
+      new RegExp(
+        `export const ${ALERT_CLOSE_BUTTON.compound} = \\{[^}]*${ALERT_CLOSE_BUTTON.part}: ${ALERT_CLOSE_BUTTON.flatExport}`,
+      ),
+    );
+  });
+
+  it('has the ./alert subpath in the package exports', () => {
+    expect(Object.keys(reactPkg.exports)).toContain(`./${ALERT_CLOSE_BUTTON.subpath}`);
+  });
+
+  it('requires the name prop in its types, as a string, and omits aria-label from the native props', () => {
+    const parts = propsParts(alertFile, 'AlertCloseButton');
+    const { required, optional } = declaredProps(parts);
+    expect(required).toContain(ALERT_CLOSE_BUTTON.labelProp);
+    expect(optional).not.toContain(ALERT_CLOSE_BUTTON.labelProp);
+    const literal = parts.find(ts.isTypeLiteralNode);
+    const member = literal?.members.find((m) => memberName(m) === ALERT_CLOSE_BUTTON.labelProp);
+    expect(member && ts.isPropertySignature(member) ? member.type?.getText() : undefined).toBe(
+      'string',
+    );
+    const wrapped = omits(parts);
+    expect(wrapped.map((o) => o.from)).toEqual(["ComponentPropsWithoutRef<'button'>"]);
+    expect(wrapped[0]?.keys).toContain('aria-label');
+  });
+
+  it('resolves Alert.CloseButton, the flat AlertCloseButton and nothing else of the compound', () => {
+    expect(iconButtonImportTable.resolve(['Alert', 'CloseButton'])).toBe('Alert.CloseButton');
+    expect(iconButtonImportTable.resolve(['AlertCloseButton'])).toBe('Alert.CloseButton');
+    expect(iconButtonImportTable.resolve(['Alert'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['Alert', 'Root'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['Alert', 'Title'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['AlertRoot'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['Alert', 'CloseButton', 'X'])).toBeUndefined();
+    expect(iconButtonImportTable.resolve(['AlertCloseButton', 'X'])).toBeUndefined();
   });
 });

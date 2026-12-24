@@ -99,6 +99,9 @@
     { "q": "skeleton", "pages": ["/docs/components/skeleton"], "top": 1 },
     { "q": "progress", "pages": ["/docs/components/progress"], "top": 1 },
     { "q": "progress bar", "pages": ["/docs/components/progress"], "top": 1 },
-    { "q": "Progress.Indicator", "pages": ["/docs/components/progress"], "top": 1 }
+    { "q": "Progress.Indicator", "pages": ["/docs/components/progress"], "top": 1 },
+    { "q": "alert", "pages": ["/docs/components/alert"], "top": 1 },
+    { "q": "Alert.CloseButton", "pages": ["/docs/components/alert"], "top": 1 },
+    { "q": "dismissible message", "pages": ["/docs/components/alert"], "top": 3 }
   ]
 }

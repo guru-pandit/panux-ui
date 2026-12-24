@@ -64,8 +64,27 @@ export const SEGMENTED_CONTROL_ITEM = {
 
 export type SegmentedControlItemId = typeof SEGMENTED_CONTROL_ITEM.id;
 
-/** What `panux/icon-button-label` resolves a JSX name to: a button component, the Form submit or a segmented-control item. */
-export type IconButtonTargetId = ButtonComponentName | FormSubmitId | SegmentedControlItemId;
+/**
+ * The close button of an Alert. It is a plain button (not built on `CloseButton`) that draws only the X
+ * glyph, so, like `IconButton` and `CloseButton`, its accessible name is the required `label` prop
+ * (`aria-label` is omitted from its types). Reached as `Alert.CloseButton` or the flat export
+ * `AlertCloseButton`, both from the `alert` subpath. `components.drift.test.ts` checks the source,
+ * the package export and that `label` stays required.
+ */
+export const ALERT_CLOSE_BUTTON = {
+  id: 'Alert.CloseButton',
+  compound: 'Alert',
+  part: 'CloseButton',
+  flatExport: 'AlertCloseButton',
+  subpath: 'alert',
+  labelProp: 'label',
+} as const;
+
+export type AlertCloseButtonId = typeof ALERT_CLOSE_BUTTON.id;
+
+/** What `panux/icon-button-label` resolves a JSX name to: a button component, the Form submit, a segmented-control item or the Alert close button. */
+export type IconButtonTargetId =
+  ButtonComponentName | FormSubmitId | SegmentedControlItemId | AlertCloseButtonId;
 
 /** The attributes that give a plain `Button` an accessible name, besides its children. */
 export const BUTTON_NAME_ATTRIBUTES = ['aria-label', 'aria-labelledby'] as const;
@@ -89,9 +108,9 @@ export const buttonImportTable: ImportTable<ButtonComponentName> = {
 
 /**
  * The table of `panux/icon-button-label`: the plain button components of
- * `buttonImportTable` plus `Form.Submit` and `FormSubmit`, and `SegmentedControl.Item` and
- * `SegmentedControlItem`. Any other member path (`Form.Root`, `Form.Submit.Foo`,
- * `SegmentedControl.Root`) or export does not resolve.
+ * `buttonImportTable` plus `Form.Submit` and `FormSubmit`, `SegmentedControl.Item` and
+ * `SegmentedControlItem`, and `Alert.CloseButton` and `AlertCloseButton`. Any other member path
+ * (`Form.Root`, `Form.Submit.Foo`, `SegmentedControl.Root`, `Alert.Title`) or export does not resolve.
  */
 export const iconButtonImportTable: ImportTable<IconButtonTargetId> = {
   resolve(segments) {
@@ -109,6 +128,14 @@ export const iconButtonImportTable: ImportTable<IconButtonTargetId> = {
     }
     if (exported === FORM_SUBMIT.flatExport) {
       return part === undefined ? FORM_SUBMIT.id : undefined;
+    }
+    if (exported === ALERT_CLOSE_BUTTON.compound) {
+      return part === ALERT_CLOSE_BUTTON.part && extra.length === 0
+        ? ALERT_CLOSE_BUTTON.id
+        : undefined;
+    }
+    if (exported === ALERT_CLOSE_BUTTON.flatExport) {
+      return part === undefined ? ALERT_CLOSE_BUTTON.id : undefined;
     }
     return buttonImportTable.resolve(segments);
   },
