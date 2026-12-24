@@ -347,3 +347,29 @@ describe('TableServerDemos.tsx stays a server module (the G5 proof for Table)', 
     expect(tableSource).not.toMatch(/\sref=\{/);
   });
 });
+
+/**
+ * G5 pin for Spinner: `SpinnerServerDemos.tsx` is the end-to-end proof that `Spinner` (every size, a
+ * labelled progressbar and `asChild`) renders in a Server Component. Spinner has no context and no state,
+ * so the style demos are plain markup; the demo that holds state lives in `SpinnerDemos.tsx`. Same
+ * reasoning as above: this test fails if the directive, a hook, a handler or a ref is added back.
+ */
+const spinnerSource = readFileSync(join(__dirname, 'SpinnerServerDemos.tsx'), 'utf8');
+
+describe('SpinnerServerDemos.tsx stays a server module (the G5 proof for Spinner)', () => {
+  it('has no "use client" (or "use server") directive', () => {
+    expect(spinnerSource).not.toMatch(directive);
+  });
+
+  it('imports the spinner subpath and renders it labelled and with asChild', () => {
+    expect(spinnerSource).toMatch(/from '@panux-ui\/react\/spinner'/);
+    expect(spinnerSource).toMatch(/<Spinner\b[^>]*\blabel=/s);
+    expect(spinnerSource).toMatch(/<Spinner\b[^>]*\basChild\b/s);
+  });
+
+  it('does not use hooks, handlers or refs, which a server module cannot', () => {
+    expect(spinnerSource).not.toMatch(/\buse(State|Effect|Ref|Context|LayoutEffect|Reducer)\b/);
+    expect(spinnerSource).not.toMatch(/\bon[A-Z][A-Za-z]*=\{/);
+    expect(spinnerSource).not.toMatch(/\sref=\{/);
+  });
+});

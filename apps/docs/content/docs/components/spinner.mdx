@@ -1,0 +1,216 @@
+---
+title: Spinner
+description: An indeterminate loading ring in the text color, with inherit, sm, md and lg sizes, decorative by default and a named progressbar when given a label.
+status: beta
+source: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Spinner/Spinner.tsx
+recipe: https://github.com/guru-pandit/panux-ui/blob/master/packages/react/src/Spinner/Spinner.css.ts
+---
+
+```tsx
+import { Spinner } from '@panux-ui/react';
+// or, from its own entry point:
+import { Spinner } from '@panux-ui/react/spinner';
+```
+
+```tsx
+<Spinner size="md" />
+```
+
+## Usage
+
+`Spinner` renders one `<span>`: a ring drawn in CSS with a transparent inline-end edge, rotating once every 0.8 seconds. It is drawn in `currentColor`, so it takes the text color of whatever holds it in every theme, and under forced colors it takes the color the browser assigns to that text. It has no children, no state and no context.
+
+`Spinner` has one visual axis, `size` (`inherit`, `sm`, `md`, `lg`). The default, `inherit`, is `1em`, so the ring follows the surrounding text size. There is no `colorScheme`, no `variant` and no `radius` prop: the color is the text color around the ring (see [Color](#color)), and the two component variables are `--panux-spinner-size` and `--panux-spinner-thickness`.
+
+A spinner is decorative unless you give it a `label`. Without one it renders `aria-hidden="true"`: name the busy region or the button instead (see [Accessibility](#accessibility)). With a non-empty `label` it renders `role="progressbar"` and `aria-label`, an indeterminate progressbar with no value attributes. There is never a `role="status"` and the component logs no warning.
+
+`Spinner` is presentational: it has no context, no state and no data attribute, so the built `spinner.js` needs no `"use client"` directive. It imports only the hook-free `@panux-ui/core/slot` subpath, so `@panux-ui/react/spinner` can be imported into a Server Component and rendered there, `asChild` and `label` included. Most demos on this page are a server module (`SpinnerServerDemos.tsx`), so the Next build of this page proves it. The one demo that holds state is a client module (`SpinnerDemos.tsx`).
+
+<SpinnerUsageExample />
+
+## Examples
+
+### Sizes
+
+Use the `size` prop to change the size of the ring. `inherit` (the default) is `1em`; `sm`, `md` and `lg` are `1rem`, `1.25rem` and `1.5rem` (`Spinner.css.test.ts`: "the explicit steps are 1, 1.25 and 1.5 rem (like Icon)"). The stroke is an eighth of the size and never thinner than 1 pixel, so every step keeps the same proportions (`Spinner.css.test.ts`: "seeds the size at 1em and the thickness at an eighth of the size, at least 1px"). The second row shows `inherit` inside text at every `Text` size: the ring grows with the words.
+
+<SpinnerSizesExample />
+
+### Color
+
+There is no color prop. The ring is `currentColor`, so set the `color` of the element that holds it. The row below puts a spinner inside each `Text` color scheme.
+
+<SpinnerColorExample />
+
+### Decorative or named
+
+Without a `label` the spinner is `aria-hidden="true"` and carries no role: it is a picture of a state that the text beside it already states. Pass a `label` when the ring stands alone and nothing else says what is loading: the span becomes `role="progressbar"` named by it. An empty or whitespace-only `label` is treated as no label (`Spinner.test.tsx`: "an empty or whitespace-only label (%j) is decorative").
+
+<SpinnerLabelExample />
+
+### Inside buttons
+
+A spinner placed in a button is `currentColor`, so it follows the button's text color in every variant, and its `inherit` size follows the button's font size. Disable the button while the work runs and write the state in text (`Saving`). `Button` draws its own pending ring while an `onAction` promise is pending; use a `Spinner` for the cases that lifecycle does not cover.
+
+<SpinnerInsideButtonExample />
+
+### As child
+
+Use `asChild` to render the ring onto a single child element instead of its own `<span>`. The recipe class, the ARIA attributes and your DOM props are merged onto the child. The ring is drawn by CSS on the child's own box, so the child should be an element with no content of its own. The second spinner is named, so the child gets `role="progressbar"`.
+
+<SpinnerAsChildExample />
+
+### Ref
+
+`Spinner` forwards its ref to the DOM node it renders: an `HTMLSpanElement`, or the child's element when `asChild` is set.
+
+```tsx
+const ref = useRef<HTMLSpanElement>(null);
+
+<Spinner ref={ref} label="Loading messages" />;
+```
+
+## Customization
+
+> **Coming soon:** `@panux-ui/cli`'s `add` command (recipe ejection) isn't built yet; it lands in a later phase. Until then, the sections below describe the recipe's shape and how you'd extend it once ejection ships; there's no working `npx panux add spinner` command today.
+
+```bash
+npx panux add spinner
+```
+
+`Spinner.css.ts` exports `spinnerRecipe` with one axis, `size`, and `defaultVariants` read from the exported `SPINNER_DEFAULTS`. The ring itself (border, open inline-end edge, rotation and its reduced-motion stop) comes from a shared fragment, `spinnerRingRule`, that `Button` also uses, so the rotation keyframes exist once in the built CSS. The base rule seeds `--panux-spinner-size` at `1em` and `--panux-spinner-thickness` at an eighth of it, and each explicit step reassigns the size variable only. The public `size` union in `Spinner.tsx` is hand-declared, not derived from the recipe, so a new step is added in both places.
+
+### Adding a new variant
+
+`Spinner` has no `variant` axis: it has one look. The ring takes its color from the text around it, so a different color needs no variant (see [Color](#color)). If you eject the recipe and want a real axis, add it under `variants` and extend the props by hand. This `tone` axis dims the ring:
+
+```ts
+// Spinner.css.ts
+variants: {
+  // ...existing size axis
+  tone: {
+    default: {},
+    muted: { opacity: 0.6 },
+  },
+},
+```
+
+```tsx
+{/* Illustrative: `tone` is not a shipped Spinner prop today. */}
+<Spinner tone="muted" />
+```
+
+### Adding a new size
+
+A new step is a new key under `variants.size`. It sets the size variable; the stroke follows it:
+
+```ts
+// Spinner.css.ts
+size: {
+  // ...existing inherit/sm/md/lg steps
+  xl: { vars: { [spinnerVars.size]: '2.5rem' } },
+},
+```
+
+```tsx
+// Spinner.tsx
+size?: 'inherit' | 'sm' | 'md' | 'lg' | 'xl';
+```
+
+```tsx
+{/* Illustrative: `xl` is not a shipped Spinner size today. */}
+<Spinner size="xl" />
+```
+
+### Changing the default size
+
+Set `SPINNER_DEFAULTS.size` in the recipe file, never a prop default in `Spinner.tsx`, or the recipe and the component drift out of sync (`Spinner.test.tsx`: "defaults to inherit from the recipe, not from a prop default"):
+
+```ts
+// Spinner.css.ts
+export const SPINNER_DEFAULTS = {
+  size: 'md', // was 'inherit'
+} as const;
+```
+
+```tsx
+<Spinner />
+{/* now renders at size="md" by default */}
+```
+
+The props table reads the default from the `@default` JSDoc tag in `Spinner.tsx`, so update that tag (`@default 'md'`) by hand too.
+
+### Changing the default variant
+
+Not applicable. `Spinner` has no `variant` axis, so there is no `defaultVariants.variant` to change.
+
+## Props
+
+`Spinner` is one component, with one table, generated from its export. It also accepts every `<span>` prop.
+
+### Spinner
+
+<PropsTable component="Spinner" />
+
+`size` shows a real default above because `Spinner.tsx` documents it with a `@default` JSDoc tag. The actual default lives in `Spinner.css.ts`'s `defaultVariants` (`SPINNER_DEFAULTS`), never a prop default in the component itself (see [Customization](#customization) above). `label` and `asChild` have no default.
+
+`Spinner` has no `colorScheme`, no `variant`, no `radius` and no `as` prop (use `asChild`).
+
+## Data Attributes
+
+None. `Spinner` emits no `data-*` attribute and no state attribute, and no inline style. Any `data-*` attribute you pass is forwarded to the element as given.
+
+## CSS Variables
+
+`Spinner` ships two component-tier tokens, set by the recipe and overridable per instance (see [Styling](#styling) below). The base rule seeds both.
+
+The **Default** column shows the actual emitted CSS custom property this token resolves to, read from the built `packages/react/dist/spinner.css`.
+
+| Token | Default | Controls | Reassigned by |
+|---|---|---|---|
+| `--panux-spinner-size` | `1em` | The width and the height of the ring | `size="sm"` (`1rem`), `size="md"` (`1.25rem`), `size="lg"` (`1.5rem`) |
+| `--panux-spinner-thickness` | `max(1px, calc(var(--panux-spinner-size) / 8))` | The width of the stroke | No axis: set it per instance |
+
+There is no color token: the ring is `currentColor` only.
+
+## Keyboard Interactions
+
+N/A. `Spinner` renders no focusable or interactive element, and a labelled spinner is a status picture, not a control.
+
+## Accessibility
+
+- **Role and name.** Without a `label` the span is `aria-hidden="true"` with no role and no name (`Spinner.test.tsx`: "is decorative without a label: aria-hidden, no role, no name"). With a non-empty `label` it is `role="progressbar"` with `aria-label` and none of `aria-valuenow`, `aria-valuemin`, `aria-valuemax` or `aria-valuetext`, so it reads as an indeterminate progressbar (`Spinner.test.tsx`: "a non-empty label gives role=progressbar and aria-label, with no value attributes and not hidden"). `Spinner.a11y.test.tsx` asserts zero axe violations for every size in both states, inside a named button, inside a busy region and with `asChild`.
+- **Name the busy thing, not the ring.** Most spinners sit beside text that says what is loading, so leave them decorative. A button that shows a spinner keeps its own name; the region that is loading carries `aria-busy="true"`, which you set yourself, as the busy-region demo below does.
+- **No live region.** `Spinner` never sets `role="status"` and announces nothing when it mounts (`Spinner.test.tsx`: "never uses role=status, with or without a label, and emits no warning"). If the end of the work must be spoken, render the message through [`Announce`](/docs/components/announce).
+- **No warning.** An empty `label` means decorative, so the component logs nothing.
+- **Contrast.** The ring is `currentColor`, so the contrast is that of the text color you place it in. WCAG 2.2 AA asks 3:1 for a graphic that carries meaning (non-text contrast).
+- **Reduced motion.** Under `prefers-reduced-motion: reduce` the ring stops rotating and stays as a static open ring. The rotation uses a literal period and is switched off by `animation: none`, not by shortening a duration token, which would turn an infinite loop into a flicker.
+- **Forced colors.** The ring is `currentColor`, so it takes the text color the browser assigns, with no extra rule.
+- **Right-to-left.** The ring is symmetric except for its open edge, which is a transparent border at the inline-end side and flips with `dir`. It rotates, so the open edge is only visible mid-turn.
+
+## Composition
+
+A refresh button and a busy region. While the work runs the button is disabled, the region carries `aria-busy="true"`, and a decorative spinner sits beside the text that says what is loading. The state is yours: the library only draws the ring.
+
+<SpinnerBusyRegionExample />
+
+## Styling
+
+- **`className`**: `Spinner` spreads `className` after its own resolved recipe class. A class sets a property the recipe never declares (here `opacity`) directly; to change a property the recipe does set, use the CSS variables below, because a class and the recipe have equal specificity and the cascade order decides.
+
+<SpinnerClassNameStylingExample />
+
+The demo above applies this real consumer stylesheet (`SpinnerClassNameDemo.module.css`) via `className={feedbackStyles.dimSpinner}`, shown here as a static code block since the live Code tab only extracts the demo's JSX, not its imported CSS module:
+
+```css
+.dimSpinner {
+  opacity: 0.55;
+}
+```
+
+- **Extending the recipe**: for a change you want to reuse across every instance (a new size, a different default), you'll eject the recipe with `npx panux add spinner` and edit it directly; see [Customization](#customization) above (recipe ejection isn't built yet; that command doesn't work today).
+- **Per-instance CSS variables**: set `--panux-spinner-size` and `--panux-spinner-thickness` through a React `style` object on a single `Spinner`, no recipe ejection needed. The inline style beats the recipe's variable at any specificity. Set them through `style` or `className` only: do not build a `<style>` string out of user input.
+
+<SpinnerStylingExample />
+
+See the [Styling](/docs/styling) tab for the full comparison across every component.

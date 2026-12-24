@@ -799,6 +799,7 @@ describe('llms.txt', () => {
       '### Buttons',
       '### Forms',
       '### Data Display',
+      '### Feedback',
       '### Utilities',
       '### Foundations',
     ]);
@@ -2337,6 +2338,7 @@ describe('what the spec really contains today (claims in README, identity.md and
       'segmented-control',
       'select',
       'slider',
+      'spinner',
       'switch',
       'table',
       'tag',

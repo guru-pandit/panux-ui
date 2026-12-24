@@ -1,0 +1,9 @@
+/*
+ * Backing stylesheet for the `SpinnerClassNameStylingExample` demo (SpinnerServerDemos.tsx): a real
+ * consumer stylesheet applying a `className` override. `opacity` is a property the Spinner recipe
+ * never sets, so the override lands directly. To change a property the recipe does set (the size,
+ * the stroke), set the --panux-spinner-* variable instead.
+ */
+.dimSpinner {
+  opacity: 0.55;
+}

@@ -426,6 +426,16 @@
         "default": "./dist/slider.cjs"
       }
     },
+    "./spinner": {
+      "import": {
+        "types": "./dist/spinner.d.ts",
+        "default": "./dist/spinner.js"
+      },
+      "require": {
+        "types": "./dist/spinner.d.cts",
+        "default": "./dist/spinner.cjs"
+      }
+    },
     "./stack": {
       "import": {
         "types": "./dist/stack.d.ts",

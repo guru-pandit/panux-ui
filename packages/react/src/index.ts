@@ -59,6 +59,7 @@ export {
   type RadioItemProps,
   type RadioLabelProps,
 } from './Radio/Radio';
+export { Spinner, type SpinnerProps } from './Spinner/Spinner';
 export { Stack, type StackProps } from './Stack/Stack';
 export { Container, type ContainerProps } from './Container/Container';
 export { Center, type CenterProps } from './Center/Center';

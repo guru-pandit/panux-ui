@@ -39,6 +39,7 @@ import {
   Select,
   SimpleGrid,
   Slider,
+  Spinner,
   Stack,
   Switch,
   Table,
@@ -1067,6 +1068,24 @@ function TableThumbnail() {
   );
 }
 
+function SpinnerThumbnail() {
+  // Real Spinners, decorative (no label), so the thumbnail holds nothing focusable and nothing named.
+  // The ring takes the text color of its wrapper, so each one is set to a different scheme color.
+  return (
+    <div className="not-prose" style={{ ...wrapperStyle, gap: 18, padding: 16 }}>
+      <span style={{ color: 'var(--panux-accent-text)' }}>
+        <Spinner size="sm" />
+      </span>
+      <span style={{ color: 'var(--panux-accent-text)' }}>
+        <Spinner size="md" />
+      </span>
+      <span style={{ color: 'var(--panux-fg-muted)' }}>
+        <Spinner size="lg" />
+      </span>
+    </div>
+  );
+}
+
 const thumbnails: Record<string, () => React.JSX.Element> = {
   'aspect-ratio': AspectRatioThumbnail,
   bleed: BleedThumbnail,
@@ -1112,6 +1131,7 @@ const thumbnails: Record<string, () => React.JSX.Element> = {
   list: ListThumbnail,
   table: TableThumbnail,
   tag: TagThumbnail,
+  spinner: SpinnerThumbnail,
   announce: AnnounceThumbnail,
 };
 

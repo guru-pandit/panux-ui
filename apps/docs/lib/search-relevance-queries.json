@@ -94,6 +94,7 @@
     { "q": "TagGroup", "pages": ["/docs/components/tag"], "top": 1 },
     { "q": "table", "pages": ["/docs/components/table"], "top": 1 },
     { "q": "sortable table", "pages": ["/docs/components/table"], "top": 1 },
-    { "q": "sticky header", "pages": ["/docs/components/table"], "top": 1 }
+    { "q": "sticky header", "pages": ["/docs/components/table"], "top": 1 },
+    { "q": "spinner", "pages": ["/docs/components/spinner"], "top": 1 }
   ]
 }
